@@ -23,3 +23,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Tailwind scans `modules/` and `packages/ui` via `@source` in `apps/web/src/app/globals.css` (directory paths; globs failed).
 - Auth: every API route requires a session (global SessionGuard); mark open routes with `@Public()`.
 - Run `pnpm check` before declaring work done.
+
+## Deploy notes (collect for phase 10)
+- GCS bucket needs a CORS rule (origin = APP_URL, methods PUT/GET, header Content-Type) for direct browser uploads.
+- GCS lifecycle rule: delete objects under `uploads/` older than 1 day (abandoned product uploads).
+- Cloud Run service account needs `iam.serviceAccounts.signBlob` on itself to create V4 signed URLs.

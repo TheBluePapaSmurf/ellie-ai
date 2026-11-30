@@ -1,0 +1,65 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { CurrentUser, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import {
+  CreateProductInput,
+  CreateUploadInput,
+  ListProductsQuery,
+  UpdateProductInput,
+  type ProductDetailDto,
+  type ProductPageDto,
+  type UploadTicket,
+} from '../contracts';
+import { ProductsService } from './products.service';
+
+const ProductId = z.uuid();
+
+/** Thin HTTP adapter: validation via the shared contracts, logic in ProductsService. */
+@Controller('products')
+export class ProductsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  list(
+    @CurrentUser() user: RequestUser,
+    @Query(new ZodPipe(ListProductsQuery)) query: ListProductsQuery,
+  ): Promise<ProductPageDto> {
+    return this.products.list(user.id, query);
+  }
+
+  @Post('uploads')
+  createUpload(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(CreateUploadInput)) input: CreateUploadInput,
+  ): Promise<UploadTicket> {
+    return this.products.createUpload(user.id, input);
+  }
+
+  @Get(':id')
+  get(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(ProductId)) id: string): Promise<ProductDetailDto> {
+    return this.products.get(user.id, id);
+  }
+
+  @Post()
+  create(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(CreateProductInput)) input: CreateProductInput,
+  ): Promise<ProductDetailDto> {
+    return this.products.create(user.id, input);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser() user: RequestUser,
+    @Param('id', new ZodPipe(ProductId)) id: string,
+    @Body(new ZodPipe(UpdateProductInput)) input: UpdateProductInput,
+  ): Promise<ProductDetailDto> {
+    return this.products.update(user.id, id, input);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(ProductId)) id: string): Promise<void> {
+    await this.products.remove(user.id, id);
+  }
+}

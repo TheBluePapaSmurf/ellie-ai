@@ -1,5 +1,6 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuthApiModule } from '@ellie/mod-auth/api';
+import { ProductsApiModule } from '@ellie/mod-products/api';
 import type { Logger } from '@ellie/observability';
 import { InfrastructureModule } from '@ellie/nest-kit';
 import type { ApiEnv } from './env';
@@ -18,6 +19,7 @@ export class AppModule {
         InfrastructureModule.forRoot({
           logger,
           databaseUrl: env.DATABASE_URL,
+          redisUrl: env.REDIS_URL,
           storage: {
             bucket: env.GCS_BUCKET,
             projectId: env.GCS_PROJECT_ID,
@@ -29,6 +31,7 @@ export class AppModule {
           appUrl: env.APP_URL,
           production: env.NODE_ENV === 'production',
         }),
+        ProductsApiModule,
       ],
       controllers: [HealthController],
     };

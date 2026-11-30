@@ -6,3 +6,7 @@ export const DB = Symbol('DB');
 export const STORAGE = Symbol('STORAGE');
 export const LOGGER = Symbol('LOGGER');
 export const CLOCK = Symbol('CLOCK');
+export const REDIS = Symbol('REDIS');
+export const CACHE = Symbol('CACHE');
+/** Cached signed-download-URL service (CachedUrlSigner). */
+export const URL_SIGNER = Symbol('URL_SIGNER');

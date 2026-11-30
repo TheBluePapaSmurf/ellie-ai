@@ -5,27 +5,33 @@ import {
   type DynamicModule,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { systemClock } from '@ellie/core';
+import { Redis } from 'ioredis';
+import { systemClock, type CachePort } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import type { Logger } from '@ellie/observability';
-import { GcsStorage, type StoragePort } from '@ellie/storage';
-import { CLOCK, DB, LOGGER, STORAGE } from './tokens';
+import { CachedUrlSigner, GcsStorage, type StoragePort } from '@ellie/storage';
+import { RedisCache } from './redis-cache';
+import { CACHE, CLOCK, DB, LOGGER, REDIS, STORAGE, URL_SIGNER } from './tokens';
 
 export interface InfrastructureOptions {
   logger: Logger;
   databaseUrl: string;
   dbPoolSize?: number;
+  redisUrl: string;
   storage: { bucket: string; projectId?: string; emulatorHost?: string };
 }
 
 /**
  * Global module providing shared infrastructure ports once per process — one Prisma pool, one
- * storage client — instead of every feature module creating its own connections.
+ * Redis connection, one storage client — instead of every feature module creating its own.
  */
 @Global()
 @Module({})
 export class InfrastructureModule implements OnApplicationShutdown {
-  constructor(@Inject(DB) private readonly db: DbClient) {}
+  constructor(
+    @Inject(DB) private readonly db: DbClient,
+    @Inject(REDIS) private readonly redis: Redis,
+  ) {}
 
   static forRoot(options: InfrastructureOptions): DynamicModule {
     return {
@@ -39,15 +45,22 @@ export class InfrastructureModule implements OnApplicationShutdown {
             createPrismaClient(options.databaseUrl, { poolSize: options.dbPoolSize ?? 10 }),
         },
         {
-          provide: STORAGE,
-          useFactory: (): StoragePort => new GcsStorage(options.storage),
+          provide: REDIS,
+          useFactory: () => new Redis(options.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 }),
+        },
+        { provide: CACHE, inject: [REDIS], useFactory: (redis: Redis): CachePort => new RedisCache(redis) },
+        { provide: STORAGE, useFactory: (): StoragePort => new GcsStorage(options.storage) },
+        {
+          provide: URL_SIGNER,
+          inject: [STORAGE, CACHE],
+          useFactory: (storage: StoragePort, cache: CachePort) => new CachedUrlSigner(storage, cache),
         },
       ],
-      exports: [LOGGER, CLOCK, DB, STORAGE],
+      exports: [LOGGER, CLOCK, DB, REDIS, CACHE, STORAGE, URL_SIGNER],
     };
   }
 
   async onApplicationShutdown(): Promise<void> {
-    await this.db.$disconnect();
+    await Promise.allSettled([this.db.$disconnect(), this.redis.quit()]);
   }
 }

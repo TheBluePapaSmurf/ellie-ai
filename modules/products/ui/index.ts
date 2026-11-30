@@ -1,0 +1,4 @@
+export { ProductLibrary } from './product-library';
+export { ProductEditor } from './product-editor';
+export { ProductPicker } from './product-picker';
+export { productsMessages } from './messages';

@@ -1,0 +1,17 @@
+{
+  "name": "@ellie/imaging",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Image inspection and derivative generation (thumbnails) with sharp. Server-only.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}

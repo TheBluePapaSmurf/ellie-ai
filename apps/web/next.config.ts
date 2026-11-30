@@ -5,7 +5,7 @@ const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
   // Workspace packages/modules ship TypeScript source; Next compiles them.
-  transpilePackages: ['@ellie/core', '@ellie/ui', '@ellie/mod-auth', '@ellie/mod-dashboard'],
+  transpilePackages: ['@ellie/core', '@ellie/ui', '@ellie/mod-auth', '@ellie/mod-dashboard', '@ellie/mod-products'],
   output: 'standalone',
   poweredByHeader: false,
   // Same-origin API: the browser only talks to the web app, so auth cookies stay first-party.

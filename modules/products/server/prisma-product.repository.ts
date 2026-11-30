@@ -1,0 +1,128 @@
+import type { CursorPosition } from '@ellie/core';
+import type { DbClient } from '@ellie/db';
+import type {
+  ProductFieldChanges,
+  ProductImageChanges,
+  ProductRecord,
+  ProductRepository,
+  ProductSummaryRecord,
+} from '../domain/ports';
+
+const IMAGE_SELECT = {
+  id: true,
+  position: true,
+  storageKey: true,
+  thumbKey: true,
+  contentType: true,
+  width: true,
+  height: true,
+  sizeBytes: true,
+} as const;
+
+const PRODUCT_SELECT = {
+  id: true,
+  userId: true,
+  name: true,
+  brand: true,
+  description: true,
+  createdAt: true,
+  updatedAt: true,
+  images: { select: IMAGE_SELECT, orderBy: { position: 'asc' } },
+} as const;
+
+export class PrismaProductRepository implements ProductRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async listByUser(
+    userId: string,
+    { limit, after }: { limit: number; after: CursorPosition | null },
+  ): Promise<ProductSummaryRecord[]> {
+    const afterDate = after ? new Date(after.createdAt) : null;
+    // One query: cover thumbnail + image count are loaded with the page, never per row.
+    const rows = await this.db.product.findMany({
+      where: {
+        userId,
+        deletedAt: null,
+        ...(afterDate && after
+          ? { OR: [{ createdAt: { lt: afterDate } }, { createdAt: afterDate, id: { lt: after.id } }] }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: {
+        id: true,
+        name: true,
+        brand: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: { select: { images: true } },
+        images: { select: { thumbKey: true }, orderBy: { position: 'asc' }, take: 1 },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      brand: row.brand,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      imageCount: row._count.images,
+      coverThumbKey: row.images[0]?.thumbKey ?? null,
+    }));
+  }
+
+  async findOwned(userId: string, productId: string): Promise<ProductRecord | null> {
+    return this.db.product.findFirst({
+      where: { id: productId, userId, deletedAt: null },
+      select: PRODUCT_SELECT,
+    });
+  }
+
+  async create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt'>): Promise<ProductRecord> {
+    return this.db.product.create({
+      data: {
+        id: product.id,
+        userId: product.userId,
+        name: product.name,
+        brand: product.brand,
+        description: product.description,
+        images: { create: product.images },
+      },
+      select: PRODUCT_SELECT,
+    });
+  }
+
+  async update(
+    productId: string,
+    fields: ProductFieldChanges,
+    images?: ProductImageChanges,
+  ): Promise<ProductRecord> {
+    // All-or-nothing: field changes, reordering, additions and removals commit together.
+    return this.db.$transaction(async (tx) => {
+      if (images) {
+        if (images.remove.length > 0) {
+          await tx.productImage.deleteMany({ where: { productId, id: { in: images.remove } } });
+        }
+        for (const { id, position } of images.keep) {
+          await tx.productImage.update({ where: { id, productId }, data: { position } });
+        }
+        if (images.add.length > 0) {
+          await tx.productImage.createMany({ data: images.add.map((image) => ({ ...image, productId })) });
+        }
+      }
+      return tx.product.update({
+        where: { id: productId },
+        // Touch updatedAt even when only images changed.
+        data: { ...fields, updatedAt: new Date() },
+        select: PRODUCT_SELECT,
+      });
+    });
+  }
+
+  async softDelete(userId: string, productId: string): Promise<boolean> {
+    const { count } = await this.db.product.updateMany({
+      where: { id: productId, userId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return count > 0;
+  }
+}

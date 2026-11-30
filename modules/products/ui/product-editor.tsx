@@ -1,0 +1,152 @@
+'use client';
+
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useState, type FormEvent } from 'react';
+import { ApiError, Button, FormError, TextAreaField, TextField } from '@ellie/ui';
+import { CreateProductInput } from '../contracts';
+import { PhotoSlots } from './photo-slots';
+import { usePhotoSlots } from './use-photo-slots';
+import { useDeleteProduct, useProduct, useSaveProduct } from './use-products';
+
+type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'images', string>>;
+
+/** Create (no id) or edit (id) a product. One form, one validation schema, shared with the API. */
+export function ProductEditor({ productId }: { productId?: string }) {
+  const t = useTranslations('products.editor');
+  const router = useRouter();
+  const product = useProduct(productId);
+  const save = useSaveProduct(productId);
+  const photos = usePhotoSlots(product.data?.images);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+
+  if (productId && product.isError) {
+    return <NotFound message={t('notFound')} back={t('back')} />;
+  }
+  if (productId && !product.data) return <p className="text-ink-muted">…</p>;
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setSavedAt(null);
+    if (photos.isUploading) {
+      setFormError(t('waitForUploads'));
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const parsed = CreateProductInput.safeParse({
+      name: form.get('name'),
+      brand: form.get('brand'),
+      description: form.get('description') ?? '',
+      images: photos.toImageRefs(),
+    });
+    if (!parsed.success) {
+      const next: FieldErrors = {};
+      for (const issue of parsed.error.issues) next[issue.path[0] as keyof FieldErrors] ??= issue.message;
+      setErrors(next);
+      return;
+    }
+    setErrors({});
+    try {
+      const saved = await save.mutateAsync(parsed.data);
+      if (productId) setSavedAt(Date.now());
+      else router.replace(`/products/${saved.id}`);
+    } catch (error) {
+      setFormError(error instanceof ApiError ? error.message : String(error));
+    }
+  }
+
+  const detail = product.data;
+  return (
+    <div className="flex max-w-3xl flex-col gap-8">
+      <Link href="/products" className="inline-flex items-center gap-1.5 self-start text-sm text-ink-muted hover:text-ink">
+        <ArrowLeft aria-hidden className="size-4" />
+        {t('back')}
+      </Link>
+      <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em]">
+        {detail ? detail.name : t('newTitle')}
+      </h1>
+
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-8">
+        <FormError message={formError} />
+        <PhotoSlots photos={photos} />
+        {errors.images ? <p className="-mt-6 text-sm text-danger">{errors.images}</p> : null}
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField name="name" label={t('name')} placeholder={t('namePlaceholder')} defaultValue={detail?.name} error={errors.name} />
+          <TextField name="brand" label={t('brand')} placeholder={t('brandPlaceholder')} defaultValue={detail?.brand} error={errors.brand} />
+        </div>
+        <TextAreaField
+          name="description"
+          label={t('description')}
+          labelNote={t('descriptionOptional')}
+          hint={t('descriptionHint')}
+          defaultValue={detail?.description ?? ''}
+          error={errors.description}
+        />
+
+        <div className="flex flex-wrap items-center gap-4 border-t border-line pt-6">
+          <Button type="submit" size="lg" disabled={save.isPending || photos.isUploading}>
+            {save.isPending ? t(productId ? 'saving' : 'creating') : t(productId ? 'save' : 'create')}
+          </Button>
+          {savedAt ? (
+            <p role="status" className="text-sm text-cyc">
+              {t('saved')}
+            </p>
+          ) : null}
+          {productId ? <DeleteProduct productId={productId} /> : null}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function DeleteProduct({ productId }: { productId: string }) {
+  const t = useTranslations('products.editor');
+  const router = useRouter();
+  const remove = useDeleteProduct();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming) {
+    return (
+      <Button type="button" variant="ghost" className="ml-auto text-danger hover:text-danger" onClick={() => setConfirming(true)}>
+        {t('delete')}
+      </Button>
+    );
+  }
+  return (
+    <div className="ml-auto flex flex-wrap items-center gap-2">
+      <p className="text-sm text-ink-muted">{t('deleteWarning')}</p>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setConfirming(false)}>
+        {t('cancel')}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        className="bg-danger hover:bg-danger/90"
+        disabled={remove.isPending}
+        onClick={async () => {
+          await remove.mutateAsync(productId);
+          router.replace('/products');
+        }}
+      >
+        {t('confirmDelete')}
+      </Button>
+    </div>
+  );
+}
+
+function NotFound({ message, back }: { message: string; back: string }) {
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <p className="text-ink-muted">{message}</p>
+      <Button asChild variant="secondary" size="sm">
+        <Link href="/products">{back}</Link>
+      </Button>
+    </div>
+  );
+}

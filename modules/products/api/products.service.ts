@@ -1,0 +1,190 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  NotFoundError,
+  clampPageSize,
+  decodeCursor,
+  newId,
+  toCursorPage,
+} from '@ellie/core';
+import type { Logger } from '@ellie/observability';
+import { LOGGER, STORAGE, URL_SIGNER } from '@ellie/nest-kit';
+import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
+import type {
+  CreateProductInput,
+  CreateUploadInput,
+  ListProductsQuery,
+  ProductDetailDto,
+  ProductPageDto,
+  UpdateProductInput,
+  UploadTicket,
+} from '../contracts';
+import { planImages, uploadPrefix } from '../domain/image-plan';
+import {
+  PRODUCT_REPOSITORY,
+  type ProductImageRecord,
+  type ProductRecord,
+  type ProductRepository,
+} from '../domain/ports';
+import { ProductImageIngestor } from '../server/image-ingestor';
+
+const UPLOAD_TTL_SECONDS = 15 * 60;
+
+/** Application service: orchestrates repository, storage and image processing for product use cases. */
+@Injectable()
+export class ProductsService {
+  private readonly ingestor: ProductImageIngestor;
+
+  constructor(
+    @Inject(PRODUCT_REPOSITORY) private readonly products: ProductRepository,
+    @Inject(STORAGE) private readonly storage: StoragePort,
+    @Inject(URL_SIGNER) private readonly urls: CachedUrlSigner,
+    @Inject(LOGGER) private readonly logger: Logger,
+  ) {
+    this.ingestor = new ProductImageIngestor(storage);
+  }
+
+  async createUpload(userId: string, input: CreateUploadInput): Promise<UploadTicket> {
+    const uploadKey = `${uploadPrefix(userId)}${newId()}`;
+    const ticket = await this.storage.createUploadUrl(uploadKey, input.contentType, UPLOAD_TTL_SECONDS);
+    return {
+      uploadKey,
+      url: ticket.url,
+      method: ticket.method === 'POST' ? 'POST' : 'PUT',
+      headers: ticket.headers,
+      expiresAt: ticket.expiresAt.toISOString(),
+    };
+  }
+
+  async list(userId: string, query: ListProductsQuery): Promise<ProductPageDto> {
+    const limit = clampPageSize(query.limit);
+    const rows = await this.products.listByUser(userId, { limit, after: decodeCursor(query.cursor) });
+    const page = toCursorPage(rows, limit);
+    const coverKeys = page.items.flatMap((p) => (p.coverThumbKey ? [p.coverThumbKey] : []));
+    const coverUrls = new Map(coverKeys.map((key, i) => [key, i]));
+    const signed = await this.urls.urlsFor(coverKeys);
+
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map((p) => ({
+        id: p.id,
+        name: p.name,
+        brand: p.brand,
+        imageCount: p.imageCount,
+        coverThumbUrl: p.coverThumbKey ? signed[coverUrls.get(p.coverThumbKey)!]! : null,
+        updatedAt: p.updatedAt.toISOString(),
+      })),
+    };
+  }
+
+  async get(userId: string, productId: string): Promise<ProductDetailDto> {
+    return this.toDetail(await this.requireOwned(userId, productId));
+  }
+
+  async create(userId: string, input: CreateProductInput): Promise<ProductDetailDto> {
+    const plan = planImages(input.images, [], userId);
+    const productId = newId();
+    const images = await this.ingestAll(plan.add, userId, productId);
+    try {
+      const product = await this.products.create({
+        id: productId,
+        userId,
+        name: input.name,
+        brand: input.brand,
+        description: input.description ?? null,
+        images,
+      });
+      this.discardUploads(plan.add.map((a) => a.uploadKey));
+      return this.toDetail(product);
+    } catch (error) {
+      this.deleteImageObjects(images);
+      throw error;
+    }
+  }
+
+  async update(userId: string, productId: string, input: UpdateProductInput): Promise<ProductDetailDto> {
+    const current = await this.requireOwned(userId, productId);
+    const fields = { name: input.name, brand: input.brand, description: input.description };
+
+    if (!input.images) return this.toDetail(await this.products.update(productId, fields));
+
+    const plan = planImages(input.images, current.images, userId);
+    const added = await this.ingestAll(plan.add, userId, productId);
+    let updated: ProductRecord;
+    try {
+      updated = await this.products.update(productId, fields, { keep: plan.keep, add: added, remove: plan.remove });
+    } catch (error) {
+      this.deleteImageObjects(added);
+      throw error;
+    }
+    this.discardUploads(plan.add.map((a) => a.uploadKey));
+    this.deleteImageObjects(current.images.filter((image) => plan.remove.includes(image.id)));
+    return this.toDetail(updated);
+  }
+
+  async remove(userId: string, productId: string): Promise<void> {
+    if (!(await this.products.softDelete(userId, productId))) throw new NotFoundError('Product', productId);
+  }
+
+  private async requireOwned(userId: string, productId: string): Promise<ProductRecord> {
+    const product = await this.products.findOwned(userId, productId);
+    if (!product) throw new NotFoundError('Product', productId);
+    return product;
+  }
+
+  private async ingestAll(
+    uploads: { uploadKey: string; position: number }[],
+    userId: string,
+    productId: string,
+  ): Promise<ProductImageRecord[]> {
+    const results = await Promise.allSettled(
+      uploads.map((u) => this.ingestor.ingest(u.uploadKey, { userId, productId }, u.position)),
+    );
+    const done = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) {
+      this.deleteImageObjects(done);
+      throw failed.reason;
+    }
+    return done;
+  }
+
+  private async toDetail(product: ProductRecord): Promise<ProductDetailDto> {
+    const keys = product.images.flatMap((image) => [image.thumbKey, image.storageKey]);
+    const signed = await this.urls.urlsFor(keys);
+    return {
+      id: product.id,
+      name: product.name,
+      brand: product.brand,
+      description: product.description,
+      createdAt: product.createdAt.toISOString(),
+      updatedAt: product.updatedAt.toISOString(),
+      images: product.images.map((image, i) => ({
+        id: image.id,
+        position: image.position,
+        width: image.width,
+        height: image.height,
+        thumbUrl: signed[i * 2]!,
+        url: signed[i * 2 + 1]!,
+      })),
+    };
+  }
+
+  /** Best-effort cleanup after commit; failures are logged, never surfaced to the user. */
+  private discardUploads(keys: string[]): void {
+    this.deleteKeys(keys);
+  }
+
+  private deleteImageObjects(images: Pick<ProductImageRecord, 'storageKey' | 'thumbKey'>[]): void {
+    const keys = images.flatMap((image) => [image.storageKey, image.thumbKey]);
+    this.deleteKeys(keys);
+    void this.urls.forget(keys).catch(() => undefined);
+  }
+
+  private deleteKeys(keys: string[]): void {
+    if (keys.length === 0) return;
+    void Promise.allSettled(keys.map((key) => this.storage.deleteObject(key))).then((results) => {
+      const failures = results.filter((r) => r.status === 'rejected').length;
+      if (failures > 0) this.logger.warn({ failures, keys }, 'storage cleanup incomplete');
+    });
+  }
+}

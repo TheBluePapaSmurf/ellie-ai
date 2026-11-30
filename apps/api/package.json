@@ -12,6 +12,7 @@
     "@ellie/config": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-products": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@nestjs/common": "^12.6.3",

@@ -1,0 +1,36 @@
+// Owned by modules/products. userId references auth's users table by id only (no cross-module
+// Prisma relation), so the products module stays independent of the auth module's schema.
+
+model Product {
+  id          String         @id @db.Uuid
+  userId      String         @map("user_id")
+  name        String
+  brand       String
+  description String?
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  /// Soft delete: generations keep referencing the product and its reference photos.
+  deletedAt   DateTime?      @map("deleted_at")
+  images      ProductImage[]
+
+  @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("products")
+}
+
+model ProductImage {
+  id          String   @id @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// 0 = cover image.
+  position    Int
+  storageKey  String   @map("storage_key")
+  thumbKey    String   @map("thumb_key")
+  contentType String   @map("content_type")
+  width       Int
+  height      Int
+  sizeBytes   Int      @map("size_bytes")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([productId, position])
+  @@map("product_images")
+}
