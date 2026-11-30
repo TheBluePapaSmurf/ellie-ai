@@ -10,13 +10,21 @@
     "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/seed.ts"
   },
   "dependencies": {
+    "@ellie/ai-providers": "workspace:*",
     "@ellie/config": "workspace:*",
+    "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-generation": "workspace:*",
+    "@ellie/mod-media": "workspace:*",
     "@ellie/mod-models": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@ellie/queue": "workspace:*",
+    "@ellie/storage": "workspace:*",
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.1.0",
     "reflect-metadata": "^0.2.2",
     "zod": "^4.6.7"
   }

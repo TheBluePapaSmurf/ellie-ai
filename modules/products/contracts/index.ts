@@ -93,3 +93,19 @@ export interface ProductPageDto {
 }
 
 export const PRODUCTS_API = '/api/products';
+
+/** What the generation module needs from a product: reference photos in display order. */
+export interface ProductForGeneration {
+  id: string;
+  name: string;
+  brand: string;
+  description: string | null;
+  images: { id: string; storageKey: string; contentType: string }[];
+}
+
+/** Port for other modules (generation). Owner-scoped: returns null for someone else's product. */
+export interface ProductReader {
+  getForGeneration(userId: string, productId: string): Promise<ProductForGeneration | null>;
+}
+
+export const PRODUCT_READER = Symbol('PRODUCT_READER');

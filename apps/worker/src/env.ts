@@ -7,8 +7,11 @@ const workerEnvSchema = baseEnv
   .extend(storageEnv.shape)
   .extend(aiEnv.shape)
   .extend({
+    OPENAI_PROJECT_ID: z.string().optional(),
     /** Cloud Run requires every service to listen on $PORT; the worker serves health checks only. */
     PORT: z.coerce.number().int().positive().default(4100),
+    /** Parallel generation items per worker instance (per-model limits apply on top). */
+    GENERATION_CONCURRENCY: z.coerce.number().int().positive().default(8),
   });
 
 export type WorkerEnv = ReturnType<typeof loadWorkerEnv>;

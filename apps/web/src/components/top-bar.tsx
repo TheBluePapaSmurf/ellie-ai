@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { SessionUser } from '@ellie/mod-auth/contracts';
 import { signOutAndLeave } from '@ellie/mod-auth/ui';
+import { CreditsBadge } from '@ellie/mod-credits/ui';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, cn } from '@ellie/ui';
 import { Wordmark } from './wordmark';
 
@@ -76,6 +77,8 @@ export function TopBar({ user }: { user: SessionUser }) {
             </Link>
           ))}
         </nav>
+
+        <CreditsBadge />
 
         <Menu>
           <MenuTrigger

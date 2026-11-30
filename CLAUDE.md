@@ -31,3 +31,12 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - GCS bucket needs a CORS rule (origin = APP_URL, methods PUT/GET, header Content-Type) for direct browser uploads.
 - GCS lifecycle rule: delete objects under `uploads/` older than 1 day (abandoned product uploads).
 - Cloud Run service account needs `iam.serviceAccounts.signBlob` on itself to create V4 signed URLs.
+
+## Generation pipeline (phase 4)
+- Flow: API validates + builds prompts → ONE transaction (credit holds + job/items + outbox) → outbox relay (worker) → BullMQ → GenerationProcessor.
+- Item status machine lives in `modules/generation/domain/lifecycle.ts`; never write statuses that `canTransition` doesn't allow.
+- Retries are scheduled through the outbox (`requeue`), not BullMQ retries, so the DB stays the source of truth.
+- Uncertain provider outcomes (possibly billed): max 1 retry; the user is charged once per item (hold per item).
+- `pnpm test:int` runs pipeline tests against local Postgres (needs `pnpm infra:up`). CI runs them too.
+- Dev on Windows: `node --watch` restarts kill in-flight jobs hard; recovery takes model timeout + 60s (redelivery) or ≤5 min (reconciler).
+- `AI_FAKE_PROVIDERS=true` (default) = free fake images; set false in .env and restart the worker for real OpenAI/Gemini calls.

@@ -1,0 +1,87 @@
+// Owned by modules/generation. The database is the source of truth for every status;
+// queues and SSE only carry notifications.
+
+model GenerationJob {
+  id              String           @id @db.Uuid
+  userId          String           @map("user_id")
+  /// single | bulk
+  type            String
+  /// queued | running | completed | partially_failed | failed | cancelled
+  status          String
+  templateId      String           @map("template_id")
+  templateVersion String           @map("template_version")
+  modelKey        String           @map("model_key")
+  productId       String           @map("product_id") @db.Uuid
+  aspectRatio     String           @map("aspect_ratio")
+  quality         String
+  textMode        String           @map("text_mode")
+  /// The validated request, for display and "generate again".
+  settings        Json
+  itemCount       Int              @map("item_count")
+  creditCost      Int              @map("credit_cost")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  completedAt     DateTime?        @map("completed_at")
+  items           GenerationItem[]
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("generation_jobs")
+}
+
+model GenerationItem {
+  id                String              @id @db.Uuid
+  jobId             String              @map("job_id") @db.Uuid
+  job               GenerationJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId            String              @map("user_id")
+  index             Int
+  /// queued | dispatching | provider_pending | storing | succeeded | failed | cancelled
+  status            String
+  /// Full PromptSpec incl. engine/template/preset versions (reproducibility + audit).
+  promptSpec        Json                @map("prompt_spec")
+  /// Ordered references: [{ role, imageId, storageKey, contentType }]
+  references        Json
+  creditCost        Int                 @map("credit_cost")
+  attempts          Int                 @default(0)
+  /// Retries after an "uncertain" outcome (possibly billed). Capped at 1.
+  uncertainRetries  Int                 @default(0) @map("uncertain_retries")
+  providerRequestId String?             @map("provider_request_id")
+  errorCode         String?             @map("error_code")
+  errorMessage      String?             @map("error_message")
+  mediaAssetId      String?             @map("media_asset_id") @db.Uuid
+  startedAt         DateTime?           @map("started_at")
+  finishedAt        DateTime?           @map("finished_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  attemptLog        GenerationAttempt[]
+
+  @@index([jobId, index])
+  @@index([status, updatedAt])
+  @@map("generation_items")
+}
+
+/// One row per provider call: duration, outcome, tokens and estimated cost (admin cost reporting).
+model GenerationAttempt {
+  id                String         @id @db.Uuid
+  itemId            String         @map("item_id") @db.Uuid
+  item              GenerationItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  attemptNo         Int            @map("attempt_no")
+  provider          String
+  modelKey          String         @map("model_key")
+  providerModelId   String         @map("provider_model_id")
+  providerRequestId String?        @map("provider_request_id")
+  /// started | succeeded | failed | uncertain
+  outcome           String
+  errorKind         String?        @map("error_kind")
+  errorMessage      String?        @map("error_message")
+  durationMs        Int?           @map("duration_ms")
+  inputTokens       Int?           @map("input_tokens")
+  outputTokens      Int?           @map("output_tokens")
+  /// Billed-by-provider estimate, incl. attempts we did not charge the user for.
+  estimatedCostUsd  Decimal?       @map("estimated_cost_usd") @db.Decimal(10, 5)
+  startedAt         DateTime       @default(now()) @map("started_at")
+  finishedAt        DateTime?      @map("finished_at")
+
+  @@index([itemId])
+  @@index([startedAt])
+  @@map("generation_attempts")
+}

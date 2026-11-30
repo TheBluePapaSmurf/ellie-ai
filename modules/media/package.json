@@ -1,0 +1,25 @@
+{
+  "name": "@ellie/mod-media",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Media library: every generated image as a media asset (phase 5 adds the library UI and editor).",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/imaging": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@ellie/storage": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "zod": "^4.6.7"
+  }
+}

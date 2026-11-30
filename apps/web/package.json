@@ -12,8 +12,13 @@
   "dependencies": {
     "@ellie/core": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-dashboard": "workspace:*",
+    "@ellie/mod-generation": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
     "@ellie/mod-products": "workspace:*",
+    "@ellie/mod-prompt-library": "workspace:*",
+    "@ellie/mod-templates": "workspace:*",
     "@ellie/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "lucide-react": "^1.84.0",

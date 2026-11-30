@@ -10,7 +10,7 @@ import { systemClock, type CachePort } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import type { Logger } from '@ellie/observability';
 import { CachedUrlSigner, GcsStorage, type StoragePort } from '@ellie/storage';
-import { RedisCache } from './redis-cache';
+import { RedisCache } from '@ellie/queue';
 import { CACHE, CLOCK, DB, LOGGER, REDIS, STORAGE, URL_SIGNER } from './tokens';
 
 export interface InfrastructureOptions {

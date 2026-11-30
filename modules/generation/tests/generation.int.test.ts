@@ -1,0 +1,239 @@
+/**
+ * Integration tests against the local PostgreSQL (run with `pnpm test:int`).
+ * They exercise the real ledger, outbox, status machine and media writer with the fake provider.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeImageAdapter, ProviderAdapterRegistry, type ProviderErrorKind } from '@ellie/ai-providers';
+import { AppError, InMemoryCache, newId } from '@ellie/core';
+import { createPrismaClient, type DbClient } from '@ellie/db';
+import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
+import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
+import { loadSeedModels } from '@ellie/mod-models/server';
+import { PromptEngine } from '@ellie/mod-prompt-engine/server';
+import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
+import type { ProductReader } from '@ellie/mod-products/contracts';
+import { solidPng } from '@ellie/ai-providers';
+import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
+import { createLogger } from '@ellie/observability';
+import { GenerationService } from '../api/generation.service';
+import type { CreateGenerationInput } from '../contracts';
+import { GenerationProcessor } from '../server/generation-processor';
+import { JobViews } from '../server/job-views';
+
+const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
+
+describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
+  let db: DbClient;
+  const storage = new InMemoryStorage();
+  const users: string[] = [];
+  const productId = newId();
+  const imageId = newId();
+  // gemini flash: 1 credit per image
+  const model = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')!;
+
+  const models: ModelSource = {
+    get: async (key) => {
+      if (key !== model.key) throw new Error('unknown model');
+      return model as ModelSpec;
+    },
+    list: async () => [model as ModelSpec],
+  };
+  const products: ProductReader = {
+    getForGeneration: async () => ({
+      id: productId,
+      name: 'Glow Serum',
+      brand: 'Lumi',
+      description: null,
+      images: [{ id: imageId, storageKey: 'refs/serum.png', contentType: 'image/png' }],
+    }),
+  };
+
+  function setup(fake: FakeImageAdapter) {
+    const ledger = new PrismaCreditLedger(db, 50);
+    const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
+    const presets = loadSeedPresets();
+    const service = new GenerationService(
+      db,
+      ledger,
+      models,
+      products,
+      { all: async () => presets },
+      new PromptEngine(),
+      views,
+    );
+    const registry = new ProviderAdapterRegistry();
+    registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'google' }));
+    const processor = new GenerationProcessor({
+      db,
+      ledger,
+      media: new PrismaMediaAssetWriter(db, storage),
+      models,
+      providers: registry,
+      storage,
+      events: { publish: async () => undefined } as never,
+      views,
+      logger: createLogger({ service: 'test', level: 'silent' }),
+    });
+    return { ledger, service, processor };
+  }
+
+  const input = (count = 1): CreateGenerationInput => ({
+    templateId: 'product-only',
+    productId,
+    modelKey: model.key,
+    quality: 'standard',
+    aspectRatio: '9:16',
+    count,
+    text: { mode: 'none' },
+  });
+
+  const newUser = () => {
+    const id = `test-${newId()}`;
+    users.push(id);
+    return id;
+  };
+  const failing = (kind: ProviderErrorKind, count: number) => new FakeImageAdapter({ failNext: { count, kind } });
+  const item = (id: string) => db.generationItem.findUniqueOrThrow({ where: { id } });
+
+  beforeAll(async () => {
+    db = createPrismaClient(process.env.DATABASE_URL!, { poolSize: 4 });
+    await storage.putObject('refs/serum.png', solidPng(64, 64, [200, 120, 40]), { contentType: 'image/png' });
+  });
+
+  afterAll(async () => {
+    const items = await db.generationItem.findMany({ where: { userId: { in: users } }, select: { id: true } });
+    const itemIds = items.map((i) => i.id);
+    await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${itemIds})`;
+    await db.mediaAsset.deleteMany({ where: { userId: { in: users } } });
+    await db.generationJob.deleteMany({ where: { userId: { in: users } } });
+    await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
+    await db.creditReservation.deleteMany({ where: { userId: { in: users } } });
+    await db.creditAccount.deleteMany({ where: { userId: { in: users } } });
+    await db.$disconnect();
+  });
+
+  it('success: reserves, generates, stores the asset and captures exactly once', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(new FakeImageAdapter());
+    const job = await service.create(user, input());
+    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 1, available: 49 });
+
+    const outbox = await db.outboxEvent.findUnique({ where: { dedupeKey: job.items[0]!.id } });
+    expect(outbox).not.toBeNull();
+
+    await processor.process(job.items[0]!.id);
+    await processor.process(job.items[0]!.id); // duplicate delivery: no-op
+    const done = await service.get(user, job.id);
+    expect(done.status).toBe('completed');
+    expect(done.items[0]!.image?.width).toBe(288);
+    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+    expect(await db.creditTransaction.count({ where: { userId: user, type: 'CAPTURE' } })).toBe(1);
+  });
+
+  it('permanent failure: item fails, credits are released', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(failing('content_policy', 1));
+    const job = await service.create(user, input());
+    await processor.process(job.items[0]!.id);
+    const after = await service.get(user, job.id);
+    expect(after.status).toBe('failed');
+    expect(after.items[0]!.error?.code).toBe('CONTENT_BLOCKED');
+    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 0, available: 50 });
+  });
+
+  it('transient failure: re-queued with a delayed outbox message, charged once after success', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(failing('rate_limited', 1));
+    const job = await service.create(user, input());
+    const id = job.items[0]!.id;
+    await processor.process(id);
+    expect((await item(id)).status).toBe('queued');
+    const retry = await db.outboxEvent.findUnique({ where: { dedupeKey: `${id}-a2` } });
+    expect(retry!.availableAt.getTime()).toBeGreaterThan(Date.now());
+    expect(await ledger.balance(user)).toMatchObject({ reserved: 1 });
+
+    await processor.process(id);
+    expect((await item(id)).status).toBe('succeeded');
+    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+  });
+
+  it('uncertain outcome: retried at most once, then failed and released', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(failing('uncertain', 5));
+    const job = await service.create(user, input());
+    const id = job.items[0]!.id;
+    await processor.process(id);
+    expect(await item(id)).toMatchObject({ status: 'queued', uncertainRetries: 1 });
+    await processor.process(id);
+    expect((await item(id)).status).toBe('failed');
+    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 0, available: 50 });
+    expect(await db.generationAttempt.count({ where: { itemId: id, outcome: 'uncertain' } })).toBe(2);
+  });
+
+  it('partial batch: only successful items are charged', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(failing('content_policy', 1));
+    const job = await service.create(user, input(2));
+    for (const it of job.items) await processor.process(it.id);
+    const after = await service.get(user, job.id);
+    expect(after.status).toBe('partially_failed');
+    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+  });
+
+  it('cancel before processing: queued items are cancelled and released', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(new FakeImageAdapter());
+    const job = await service.create(user, input(3));
+    const cancelled = await service.cancel(user, job.id);
+    expect(cancelled.status).toBe('cancelled');
+    await processor.process(job.items[0]!.id); // late delivery must not run
+    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 0, available: 50 });
+  });
+
+  it('two workers racing for one item: exactly one generates', async () => {
+    const user = newUser();
+    const fake = new FakeImageAdapter({ latencyMs: 50 });
+    const { service, processor } = setup(fake);
+    const job = await service.create(user, input());
+    await Promise.all([processor.process(job.items[0]!.id), processor.process(job.items[0]!.id)]);
+    expect(await db.generationAttempt.count({ where: { itemId: job.items[0]!.id } })).toBe(1);
+  });
+
+  it('abandoned in-flight item (worker killed): a redelivered job recovers it', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(new FakeImageAdapter());
+    const job = await service.create(user, input());
+    const id = job.items[0]!.id;
+    const longAgo = new Date(Date.now() - model.timeoutMs - 120_000);
+    await db.$executeRaw`UPDATE generation_items SET status = 'provider_pending', attempts = 1, updated_at = ${longAgo} WHERE id = ${id}::uuid`;
+
+    await processor.process(id); // redelivery: not claimable, but abandoned → recovered
+    expect(await item(id)).toMatchObject({ status: 'queued', uncertainRetries: 1 });
+    await processor.process(id);
+    expect((await item(id)).status).toBe('succeeded');
+    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+  });
+
+  it('in-flight item that is still fresh is left to its worker', async () => {
+    const user = newUser();
+    const { service, processor } = setup(new FakeImageAdapter());
+    const job = await service.create(user, input());
+    const id = job.items[0]!.id;
+    await db.$executeRaw`UPDATE generation_items SET status = 'provider_pending', attempts = 1, updated_at = now() WHERE id = ${id}::uuid`;
+    await processor.process(id);
+    expect((await item(id)).status).toBe('provider_pending');
+  });
+
+  it('not enough credits: nothing is created or held', async () => {
+    const user = newUser();
+    const { service, ledger } = setup(new FakeImageAdapter());
+    await ledger.balance(user); // opens the account with 50 credits
+    await db.creditAccount.update({ where: { userId: user }, data: { reserved: 49 } });
+    const error = await service.create(user, input(2)).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).code).toBe('PAYMENT_REQUIRED');
+    expect(await db.generationJob.count({ where: { userId: user } })).toBe(0);
+    expect((await ledger.balance(user)).reserved).toBe(49);
+  });
+});

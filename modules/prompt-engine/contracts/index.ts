@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ModelSpec, ReferenceRole } from '@ellie/mod-models/contracts';
-import type { PresetCategory } from '@ellie/mod-prompt-library/contracts';
+import type { PresetCategory, PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
@@ -90,3 +90,10 @@ export interface PromptSpec {
 }
 
 export type { PresetCategory };
+
+/** Port: builds a provider-ready prompt. Implemented by the Prompt Engine (server-side only). */
+export interface PromptBuilder {
+  build(input: PromptInput, presets: readonly PromptPreset[]): PromptSpec;
+}
+
+export const PROMPT_BUILDER = Symbol('PROMPT_BUILDER');

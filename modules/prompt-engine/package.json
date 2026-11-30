@@ -5,7 +5,8 @@
   "description": "Prompt Engine: composes provider-ready prompts from templates, presets, product, avatar and model through a pipeline of layers. Pure, no I/O.",
   "exports": {
     "./contracts": "./contracts/index.ts",
-    "./server": "./server/index.ts"
+    "./server": "./server/index.ts",
+    "./api": "./api/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
@@ -15,6 +16,10 @@
     "@ellie/mod-models": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/mod-templates": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
     "zod": "^4.6.7"
   }
 }

@@ -1,7 +1,7 @@
-import { Controller, Get, Inject, Module, Query } from '@nestjs/common';
+import { Controller, Get, Global, Inject, Module, Query } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { DB, ZodPipe } from '@ellie/nest-kit';
-import { ListModelsQuery, toAiModelDto, type AiModelDto } from '../contracts';
+import { ListModelsQuery, MODEL_SOURCE, toAiModelDto, type AiModelDto } from '../contracts';
 import { ModelRegistry } from '../server/model-registry';
 
 /** DI token so other api modules (generation) can resolve models via the shared registry instance. */
@@ -18,9 +18,14 @@ class ModelsController {
   }
 }
 
+/** Global: other api modules resolve models through the MODEL_SOURCE contract token. */
+@Global()
 @Module({
   controllers: [ModelsController],
-  providers: [{ provide: MODEL_REGISTRY, inject: [DB], useFactory: (db: DbClient) => new ModelRegistry(db) }],
-  exports: [MODEL_REGISTRY],
+  providers: [
+    { provide: MODEL_REGISTRY, inject: [DB], useFactory: (db: DbClient) => new ModelRegistry(db) },
+    { provide: MODEL_SOURCE, useExisting: MODEL_REGISTRY },
+  ],
+  exports: [MODEL_REGISTRY, MODEL_SOURCE],
 })
 export class ModelsApiModule {}

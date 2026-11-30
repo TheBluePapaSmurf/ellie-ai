@@ -5,11 +5,28 @@
     "providerModelId": "gemini-3.1-flash-image",
     "displayName": "Gemini Flash Image",
     "description": "Fast and affordable. Good default for bulk runs.",
-    "capabilities": ["image", "editing"],
-    "aspectRatios": ["9:16", "1:1", "3:4", "4:5", "16:9"],
+    "capabilities": [
+      "image",
+      "editing"
+    ],
+    "aspectRatios": [
+      "9:16",
+      "1:1",
+      "3:4",
+      "4:5",
+      "16:9"
+    ],
     "maxReferenceImages": 6,
-    "referenceRoles": ["AVATAR_IDENTITY_REFERENCE"],
-    "qualityOptions": [{ "key": "standard", "label": "Standard", "creditCost": 1 }],
+    "referenceRoles": [
+      "AVATAR_IDENTITY_REFERENCE"
+    ],
+    "qualityOptions": [
+      {
+        "key": "standard",
+        "label": "Standard",
+        "creditCost": 1
+      }
+    ],
     "rateLimitRpm": 60,
     "maxConcurrency": 8,
     "timeoutMs": 120000,
@@ -23,13 +40,33 @@
     "providerModelId": "gemini-3-pro-image",
     "displayName": "Gemini Pro Image",
     "description": "Highest detail from Google. Better with text and complex scenes.",
-    "capabilities": ["image", "editing"],
-    "aspectRatios": ["9:16", "1:1", "3:4", "4:5", "16:9"],
+    "capabilities": [
+      "image",
+      "editing"
+    ],
+    "aspectRatios": [
+      "9:16",
+      "1:1",
+      "3:4",
+      "4:5",
+      "16:9"
+    ],
     "maxReferenceImages": 8,
-    "referenceRoles": ["AVATAR_IDENTITY_REFERENCE", "COMPOSITION_REFERENCE"],
+    "referenceRoles": [
+      "AVATAR_IDENTITY_REFERENCE",
+      "COMPOSITION_REFERENCE"
+    ],
     "qualityOptions": [
-      { "key": "standard", "label": "Standard", "creditCost": 3 },
-      { "key": "high", "label": "High (4K)", "creditCost": 5 }
+      {
+        "key": "standard",
+        "label": "Standard",
+        "creditCost": 3
+      },
+      {
+        "key": "high",
+        "label": "High (4K)",
+        "creditCost": 5
+      }
     ],
     "rateLimitRpm": 20,
     "maxConcurrency": 4,
@@ -44,18 +81,41 @@
     "providerModelId": "gpt-image-2",
     "displayName": "GPT Image 2",
     "description": "Strong at following detailed instructions and rendering text.",
-    "capabilities": ["image", "editing"],
-    "aspectRatios": ["9:16", "1:1", "3:4", "16:9"],
+    "capabilities": [
+      "image",
+      "editing"
+    ],
+    "aspectRatios": [
+      "9:16",
+      "1:1",
+      "3:4",
+      "16:9"
+    ],
     "maxReferenceImages": 8,
     "referenceRoles": [],
     "qualityOptions": [
-      { "key": "standard", "label": "Standard", "creditCost": 2 },
-      { "key": "high", "label": "High", "creditCost": 4 }
+      {
+        "key": "standard",
+        "label": "Standard",
+        "creditCost": 2
+      },
+      {
+        "key": "high",
+        "label": "High",
+        "creditCost": 4
+      }
     ],
     "rateLimitRpm": 30,
     "maxConcurrency": 4,
     "timeoutMs": 180000,
-    "params": {},
+    "params": {
+      "sizes": {
+        "9:16": "1152x2048",
+        "3:4": "1536x2048",
+        "1:1": "1024x1024",
+        "16:9": "2048x1152"
+      }
+    },
     "enabled": true,
     "sortOrder": 30
   },
@@ -65,18 +125,44 @@
     "providerModelId": "gpt-image-2.5-flare-2026-09-08",
     "displayName": "GPT Image 2.5 Flare",
     "description": "Keeps a person's identity consistent across images.",
-    "capabilities": ["image", "editing"],
-    "aspectRatios": ["9:16", "1:1", "3:4", "16:9"],
+    "capabilities": [
+      "image",
+      "editing"
+    ],
+    "aspectRatios": [
+      "9:16",
+      "1:1",
+      "3:4",
+      "16:9"
+    ],
     "maxReferenceImages": 8,
-    "referenceRoles": ["AVATAR_IDENTITY_REFERENCE", "COMPOSITION_REFERENCE"],
+    "referenceRoles": [
+      "AVATAR_IDENTITY_REFERENCE",
+      "COMPOSITION_REFERENCE"
+    ],
     "qualityOptions": [
-      { "key": "standard", "label": "Standard", "creditCost": 3 },
-      { "key": "high", "label": "High", "creditCost": 5 }
+      {
+        "key": "standard",
+        "label": "Standard",
+        "creditCost": 3
+      },
+      {
+        "key": "high",
+        "label": "High",
+        "creditCost": 5
+      }
     ],
     "rateLimitRpm": 30,
     "maxConcurrency": 4,
     "timeoutMs": 180000,
-    "params": {},
+    "params": {
+      "sizes": {
+        "9:16": "1152x2048",
+        "3:4": "1536x2048",
+        "1:1": "1024x1024",
+        "16:9": "2048x1152"
+      }
+    },
     "enabled": true,
     "sortOrder": 40
   }

@@ -1,0 +1,46 @@
+// Owned by modules/credits. Invariants (enforced by CHECK constraints in the migration):
+// balance >= 0, reserved >= 0, reserved <= balance.
+
+model CreditAccount {
+  userId    String   @id @map("user_id")
+  /// Credits the user owns (captured spending already subtracted).
+  balance   Int
+  /// Credits held for generations in progress. Available = balance - reserved.
+  reserved  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("credit_accounts")
+}
+
+/// One hold per generation item. Settled exactly once: captured (success) or released (failure/cancel).
+model CreditReservation {
+  /// = the reference id (generation item id).
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id")
+  amount    Int
+  /// held | captured | released
+  status    String    @default("held")
+  createdAt DateTime  @default(now()) @map("created_at")
+  settledAt DateTime? @map("settled_at")
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("credit_reservations")
+}
+
+/// Append-only ledger. Every balance change has exactly one row; idempotencyKey prevents doubles.
+model CreditTransaction {
+  id             String   @id @db.Uuid
+  userId         String   @map("user_id")
+  /// GRANT | RESERVE | CAPTURE | RELEASE | ADJUST
+  type           String
+  amount         Int
+  referenceId    String?  @map("reference_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("credit_transactions")
+}

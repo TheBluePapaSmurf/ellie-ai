@@ -124,3 +124,10 @@ export function toPresetDto(preset: PromptPreset): PresetDto {
 }
 
 export const PROMPT_LIBRARY_API = '/api/prompt-library';
+
+/** Port for the generation module: the current enabled presets (server-side only). */
+export interface PresetSource {
+  all(): Promise<PromptPreset[]>;
+}
+
+export const PRESET_SOURCE = Symbol('PRESET_SOURCE');

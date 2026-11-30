@@ -1,7 +1,11 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuthApiModule } from '@ellie/mod-auth/api';
+import { CreditsApiModule } from '@ellie/mod-credits/api';
+import { GenerationApiModule } from '@ellie/mod-generation/api';
+import { MediaApiModule } from '@ellie/mod-media/api';
 import { ModelsApiModule } from '@ellie/mod-models/api';
 import { ProductsApiModule } from '@ellie/mod-products/api';
+import { PromptEngineApiModule } from '@ellie/mod-prompt-engine/api';
 import { PromptLibraryApiModule } from '@ellie/mod-prompt-library/api';
 import { TemplatesApiModule } from '@ellie/mod-templates/api';
 import type { Logger } from '@ellie/observability';
@@ -38,6 +42,10 @@ export class AppModule {
         ModelsApiModule,
         PromptLibraryApiModule,
         TemplatesApiModule,
+        PromptEngineApiModule,
+        CreditsApiModule,
+        MediaApiModule,
+        GenerationApiModule,
       ],
       controllers: [HealthController],
     };

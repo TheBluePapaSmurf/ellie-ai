@@ -1,7 +1,7 @@
-import { Controller, Get, Inject, Module } from '@nestjs/common';
+import { Controller, Get, Global, Inject, Module } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { DB } from '@ellie/nest-kit';
-import { PresetCategory, toPresetDto, type PromptLibraryDto } from '../contracts';
+import { PRESET_SOURCE, PresetCategory, toPresetDto, type PromptLibraryDto } from '../contracts';
 import { PromptLibrary } from '../server/prompt-library';
 
 export const PROMPT_LIBRARY = Symbol('PROMPT_LIBRARY');
@@ -19,9 +19,13 @@ class PromptLibraryController {
   }
 }
 
+@Global()
 @Module({
   controllers: [PromptLibraryController],
-  providers: [{ provide: PROMPT_LIBRARY, inject: [DB], useFactory: (db: DbClient) => new PromptLibrary(db) }],
-  exports: [PROMPT_LIBRARY],
+  providers: [
+    { provide: PROMPT_LIBRARY, inject: [DB], useFactory: (db: DbClient) => new PromptLibrary(db) },
+    { provide: PRESET_SOURCE, useExisting: PROMPT_LIBRARY },
+  ],
+  exports: [PROMPT_LIBRARY, PRESET_SOURCE],
 })
 export class PromptLibraryApiModule {}

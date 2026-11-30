@@ -1,0 +1,27 @@
+// Owned by modules/media. Every image a user owns in Ellie (generated now; uploads/edits later).
+
+model MediaAsset {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id")
+  /// generation | edit | upload
+  source           String
+  /// Set for generated images; unique so a re-run of the same item never duplicates the asset.
+  generationItemId String?   @unique @map("generation_item_id") @db.Uuid
+  generationJobId  String?   @map("generation_job_id") @db.Uuid
+  productId        String?   @map("product_id") @db.Uuid
+  templateId       String?   @map("template_id")
+  modelKey         String?   @map("model_key")
+  storageKey       String    @map("storage_key")
+  /// { "256": key, "512": key, "1024": key } — grids never load originals.
+  variants         Json
+  contentType      String    @map("content_type")
+  width            Int
+  height           Int
+  sizeBytes        Int       @map("size_bytes")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([generationJobId])
+  @@map("media_assets")
+}

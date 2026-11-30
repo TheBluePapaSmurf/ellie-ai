@@ -1,10 +1,13 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { PlaceholderPage } from '@/components/placeholder-page';
+'use client';
 
-export const metadata: Metadata = { title: 'Single image' };
+import { SingleImageStudio } from '@ellie/mod-generation/ui';
+import { ProductPicker } from '@ellie/mod-products/ui';
 
-export default async function Page() {
-  const t = await getTranslations('shell');
-  return <PlaceholderPage title={t('studio.image.title')} />;
+/** Composition: the generation Studio with the products module's picker plugged in. */
+export default function SingleImagePage() {
+  return (
+    <SingleImageStudio
+      renderProductPicker={(value, onChange) => <ProductPicker value={value} onChange={onChange} />}
+    />
+  );
 }

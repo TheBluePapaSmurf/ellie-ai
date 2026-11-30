@@ -20,7 +20,8 @@
     "infra:down": "docker compose -f docker/docker-compose.yml down",
     "db:generate": "pnpm --filter @ellie/db generate",
     "db:migrate": "pnpm --filter @ellie/db migrate:dev",
-    "db:seed": "pnpm --filter @ellie/worker seed"
+    "db:seed": "pnpm --filter @ellie/worker seed",
+    "test:int": "cross-env RUN_DB_TESTS=1 node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --no-file-parallelism int.test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

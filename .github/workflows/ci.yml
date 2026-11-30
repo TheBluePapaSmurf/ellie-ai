@@ -14,6 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AI_FAKE_PROVIDERS: 'true'
+      DATABASE_URL: postgresql://ellie:ellie@localhost:5432/ellie
+      REDIS_URL: redis://localhost:6379
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ellie
+          POSTGRES_PASSWORD: ellie
+          POSTGRES_DB: ellie
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ellie" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +33,8 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm db:generate
       - name: Lint
         run: pnpm lint
       - name: Module boundaries
@@ -29,3 +43,7 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         run: pnpm test
+      - name: Apply migrations
+        run: pnpm --filter @ellie/db migrate:deploy
+      - name: Integration tests (PostgreSQL)
+        run: pnpm test:int

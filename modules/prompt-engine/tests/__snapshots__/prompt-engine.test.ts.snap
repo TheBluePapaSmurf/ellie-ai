@@ -269,6 +269,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
   },
   "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
@@ -350,6 +356,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
   },
   "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
@@ -428,6 +440,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
   },
   "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
@@ -722,6 +740,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
   },
   "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
@@ -795,6 +819,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
   },
   "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
@@ -865,6 +895,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
   },
   "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
