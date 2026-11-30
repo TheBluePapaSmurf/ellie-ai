@@ -1,0 +1,19 @@
+// Cross-cutting infrastructure tables (not owned by a feature module).
+
+/// Transactional outbox: written in the SAME transaction as the business change, then relayed
+/// to the queue by the outbox relay. Guarantees a committed job is never lost before reaching Redis.
+model OutboxEvent {
+  id          String    @id @db.Uuid
+  topic       String
+  /// Idempotency key used as the BullMQ jobId, so a double relay is harmless.
+  dedupeKey   String    @unique @map("dedupe_key")
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at")
+  availableAt DateTime  @default(now()) @map("available_at")
+  publishedAt DateTime? @map("published_at")
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+
+  @@index([publishedAt, availableAt])
+  @@map("outbox_events")
+}

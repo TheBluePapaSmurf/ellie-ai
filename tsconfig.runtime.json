@@ -1,0 +1,9 @@
+{
+  "//": "Used only by @swc-node/register to run the Node apps (api, worker) from TypeScript source. Type checking uses each package's tsconfig.json.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node10",
+    "sourceMap": true
+  }
+}

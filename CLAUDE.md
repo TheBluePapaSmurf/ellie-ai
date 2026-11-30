@@ -1,0 +1,23 @@
+# Ellie.ai — working agreements
+
+Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
+
+## Architecture rules
+- Modular monolith. Features live in `modules/<name>/` with layers `contracts/ domain/ api/ server/ ui/ prisma/ tests/` (see `modules/README.md`).
+- Cross-module access ONLY via `contracts/`. Enforced by `pnpm boundaries`; never weaken a rule to make code pass.
+- `domain/` is framework-free; infrastructure is injected through ports + DI tokens (`@ellie/nest-kit` tokens).
+- Templates are declarative config; prompt text lives in the Prompt Engine layers and the prompt-library seed data.
+- New AI models are Model Registry rows, not code. New providers = a `ProviderAdapter` in `packages/ai-providers`.
+- Validation: one Zod schema in `contracts/`, used by both the frontend and the API (`ZodPipe`).
+
+## Performance & reliability rules
+- No N+1: explicit Prisma `select`/`include`; cursor pagination (`@ellie/core` pagination helpers).
+- Files go through signed URLs (`StoragePort`), never streamed through the API.
+- Database is the source of truth for job/item status; queue jobs are idempotent (jobId = entity id).
+- Business change + outbox event in one transaction; never enqueue directly from a request.
+
+## Tooling notes
+- pnpm 12 via Corepack. Dependency build scripts must be approved (`allowBuilds` in pnpm-workspace.yaml).
+- api/worker run TypeScript source with `@swc-node/register` (decorator metadata) using `tsconfig.runtime.json`.
+- Prisma 7: module schemas are copied by `packages/db/scripts/sync-module-schemas.mjs`; run `pnpm db:generate` after schema changes.
+- Run `pnpm check` before declaring work done.

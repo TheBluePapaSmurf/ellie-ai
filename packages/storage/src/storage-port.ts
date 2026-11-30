@@ -1,0 +1,45 @@
+/**
+ * Object storage port. Domain/application code depends on this interface only; adapters
+ * (GCS, in-memory) are injected. Clients upload/download directly via signed URLs, so file bytes
+ * never pass through the API process.
+ */
+export interface SignedUrl {
+  readonly url: string;
+  /** HTTP method the client must use (GCS signed uploads: PUT; local emulator: POST). */
+  readonly method: 'GET' | 'PUT' | 'POST';
+  readonly expiresAt: Date;
+  /** Headers the client must send with the request (e.g. Content-Type for uploads). */
+  readonly headers: Record<string, string>;
+}
+
+export interface PutObjectOptions {
+  contentType: string;
+  /** Long cache for immutable, content-addressed objects (thumbnails, renders). */
+  cacheControl?: string;
+  metadata?: Record<string, string>;
+}
+
+export interface StoragePort {
+  putObject(key: string, body: Buffer, options: PutObjectOptions): Promise<void>;
+  getObject(key: string): Promise<Buffer>;
+  exists(key: string): Promise<boolean>;
+  deleteObject(key: string): Promise<void>;
+  createUploadUrl(key: string, contentType: string, expiresInSeconds?: number): Promise<SignedUrl>;
+  createDownloadUrl(
+    key: string,
+    options?: { expiresInSeconds?: number; downloadFilename?: string },
+  ): Promise<SignedUrl>;
+}
+
+export const DEFAULT_URL_TTL_SECONDS = 15 * 60;
+
+/**
+ * Builds a storage key. Keys are deterministic per entity (e.g. generation item id), so a retried
+ * upload overwrites instead of creating a duplicate object.
+ */
+export function storageKey(...segments: string[]): string {
+  return segments
+    .map((s) => s.replace(/^\/+|\/+$/g, ''))
+    .filter(Boolean)
+    .join('/');
+}

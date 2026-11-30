@@ -1,0 +1,58 @@
+# Local infrastructure for Ellie.ai. Apps (web/api/worker) run on the host with `pnpm dev`
+# for fast hot reload; only stateful dependencies run in Docker.
+name: ellie
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ellie
+      POSTGRES_PASSWORD: ellie
+      POSTGRES_DB: ellie
+    ports: ['5432:5432']
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ellie -d ellie']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    # noeviction: BullMQ must never lose queued jobs to memory eviction.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports: ['6379:6379']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Google Cloud Storage emulator. Buckets = sub-folders of ./gcs-seed (bucket: ellie-media-local).
+  gcs:
+    image: fsouza/fake-gcs-server:latest
+    command: ['-scheme', 'http', '-port', '4443', '-public-host', 'localhost:4443', '-external-url', 'http://localhost:4443', '-data', '/seed']
+    ports: ['4443:4443']
+    volumes:
+      - ./gcs-seed:/seed:ro
+      - gcs-data:/storage
+
+  # Catches outgoing e-mail (verification, password reset). UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['1025:1025', '8025:8025']
+
+  # Forwards Stripe test-mode webhooks to the API. Start with: docker compose --profile stripe up -d
+  stripe:
+    image: stripe/stripe-cli:latest
+    profiles: [stripe]
+    command: ['listen', '--forward-to', 'host.docker.internal:4000/api/billing/webhooks/stripe']
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
+    extra_hosts: ['host.docker.internal:host-gateway']
+
+volumes:
+  postgres-data:
+  redis-data:
+  gcs-data:

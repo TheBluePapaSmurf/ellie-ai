@@ -1,0 +1,13 @@
+// Ellie.ai database schema — entry point.
+// Each module owns its tables in modules/<module>/prisma/*.prisma; they are copied into
+// ./modules (gitignored) by scripts/sync-module-schemas.mjs before every generate/migrate.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@ellie/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Next.js shell: routes, layout and navigation; renders the ui/ layer of every module.",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@ellie/storage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "StoragePort abstraction with Google Cloud Storage and in-memory adapters.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "@google-cloud/storage": "^9.0.0",
+    "google-auth-library": "^11.3.4"
+  }
+}

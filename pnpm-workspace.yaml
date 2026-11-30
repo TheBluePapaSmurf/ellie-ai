@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - modules/*
+  - packages/*
+allowBuilds:
+  '@prisma/engines': true
+  '@swc/core': true
+  msgpackr-extract: true
+  prisma: true

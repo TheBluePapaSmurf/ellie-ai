@@ -1,0 +1,28 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+service-account*.json
+
+# prisma
+packages/db/src/generated/
+packages/db/prisma/schema/modules/
+
+# local infra data
+docker/data/
+
+# os / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
