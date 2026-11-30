@@ -6,11 +6,15 @@
   "scripts": {
     "dev": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env --watch -r @swc-node/register src/main.ts",
     "start": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/main.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/seed.ts"
   },
   "dependencies": {
     "@ellie/config": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
+    "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@ellie/queue": "workspace:*",
     "reflect-metadata": "^0.2.2",

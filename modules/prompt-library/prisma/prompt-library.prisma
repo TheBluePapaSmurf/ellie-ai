@@ -1,0 +1,26 @@
+// Owned by modules/prompt-library. Presets are versioned: editing a preset inserts a new version,
+// so every generation stays reproducible from the versions it recorded.
+
+model PromptPreset {
+  id               String   @id @db.Uuid
+  category         String
+  key              String
+  version          Int
+  label            String
+  description      String?
+  promptFragment   String   @map("prompt_fragment")
+  negativeFragment String?  @map("negative_fragment")
+  /// { openai?: { promptFragment?, negativeFragment? }, google?: {...} }
+  modelOverrides   Json     @default("{}") @map("model_overrides")
+  /// Structured data: safe-area rectangles, typography, avatar option group.
+  data             Json     @default("{}")
+  previewImageKey  String?  @map("preview_image_key")
+  tags             String[]
+  enabled          Boolean  @default(true)
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@unique([category, key, version])
+  @@index([enabled, category])
+  @@map("prompt_presets")
+}

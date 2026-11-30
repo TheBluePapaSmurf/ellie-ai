@@ -1,0 +1,44 @@
+import type { ModelProvider } from '@ellie/mod-models/contracts';
+import type { AvatarAttributeGroup, AvatarSnapshot } from '../../contracts';
+import type { PresetIndex } from '../preset-index';
+import { promptFragment } from '../preset-index';
+import type { PromptDraft } from '../prompt-draft';
+
+/** Fixed order produces natural phrasing: "a woman in their twenties of … descent, with … skin, …". */
+const ORDER: AvatarAttributeGroup[] = [
+  'gender',
+  'ageRange',
+  'ethnicity',
+  'skinTone',
+  'hairStyle',
+  'hairColor',
+  'bodyType',
+  'outfit',
+];
+
+const FALLBACK = 'a friendly, natural-looking adult';
+
+/** Turns avatar attributes (prompt-library "avatars" presets) into one consistent description. */
+export function describePerson(
+  avatar: AvatarSnapshot | null,
+  presets: PresetIndex,
+  provider: ModelProvider,
+  draft: PromptDraft,
+): string {
+  if (!avatar) return FALLBACK;
+  const parts: string[] = [];
+  for (const group of ORDER) {
+    const key = avatar.attributes[group];
+    if (!key) continue;
+    const preset = presets.get('avatars', key);
+    draft.presetVersions[`avatars/${key}`] = preset.version;
+    parts.push(promptFragment(preset, provider));
+  }
+  if (parts.length === 0) return FALLBACK;
+  // Identity words read as one phrase ("a woman in their twenties of … descent"); the rest as a list.
+  const identityCount = (['gender', 'ageRange', 'ethnicity'] as const).filter((g) => avatar.attributes[g]).length;
+  const identity = parts.slice(0, identityCount).join(' ');
+  const details = parts.slice(identityCount);
+  const head = avatar.attributes.gender ? identity : `a person ${identity}`.trim();
+  return [head, ...details].join(', ');
+}

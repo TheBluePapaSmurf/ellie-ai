@@ -1,0 +1,82 @@
+import { ValidationError } from '@ellie/core';
+import type { ModelProvider } from '@ellie/mod-models/contracts';
+import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
+import { ENGINE_VERSION, TextSettings, type PromptInput, type PromptSpec } from '../contracts';
+import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
+import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
+import { SafeAreaLayer } from './layers/safe-area.layer';
+import { CompositionLayer, SceneLayer } from './layers/scene.layers';
+import { SubjectLayer } from './layers/subject.layer';
+import { TextLayer } from './layers/text.layer';
+import { NegativePromptLayer, VariationLayer } from './layers/variation-negative.layers';
+import { PresetIndex } from './preset-index';
+import { PromptDraft, type LayerContext, type PromptLayer } from './prompt-draft';
+import { resolveScene } from './scene';
+
+export const DEFAULT_LAYERS: readonly PromptLayer[] = [
+  new SubjectLayer(),
+  new ProductConsistencyLayer(),
+  new AvatarConsistencyLayer(),
+  new CompositionLayer(),
+  new SceneLayer(),
+  new SafeAreaLayer(),
+  new TextLayer(),
+  new VariationLayer(),
+  new NegativePromptLayer(),
+];
+
+export const DEFAULT_FORMATTERS: readonly PromptFormatter[] = [new OpenAIPromptFormatter(), new GooglePromptFormatter()];
+
+/**
+ * The Prompt Engine. Pure and deterministic: same input + same presets ⇒ same PromptSpec.
+ * New behaviour = a new layer; new provider = a new formatter. Templates stay declarative.
+ */
+export class PromptEngine {
+  private readonly formatters: Map<ModelProvider, PromptFormatter>;
+
+  constructor(
+    private readonly layers: readonly PromptLayer[] = DEFAULT_LAYERS,
+    formatters: readonly PromptFormatter[] = DEFAULT_FORMATTERS,
+  ) {
+    this.formatters = new Map(formatters.map((f) => [f.provider, f]));
+  }
+
+  build(input: PromptInput, presets: readonly PromptPreset[]): PromptSpec {
+    const text = TextSettings.safeParse(input.text);
+    if (!text.success) throw new ValidationError(text.error.issues[0]?.message ?? 'Invalid text settings');
+    if (input.avatar && !input.template.acceptsAvatar) {
+      throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
+    }
+
+    const formatter = this.formatters.get(input.model.provider);
+    if (!formatter) throw new ValidationError(`No prompt formatter for provider '${input.model.provider}'`);
+
+    const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
+    const context: LayerContext = {
+      input: { ...input, text: text.data },
+      template: input.template,
+      model: input.model,
+      provider: input.model.provider,
+      presets: new PresetIndex(presets),
+      scene,
+      varied,
+    };
+
+    const draft = new PromptDraft(context.provider);
+    for (const layer of this.layers) layer.apply(context, draft);
+    const formatted = formatter.format(draft);
+
+    return {
+      positive: formatted.positive,
+      negative: formatted.negative,
+      references: draft.references,
+      params: { ...input.model.params, aspectRatio: input.aspectRatio, quality: input.quality },
+      engineVersion: ENGINE_VERSION,
+      templateId: input.template.id,
+      templateVersion: input.template.version,
+      scene,
+      presetVersions: draft.presetVersions,
+      layerTrace: [...draft.trace, `format:${formatter.provider}`],
+    };
+  }
+}

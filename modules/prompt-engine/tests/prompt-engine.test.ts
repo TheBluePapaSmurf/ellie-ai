@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { ValidationError } from '@ellie/core';
+import type { ModelSpec } from '@ellie/mod-models/contracts';
+import { loadSeedModels } from '@ellie/mod-models/server';
+import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
+import { findTemplate } from '@ellie/mod-templates/contracts';
+import type { PromptInput, TextSettings } from '../contracts';
+import { PromptEngine } from '../domain/prompt-engine';
+
+const presets = loadSeedPresets();
+const models = loadSeedModels();
+const model = (key: string): ModelSpec => models.find((m) => m.key === key)!;
+const OPENAI = model('openai-gpt-image-2');
+const GOOGLE = model('google-gemini-3-1-flash-image');
+const FLARE = model('openai-gpt-image-2-5-flare');
+const productOnly = findTemplate('product-only')!;
+const person = findTemplate('person-with-product')!;
+const engine = new PromptEngine();
+
+const base = (overrides: Partial<PromptInput> = {}): PromptInput => ({
+  template: productOnly,
+  model: OPENAI,
+  product: {
+    name: 'Vitamin C Glow Serum 30 ml',
+    brand: 'Lumi Skin',
+    description: 'Amber glass dropper bottle with a gold cap and a minimal white label.',
+    referenceImageIds: ['img-front', 'img-back', 'img-label'],
+  },
+  aspectRatio: '9:16',
+  quality: 'standard',
+  text: { mode: 'none' },
+  ...overrides,
+});
+
+const avatar = {
+  name: 'Mia',
+  attributes: { gender: 'gender-female', ageRange: 'age-25-34', ethnicity: 'ethnicity-east-asian', hairStyle: 'hair-long-wavy', outfit: 'outfit-casual' },
+  referenceImageId: 'avatar-portrait',
+};
+
+const TEXT_MODES: Record<string, TextSettings> = {
+  none: { mode: 'none' },
+  'in-model': { mode: 'in-model', content: { headline: 'Glow in 7 days', price: '€19,99', cta: 'Shop now' } },
+  overlay: { mode: 'overlay', content: { headline: 'Glow in 7 days' } },
+};
+
+describe('PromptEngine snapshots (template × provider × text mode)', () => {
+  for (const template of [productOnly, person]) {
+    for (const m of [OPENAI, GOOGLE]) {
+      for (const [modeName, text] of Object.entries(TEXT_MODES)) {
+        it(`${template.id} / ${m.provider} / ${modeName}`, () => {
+          const spec = engine.build(
+            base({ template, model: m, text, avatar: template.acceptsAvatar ? avatar : null }),
+            presets,
+          );
+          expect(spec).toMatchSnapshot();
+        });
+      }
+    }
+  }
+});
+
+describe('PromptEngine behaviour', () => {
+  it('is deterministic', () => {
+    const input = base({ variation: { index: 3, seed: 'batch-1' } });
+    expect(engine.build(input, presets)).toEqual(engine.build(input, presets));
+  });
+
+  it('uses template defaults for the first image and varies later ones, never user choices', () => {
+    const first = engine.build(base({ variation: { index: 0, seed: 's' } }), presets);
+    expect(first.scene).toMatchObject(productOnly.defaults);
+
+    const scenes = Array.from({ length: 12 }, (_, i) =>
+      engine.build(base({ overrides: { lighting: 'dramatic' }, variation: { index: i + 1, seed: 's' } }), presets).scene,
+    );
+    expect(new Set(scenes.map((s) => `${s.camera}|${s.composition}|${s.environments}`)).size).toBeGreaterThan(1);
+    expect(scenes.every((s) => s.lighting === 'dramatic')).toBe(true);
+  });
+
+  it('ignores overrides for categories the template does not allow', () => {
+    const spec = engine.build(base({ overrides: { poses: 'sitting' } }), presets);
+    expect(spec.scene.poses).toBeUndefined();
+  });
+
+  it('adds an identity reference only for models validated for it, within the reference limit', () => {
+    const withFlare = engine.build(base({ template: person, model: FLARE, avatar }), presets);
+    expect(withFlare.references.map((r) => r.role)).toEqual([
+      'PRODUCT_REFERENCE',
+      'PRODUCT_REFERENCE',
+      'PRODUCT_REFERENCE',
+      'AVATAR_IDENTITY_REFERENCE',
+    ]);
+
+    const withPlain = engine.build(base({ template: person, model: OPENAI, avatar }), presets);
+    expect(withPlain.references.every((r) => r.role === 'PRODUCT_REFERENCE')).toBe(true);
+    expect(withPlain.positive).toContain('a woman');
+
+    const tight = engine.build(
+      base({ template: person, model: { ...FLARE, maxReferenceImages: 2 }, avatar }),
+      presets,
+    );
+    expect(tight.references).toHaveLength(2);
+    expect(tight.references.at(-1)?.role).toBe('AVATAR_IDENTITY_REFERENCE');
+  });
+
+  it('keeps the product-only template free of people', () => {
+    const spec = engine.build(base(), presets);
+    expect(spec.negative).toContain('people');
+    expect(spec.layerTrace).not.toContain('avatar-consistency');
+  });
+
+  it('handles text modes', () => {
+    const none = engine.build(base(), presets);
+    expect(none.negative).toContain('added captions or lettering or overlaid text (text printed on the product itself is fine)');
+
+    const inModel = engine.build(base({ text: TEXT_MODES['in-model']! }), presets);
+    expect(inModel.positive).toContain('"Glow in 7 days"');
+    expect(inModel.positive).toContain('"€19,99"');
+    expect(inModel.negative).not.toContain('overlaid text');
+
+    const overlay = engine.build(base({ text: TEXT_MODES.overlay! }), presets);
+    expect(overlay.positive).toContain('Do not render any text yourself');
+  });
+
+  it('records versions for reproducibility', () => {
+    const spec = engine.build(base(), presets);
+    expect(spec.engineVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(spec.templateVersion).toBe(productOnly.version);
+    expect(spec.presetVersions['lighting/softbox']).toBe(1);
+    expect(spec.presetVersions['safe-areas/tiktok-9-16']).toBe(1);
+  });
+
+  it('rejects invalid input with clear errors', () => {
+    expect(() => engine.build(base({ text: { mode: 'in-model', content: {} } }), presets)).toThrow(ValidationError);
+    expect(() => engine.build(base({ avatar }), presets)).toThrow(/doesn't use an avatar/);
+    expect(() => engine.build(base({ overrides: { lighting: 'neon-rave' } }), presets)).toThrow(/Unknown lighting/);
+  });
+});

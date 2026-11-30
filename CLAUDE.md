@@ -22,6 +22,9 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Prisma 7: module schemas are copied by `packages/db/scripts/sync-module-schemas.mjs`; run `pnpm db:generate` after schema changes.
 - Tailwind scans `modules/` and `packages/ui` via `@source` in `apps/web/src/app/globals.css` (directory paths; globs failed).
 - Auth: every API route requires a session (global SessionGuard); mark open routes with `@Public()`.
+- Seeds: `pnpm db:seed` (apps/worker/src/seed.ts) inserts models + prompt presets idempotently; never overwrites admin edits. To change a preset, add a new `version` in modules/prompt-library/seed.
+- Prompt text is server-only: `PresetDto`/`AiModelDto` must never carry fragments, rate limits or provider ids (tests enforce).
+- Prompt Engine changes: update snapshots with `pnpm vitest run -u` and review the diff; bump `ENGINE_VERSION` when output changes.
 - Run `pnpm check` before declaring work done.
 
 ## Deploy notes (collect for phase 10)

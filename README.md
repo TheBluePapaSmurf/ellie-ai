@@ -27,7 +27,7 @@ pnpm install
 pnpm infra:up               # postgres, redis, GCS emulator, mailpit
 pnpm db:generate
 pnpm db:migrate
-pnpm db:seed                # local test account (TEST_ACCOUNT_* in .env)
+pnpm db:seed                # AI models, prompt presets, local test account (TEST_ACCOUNT_* in .env)
 pnpm dev                    # web :3000 · api :4000 · worker :4100
 ```
 

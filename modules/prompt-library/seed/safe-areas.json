@@ -1,0 +1,154 @@
+[
+  {
+    "category": "safe-areas",
+    "key": "tiktok-9-16",
+    "version": 1,
+    "label": "TikTok 9:16",
+    "promptFragment": "Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.",
+    "data": {
+      "platform": "tiktok",
+      "aspectRatio": "9:16",
+      "describe": "the top tenth, the bottom fifth and the right-hand edge",
+      "safeArea": {
+        "x": 0.05,
+        "y": 0.1,
+        "w": 0.78,
+        "h": 0.68
+      },
+      "unsafeZones": [
+        {
+          "name": "top-bar",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 0.1
+        },
+        {
+          "name": "right-rail",
+          "x": 0.84,
+          "y": 0.1,
+          "w": 0.16,
+          "h": 0.7
+        },
+        {
+          "name": "caption",
+          "x": 0,
+          "y": 0.8,
+          "w": 1,
+          "h": 0.2
+        }
+      ]
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "safe-areas",
+    "key": "tiktok-1-1",
+    "version": 1,
+    "label": "TikTok 1:1",
+    "promptFragment": "Keep the product and important details away from the outer edges of the frame.",
+    "data": {
+      "platform": "tiktok",
+      "aspectRatio": "1:1",
+      "describe": "the outer edges",
+      "safeArea": {
+        "x": 0.06,
+        "y": 0.06,
+        "w": 0.88,
+        "h": 0.88
+      },
+      "unsafeZones": []
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "safe-areas",
+    "key": "tiktok-3-4",
+    "version": 1,
+    "label": "TikTok 3:4",
+    "promptFragment": "Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.",
+    "data": {
+      "platform": "tiktok",
+      "aspectRatio": "3:4",
+      "describe": "the bottom sixth and the right-hand edge",
+      "safeArea": {
+        "x": 0.05,
+        "y": 0.06,
+        "w": 0.8,
+        "h": 0.76
+      },
+      "unsafeZones": [
+        {
+          "name": "right-rail",
+          "x": 0.86,
+          "y": 0.1,
+          "w": 0.14,
+          "h": 0.7
+        },
+        {
+          "name": "caption",
+          "x": 0,
+          "y": 0.84,
+          "w": 1,
+          "h": 0.16
+        }
+      ]
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "safe-areas",
+    "key": "instagram-story-9-16",
+    "version": 1,
+    "label": "Instagram Story 9:16",
+    "promptFragment": "Keep the product, any face and important details inside the central area: leave the top and bottom seventh free of anything important.",
+    "data": {
+      "platform": "instagram",
+      "aspectRatio": "9:16",
+      "describe": "the top and bottom seventh",
+      "safeArea": {
+        "x": 0.06,
+        "y": 0.14,
+        "w": 0.88,
+        "h": 0.72
+      },
+      "unsafeZones": [
+        {
+          "name": "top-bar",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 0.14
+        },
+        {
+          "name": "reply-bar",
+          "x": 0,
+          "y": 0.86,
+          "w": 1,
+          "h": 0.14
+        }
+      ]
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "safe-areas",
+    "key": "instagram-feed-4-5",
+    "version": 1,
+    "label": "Instagram feed 4:5",
+    "promptFragment": "Keep the product and important details away from the outer edges of the frame.",
+    "data": {
+      "platform": "instagram",
+      "aspectRatio": "4:5",
+      "describe": "the outer edges",
+      "safeArea": {
+        "x": 0.05,
+        "y": 0.05,
+        "w": 0.9,
+        "h": 0.9
+      },
+      "unsafeZones": []
+    },
+    "sortOrder": 4
+  }
+]

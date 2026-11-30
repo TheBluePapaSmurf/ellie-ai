@@ -12,7 +12,8 @@ module.exports = {
       comment:
         'A module may only use another module through its contracts/ (Zod schemas, DTOs, events).',
       severity: 'error',
-      from: { path: '^modules/([^/]+)/' },
+      // Tests may use another module's server-side seed data/fixtures; production code may not.
+      from: { path: '^modules/([^/]+)/', pathNot: '^modules/[^/]+/tests/' },
       to: { path: '^modules/([^/]+)/', pathNot: ['^modules/$1/', '^modules/[^/]+/contracts/'] },
     },
     {

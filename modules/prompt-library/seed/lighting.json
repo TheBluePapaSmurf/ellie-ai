@@ -1,0 +1,42 @@
+[
+  {
+    "category": "lighting",
+    "key": "studio",
+    "version": 1,
+    "label": "Studio",
+    "promptFragment": "Even studio lighting with a large key light and soft fill, clean controlled shadows.",
+    "sortOrder": 0
+  },
+  {
+    "category": "lighting",
+    "key": "natural",
+    "version": 1,
+    "label": "Natural",
+    "promptFragment": "Soft natural daylight from a nearby window, gentle shadows.",
+    "sortOrder": 1
+  },
+  {
+    "category": "lighting",
+    "key": "golden-hour",
+    "version": 1,
+    "label": "Golden hour",
+    "promptFragment": "Warm low golden-hour sunlight with long soft shadows and a subtle glow.",
+    "sortOrder": 2
+  },
+  {
+    "category": "lighting",
+    "key": "softbox",
+    "version": 1,
+    "label": "Softbox",
+    "promptFragment": "Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows.",
+    "sortOrder": 3
+  },
+  {
+    "category": "lighting",
+    "key": "dramatic",
+    "version": 1,
+    "label": "Dramatic",
+    "promptFragment": "Dramatic directional light with deep shadows and a bright rim light that separates the subject from the background.",
+    "sortOrder": 4
+  }
+]

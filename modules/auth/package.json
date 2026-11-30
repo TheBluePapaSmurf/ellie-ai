@@ -10,7 +10,6 @@
     "./ui": "./ui/index.ts"
   },
   "scripts": {
-    "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register server/seed-test-account.cli.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

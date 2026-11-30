@@ -1,0 +1,42 @@
+[
+  {
+    "category": "lenses",
+    "key": "24mm",
+    "version": 1,
+    "label": "24mm",
+    "promptFragment": "Shot with a 24mm wide-angle lens.",
+    "sortOrder": 0
+  },
+  {
+    "category": "lenses",
+    "key": "35mm",
+    "version": 1,
+    "label": "35mm",
+    "promptFragment": "Shot with a 35mm lens, natural perspective.",
+    "sortOrder": 1
+  },
+  {
+    "category": "lenses",
+    "key": "50mm",
+    "version": 1,
+    "label": "50mm",
+    "promptFragment": "Shot with a 50mm lens, natural perspective with gentle background blur.",
+    "sortOrder": 2
+  },
+  {
+    "category": "lenses",
+    "key": "85mm",
+    "version": 1,
+    "label": "85mm",
+    "promptFragment": "Shot with an 85mm portrait lens, compressed background and creamy bokeh.",
+    "sortOrder": 3
+  },
+  {
+    "category": "lenses",
+    "key": "macro",
+    "version": 1,
+    "label": "Macro",
+    "promptFragment": "Macro lens detail shot showing texture and fine material detail.",
+    "sortOrder": 4
+  }
+]

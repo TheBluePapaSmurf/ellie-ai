@@ -20,7 +20,7 @@
     "infra:down": "docker compose -f docker/docker-compose.yml down",
     "db:generate": "pnpm --filter @ellie/db generate",
     "db:migrate": "pnpm --filter @ellie/db migrate:dev",
-    "db:seed": "pnpm --filter @ellie/mod-auth seed"
+    "db:seed": "pnpm --filter @ellie/worker seed"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,50 @@
+[
+  {
+    "category": "environments",
+    "key": "kitchen",
+    "version": 1,
+    "label": "Kitchen",
+    "promptFragment": "In a bright modern kitchen with a clean countertop and a few tasteful props.",
+    "sortOrder": 0
+  },
+  {
+    "category": "environments",
+    "key": "bedroom",
+    "version": 1,
+    "label": "Bedroom",
+    "promptFragment": "In a cosy, tidy bedroom with soft linens and warm decor.",
+    "sortOrder": 1
+  },
+  {
+    "category": "environments",
+    "key": "gym",
+    "version": 1,
+    "label": "Gym",
+    "promptFragment": "In a modern gym with blurred equipment in the background.",
+    "sortOrder": 2
+  },
+  {
+    "category": "environments",
+    "key": "outdoor",
+    "version": 1,
+    "label": "Outdoor",
+    "promptFragment": "Outdoors in a pleasant natural setting with soft background greenery.",
+    "sortOrder": 3
+  },
+  {
+    "category": "environments",
+    "key": "christmas",
+    "version": 1,
+    "label": "Christmas",
+    "promptFragment": "In a festive Christmas setting with warm fairy lights, a decorated tree out of focus and subtle seasonal props.",
+    "sortOrder": 4
+  },
+  {
+    "category": "environments",
+    "key": "studio",
+    "version": 1,
+    "label": "Studio",
+    "promptFragment": "On a seamless studio backdrop in a neutral tone that complements the product colours.",
+    "sortOrder": 5
+  }
+]

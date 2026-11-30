@@ -1,0 +1,62 @@
+[
+  {
+    "category": "typography",
+    "key": "headline-bold-top",
+    "version": 1,
+    "label": "Bold headline, top",
+    "promptFragment": "a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame",
+    "data": {
+      "role": "headline",
+      "position": "upper-third",
+      "maxChars": 40,
+      "overlay": {
+        "fontFamily": "Bricolage Grotesque",
+        "fontWeight": 800,
+        "sizeRatio": 0.075,
+        "color": "#FFFFFF",
+        "background": null
+      }
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "typography",
+    "key": "price-badge",
+    "version": 1,
+    "label": "Price badge",
+    "promptFragment": "the price in a rounded badge with a solid colour background, clearly legible",
+    "data": {
+      "role": "price",
+      "position": "center",
+      "maxChars": 12,
+      "overlay": {
+        "fontFamily": "Instrument Sans",
+        "fontWeight": 700,
+        "sizeRatio": 0.06,
+        "color": "#1B1D2A",
+        "background": "#F5B841"
+      }
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "typography",
+    "key": "cta-pill",
+    "version": 1,
+    "label": "Call to action",
+    "promptFragment": "a short call to action in a pill-shaped button, placed above the bottom caption area",
+    "data": {
+      "role": "cta",
+      "position": "lower-safe",
+      "maxChars": 24,
+      "overlay": {
+        "fontFamily": "Instrument Sans",
+        "fontWeight": 600,
+        "sizeRatio": 0.045,
+        "color": "#FFFFFF",
+        "background": "#0F766E"
+      }
+    },
+    "sortOrder": 2
+  }
+]

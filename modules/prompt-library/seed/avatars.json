@@ -1,0 +1,541 @@
+[
+  {
+    "category": "avatars",
+    "key": "gender-female",
+    "version": 1,
+    "label": "Female",
+    "promptFragment": "a woman",
+    "data": {
+      "group": "gender"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "gender-male",
+    "version": 1,
+    "label": "Male",
+    "promptFragment": "a man",
+    "data": {
+      "group": "gender"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "gender-non-binary",
+    "version": 1,
+    "label": "Non-binary",
+    "promptFragment": "an androgynous person",
+    "data": {
+      "group": "gender"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "age-18-24",
+    "version": 1,
+    "label": "18–24",
+    "promptFragment": "in their early twenties",
+    "data": {
+      "group": "ageRange"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "age-25-34",
+    "version": 1,
+    "label": "25–34",
+    "promptFragment": "in their late twenties to early thirties",
+    "data": {
+      "group": "ageRange"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "age-35-44",
+    "version": 1,
+    "label": "35–44",
+    "promptFragment": "in their late thirties to early forties",
+    "data": {
+      "group": "ageRange"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "age-45-60",
+    "version": 1,
+    "label": "45–60",
+    "promptFragment": "in their fifties",
+    "data": {
+      "group": "ageRange"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "age-60-plus",
+    "version": 1,
+    "label": "60+",
+    "promptFragment": "in their sixties",
+    "data": {
+      "group": "ageRange"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-east-asian",
+    "version": 1,
+    "label": "East Asian",
+    "promptFragment": "of East Asian descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-south-asian",
+    "version": 1,
+    "label": "South Asian",
+    "promptFragment": "of South Asian descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-southeast-asian",
+    "version": 1,
+    "label": "Southeast Asian",
+    "promptFragment": "of Southeast Asian descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-black",
+    "version": 1,
+    "label": "Black",
+    "promptFragment": "of Black descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-white",
+    "version": 1,
+    "label": "White",
+    "promptFragment": "of White descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-hispanic-latino",
+    "version": 1,
+    "label": "Hispanic / Latino",
+    "promptFragment": "of Hispanic or Latino descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-middle-eastern",
+    "version": 1,
+    "label": "Middle Eastern",
+    "promptFragment": "of Middle Eastern descent",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "ethnicity-mixed",
+    "version": 1,
+    "label": "Mixed heritage",
+    "promptFragment": "of mixed heritage",
+    "data": {
+      "group": "ethnicity"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "skin-very-light",
+    "version": 1,
+    "label": "Very light",
+    "promptFragment": "with very light skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "skin-light",
+    "version": 1,
+    "label": "Light",
+    "promptFragment": "with light skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "skin-medium",
+    "version": 1,
+    "label": "Medium",
+    "promptFragment": "with medium skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "skin-olive",
+    "version": 1,
+    "label": "Olive",
+    "promptFragment": "with olive skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "skin-brown",
+    "version": 1,
+    "label": "Brown",
+    "promptFragment": "with brown skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "skin-dark",
+    "version": 1,
+    "label": "Dark",
+    "promptFragment": "with dark skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "hair-long-straight",
+    "version": 1,
+    "label": "Long straight",
+    "promptFragment": "with long straight hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "hair-long-wavy",
+    "version": 1,
+    "label": "Long wavy",
+    "promptFragment": "with long wavy hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "hair-curly",
+    "version": 1,
+    "label": "Curly",
+    "promptFragment": "with curly hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "hair-bob",
+    "version": 1,
+    "label": "Bob",
+    "promptFragment": "with bob hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "hair-pixie",
+    "version": 1,
+    "label": "Pixie cut",
+    "promptFragment": "with pixie cut hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "hair-short-crop",
+    "version": 1,
+    "label": "Short crop",
+    "promptFragment": "with short crop hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "hair-buzz-cut",
+    "version": 1,
+    "label": "Buzz cut",
+    "promptFragment": "with buzz cut hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "hair-braids",
+    "version": 1,
+    "label": "Braids",
+    "promptFragment": "with braids hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "hair-bun",
+    "version": 1,
+    "label": "Bun",
+    "promptFragment": "with bun hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 8
+  },
+  {
+    "category": "avatars",
+    "key": "hair-bald",
+    "version": 1,
+    "label": "Bald",
+    "promptFragment": "with a bald head",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 9
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-black",
+    "version": 1,
+    "label": "Black",
+    "promptFragment": "black hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-dark-brown",
+    "version": 1,
+    "label": "Dark brown",
+    "promptFragment": "dark brown hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-light-brown",
+    "version": 1,
+    "label": "Light brown",
+    "promptFragment": "light brown hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-blonde",
+    "version": 1,
+    "label": "Blonde",
+    "promptFragment": "blonde hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-red",
+    "version": 1,
+    "label": "Red",
+    "promptFragment": "red hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-grey",
+    "version": 1,
+    "label": "Grey",
+    "promptFragment": "grey hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-pastel-pink",
+    "version": 1,
+    "label": "Pastel pink",
+    "promptFragment": "pastel pink hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "body-slim",
+    "version": 1,
+    "label": "Slim",
+    "promptFragment": "slim build",
+    "data": {
+      "group": "bodyType"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "body-average",
+    "version": 1,
+    "label": "Average",
+    "promptFragment": "average build",
+    "data": {
+      "group": "bodyType"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "body-athletic",
+    "version": 1,
+    "label": "Athletic",
+    "promptFragment": "athletic build",
+    "data": {
+      "group": "bodyType"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "body-curvy",
+    "version": 1,
+    "label": "Curvy",
+    "promptFragment": "curvy build",
+    "data": {
+      "group": "bodyType"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "body-plus-size",
+    "version": 1,
+    "label": "Plus size",
+    "promptFragment": "plus size build",
+    "data": {
+      "group": "bodyType"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-casual",
+    "version": 1,
+    "label": "Casual",
+    "promptFragment": "wearing casual everyday clothes",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-athleisure",
+    "version": 1,
+    "label": "Athleisure",
+    "promptFragment": "wearing comfortable athleisure",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-business",
+    "version": 1,
+    "label": "Business",
+    "promptFragment": "wearing smart business attire",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-cozy",
+    "version": 1,
+    "label": "Cozy",
+    "promptFragment": "wearing a cosy knit sweater",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-summer",
+    "version": 1,
+    "label": "Summer",
+    "promptFragment": "wearing light summer clothes",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 4
+  }
+]

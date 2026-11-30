@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ValidationError } from '@ellie/core';
+import type { ModelSpec } from '../contracts';
+import { assertModelSupports, creditCostFor, supportsReferenceRole } from '../domain/model-rules';
+import { ModelRegistry } from '../server/model-registry';
+import { SeedModels } from '../server/seed-models';
+import seed from '../seed/models.json';
+
+const models = SeedModels.parse(seed);
+const flash = models.find((m) => m.key === 'google-gemini-3-1-flash-image')!;
+
+describe('seed data', () => {
+  it('is valid, with unique keys and at least one enabled model per provider', () => {
+    expect(new Set(models.map((m) => m.key)).size).toBe(models.length);
+    expect(models.some((m) => m.provider === 'openai' && m.enabled)).toBe(true);
+    expect(models.some((m) => m.provider === 'google' && m.enabled)).toBe(true);
+  });
+});
+
+describe('model rules', () => {
+  it('prices per quality and rejects unknown qualities', () => {
+    expect(creditCostFor(flash, 'standard')).toBe(1);
+    expect(() => creditCostFor(flash, 'ultra')).toThrow(ValidationError);
+  });
+
+  it('rejects unsupported aspect ratios and disabled models', () => {
+    expect(() => assertModelSupports(flash, { aspectRatio: '9:16', quality: 'standard' })).not.toThrow();
+    expect(() => assertModelSupports(flash, { aspectRatio: '2:1', quality: 'standard' })).toThrow();
+    expect(() =>
+      assertModelSupports({ ...flash, enabled: false }, { aspectRatio: '9:16', quality: 'standard' }),
+    ).toThrow(/not available/);
+  });
+
+  it('treats the product reference as universal and other roles as opt-in', () => {
+    const plain: ModelSpec = { ...flash, referenceRoles: [] };
+    expect(supportsReferenceRole(plain, 'PRODUCT_REFERENCE')).toBe(true);
+    expect(supportsReferenceRole(plain, 'AVATAR_IDENTITY_REFERENCE')).toBe(false);
+  });
+});
+
+describe('ModelRegistry', () => {
+  it('loads once, filters, sorts and refreshes after the TTL', async () => {
+    let now = 0;
+    const findMany = vi.fn(async () => models.map((m) => ({ ...m, id: m.key })));
+    const registry = new ModelRegistry({ aiModel: { findMany } } as never, 1000, () => now);
+
+    const [a, b] = await Promise.all([registry.list(), registry.list({ capability: 'image' })]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(a.map((m) => m.sortOrder)).toEqual([...a.map((m) => m.sortOrder)].sort((x, y) => x - y));
+    expect(b).toHaveLength(a.length);
+
+    now = 2000;
+    await registry.get(flash.key);
+    expect(findMany).toHaveBeenCalledTimes(2);
+    await expect(registry.get('nope')).rejects.toThrow(/not found/);
+  });
+});

@@ -1,0 +1,42 @@
+[
+  {
+    "category": "camera",
+    "key": "close-up",
+    "version": 1,
+    "label": "Close-up",
+    "promptFragment": "Close-up shot filling most of the frame with the subject.",
+    "sortOrder": 0
+  },
+  {
+    "category": "camera",
+    "key": "wide-shot",
+    "version": 1,
+    "label": "Wide shot",
+    "promptFragment": "Wide shot showing the subject within its surroundings.",
+    "sortOrder": 1
+  },
+  {
+    "category": "camera",
+    "key": "eye-level",
+    "version": 1,
+    "label": "Eye level",
+    "promptFragment": "Camera at eye level, straight-on perspective.",
+    "sortOrder": 2
+  },
+  {
+    "category": "camera",
+    "key": "low-angle",
+    "version": 1,
+    "label": "Low angle",
+    "promptFragment": "Low camera angle looking slightly up at the subject, making it feel premium and prominent.",
+    "sortOrder": 3
+  },
+  {
+    "category": "camera",
+    "key": "top-down",
+    "version": 1,
+    "label": "Top-down",
+    "promptFragment": "Top-down flat-lay perspective, camera directly above.",
+    "sortOrder": 4
+  }
+]

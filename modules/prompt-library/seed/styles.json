@@ -1,0 +1,54 @@
+[
+  {
+    "category": "styles",
+    "key": "realistic",
+    "version": 1,
+    "label": "Realistic",
+    "promptFragment": "Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.",
+    "description": "Looks like a real photo.",
+    "sortOrder": 0
+  },
+  {
+    "category": "styles",
+    "key": "ultra-realistic",
+    "version": 1,
+    "label": "Ultra realistic",
+    "promptFragment": "Ultra-realistic high-end advertising photograph, crisp micro-detail, accurate material reflections, shot on a full-frame camera.",
+    "negativeFragment": "plastic skin, over-smoothed surfaces, CGI look",
+    "sortOrder": 1
+  },
+  {
+    "category": "styles",
+    "key": "cinematic",
+    "version": 1,
+    "label": "Cinematic",
+    "promptFragment": "Cinematic still with filmic colour grading, gentle contrast and a sense of story, shallow depth of field.",
+    "sortOrder": 2
+  },
+  {
+    "category": "styles",
+    "key": "ugc",
+    "version": 1,
+    "label": "UGC",
+    "promptFragment": "Authentic user-generated content look: shot on a smartphone, casual framing, natural home lighting, real and relatable rather than polished.",
+    "description": "Looks like a customer filmed it.",
+    "negativeFragment": "studio backdrop, professional lighting rig, overly perfect styling",
+    "sortOrder": 3
+  },
+  {
+    "category": "styles",
+    "key": "anime",
+    "version": 1,
+    "label": "Anime",
+    "promptFragment": "Clean anime illustration style with crisp line art and cel shading, product still clearly recognisable.",
+    "sortOrder": 4
+  },
+  {
+    "category": "styles",
+    "key": "3d-cartoon",
+    "version": 1,
+    "label": "3D cartoon",
+    "promptFragment": "Playful stylised 3D render, soft rounded shapes, friendly colours, product still clearly recognisable.",
+    "sortOrder": 5
+  }
+]

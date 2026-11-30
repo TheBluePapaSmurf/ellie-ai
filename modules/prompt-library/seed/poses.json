@@ -1,0 +1,42 @@
+[
+  {
+    "category": "poses",
+    "key": "holding-product",
+    "version": 1,
+    "label": "Holding product",
+    "promptFragment": "The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo.",
+    "sortOrder": 0
+  },
+  {
+    "category": "poses",
+    "key": "presenting",
+    "version": 1,
+    "label": "Presenting",
+    "promptFragment": "The person presents the product towards the camera with an open, friendly gesture and a genuine smile.",
+    "sortOrder": 1
+  },
+  {
+    "category": "poses",
+    "key": "sitting",
+    "version": 1,
+    "label": "Sitting",
+    "promptFragment": "The person sits relaxed, holding the product on their lap with the label visible.",
+    "sortOrder": 2
+  },
+  {
+    "category": "poses",
+    "key": "standing",
+    "version": 1,
+    "label": "Standing",
+    "promptFragment": "The person stands upright and confident, holding the product beside them.",
+    "sortOrder": 3
+  },
+  {
+    "category": "poses",
+    "key": "using-product",
+    "version": 1,
+    "label": "Using product",
+    "promptFragment": "The person is actively using the product as intended, in a natural mid-action moment.",
+    "sortOrder": 4
+  }
+]

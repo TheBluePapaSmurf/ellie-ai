@@ -1,0 +1,24 @@
+{
+  "name": "@ellie/mod-prompt-library",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prompt building blocks as versioned data: styles, lighting, camera, lenses, composition, environments, poses, avatars, typography, safe areas, negative prompts.",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@ellie/storage": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "zod": "^4.6.7"
+  }
+}

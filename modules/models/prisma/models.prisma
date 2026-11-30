@@ -1,0 +1,34 @@
+// Owned by modules/models. The AI Model Registry: adding a model of an existing provider is a row,
+// not code. Seeded from modules/models/seed/models.json; later managed in the admin module.
+
+model AiModel {
+  id                 String   @id @db.Uuid
+  /// Stable Ellie identifier used by the UI, jobs and credit pricing (e.g. "openai-gpt-image-2").
+  key                String   @unique
+  /// "openai" | "google" — selects the ProviderAdapter.
+  provider           String
+  /// Model id as known by the provider.
+  providerModelId    String   @map("provider_model_id")
+  displayName        String   @map("display_name")
+  description        String?
+  /// image | editing | video
+  capabilities       String[]
+  aspectRatios       String[] @map("aspect_ratios")
+  maxReferenceImages Int      @map("max_reference_images")
+  /// Reference roles validated for this model, beyond the product reference.
+  referenceRoles     String[] @map("reference_roles")
+  /// [{ key, label, creditCost }]
+  qualityOptions     Json     @map("quality_options")
+  rateLimitRpm       Int      @map("rate_limit_rpm")
+  maxConcurrency     Int      @map("max_concurrency")
+  timeoutMs          Int      @map("timeout_ms")
+  /// Provider-specific request parameters merged into every call.
+  params             Json     @default("{}")
+  enabled            Boolean  @default(true)
+  sortOrder          Int      @default(0) @map("sort_order")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([enabled, sortOrder])
+  @@map("ai_models")
+}

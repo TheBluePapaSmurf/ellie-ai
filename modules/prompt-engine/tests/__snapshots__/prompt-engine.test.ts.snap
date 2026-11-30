@@ -1,0 +1,921 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "avatar-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:google",
+  ],
+  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject placed on a rule-of-thirds intersection for a dynamic composition.
+
+Use the attached images as references: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text.
+
+Do not include: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/rule-of-thirds": 1,
+    "environments/bedroom": 1,
+    "lenses/50mm": 1,
+    "lighting/natural": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+    "typography/cta-pill": 1,
+    "typography/headline-bold-top": 1,
+    "typography/price-badge": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "avatar-portrait",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "rule-of-thirds",
+    "environments": "bedroom",
+    "lenses": "50mm",
+    "lighting": "natural",
+    "poses": "holding-product",
+    "styles": "realistic",
+  },
+  "templateId": "person-with-product",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / none 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "avatar-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "negative",
+    "format:google",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject placed on a rule-of-thirds intersection for a dynamic composition.
+
+Use the attached images as references: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Do not include: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/rule-of-thirds": 1,
+    "environments/bedroom": 1,
+    "lenses/50mm": 1,
+    "lighting/natural": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "avatar-portrait",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "rule-of-thirds",
+    "environments": "bedroom",
+    "lenses": "50mm",
+    "lighting": "natural",
+    "poses": "holding-product",
+    "styles": "realistic",
+  },
+  "templateId": "person-with-product",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / overlay 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "avatar-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:google",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject placed on a rule-of-thirds intersection for a dynamic composition.
+
+Use the attached images as references: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
+
+Do not include: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/rule-of-thirds": 1,
+    "environments/bedroom": 1,
+    "lenses/50mm": 1,
+    "lighting/natural": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "avatar-portrait",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "rule-of-thirds",
+    "environments": "bedroom",
+    "lenses": "50mm",
+    "lighting": "natural",
+    "poses": "holding-product",
+    "styles": "realistic",
+  },
+  "templateId": "person-with-product",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / in-model 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "avatar-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. Keep the person exactly as described; do not change their appearance. Hands look natural with five fingers, holding the product with a realistic grip.
+
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject placed on a rule-of-thirds intersection for a dynamic composition.
+
+In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text.
+
+Avoid: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/rule-of-thirds": 1,
+    "environments/bedroom": 1,
+    "lenses/50mm": 1,
+    "lighting/natural": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+    "typography/cta-pill": 1,
+    "typography/headline-bold-top": 1,
+    "typography/price-badge": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "rule-of-thirds",
+    "environments": "bedroom",
+    "lenses": "50mm",
+    "lighting": "natural",
+    "poses": "holding-product",
+    "styles": "realistic",
+  },
+  "templateId": "person-with-product",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / none 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "avatar-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. Keep the person exactly as described; do not change their appearance. Hands look natural with five fingers, holding the product with a realistic grip.
+
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject placed on a rule-of-thirds intersection for a dynamic composition.
+
+In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Avoid: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/rule-of-thirds": 1,
+    "environments/bedroom": 1,
+    "lenses/50mm": 1,
+    "lighting/natural": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "rule-of-thirds",
+    "environments": "bedroom",
+    "lenses": "50mm",
+    "lighting": "natural",
+    "poses": "holding-product",
+    "styles": "realistic",
+  },
+  "templateId": "person-with-product",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / overlay 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "avatar-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. Keep the person exactly as described; do not change their appearance. Hands look natural with five fingers, holding the product with a realistic grip.
+
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject placed on a rule-of-thirds intersection for a dynamic composition.
+
+In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
+
+Avoid: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/rule-of-thirds": 1,
+    "environments/bedroom": 1,
+    "lenses/50mm": 1,
+    "lighting/natural": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "rule-of-thirds",
+    "environments": "bedroom",
+    "lenses": "50mm",
+    "lighting": "natural",
+    "poses": "holding-product",
+    "styles": "realistic",
+  },
+  "templateId": "person-with-product",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / in-model 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:google",
+  ],
+  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+Use the attached images as references: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text.
+
+Do not include: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+    "typography/cta-pill": 1,
+    "typography/headline-bold-top": 1,
+    "typography/price-badge": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / none 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "negative",
+    "format:google",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+Use the attached images as references: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Do not include: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / overlay 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:google",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+Use the attached images as references: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
+
+Do not include: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / in-model 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text.
+
+Avoid: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+    "typography/cta-pill": 1,
+    "typography/headline-bold-top": 1,
+    "typography/price-badge": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / none 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Avoid: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / overlay 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
+
+Avoid: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;

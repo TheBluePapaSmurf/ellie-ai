@@ -1,0 +1,38 @@
+[
+  {
+    "category": "negative-prompts",
+    "key": "general",
+    "version": 1,
+    "label": "General",
+    "promptFragment": "",
+    "negativeFragment": "blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+    "sortOrder": 0
+  },
+  {
+    "category": "negative-prompts",
+    "key": "product-only",
+    "version": 1,
+    "label": "Product only",
+    "promptFragment": "",
+    "negativeFragment": "people, hands, faces, body parts",
+    "sortOrder": 1
+  },
+  {
+    "category": "negative-prompts",
+    "key": "person-with-product",
+    "version": 1,
+    "label": "Person with product",
+    "promptFragment": "",
+    "negativeFragment": "extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+    "sortOrder": 2
+  },
+  {
+    "category": "negative-prompts",
+    "key": "no-text",
+    "version": 1,
+    "label": "No text",
+    "promptFragment": "",
+    "negativeFragment": "added captions or lettering or overlaid text (text printed on the product itself is fine)",
+    "sortOrder": 3
+  }
+]

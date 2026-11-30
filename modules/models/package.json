@@ -1,0 +1,23 @@
+{
+  "name": "@ellie/mod-models",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI Model Registry: which models exist, what they support, what they cost, and their limits.",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "zod": "^4.6.7"
+  }
+}

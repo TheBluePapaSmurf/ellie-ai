@@ -1,6 +1,9 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuthApiModule } from '@ellie/mod-auth/api';
+import { ModelsApiModule } from '@ellie/mod-models/api';
 import { ProductsApiModule } from '@ellie/mod-products/api';
+import { PromptLibraryApiModule } from '@ellie/mod-prompt-library/api';
+import { TemplatesApiModule } from '@ellie/mod-templates/api';
 import type { Logger } from '@ellie/observability';
 import { InfrastructureModule } from '@ellie/nest-kit';
 import type { ApiEnv } from './env';
@@ -32,6 +35,9 @@ export class AppModule {
           production: env.NODE_ENV === 'production',
         }),
         ProductsApiModule,
+        ModelsApiModule,
+        PromptLibraryApiModule,
+        TemplatesApiModule,
       ],
       controllers: [HealthController],
     };

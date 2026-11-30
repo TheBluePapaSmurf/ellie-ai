@@ -1,0 +1,34 @@
+[
+  {
+    "category": "composition",
+    "key": "centered",
+    "version": 1,
+    "label": "Centered",
+    "promptFragment": "Subject centred in the frame with balanced space around it.",
+    "sortOrder": 0
+  },
+  {
+    "category": "composition",
+    "key": "rule-of-thirds",
+    "version": 1,
+    "label": "Rule of thirds",
+    "promptFragment": "Subject placed on a rule-of-thirds intersection for a dynamic composition.",
+    "sortOrder": 1
+  },
+  {
+    "category": "composition",
+    "key": "symmetrical",
+    "version": 1,
+    "label": "Symmetrical",
+    "promptFragment": "Symmetrical composition with the subject on the central axis.",
+    "sortOrder": 2
+  },
+  {
+    "category": "composition",
+    "key": "negative-space",
+    "version": 1,
+    "label": "Negative space",
+    "promptFragment": "Generous clean negative space around the subject, leaving room for text.",
+    "sortOrder": 3
+  }
+]
