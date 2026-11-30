@@ -1,21 +1,71 @@
-import { Global, Module } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Global, HttpCode, Inject, Module, Param, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
 import type { DbClient } from '@ellie/db';
-import { DB, STORAGE } from '@ellie/nest-kit';
-import type { StoragePort } from '@ellie/storage';
-import { MEDIA_ASSET_READER, MEDIA_ASSET_WRITER } from '../contracts';
+import { CurrentUser, DB, STORAGE, URL_SIGNER, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
+import {
+  CreateExportInput,
+  ListMediaQuery,
+  MEDIA_ASSET_READER,
+  MEDIA_ASSET_WRITER,
+  type MediaAssetDetailDto,
+  type MediaExportDto,
+  type MediaPageDto,
+} from '../contracts';
 import { PrismaMediaAssetReader } from '../server/media-asset-reader';
 import { PrismaMediaAssetWriter } from '../server/media-asset-writer';
+import { MediaLibrary } from '../server/media-library';
 
-/** Phase 4: provides the asset writer port. Phase 5 adds the library endpoints and editor. */
+const Id = z.uuid();
+const MEDIA_LIBRARY = Symbol('MEDIA_LIBRARY');
+
+@Controller('media')
+class MediaController {
+  constructor(@Inject(MEDIA_LIBRARY) private readonly library: MediaLibrary) {}
+
+  @Get()
+  list(@CurrentUser() user: RequestUser, @Query(new ZodPipe(ListMediaQuery)) query: ListMediaQuery): Promise<MediaPageDto> {
+    return this.library.list(user.id, query);
+  }
+
+  @Post('exports')
+  createExport(@CurrentUser() user: RequestUser, @Body(new ZodPipe(CreateExportInput)) input: CreateExportInput): Promise<MediaExportDto> {
+    return this.library.createExport(user.id, input);
+  }
+
+  @Get('exports/:id')
+  getExport(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(Id)) id: string): Promise<MediaExportDto> {
+    return this.library.getExport(user.id, id);
+  }
+
+  @Get(':id')
+  get(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(Id)) id: string): Promise<MediaAssetDetailDto> {
+    return this.library.get(user.id, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(Id)) id: string): Promise<void> {
+    await this.library.remove(user.id, id);
+  }
+}
+
+/** Global: other api modules use the media ports through their contract tokens. */
 @Global()
 @Module({
+  controllers: [MediaController],
   providers: [
     {
       provide: MEDIA_ASSET_WRITER,
-      inject: [DB, STORAGE],
-      useFactory: (db: DbClient, storage: StoragePort) => new PrismaMediaAssetWriter(db, storage),
+      inject: [DB, STORAGE, URL_SIGNER],
+      useFactory: (db: DbClient, storage: StoragePort, urls: CachedUrlSigner) => new PrismaMediaAssetWriter(db, storage, urls),
     },
     { provide: MEDIA_ASSET_READER, inject: [DB], useFactory: (db: DbClient) => new PrismaMediaAssetReader(db) },
+    {
+      provide: MEDIA_LIBRARY,
+      inject: [DB, STORAGE, URL_SIGNER],
+      useFactory: (db: DbClient, storage: StoragePort, urls: CachedUrlSigner) => new MediaLibrary(db, storage, urls),
+    },
   ],
   exports: [MEDIA_ASSET_WRITER, MEDIA_ASSET_READER],
 })

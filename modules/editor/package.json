@@ -1,0 +1,44 @@
+{
+  "name": "@ellie/mod-editor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Editor: editable text overlays (layers as JSON), safe-area guides and server-side rendering of the final image.",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts",
+    "./ui": "./ui/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/imaging": "workspace:*",
+    "@ellie/mod-media": "workspace:*",
+    "@ellie/mod-prompt-library": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@ellie/observability": "workspace:*",
+    "@ellie/storage": "workspace:*",
+    "@ellie/ui": "workspace:*",
+    "@expo-google-fonts/bricolage-grotesque": "^0.4.1",
+    "@expo-google-fonts/instrument-sans": "^0.4.2",
+    "@napi-rs/canvas": "^1.2.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@tanstack/react-query": "^5.108.4",
+    "lucide-react": "^1.84.0",
+    "next": "^16.4.6",
+    "next-intl": "^4.16.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ellie/ai-providers": "workspace:*",
+    "@types/react": "^19.3.3",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { NotFoundError } from '@ellie/core';
 import {
   DEFAULT_URL_TTL_SECONDS,
@@ -12,6 +13,20 @@ export class InMemoryStorage implements StoragePort {
 
   async putObject(key: string, body: Buffer, options: PutObjectOptions): Promise<void> {
     this.objects.set(key, { body: Buffer.from(body), options });
+  }
+
+  openWriteStream(key: string, options: PutObjectOptions): NodeJS.WritableStream {
+    const chunks: Buffer[] = [];
+    return new Writable({
+      write: (chunk: Buffer, _encoding, done) => {
+        chunks.push(Buffer.from(chunk));
+        done();
+      },
+      final: (done) => {
+        this.objects.set(key, { body: Buffer.concat(chunks), options });
+        done();
+      },
+    });
   }
 
   async getObject(key: string): Promise<Buffer> {

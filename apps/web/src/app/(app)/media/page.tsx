@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { MediaLibrary } from '@ellie/mod-media/ui';
 
 export const metadata: Metadata = { title: 'Media' };
 
-export default async function Page() {
-  const t = await getTranslations('shell');
-  return <PlaceholderPage title={t('nav.media')} />;
+export default function MediaPage() {
+  return <MediaLibrary />;
 }

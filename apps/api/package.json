@@ -13,6 +13,7 @@
     "@ellie/db": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-editor": "workspace:*",
     "@ellie/mod-generation": "workspace:*",
     "@ellie/mod-media": "workspace:*",
     "@ellie/mod-models": "workspace:*",

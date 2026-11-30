@@ -18,10 +18,30 @@ model MediaAsset {
   width            Int
   height           Int
   sizeBytes        Int       @map("size_bytes")
+  /// Edited version (text overlay rendered by the editor). Shown and downloaded instead of the original.
+  displayKey       String?   @map("display_key")
+  displayVariants  Json?     @map("display_variants")
+  editedAt         DateTime? @map("edited_at")
   createdAt        DateTime  @default(now()) @map("created_at")
   deletedAt        DateTime? @map("deleted_at")
 
   @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
   @@index([generationJobId])
   @@map("media_assets")
+}
+
+/// A zip download of selected assets, built by the worker.
+model MediaExport {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id")
+  /// queued | running | ready | failed
+  status     String
+  assetIds   String[]  @map("asset_ids")
+  storageKey String?   @map("storage_key")
+  error      String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("media_exports")
 }

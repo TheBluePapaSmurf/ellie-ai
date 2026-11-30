@@ -40,3 +40,10 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - `pnpm test:int` runs pipeline tests against local Postgres (needs `pnpm infra:up`). CI runs them too.
 - Dev on Windows: `node --watch` restarts kill in-flight jobs hard; recovery takes model timeout + 60s (redelivery) or ≤5 min (reconciler).
 - `AI_FAKE_PROVIDERS=true` (default) = free fake images; set false in .env and restart the worker for real OpenAI/Gemini calls.
+
+## Media & editor (phase 5)
+- Media assets keep the ORIGINAL untouched; an edit is a JSON layer document (editor module) rendered server-side into the asset's "display" version (media module owns storage + variants).
+- Browser editor and server renderer must agree: both use `TEXT_LAYOUT` (editor contracts) and the same fonts (Bricolage Grotesque / Instrument Sans; server loads TTFs from @expo-google-fonts via @napi-rs/canvas). Font size = fraction of image height (`cqh` in the browser).
+- "overlay" text mode: the generation worker calls the editor's `OverlayApplier` after storing the image; overlay failure never fails or re-bills the item.
+- Zip exports go through the outbox → `media` queue → `MediaExportProcessor`, streamed into storage (`StoragePort.openWriteStream`).
+- Media grid is virtualised (@tanstack/react-virtual) and only loads 512px WebP thumbnails.

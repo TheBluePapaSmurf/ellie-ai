@@ -1,7 +1,67 @@
+import { z } from 'zod';
+
 /** Public contract of the media module. */
 
 export const MEDIA_VARIANT_SIZES = [256, 512, 1024] as const;
 export type MediaVariantSize = (typeof MEDIA_VARIANT_SIZES)[number];
+export type MediaVariants = Record<`${MediaVariantSize}`, string>;
+
+// ---------- Browser-facing API ----------
+
+export const ListMediaQuery = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  productId: z.uuid().optional(),
+  templateId: z.string().max(60).optional(),
+  period: z.enum(['7d', '30d', 'all']).default('all'),
+});
+export type ListMediaQuery = z.infer<typeof ListMediaQuery>;
+
+export interface MediaAssetDto {
+  id: string;
+  width: number;
+  height: number;
+  createdAt: string;
+  productId: string | null;
+  templateId: string | null;
+  modelKey: string | null;
+  edited: boolean;
+  /** 512px WebP (edited version when there is one). */
+  thumbUrl: string;
+  /** 1024px WebP. */
+  previewUrl: string;
+}
+
+export interface MediaPageDto {
+  items: MediaAssetDto[];
+  nextCursor: string | null;
+}
+
+export interface MediaAssetDetailDto extends MediaAssetDto {
+  /** Download links set Content-Disposition so the browser saves the file. */
+  downloadUrl: string;
+  originalDownloadUrl: string;
+}
+
+export const MAX_EXPORT_ASSETS = 100;
+export const CreateExportInput = z.object({
+  assetIds: z.array(z.uuid()).min(1, 'Select at least one image').max(MAX_EXPORT_ASSETS, `Select at most ${MAX_EXPORT_ASSETS} images`),
+});
+export type CreateExportInput = z.infer<typeof CreateExportInput>;
+
+export interface MediaExportDto {
+  id: string;
+  status: 'queued' | 'running' | 'ready' | 'failed';
+  imageCount: number;
+  downloadUrl: string | null;
+  error: string | null;
+}
+
+export const MEDIA_API = '/api/media';
+/** Queue / outbox topic for media jobs (zip exports). */
+export const MEDIA_TOPIC = 'media';
+
+// ---------- Ports for other modules ----------
 
 export interface GeneratedImageInput {
   userId: string;
@@ -16,22 +76,24 @@ export interface GeneratedImageInput {
 export interface StoredMediaAsset {
   id: string;
   storageKey: string;
-  variants: Record<`${MediaVariantSize}`, string>;
+  variants: MediaVariants;
   width: number;
   height: number;
 }
 
 /**
- * Port used by the generation worker. Idempotent per generation item: storage keys are
- * deterministic and the row is upserted, so a retried job never creates a second asset.
+ * Write port (generation worker, editor). Idempotent: storage keys are deterministic per item /
+ * asset and rows are upserted, so a retried job never creates duplicates.
  */
 export interface MediaAssetWriter {
   saveGeneratedImage(input: GeneratedImageInput): Promise<StoredMediaAsset>;
+  /** Stores (or with `null`, removes) the edited version shown instead of the original. */
+  setDisplayVersion(userId: string, assetId: string, image: { mimeType: string; data: Buffer } | null): Promise<void>;
 }
 
 export const MEDIA_ASSET_WRITER = Symbol('MEDIA_ASSET_WRITER');
 
-/** Read port for other modules (generation progress, dashboard): assets by id, owner-scoped. */
+/** Read port for other modules (generation progress, editor): assets by id, owner-scoped. */
 export interface MediaAssetReader {
   findMany(userId: string, ids: readonly string[]): Promise<StoredMediaAsset[]>;
 }

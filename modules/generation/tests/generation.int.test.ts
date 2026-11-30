@@ -16,6 +16,7 @@ import type { ProductReader } from '@ellie/mod-products/contracts';
 import { solidPng } from '@ellie/ai-providers';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
 import { createLogger } from '@ellie/observability';
+import { EditorService } from '@ellie/mod-editor/server';
 import { GenerationService } from '../api/generation.service';
 import type { CreateGenerationInput } from '../contracts';
 import { GenerationProcessor } from '../server/generation-processor';
@@ -64,10 +65,21 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     );
     const registry = new ProviderAdapterRegistry();
     registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'google' }));
+    const urls = new CachedUrlSigner(storage, new InMemoryCache());
+    const mediaWriter = new PrismaMediaAssetWriter(db, storage, urls);
+    const overlay = new EditorService({
+      db,
+      assets: new PrismaMediaAssetReader(db),
+      media: mediaWriter,
+      storage,
+      urls,
+      presets: { all: async () => presets },
+    });
     const processor = new GenerationProcessor({
       db,
       ledger,
-      media: new PrismaMediaAssetWriter(db, storage),
+      media: mediaWriter,
+      overlay,
       models,
       providers: registry,
       storage,
@@ -223,6 +235,20 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     await db.$executeRaw`UPDATE generation_items SET status = 'provider_pending', attempts = 1, updated_at = now() WHERE id = ${id}::uuid`;
     await processor.process(id);
     expect((await item(id)).status).toBe('provider_pending');
+  });
+
+  it('overlay text mode: the image gets an editable text layer and an edited version', async () => {
+    const user = newUser();
+    const { service, processor } = setup(new FakeImageAdapter());
+    const job = await service.create(user, { ...input(), text: { mode: 'overlay', content: { headline: 'Glow in 7 days' } } });
+    await processor.process(job.items[0]!.id);
+    const done = await item(job.items[0]!.id);
+    expect(done.status).toBe('succeeded');
+    const asset = await db.mediaAsset.findUniqueOrThrow({ where: { id: done.mediaAssetId! } });
+    expect(asset.displayKey).toContain('_edit');
+    const edit = await db.mediaEdit.findUniqueOrThrow({ where: { assetId: asset.id } });
+    expect((edit.document as { layers: { text: string }[] }).layers[0]!.text).toBe('Glow in 7 days');
+    await db.mediaEdit.delete({ where: { assetId: asset.id } });
   });
 
   it('not enough credits: nothing is created or held', async () => {

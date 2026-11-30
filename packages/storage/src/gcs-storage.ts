@@ -49,6 +49,14 @@ export class GcsStorage implements StoragePort {
     });
   }
 
+  openWriteStream(key: string, options: PutObjectOptions): NodeJS.WritableStream {
+    return this.bucket.file(key).createWriteStream({
+      resumable: false,
+      contentType: options.contentType,
+      metadata: { cacheControl: options.cacheControl, metadata: options.metadata },
+    });
+  }
+
   async getObject(key: string): Promise<Buffer> {
     const [contents] = await this.bucket.file(key).download();
     return contents;

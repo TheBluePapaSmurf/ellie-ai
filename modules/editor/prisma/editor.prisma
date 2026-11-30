@@ -1,0 +1,16 @@
+// Owned by modules/editor. One editable document per media asset; the rendered result is stored
+// by the media module as the asset's display version.
+
+model MediaEdit {
+  assetId   String   @id @map("asset_id") @db.Uuid
+  userId    String   @map("user_id")
+  /// EditDocument JSON (text layers in image fractions).
+  document  Json
+  /// Incremented on every save (optimistic concurrency + cache busting).
+  revision  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("media_edits")
+}

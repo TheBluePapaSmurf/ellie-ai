@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuthApiModule } from '@ellie/mod-auth/api';
 import { CreditsApiModule } from '@ellie/mod-credits/api';
+import { EditorApiModule } from '@ellie/mod-editor/api';
 import { GenerationApiModule } from '@ellie/mod-generation/api';
 import { MediaApiModule } from '@ellie/mod-media/api';
 import { ModelsApiModule } from '@ellie/mod-models/api';
@@ -45,6 +46,7 @@ export class AppModule {
         PromptEngineApiModule,
         CreditsApiModule,
         MediaApiModule,
+        EditorApiModule,
         GenerationApiModule,
       ],
       controllers: [HealthController],

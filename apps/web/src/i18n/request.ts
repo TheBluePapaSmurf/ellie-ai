@@ -2,7 +2,9 @@ import { getRequestConfig } from 'next-intl/server';
 import { authMessages } from '@ellie/mod-auth/ui';
 import { dashboardMessages } from '@ellie/mod-dashboard/ui';
 import { creditsMessages } from '@ellie/mod-credits/ui';
+import { editorMessages } from '@ellie/mod-editor/ui';
 import { generationMessages } from '@ellie/mod-generation/ui';
+import { mediaMessages } from '@ellie/mod-media/ui';
 import { productsMessages } from '@ellie/mod-products/ui';
 import { shellMessages } from './shell-messages';
 
@@ -17,6 +19,8 @@ const messages = {
   ...productsMessages,
   ...creditsMessages,
   ...generationMessages,
+  ...mediaMessages,
+  ...editorMessages,
 };
 
 export default getRequestConfig(async () => ({ locale: 'en', messages }));

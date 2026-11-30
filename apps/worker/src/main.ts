@@ -3,10 +3,13 @@ import { Redis } from 'ioredis';
 import { createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
 import { GenerationEventPublisher, GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
-import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
+import { MEDIA_TOPIC } from '@ellie/mod-media/contracts';
+import { MediaExportProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
+import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
 import {
   GracefulShutdown,
@@ -47,15 +50,20 @@ async function main() {
   logger.info({ fakeProviders: env.AI_FAKE_PROVIDERS }, 'AI providers configured');
 
   // --- module services ---
+  const mediaWriter = new PrismaMediaAssetWriter(db, storage, urls);
+  const mediaReader = new PrismaMediaAssetReader(db);
+  const editor = new EditorService({ db, assets: mediaReader, media: mediaWriter, storage, urls, presets: new PromptLibrary(db) });
+  const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
   const processor = new GenerationProcessor({
     db,
     ledger: new PrismaCreditLedger(db),
-    media: new PrismaMediaAssetWriter(db, storage),
+    media: mediaWriter,
+    overlay: editor,
     models: new ModelRegistry(db),
     providers,
     storage,
     events: new GenerationEventPublisher(redis),
-    views: new JobViews(db, new PrismaMediaAssetReader(db), urls),
+    views: new JobViews(db, mediaReader, urls),
     logger: logger.child({ component: 'generation' }),
   });
 
@@ -73,7 +81,21 @@ async function main() {
   );
   generationWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'generation job crashed'));
 
-  const relay = new OutboxRelay(db, new Map([[GENERATION_TOPIC, generationQueue]]), logger.child({ component: 'outbox' }));
+  const mediaQueue = createQueue(QueueName.Media, connection);
+  shutdown.register('media-queue', () => mediaQueue.close());
+  const mediaWorker = createWorker<{ exportId: string }>(QueueName.Media, async (job) => exports.process(job.data.exportId), {
+    connection,
+    concurrency: 2,
+  });
+
+  const relay = new OutboxRelay(
+    db,
+    new Map([
+      [GENERATION_TOPIC, generationQueue],
+      [MEDIA_TOPIC, mediaQueue],
+    ]),
+    logger.child({ component: 'outbox' }),
+  );
   relay.start();
 
   const reconciler = setInterval(() => {
@@ -86,6 +108,7 @@ async function main() {
   // Registered last → closed first.
   shutdown.register('reconciler', async () => clearInterval(reconciler));
   shutdown.register('outbox-relay', () => relay.stop());
+  shutdown.register('media-worker', () => mediaWorker.close());
   shutdown.register('generation-worker', () => generationWorker.close());
 
   shutdown.listen();

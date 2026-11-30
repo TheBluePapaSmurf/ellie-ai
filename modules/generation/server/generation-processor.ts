@@ -7,6 +7,7 @@ import {
   type ProviderId,
 } from '@ellie/ai-providers';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
+import type { OverlayApplier } from '@ellie/mod-editor/contracts';
 import type { MediaAssetWriter } from '@ellie/mod-media/contracts';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
@@ -35,6 +36,8 @@ export interface GenerationProcessorDeps {
   events: GenerationEventPublisher;
   views: JobViews;
   logger: Logger;
+  /** Applies editable text after "overlay" generations (editor module). */
+  overlay?: OverlayApplier;
 }
 
 /** Per-model in-process concurrency guard (registry `maxConcurrency`). */
@@ -88,7 +91,7 @@ export class GenerationProcessor {
         uncertainRetries: true,
         promptSpec: true,
         references: true,
-        job: { select: { modelKey: true, productId: true, templateId: true } },
+        job: { select: { modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true } },
       },
     });
     await db.generationJob.updateMany({ where: { id: item.jobId, status: 'queued' }, data: { status: 'running' } });
@@ -158,6 +161,8 @@ export class GenerationProcessor {
         modelKey: model.key,
         image,
       });
+
+      if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job);
 
       await db.$transaction(async (tx) => {
         const done = await tx.generationItem.updateMany({
@@ -250,6 +255,21 @@ export class GenerationProcessor {
       await this.handleFailure(item, item.status === 'dispatching' ? 'unavailable' : 'uncertain', 'Recovered stuck item');
     }
     return stuck.length;
+  }
+
+  /** The image is already safe; a failing overlay must not fail (or re-bill) the item. */
+  private async applyOverlay(
+    userId: string,
+    assetId: string,
+    job: { aspectRatio: string; settings: unknown },
+  ): Promise<void> {
+    if (!this.deps.overlay) return;
+    const content = (job.settings as { text?: { content?: Record<string, string> } }).text?.content ?? {};
+    try {
+      await this.deps.overlay.applyTextOverlay({ userId, assetId, aspectRatio: job.aspectRatio, content });
+    } catch (error) {
+      this.deps.logger.warn({ err: error, assetId }, 'text overlay failed; original image kept');
+    }
   }
 
   private async setStatus(itemId: string, status: ItemStatus): Promise<void> {

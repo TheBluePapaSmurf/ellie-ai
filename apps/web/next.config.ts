@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     '@ellie/mod-models',
     '@ellie/mod-templates',
     '@ellie/mod-prompt-library',
+    '@ellie/mod-media',
+    '@ellie/mod-editor',
   ],
   output: 'standalone',
   poweredByHeader: false,

@@ -21,6 +21,8 @@ export interface PutObjectOptions {
 
 export interface StoragePort {
   putObject(key: string, body: Buffer, options: PutObjectOptions): Promise<void>;
+  /** Streaming upload for large objects (e.g. zip exports) without buffering them in memory. */
+  openWriteStream(key: string, options: PutObjectOptions): NodeJS.WritableStream;
   getObject(key: string): Promise<Buffer>;
   exists(key: string): Promise<boolean>;
   deleteObject(key: string): Promise<void>;
