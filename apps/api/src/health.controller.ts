@@ -1,7 +1,8 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
-import { DB } from '@ellie/nest-kit';
+import { DB, Public } from '@ellie/nest-kit';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@Inject(DB) private readonly db: DbClient) {}

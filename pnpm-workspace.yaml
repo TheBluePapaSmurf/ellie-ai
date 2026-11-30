@@ -3,6 +3,7 @@ packages:
   - modules/*
   - packages/*
 allowBuilds:
+  '@parcel/watcher': true
   '@prisma/engines': true
   '@swc/core': true
   msgpackr-extract: true

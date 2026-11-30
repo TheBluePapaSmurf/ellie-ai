@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+/** Public contract of the auth module: shared by the browser (forms) and the API. */
+
+export const UserRole = z.enum(['user', 'admin']);
+export type UserRole = z.infer<typeof UserRole>;
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address'));
+const password = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
+  .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters`);
+
+export const SignUpInput = z.object({
+  name: z.string().trim().min(1, 'Enter your name').max(100),
+  email,
+  password,
+});
+export type SignUpInput = z.infer<typeof SignUpInput>;
+
+export const SignInInput = z.object({
+  email,
+  password: z.string().min(1, 'Enter your password'),
+});
+export type SignInInput = z.infer<typeof SignInInput>;
+
+/** The authenticated user as exposed to other modules and the frontend. */
+export const SessionUser = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  image: z.string().nullable(),
+  role: UserRole,
+});
+export type SessionUser = z.infer<typeof SessionUser>;
+
+/** Base path where the auth HTTP handler is mounted (same origin via the web proxy). */
+export const AUTH_BASE_PATH = '/api/auth';

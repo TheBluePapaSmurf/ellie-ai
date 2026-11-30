@@ -4,13 +4,14 @@
   "private": true,
   "description": "NestJS shell: composes the api/ layer of every module.",
   "scripts": {
-    "dev": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env --watch --watch-path=src --watch-path=../../packages --watch-path=../../modules -r @swc-node/register src/main.ts",
+    "dev": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env --watch -r @swc-node/register src/main.ts",
     "start": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/main.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@ellie/config": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-auth": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@nestjs/common": "^12.6.3",

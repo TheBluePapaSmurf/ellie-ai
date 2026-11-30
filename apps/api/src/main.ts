@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { mountAuthHandler } from '@ellie/mod-auth/api';
 import { createLogger } from '@ellie/observability';
 import { AppErrorFilter, NestPinoLogger } from '@ellie/nest-kit';
 import { AppModule } from './app.module';
@@ -13,13 +15,20 @@ async function bootstrap() {
     pretty: env.NODE_ENV === 'development',
   });
 
-  const app = await NestFactory.create(AppModule.register(env, logger), {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env, logger), {
     logger: new NestPinoLogger(logger),
     bufferLogs: true,
+    // Body parsing is registered manually below, AFTER the auth handler (it needs the raw body).
+    bodyParser: false,
   });
+  mountAuthHandler(app);
+  app.useBodyParser('json', { limit: '1mb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '1mb' });
+
   app.setGlobalPrefix('api', { exclude: ['health/live', 'health/ready'] });
   app.enableCors({ origin: env.APP_URL, credentials: true });
   app.useGlobalFilters(new AppErrorFilter(logger));
+  app.set('trust proxy', true);
   // Cloud Run sends SIGTERM; let Nest close DB pools and in-flight requests cleanly.
   app.enableShutdownHooks();
 

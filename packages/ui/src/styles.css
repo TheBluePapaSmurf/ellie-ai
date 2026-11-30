@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+
+/* Class scanning (@source) is declared by the consuming app, relative to its own CSS file. */
+
+/*
+ * Ellie design tokens — "the product studio".
+ * Cool seamless-paper backdrop, deep ink, cyclorama teal as the action colour,
+ * softbox amber reserved for guides/highlights (safe areas, focus of attention).
+ */
+@theme {
+  --color-backdrop: #eef0f3;
+  --color-surface: #ffffff;
+  --color-ink: #1b1d2a;
+  --color-ink-muted: #5e6272;
+  --color-line: #d9dce3;
+  --color-cyc: #0f766e;
+  --color-cyc-strong: #0b5c56;
+  --color-cyc-soft: #d7eeeb;
+  --color-softbox: #f5b841;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-control: 0.625rem;
+  --radius-panel: 1.25rem;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-backdrop);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cyc);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

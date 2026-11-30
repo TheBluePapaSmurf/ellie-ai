@@ -1,12 +1,13 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { AuthApiModule } from '@ellie/mod-auth/api';
 import type { Logger } from '@ellie/observability';
 import { InfrastructureModule } from '@ellie/nest-kit';
 import type { ApiEnv } from './env';
 import { HealthController } from './health.controller';
 
 /**
- * Composition root. Feature modules are added here as they are built
- * (e.g. `ProductsApiModule` from '@ellie/mod-products/api'); the shell contains no business logic.
+ * Composition root. Feature modules plug in here; the shell contains no business logic.
+ * AuthApiModule installs the global SessionGuard: every route requires a session unless @Public().
  */
 @Module({})
 export class AppModule {
@@ -22,6 +23,11 @@ export class AppModule {
             projectId: env.GCS_PROJECT_ID,
             emulatorHost: env.GCS_EMULATOR_HOST,
           },
+        }),
+        AuthApiModule.forRoot({
+          secret: env.AUTH_SECRET,
+          appUrl: env.APP_URL,
+          production: env.NODE_ENV === 'production',
         }),
       ],
       controllers: [HealthController],

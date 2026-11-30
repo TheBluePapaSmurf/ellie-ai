@@ -1,10 +1,17 @@
 import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+
+const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
   // Workspace packages/modules ship TypeScript source; Next compiles them.
-  transpilePackages: ['@ellie/core'],
+  transpilePackages: ['@ellie/core', '@ellie/ui', '@ellie/mod-auth', '@ellie/mod-dashboard'],
   output: 'standalone',
   poweredByHeader: false,
+  // Same-origin API: the browser only talks to the web app, so auth cookies stay first-party.
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }];
+  },
 };
 
-export default nextConfig;
+export default createNextIntlPlugin('./src/i18n/request.ts')(nextConfig);

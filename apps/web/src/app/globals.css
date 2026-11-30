@@ -1,0 +1,5 @@
+@import '@ellie/ui/styles.css';
+
+/* Scan the module UI layers and the design system (paths relative to this file). */
+@source '../../../../modules';
+@source '../../../../packages/ui/src';

@@ -1,0 +1,61 @@
+import { Module, type DynamicModule, type INestApplication } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { toNodeHandler } from 'better-auth/node';
+import type { Express } from 'express';
+import type { DbClient } from '@ellie/db';
+import { DB, SESSION_RESOLVER, SessionGuard } from '@ellie/nest-kit';
+import { AUTH_BASE_PATH } from '../contracts';
+import { BetterAuthSessionResolver, createAuth, type Auth } from '../server';
+import { AUTH } from './auth.tokens';
+import { MeController } from './me.controller';
+
+export interface AuthApiOptions {
+  secret: string;
+  appUrl: string;
+  production: boolean;
+}
+
+/**
+ * Auth API layer: provides the Better Auth instance, the SessionResolver used by the global
+ * SessionGuard (every route is protected unless @Public()), and GET /api/me.
+ */
+@Module({})
+export class AuthApiModule {
+  static forRoot(options: AuthApiOptions): DynamicModule {
+    return {
+      module: AuthApiModule,
+      controllers: [MeController],
+      providers: [
+        {
+          provide: AUTH,
+          inject: [DB],
+          useFactory: (db: DbClient): Auth =>
+            createAuth({
+              db,
+              secret: options.secret,
+              baseURL: options.appUrl,
+              trustedOrigins: [options.appUrl],
+              production: options.production,
+            }),
+        },
+        {
+          provide: SESSION_RESOLVER,
+          inject: [AUTH],
+          useFactory: (auth: Auth) => new BetterAuthSessionResolver(auth),
+        },
+        { provide: APP_GUARD, useClass: SessionGuard },
+      ],
+      exports: [AUTH, SESSION_RESOLVER],
+    };
+  }
+}
+
+/**
+ * Mounts Better Auth's HTTP handler. Must run BEFORE any body parser is registered,
+ * because Better Auth reads the raw request body itself.
+ */
+export function mountAuthHandler(app: INestApplication): void {
+  const auth = app.get<Auth>(AUTH);
+  const express = app.getHttpAdapter().getInstance() as Express;
+  express.all(`${AUTH_BASE_PATH}/*splat`, toNodeHandler(auth));
+}
