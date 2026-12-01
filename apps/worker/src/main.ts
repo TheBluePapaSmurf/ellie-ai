@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Redis } from 'ioredis';
 import { createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
+import { AvatarPortraitListener } from '@ellie/mod-avatars/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
@@ -16,6 +17,7 @@ import {
   OutboxRelay,
   QueueName,
   RedisCache,
+  RedisLimiter,
   createQueue,
   createWorker,
   redisConnection,
@@ -59,6 +61,9 @@ async function main() {
     ledger: new PrismaCreditLedger(db),
     media: mediaWriter,
     overlay: editor,
+    limiter: new RedisLimiter(redis),
+    listeners: [new AvatarPortraitListener(db)],
+    perUserConcurrency: env.GENERATION_PER_USER_CONCURRENCY,
     models: new ModelRegistry(db),
     providers,
     storage,

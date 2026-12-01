@@ -16,6 +16,8 @@ export interface CreditBalanceDto {
   balance: number;
   reserved: number;
   available: number;
+  /** Of the balance: credits from the current subscription period (they expire at renewal). */
+  fromSubscription: number;
 }
 
 /**
@@ -37,9 +39,17 @@ export interface CreditLedger {
   capture(tx: TransactionHandle, referenceId: string): Promise<boolean>;
   /** Returns a held amount. Returns false if the hold was already settled (idempotent). */
   release(tx: TransactionHandle, referenceId: string): Promise<boolean>;
+  /** Releases many holds in one go (bulk cancel). Returns how many were still held. */
+  releaseMany(tx: TransactionHandle, referenceIds: readonly string[]): Promise<number>;
   /** Adds credits once per idempotency key (starter credits, subscription renewals, admin). */
   grant(tx: TransactionHandle, userId: string, amount: number, idempotencyKey: string, note: string): Promise<boolean>;
   balance(userId: string): Promise<CreditBalanceDto>;
+  /**
+   * Subscription period started (or plan changed): unused credits of the previous period expire
+   * (never credits that are held for running generations), then the plan's credits are added.
+   * Once per idempotency key (e.g. the Stripe invoice id).
+   */
+  renewSubscription(tx: TransactionHandle, userId: string, credits: number, idempotencyKey: string, note: string): Promise<boolean>;
 }
 
 export const CREDIT_LEDGER = Symbol('CREDIT_LEDGER');

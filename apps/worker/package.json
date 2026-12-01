@@ -4,10 +4,11 @@
   "private": true,
   "description": "Background worker: composes the server/ jobs of every module (generation, media, maintenance).",
   "scripts": {
-    "dev": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env --watch -r @swc-node/register src/main.ts",
+    "dev": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json nodemon --config ../../nodemon.json --exec \"node --env-file-if-exists=../../.env -r @swc-node/register src/main.ts\"",
     "start": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/main.ts",
     "typecheck": "tsc -p .",
-    "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/seed.ts"
+    "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/seed.ts",
+    "billing:sync": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/billing-sync.ts"
   },
   "dependencies": {
     "@ellie/ai-providers": "workspace:*",
@@ -15,6 +16,8 @@
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-avatars": "workspace:*",
+    "@ellie/mod-billing": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-editor": "workspace:*",
     "@ellie/mod-generation": "workspace:*",

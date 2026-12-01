@@ -20,6 +20,8 @@ async function bootstrap() {
     bufferLogs: true,
     // Body parsing is registered manually below, AFTER the auth handler (it needs the raw body).
     bodyParser: false,
+    // Keep the raw request body available (req.rawBody) for Stripe webhook signature checks.
+    rawBody: true,
   });
   mountAuthHandler(app);
   app.useBodyParser('json', { limit: '1mb' });

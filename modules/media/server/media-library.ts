@@ -62,6 +62,7 @@ export class MediaLibrary {
     const rows = await this.db.mediaAsset.findMany({
       where: {
         userId,
+        kind: 'content',
         deletedAt: null,
         ...(query.productId ? { productId: query.productId } : {}),
         ...(query.templateId ? { templateId: query.templateId } : {}),

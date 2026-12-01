@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     '@ellie/mod-prompt-library',
     '@ellie/mod-media',
     '@ellie/mod-editor',
+    '@ellie/mod-avatars',
+    '@ellie/mod-billing',
   ],
   output: 'standalone',
   poweredByHeader: false,

@@ -7,7 +7,7 @@ import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/
  * Engine turns them into prompts. Adding a template = adding a config object here.
  */
 
-export const SubjectMode = z.enum(['product-only', 'person-with-product']);
+export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait']);
 export type SubjectMode = z.infer<typeof SubjectMode>;
 
 const sceneShape = Object.fromEntries(SCENE_CATEGORIES.map((c) => [c, z.string().optional()])) as Record<
@@ -34,6 +34,8 @@ export const TemplateConfig = z.object({
   variation: z.partialRecord(z.enum(SCENE_CATEGORIES), z.array(z.string()).min(1)),
   recommendedAspectRatio: z.string(),
   sortOrder: z.number().int(),
+  /** Shown in the Studio. Internal templates (e.g. the avatar portrait) are used by the system only. */
+  listed: z.boolean(),
 });
 export type TemplateConfig = z.infer<typeof TemplateConfig>;
 
@@ -63,6 +65,7 @@ const productOnly: TemplateConfig = {
   },
   recommendedAspectRatio: '9:16',
   sortOrder: 10,
+  listed: true,
 };
 
 const personWithProduct: TemplateConfig = {
@@ -90,10 +93,43 @@ const personWithProduct: TemplateConfig = {
   },
   recommendedAspectRatio: '9:16',
   sortOrder: 20,
+  listed: true,
+};
+
+/**
+ * Internal: the identity portrait the Avatar Studio generates for a saved avatar. Clean, frontal and
+ * evenly lit, so it works as an identity reference in later "person with product" images.
+ */
+const avatarPortrait: TemplateConfig = {
+  id: 'avatar-portrait',
+  version: '1.0.0',
+  name: 'Avatar portrait',
+  description: 'Identity portrait for a saved avatar.',
+  subject: 'avatar-portrait',
+  acceptsAvatar: true,
+  defaults: {
+    styles: 'realistic',
+    lighting: 'softbox',
+    camera: 'eye-level',
+    lenses: '85mm',
+    composition: 'centered',
+    environments: 'studio',
+  },
+  overridable: [],
+  negativePresets: ['general', 'avatar-portrait'],
+  variation: {},
+  recommendedAspectRatio: '3:4',
+  sortOrder: 100,
+  listed: false,
 };
 
 /** All templates, ordered for display. */
-export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct];
+export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, avatarPortrait];
+
+/** Templates users can pick in the Studio. */
+export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) => t.listed);
+
+export const AVATAR_PORTRAIT_TEMPLATE_ID = avatarPortrait.id;
 
 export function findTemplate(id: string): TemplateConfig | undefined {
   return TEMPLATES.find((t) => t.id === id);

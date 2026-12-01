@@ -46,3 +46,19 @@ calls and no costs.
 | `pnpm typecheck` | `tsc` per package (Turborepo) |
 | `pnpm test` | Vitest unit tests |
 | `pnpm check` | All of the above (also run in CI) |
+
+## Payments (Stripe test mode)
+
+1. Put your **test** keys in `.env`: `STRIPE_SECRET_KEY=sk_test_…`.
+2. Create the plan prices in your Stripe test account (safe to repeat):
+   ```powershell
+   pnpm billing:sync
+   ```
+3. Forward Stripe webhooks to your local API, and copy the `whsec_…` it prints into `.env` as `STRIPE_WEBHOOK_SECRET`:
+   ```powershell
+   docker compose -f docker/docker-compose.yml --env-file .env --profile stripe up -d stripe
+   ```
+   ```powershell
+   docker compose -f docker/docker-compose.yml logs stripe
+   ```
+4. Restart the API, open **Account**, choose a plan and pay with test card `4242 4242 4242 4242`.

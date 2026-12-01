@@ -2,8 +2,8 @@ import { Body, Controller, Get, Inject, Param, Post, Req, Res } from '@nestjs/co
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { NotFoundError } from '@ellie/core';
-import { CurrentUser, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { CreateGenerationInput, type GenerationEvent, type GenerationJobDto } from '../contracts';
+import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CreateBulkGenerationInput, CreateGenerationInput, type GenerationEvent, type GenerationJobDto } from '../contracts';
 import type { GenerationEventHub } from '../server/events';
 import type { JobViews } from '../server/job-views';
 import { GenerationService } from './generation.service';
@@ -22,11 +22,21 @@ export class GenerationController {
   ) {}
 
   @Post()
+  @RateLimit({ name: 'generation:create', limit: 20, windowSeconds: 60 })
   create(
     @CurrentUser() user: RequestUser,
     @Body(new ZodPipe(CreateGenerationInput)) input: CreateGenerationInput,
   ): Promise<GenerationJobDto> {
     return this.generations.create(user.id, input);
+  }
+
+  @Post('bulk')
+  @RateLimit({ name: 'generation:bulk', limit: 5, windowSeconds: 60 })
+  createBulk(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(CreateBulkGenerationInput)) input: CreateBulkGenerationInput,
+  ): Promise<GenerationJobDto> {
+    return this.generations.createBulk(user.id, input);
   }
 
   @Get()

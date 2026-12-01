@@ -1,5 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuthApiModule } from '@ellie/mod-auth/api';
+import { AvatarsApiModule } from '@ellie/mod-avatars/api';
+import { BillingApiModule } from '@ellie/mod-billing/api';
 import { CreditsApiModule } from '@ellie/mod-credits/api';
 import { EditorApiModule } from '@ellie/mod-editor/api';
 import { GenerationApiModule } from '@ellie/mod-generation/api';
@@ -48,6 +50,12 @@ export class AppModule {
         MediaApiModule,
         EditorApiModule,
         GenerationApiModule,
+        AvatarsApiModule,
+        BillingApiModule.forRoot({
+          appUrl: env.APP_URL,
+          stripeSecretKey: env.STRIPE_SECRET_KEY || undefined,
+          stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || undefined,
+        }),
       ],
       controllers: [HealthController],
     };

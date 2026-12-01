@@ -1,5 +1,7 @@
 import { getRequestConfig } from 'next-intl/server';
 import { authMessages } from '@ellie/mod-auth/ui';
+import { avatarsMessages } from '@ellie/mod-avatars/ui';
+import { billingMessages } from '@ellie/mod-billing/ui';
 import { dashboardMessages } from '@ellie/mod-dashboard/ui';
 import { creditsMessages } from '@ellie/mod-credits/ui';
 import { editorMessages } from '@ellie/mod-editor/ui';
@@ -21,6 +23,8 @@ const messages = {
   ...generationMessages,
   ...mediaMessages,
   ...editorMessages,
+  ...avatarsMessages,
+  ...billingMessages,
 };
 
 export default getRequestConfig(async () => ({ locale: 'en', messages }));

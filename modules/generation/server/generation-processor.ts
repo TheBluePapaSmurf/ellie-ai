@@ -12,9 +12,9 @@ import type { MediaAssetWriter } from '@ellie/mod-media/contracts';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
-import { writeOutbox } from '@ellie/queue';
+import { writeOutbox, type Limiter } from '@ellie/queue';
 import type { StoragePort } from '@ellie/storage';
-import { GENERATION_TOPIC, type ItemStatus } from '../contracts';
+import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus } from '../contracts';
 import { decideFailure, isTerminal, type FailureKind } from '../domain/lifecycle';
 import type { GenerationEventPublisher } from './events';
 import { refreshJobStatus, type JobViews } from './job-views';
@@ -38,24 +38,12 @@ export interface GenerationProcessorDeps {
   logger: Logger;
   /** Applies editable text after "overlay" generations (editor module). */
   overlay?: OverlayApplier;
-}
-
-/** Per-model in-process concurrency guard (registry `maxConcurrency`). */
-class ModelSlots {
-  private readonly active = new Map<string, number>();
-  private readonly waiting = new Map<string, (() => void)[]>();
-
-  async acquire(key: string, limit: number): Promise<() => void> {
-    if ((this.active.get(key) ?? 0) >= limit) {
-      await new Promise<void>((resolve) => this.waiting.set(key, [...(this.waiting.get(key) ?? []), resolve]));
-    }
-    this.active.set(key, (this.active.get(key) ?? 0) + 1);
-    return () => {
-      this.active.set(key, (this.active.get(key) ?? 1) - 1);
-      const next = this.waiting.get(key)?.shift();
-      next?.();
-    };
-  }
+  /** Shared limits across all workers (Redis in production). */
+  limiter: Limiter;
+  /** Max items of ONE user generating at the same time, so big batches can't starve others. */
+  perUserConcurrency?: number;
+  /** Told when an item reaches a final state (e.g. avatars store their portrait). */
+  listeners?: GenerationCompletionListener[];
 }
 
 /**
@@ -65,11 +53,57 @@ class ModelSlots {
  * - credits are captured/released through a hold that can only settle once.
  */
 export class GenerationProcessor {
-  private readonly slots = new ModelSlots();
-
   constructor(private readonly deps: GenerationProcessorDeps) {}
 
   async process(itemId: string): Promise<void> {
+    const leases = await this.acquireCapacity(itemId);
+    if (!leases) return; // deferred or not processable
+    try {
+      await this.run(itemId);
+    } finally {
+      await Promise.all(leases.map(([key, id]) => this.deps.limiter.release(key, id)));
+    }
+  }
+
+  /**
+   * Takes a slot per model and per user, and one unit of the model's requests-per-minute budget,
+   * all shared across workers. If any is exhausted, the item is re-scheduled via the outbox for
+   * when capacity frees up — a deferral is not an attempt and costs the user nothing.
+   */
+  private async acquireCapacity(itemId: string): Promise<[string, string][] | null> {
+    const { db, limiter } = this.deps;
+    const item = await db.generationItem.findUnique({
+      where: { id: itemId },
+      select: { status: true, userId: true, job: { select: { modelKey: true } } },
+    });
+    if (!item) return null;
+    if (item.status !== 'queued') {
+      await this.recoverIfAbandoned(itemId);
+      return null;
+    }
+    const model = await this.deps.models.get(item.job.modelKey);
+    const ttl = model.timeoutMs + 60_000;
+    const leases: [string, string][] = [];
+    const take = async (key: string, limit: number) => {
+      const lease = await limiter.acquire(key, limit, ttl);
+      if (lease) leases.push([key, lease]);
+      return Boolean(lease);
+    };
+
+    const gotCapacity =
+      (await take(`lim:user:${item.userId}`, this.deps.perUserConcurrency ?? 4)) &&
+      (await take(`lim:model:${model.key}`, model.maxConcurrency));
+    const rpmWaitMs = gotCapacity ? await limiter.hit(`lim:rpm:${model.key}`, model.rateLimitRpm, 60_000) : 0;
+
+    if (gotCapacity && rpmWaitMs === 0) return leases;
+
+    await Promise.all(leases.map(([key, id]) => limiter.release(key, id)));
+    const waitMs = rpmWaitMs > 0 ? rpmWaitMs : 2_000;
+    await db.$transaction((tx) => defer(tx, itemId, waitMs + Math.floor(Math.random() * 1_000)));
+    return null;
+  }
+
+  private async run(itemId: string): Promise<void> {
     const { db, logger } = this.deps;
     const claimed = await db.$queryRaw<{ id: string }[]>`
       UPDATE generation_items
@@ -89,9 +123,10 @@ export class GenerationProcessor {
         jobId: true,
         attempts: true,
         uncertainRetries: true,
+        productId: true,
         promptSpec: true,
         references: true,
-        job: { select: { modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true } },
+        job: { select: { modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true, purpose: true, subjectId: true } },
       },
     });
     await db.generationJob.updateMany({ where: { id: item.jobId, status: 'queued' }, data: { status: 'running' } });
@@ -100,7 +135,6 @@ export class GenerationProcessor {
     const model = await this.deps.models.get(item.job.modelKey);
     const spec = item.promptSpec as unknown as PromptSpec;
     const references = item.references as unknown as StoredReference[];
-    const release = await this.slots.acquire(model.key, model.maxConcurrency);
     const attemptId = newId();
     const startedAt = Date.now();
     await db.generationAttempt.create({
@@ -156,9 +190,10 @@ export class GenerationProcessor {
         userId: item.userId,
         generationItemId: itemId,
         generationJobId: item.jobId,
-        productId: item.job.productId,
+        productId: item.productId ?? item.job.productId,
         templateId: item.job.templateId,
         modelKey: model.key,
+        kind: item.job.purpose === 'avatar' ? 'avatar' : 'content',
         image,
       });
 
@@ -173,6 +208,7 @@ export class GenerationProcessor {
         await refreshJobStatus(tx, item.jobId);
       });
       logger.info({ itemId, model: model.key, durationMs: Date.now() - startedAt }, 'generation item succeeded');
+      await this.announce({ userId: item.userId, jobId: item.jobId, itemId, purpose: item.job.purpose as GenerationItemFinished['purpose'], subjectId: item.job.subjectId, status: 'succeeded', assetId: asset.id });
     } catch (error) {
       const kind: FailureKind = isProviderError(error) ? error.kind : 'internal';
       const retryAfterMs = isProviderError(error) ? error.retryAfterMs : undefined;
@@ -189,7 +225,6 @@ export class GenerationProcessor {
       });
       await this.handleFailure(item, kind, message, retryAfterMs);
     } finally {
-      release();
       await this.notify(item.userId, itemId, item.jobId);
     }
   }
@@ -220,6 +255,21 @@ export class GenerationProcessor {
       }
       await refreshJobStatus(tx, item.jobId);
     });
+    if (decision.action === 'fail') {
+      const job = await this.deps.db.generationJob.findUnique({ where: { id: item.jobId }, select: { purpose: true, subjectId: true } });
+      await this.announce({ userId: item.userId, jobId: item.jobId, itemId: item.id, purpose: (job?.purpose ?? 'content') as GenerationItemFinished['purpose'], subjectId: job?.subjectId ?? null, status: 'failed', assetId: null });
+    }
+  }
+
+  /** Listener failures are logged, never propagated: the item's own state is already final. */
+  private async announce(event: GenerationItemFinished): Promise<void> {
+    for (const listener of this.deps.listeners ?? []) {
+      try {
+        await listener.onItemFinished(event);
+      } catch (error) {
+        this.deps.logger.error({ err: error, itemId: event.itemId }, 'completion listener failed');
+      }
+    }
   }
 
   /**
@@ -291,6 +341,18 @@ export class GenerationProcessor {
       this.deps.logger.debug({ err: error, itemId }, 'progress notification failed');
     }
   }
+}
+
+/** Re-schedules a queued item for later (capacity full). Unique key per deferral. */
+async function defer(tx: TxClient, itemId: string, delayMs: number): Promise<void> {
+  await writeOutbox(tx, [
+    {
+      topic: GENERATION_TOPIC,
+      dedupeKey: `${itemId}-d${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+      payload: { itemId },
+      availableAt: new Date(Date.now() + delayMs),
+    },
+  ]);
 }
 
 /** Schedules another attempt through the outbox (durable, delayed, deduplicated per attempt). */

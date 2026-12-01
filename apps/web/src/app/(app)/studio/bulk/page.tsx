@@ -1,10 +1,15 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { PlaceholderPage } from '@/components/placeholder-page';
+'use client';
 
-export const metadata: Metadata = { title: 'Bulk generation' };
+import { AvatarPicker } from '@ellie/mod-avatars/ui';
+import { BulkStudio } from '@ellie/mod-generation/ui';
+import { MultiProductPicker } from '@ellie/mod-products/ui';
 
-export default async function Page() {
-  const t = await getTranslations('shell');
-  return <PlaceholderPage title={t('studio.bulk.title')} />;
+/** Composition: the bulk Studio with the products multi-select and the avatar picker plugged in. */
+export default function BulkPage() {
+  return (
+    <BulkStudio
+      renderProductPicker={(value, onChange, max) => <MultiProductPicker value={value} onChange={onChange} maxPerProduct={max} />}
+      renderAvatarPicker={(value, onChange) => <AvatarPicker value={value} onChange={onChange} />}
+    />
+  );
 }

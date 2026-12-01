@@ -34,5 +34,14 @@
     "promptFragment": "",
     "negativeFragment": "added captions or lettering or overlaid text (text printed on the product itself is fine)",
     "sortOrder": 3
+  },
+  {
+    "category": "negative-prompts",
+    "key": "avatar-portrait",
+    "version": 1,
+    "label": "Avatar portrait",
+    "promptFragment": "",
+    "negativeFragment": "products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
+    "sortOrder": 4
   }
 ]

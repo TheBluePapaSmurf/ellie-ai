@@ -9,7 +9,7 @@ export class PrismaMediaAssetReader implements MediaAssetReader {
     if (ids.length === 0) return [];
     const rows = await this.db.mediaAsset.findMany({
       where: { userId, id: { in: [...ids] }, deletedAt: null },
-      select: { id: true, storageKey: true, variants: true, width: true, height: true },
+      select: { id: true, storageKey: true, contentType: true, variants: true, width: true, height: true },
     });
     return rows as StoredMediaAsset[];
   }

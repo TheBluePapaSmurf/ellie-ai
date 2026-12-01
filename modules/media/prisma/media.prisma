@@ -5,6 +5,8 @@ model MediaAsset {
   userId           String    @map("user_id")
   /// generation | edit | upload
   source           String
+  /// content (shown in the library) | avatar (identity portraits, managed by the Avatar Studio)
+  kind             String    @default("content")
   /// Set for generated images; unique so a re-run of the same item never duplicates the asset.
   generationItemId String?   @unique @map("generation_item_id") @db.Uuid
   generationJobId  String?   @map("generation_job_id") @db.Uuid

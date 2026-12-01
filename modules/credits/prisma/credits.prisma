@@ -7,6 +7,8 @@ model CreditAccount {
   balance   Int
   /// Credits held for generations in progress. Available = balance - reserved.
   reserved  Int      @default(0)
+  /// Part of `balance` that came from the current subscription period. Spent first; expires at renewal.
+  subscriptionRemaining Int @default(0) @map("subscription_remaining")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -33,7 +35,7 @@ model CreditReservation {
 model CreditTransaction {
   id             String   @id @db.Uuid
   userId         String   @map("user_id")
-  /// GRANT | RESERVE | CAPTURE | RELEASE | ADJUST
+  /// GRANT | RESERVE | CAPTURE | RELEASE | EXPIRE | ADJUST
   type           String
   amount         Int
   referenceId    String?  @map("reference_id")

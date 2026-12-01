@@ -52,6 +52,9 @@ export const productsMessages = {
       label: 'Product',
       empty: 'No products yet.',
       add: 'Add a product',
+      fewer: 'Fewer images',
+      more: 'More images',
+      imagesFor: 'Number of images for {name}',
     },
   },
 } as const;

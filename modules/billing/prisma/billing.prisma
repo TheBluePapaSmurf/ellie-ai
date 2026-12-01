@@ -1,0 +1,45 @@
+// Owned by modules/billing.
+
+/// Sellable plans. Seeded from modules/billing/seed/plans.json; Stripe price ids are filled in by
+/// `pnpm billing:sync` (per environment). Prices and credits can be changed later in admin.
+model BillingPlan {
+  key            String   @id
+  name           String
+  description    String
+  /// Price in minor units (cents).
+  priceCents     Int      @map("price_cents")
+  currency       String
+  monthlyCredits Int      @map("monthly_credits")
+  stripePriceId  String?  @unique @map("stripe_price_id")
+  enabled        Boolean  @default(true)
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("billing_plans")
+}
+
+/// One Stripe customer (and at most one active subscription) per user.
+model BillingSubscription {
+  userId               String    @id @map("user_id")
+  stripeCustomerId     String    @unique @map("stripe_customer_id")
+  stripeSubscriptionId String?   @unique @map("stripe_subscription_id")
+  planKey              String?   @map("plan_key")
+  /// Stripe status: active | trialing | past_due | canceled | incomplete | unpaid | none
+  status               String    @default("none")
+  currentPeriodEnd     DateTime? @map("current_period_end")
+  cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  @@map("billing_subscriptions")
+}
+
+/// Processed webhook events: Stripe retries deliveries, each event is applied exactly once.
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("stripe_events")
+}

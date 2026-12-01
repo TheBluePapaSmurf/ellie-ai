@@ -14,6 +14,7 @@ import { PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import type { ProductReader } from '@ellie/mod-products/contracts';
 import { solidPng } from '@ellie/ai-providers';
+import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
 import { createLogger } from '@ellie/observability';
 import { EditorService } from '@ellie/mod-editor/server';
@@ -41,8 +42,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     list: async () => [model as ModelSpec],
   };
   const products: ProductReader = {
-    getForGeneration: async () => ({
-      id: productId,
+    getForGeneration: async (_userId, id) => ({
+      id,
       name: 'Glow Serum',
       brand: 'Lumi',
       description: null,
@@ -50,7 +51,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     }),
   };
 
-  function setup(fake: FakeImageAdapter) {
+  function setup(fake: FakeImageAdapter, limiter = new InMemoryLimiter()) {
     const ledger = new PrismaCreditLedger(db, 50);
     const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
     const presets = loadSeedPresets();
@@ -80,6 +81,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       ledger,
       media: mediaWriter,
       overlay,
+      limiter,
       models,
       providers: registry,
       storage,
@@ -117,6 +119,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const items = await db.generationItem.findMany({ where: { userId: { in: users } }, select: { id: true } });
     const itemIds = items.map((i) => i.id);
     await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${itemIds})`;
+    await db.mediaEdit.deleteMany({ where: { userId: { in: users } } });
     await db.mediaAsset.deleteMany({ where: { userId: { in: users } } });
     await db.generationJob.deleteMany({ where: { userId: { in: users } } });
     await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
@@ -129,7 +132,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const user = newUser();
     const { service, processor, ledger } = setup(new FakeImageAdapter());
     const job = await service.create(user, input());
-    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 1, available: 49 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 1, available: 49 });
 
     const outbox = await db.outboxEvent.findUnique({ where: { dedupeKey: job.items[0]!.id } });
     expect(outbox).not.toBeNull();
@@ -139,7 +142,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const done = await service.get(user, job.id);
     expect(done.status).toBe('completed');
     expect(done.items[0]!.image?.width).toBe(288);
-    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0, available: 49 });
     expect(await db.creditTransaction.count({ where: { userId: user, type: 'CAPTURE' } })).toBe(1);
   });
 
@@ -151,7 +154,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const after = await service.get(user, job.id);
     expect(after.status).toBe('failed');
     expect(after.items[0]!.error?.code).toBe('CONTENT_BLOCKED');
-    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 0, available: 50 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 0, available: 50 });
   });
 
   it('transient failure: re-queued with a delayed outbox message, charged once after success', async () => {
@@ -167,7 +170,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
 
     await processor.process(id);
     expect((await item(id)).status).toBe('succeeded');
-    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0, available: 49 });
   });
 
   it('uncertain outcome: retried at most once, then failed and released', async () => {
@@ -179,7 +182,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect(await item(id)).toMatchObject({ status: 'queued', uncertainRetries: 1 });
     await processor.process(id);
     expect((await item(id)).status).toBe('failed');
-    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 0, available: 50 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 0, available: 50 });
     expect(await db.generationAttempt.count({ where: { itemId: id, outcome: 'uncertain' } })).toBe(2);
   });
 
@@ -190,7 +193,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     for (const it of job.items) await processor.process(it.id);
     const after = await service.get(user, job.id);
     expect(after.status).toBe('partially_failed');
-    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0, available: 49 });
   });
 
   it('cancel before processing: queued items are cancelled and released', async () => {
@@ -200,7 +203,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const cancelled = await service.cancel(user, job.id);
     expect(cancelled.status).toBe('cancelled');
     await processor.process(job.items[0]!.id); // late delivery must not run
-    expect(await ledger.balance(user)).toEqual({ balance: 50, reserved: 0, available: 50 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 0, available: 50 });
   });
 
   it('two workers racing for one item: exactly one generates', async () => {
@@ -224,7 +227,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect(await item(id)).toMatchObject({ status: 'queued', uncertainRetries: 1 });
     await processor.process(id);
     expect((await item(id)).status).toBe('succeeded');
-    expect(await ledger.balance(user)).toEqual({ balance: 49, reserved: 0, available: 49 });
+    expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0, available: 49 });
   });
 
   it('in-flight item that is still fresh is left to its worker', async () => {
@@ -249,6 +252,64 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const edit = await db.mediaEdit.findUniqueOrThrow({ where: { assetId: asset.id } });
     expect((edit.document as { layers: { text: string }[] }).layers[0]!.text).toBe('Glow in 7 days');
     await db.mediaEdit.delete({ where: { assetId: asset.id } });
+  });
+
+  it('bulk: several products in one job, staggered, product per item, charged per success', async () => {
+    const user = newUser();
+    const { service, processor, ledger } = setup(new FakeImageAdapter());
+    const otherProduct = newId();
+    const job = await service.createBulk(user, {
+      templateId: 'product-only',
+      modelKey: model.key,
+      quality: 'standard',
+      aspectRatio: '9:16',
+      text: { mode: 'none' },
+      products: [
+        { productId, count: 9 },
+        { productId: otherProduct, count: 3 },
+      ],
+    });
+    expect(job.type).toBe('bulk');
+    expect(job.items).toHaveLength(12);
+    expect(job.productId).toBeNull();
+    expect(job.items.filter((i) => i.productId === otherProduct)).toHaveLength(3);
+    expect(await ledger.balance(user)).toMatchObject({ reserved: 12 });
+
+    // Staggered: the burst (model.maxConcurrency) is due now, later items in the future.
+    const outbox = await db.outboxEvent.findMany({ where: { dedupeKey: { in: job.items.map((i) => i.id) } } });
+    const later = outbox.filter((o) => o.availableAt.getTime() > Date.now() + 500);
+    expect(later.length).toBe(12 - model.maxConcurrency);
+
+    for (const it of job.items.slice(0, 3)) await processor.process(it.id);
+    const assets = await db.mediaAsset.findMany({ where: { userId: user }, select: { productId: true } });
+    expect(assets).toHaveLength(3);
+    expect(assets.every((a) => a.productId === productId)).toBe(true);
+
+    const cancelled = await service.cancel(user, job.id);
+    expect(cancelled.status).toBe('partially_failed');
+    expect(cancelled.items.filter((i) => i.status === 'cancelled')).toHaveLength(9);
+    expect(await ledger.balance(user)).toMatchObject({ balance: 47, reserved: 0, available: 47 });
+  });
+
+  it('capacity full: the item is deferred, not attempted, and runs once capacity frees up', async () => {
+    const user = newUser();
+    const limiter = new InMemoryLimiter();
+    const { service, processor } = setup(new FakeImageAdapter(), limiter);
+    const job = await service.create(user, input());
+    const id = job.items[0]!.id;
+    // The user already has 4 items generating elsewhere (the per-user limit).
+    const blocker = await limiter.acquire(`lim:user:${user}`, 4, 60_000);
+    const extra = await Promise.all([1, 2, 3].map(() => limiter.acquire(`lim:user:${user}`, 4, 60_000)));
+
+    await processor.process(id);
+    expect(await item(id)).toMatchObject({ status: 'queued', attempts: 0 });
+    const deferrals = await db.outboxEvent.count({ where: { dedupeKey: { startsWith: `${id}-d` } } });
+    expect(deferrals).toBe(1);
+
+    await limiter.release(`lim:user:${user}`, blocker!);
+    for (const lease of extra) await limiter.release(`lim:user:${user}`, lease!);
+    await processor.process(id);
+    expect((await item(id)).status).toBe('succeeded');
   });
 
   it('not enough credits: nothing is created or held', async () => {

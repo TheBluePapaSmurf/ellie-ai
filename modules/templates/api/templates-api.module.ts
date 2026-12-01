@@ -1,11 +1,11 @@
 import { Controller, Get, Module } from '@nestjs/common';
-import { TEMPLATES, type TemplateDto } from '../contracts';
+import { LISTED_TEMPLATES, type TemplateDto } from '../contracts';
 
 @Controller('templates')
 class TemplatesController {
   @Get()
   list(): readonly TemplateDto[] {
-    return TEMPLATES;
+    return LISTED_TEMPLATES;
   }
 }
 

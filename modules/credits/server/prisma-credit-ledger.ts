@@ -65,6 +65,34 @@ export class PrismaCreditLedger implements CreditLedger {
     return this.settle(handle as TxClient, referenceId, 'released');
   }
 
+  async releaseMany(handle: TransactionHandle, referenceIds: readonly string[]): Promise<number> {
+    const tx = handle as TxClient;
+    if (referenceIds.length === 0) return 0;
+    const released = await tx.$queryRaw<{ id: string; user_id: string; amount: number }[]>`
+      UPDATE credit_reservations SET status = 'released', settled_at = now()
+      WHERE id = ANY(${[...referenceIds]}::uuid[]) AND status = 'held'
+      RETURNING id, user_id, amount`;
+    if (released.length === 0) return 0;
+
+    const perUser = new Map<string, number>();
+    for (const r of released) perUser.set(r.user_id, (perUser.get(r.user_id) ?? 0) + r.amount);
+    for (const [userId, amount] of perUser) {
+      await tx.$executeRaw`UPDATE credit_accounts SET reserved = reserved - ${amount}, updated_at = now() WHERE user_id = ${userId}`;
+    }
+    await tx.creditTransaction.createMany({
+      data: released.map((r) => ({
+        id: newId(),
+        userId: r.user_id,
+        type: 'RELEASE',
+        amount: r.amount,
+        referenceId: r.id,
+        idempotencyKey: `release:${r.id}`,
+      })),
+      skipDuplicates: true,
+    });
+    return released.length;
+  }
+
   async grant(handle: TransactionHandle, userId: string, amount: number, idempotencyKey: string, note: string): Promise<boolean> {
     const tx = handle as TxClient;
     await this.ensureAccount(tx, userId);
@@ -77,13 +105,42 @@ export class PrismaCreditLedger implements CreditLedger {
     return true;
   }
 
+  async renewSubscription(handle: TransactionHandle, userId: string, credits: number, idempotencyKey: string, note: string): Promise<boolean> {
+    const tx = handle as TxClient;
+    await this.ensureAccount(tx, userId);
+    const claimed = await tx.$executeRaw`
+      INSERT INTO credit_transactions (id, user_id, type, amount, idempotency_key, note, created_at)
+      VALUES (${newId()}::uuid, ${userId}, 'GRANT', ${credits}, ${idempotencyKey}, ${note}, now())
+      ON CONFLICT (idempotency_key) DO NOTHING`;
+    if (claimed === 0) return false;
+
+    // Lock the row, expire last period's unused credits (minus anything currently held), then grant.
+    const [account] = await tx.$queryRaw<{ balance: number; reserved: number; subscription_remaining: number }[]>`
+      SELECT balance, reserved, subscription_remaining FROM credit_accounts WHERE user_id = ${userId} FOR UPDATE`;
+    const expire = Math.max(0, Math.min(account!.subscription_remaining, account!.balance - account!.reserved));
+    if (expire > 0) {
+      await tx.creditTransaction.create({
+        data: { id: newId(), userId, type: 'EXPIRE', amount: expire, idempotencyKey: `expire:${idempotencyKey}`, note: 'Unused subscription credits expired' },
+      });
+    }
+    await tx.$executeRaw`
+      UPDATE credit_accounts SET balance = balance - ${expire} + ${credits}, subscription_remaining = ${credits}, updated_at = now()
+      WHERE user_id = ${userId}`;
+    return true;
+  }
+
   async balance(userId: string): Promise<CreditBalanceDto> {
-    let account = await this.db.creditAccount.findUnique({ where: { userId }, select: { balance: true, reserved: true } });
+    let account = await this.db.creditAccount.findUnique({ where: { userId }, select: { balance: true, reserved: true, subscriptionRemaining: true } });
     if (!account) {
       await this.db.$transaction((tx) => this.ensureAccount(tx, userId));
-      account = await this.db.creditAccount.findUniqueOrThrow({ where: { userId }, select: { balance: true, reserved: true } });
+      account = await this.db.creditAccount.findUniqueOrThrow({ where: { userId }, select: { balance: true, reserved: true, subscriptionRemaining: true } });
     }
-    return { balance: account.balance, reserved: account.reserved, available: account.balance - account.reserved };
+    return {
+      balance: account.balance,
+      reserved: account.reserved,
+      available: account.balance - account.reserved,
+      fromSubscription: Math.min(account.subscriptionRemaining, account.balance),
+    };
   }
 
   private async settle(tx: TxClient, referenceId: string, to: 'captured' | 'released'): Promise<boolean> {
@@ -96,7 +153,8 @@ export class PrismaCreditLedger implements CreditLedger {
 
     if (to === 'captured') {
       await tx.$executeRaw`
-        UPDATE credit_accounts SET balance = balance - ${hold.amount}, reserved = reserved - ${hold.amount}, updated_at = now()
+        UPDATE credit_accounts SET balance = balance - ${hold.amount}, reserved = reserved - ${hold.amount},
+          subscription_remaining = GREATEST(0, subscription_remaining - ${hold.amount}), updated_at = now()
         WHERE user_id = ${hold.user_id}`;
     } else {
       await tx.$executeRaw`

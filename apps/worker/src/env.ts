@@ -12,6 +12,8 @@ const workerEnvSchema = baseEnv
     PORT: z.coerce.number().int().positive().default(4100),
     /** Parallel generation items per worker instance (per-model limits apply on top). */
     GENERATION_CONCURRENCY: z.coerce.number().int().positive().default(8),
+    /** Items of one user generating at once across all workers (fairness between users). */
+    GENERATION_PER_USER_CONCURRENCY: z.coerce.number().int().positive().default(4),
   });
 
 export type WorkerEnv = ReturnType<typeof loadWorkerEnv>;

@@ -7,6 +7,7 @@ import { deriveJobStatus } from '../domain/lifecycle';
 const ITEM_SELECT = {
   id: true,
   index: true,
+  productId: true,
   status: true,
   errorCode: true,
   errorMessage: true,
@@ -16,6 +17,7 @@ const ITEM_SELECT = {
 type ItemRow = {
   id: string;
   index: number;
+  productId: string | null;
   status: string;
   errorCode: string | null;
   errorMessage: string | null;
@@ -41,16 +43,17 @@ export class JobViews {
 
   /** Newest jobs first, with their items — one jobs query, one asset query, one signing batch. */
   async recentJobs(userId: string, limit = 10): Promise<GenerationJobDto[]> {
-    return this.jobs(userId, {}, limit);
+    return this.jobs(userId, { purpose: 'content' }, limit);
   }
 
-  private async jobs(userId: string, where: { id?: string }, take: number): Promise<GenerationJobDto[]> {
+  private async jobs(userId: string, where: { id?: string; purpose?: 'content' | 'avatar' }, take: number): Promise<GenerationJobDto[]> {
     const jobs = await this.db.generationJob.findMany({
       where: { userId, ...where },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
       select: {
         id: true,
+        type: true,
         status: true,
         templateId: true,
         modelKey: true,
@@ -65,6 +68,7 @@ export class JobViews {
     const byId = new Map(items.map((i) => [i.id, i]));
     return jobs.map((job) => ({
       id: job.id,
+      type: job.type as GenerationJobDto['type'],
       status: job.status as JobStatus,
       templateId: job.templateId,
       modelKey: job.modelKey,
@@ -93,6 +97,7 @@ export class JobViews {
       return {
         id: row.id,
         index: row.index,
+        productId: row.productId,
         status: row.status as ItemStatus,
         error: row.errorCode ? { code: row.errorCode, message: row.errorMessage ?? '' } : null,
         image: asset

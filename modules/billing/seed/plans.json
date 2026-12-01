@@ -1,0 +1,29 @@
+[
+  {
+    "key": "starter",
+    "name": "Starter",
+    "description": "For sellers testing a few products.",
+    "priceCents": 1900,
+    "currency": "eur",
+    "monthlyCredits": 200,
+    "sortOrder": 10
+  },
+  {
+    "key": "pro",
+    "name": "Pro",
+    "description": "For shops posting every day.",
+    "priceCents": 4900,
+    "currency": "eur",
+    "monthlyCredits": 600,
+    "sortOrder": 20
+  },
+  {
+    "key": "business",
+    "name": "Business",
+    "description": "For brands and agencies running bulk campaigns.",
+    "priceCents": 12900,
+    "currency": "eur",
+    "monthlyCredits": 2000,
+    "sortOrder": 30
+  }
+]

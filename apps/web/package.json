@@ -12,6 +12,8 @@
   "dependencies": {
     "@ellie/core": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-avatars": "workspace:*",
+    "@ellie/mod-billing": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-dashboard": "workspace:*",
     "@ellie/mod-editor": "workspace:*",

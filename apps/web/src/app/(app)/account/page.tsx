@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { Suspense } from 'react';
+import { BillingPage } from '@ellie/mod-billing/ui';
 
 export const metadata: Metadata = { title: 'Account' };
 
-export default async function Page() {
-  const t = await getTranslations('shell');
-  return <PlaceholderPage title={t('nav.account')} />;
+export default function AccountPage() {
+  // BillingPage reads ?checkout=… (search params) on the client.
+  return (
+    <Suspense>
+      <BillingPage />
+    </Suspense>
+  );
 }

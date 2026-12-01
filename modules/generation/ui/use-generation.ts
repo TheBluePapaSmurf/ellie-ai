@@ -8,6 +8,7 @@ import { PROMPT_LIBRARY_API, type PromptLibraryDto } from '@ellie/mod-prompt-lib
 import { TEMPLATES_API, type TemplateDto } from '@ellie/mod-templates/contracts';
 import {
   GENERATIONS_API,
+  type CreateBulkGenerationInput,
   type CreateGenerationInput,
   type GenerationEvent,
   type GenerationJobDto,
@@ -42,6 +43,18 @@ export function useCreateGeneration() {
   });
 }
 
+export function useCreateBulkGeneration() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateBulkGenerationInput) =>
+      apiFetch<GenerationJobDto>(`${GENERATIONS_API}/bulk`, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+    },
+  });
+}
+
 export function useCancelGeneration() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -56,28 +69,30 @@ export function useCancelGeneration() {
 const TERMINAL = new Set(['completed', 'partially_failed', 'failed', 'cancelled']);
 
 /**
- * Live job state. The server pushes events over SSE; the browser's EventSource reconnects on its
- * own, and every (re)connect starts with a full snapshot from the database — so a dropped
- * connection never leaves the UI wrong. If SSE keeps failing, it falls back to polling.
+ * Live job state. The server pushes events over SSE and every (re)connect starts with a full
+ * snapshot from the database, so a dropped connection never leaves the UI wrong.
+ * While SSE is not live the job is polled every 3 s, and a connection the browser gave up on
+ * (e.g. the API restarted and the proxy answered with an error) is reopened with backoff.
  */
 export function useLiveGeneration(jobId: string | null) {
   const queryClient = useQueryClient();
-  const [connection, setConnection] = useState<'live' | 'reconnecting' | 'polling'>('live');
+  const [connection, setConnection] = useState<'live' | 'reconnecting'>('live');
+  const [reopen, setReopen] = useState(0);
 
   const query = useQuery({
     queryKey: generationKeys.job(jobId ?? ''),
     queryFn: () => apiFetch<GenerationJobDto>(`${GENERATIONS_API}/${jobId}`),
     enabled: Boolean(jobId),
     refetchInterval: (q) =>
-      connection === 'polling' && q.state.data && !TERMINAL.has(q.state.data.status) ? 3000 : false,
+      connection !== 'live' && q.state.data && !TERMINAL.has(q.state.data.status) ? 3000 : false,
   });
   const done = query.data ? TERMINAL.has(query.data.status) : false;
 
   useEffect(() => {
     if (!jobId || done || typeof EventSource === 'undefined') return;
     const source = new EventSource(`${GENERATIONS_API}/${jobId}/events`);
-    let failures = 0;
     let finished = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     // The server ends the stream once the job is done; stop the browser from reconnecting.
     const finish = () => {
       finished = true;
@@ -103,23 +118,25 @@ export function useLiveGeneration(jobId: string | null) {
       }
     };
     const onEvent = (message: MessageEvent<string>) => {
-      failures = 0;
       setConnection('live');
       apply(JSON.parse(message.data) as GenerationEvent);
     };
     for (const type of ['snapshot', 'item', 'job']) source.addEventListener(type, onEvent as EventListener);
     source.onerror = () => {
       if (finished) return;
-      failures += 1;
-      if (failures >= 5) {
+      setConnection('reconnecting');
+      if (source.readyState === EventSource.CLOSED) {
+        // The browser won't retry by itself after an error response: reopen with backoff.
         source.close();
-        setConnection('polling');
-      } else {
-        setConnection('reconnecting');
+        retryTimer = setTimeout(() => setReopen((n) => n + 1), Math.min(30_000, 2_000 * 2 ** Math.min(reopen, 4)));
       }
     };
-    return () => source.close();
-  }, [jobId, done, queryClient]);
+    return () => {
+      clearTimeout(retryTimer);
+      source.close();
+    };
+  }, [jobId, done, queryClient, reopen]);
 
-  return { job: query.data, connection };
+  // A finished job needs no connection: never show a stale "reconnecting" state.
+  return { job: query.data, connection: done ? 'live' : connection };
 }

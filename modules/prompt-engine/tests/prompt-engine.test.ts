@@ -15,6 +15,7 @@ const GOOGLE = model('google-gemini-3-1-flash-image');
 const FLARE = model('openai-gpt-image-2-5-flare');
 const productOnly = findTemplate('product-only')!;
 const person = findTemplate('person-with-product')!;
+const portrait = findTemplate('avatar-portrait')!;
 const engine = new PromptEngine();
 
 const base = (overrides: Partial<PromptInput> = {}): PromptInput => ({
@@ -130,7 +131,22 @@ describe('PromptEngine behaviour', () => {
     expect(spec.presetVersions['safe-areas/tiktok-9-16']).toBe(1);
   });
 
+  it('builds an avatar identity portrait without product, safe area or references', () => {
+    const spec = engine.build(
+      base({ template: portrait, product: null, avatar: { ...avatar, referenceImageId: null }, aspectRatio: '3:4' }),
+      presets,
+    );
+    expect(spec.positive).toContain('identity portrait of a woman in their late twenties to early thirties of East Asian descent');
+    expect(spec.references).toEqual([]);
+    expect(spec.layerTrace).not.toContain('safe-area');
+    expect(spec.layerTrace).not.toContain('product-consistency');
+    expect(spec.negative).toContain('sunglasses');
+    expect(spec).toMatchSnapshot();
+  });
+
   it('rejects invalid input with clear errors', () => {
+    expect(() => engine.build(base({ template: portrait, product: null }), presets)).toThrow(/avatar attributes/);
+    expect(() => engine.build(base({ product: null }), presets)).toThrow(/Choose a product/);
     expect(() => engine.build(base({ text: { mode: 'in-model', content: {} } }), presets)).toThrow(ValidationError);
     expect(() => engine.build(base({ avatar }), presets)).toThrow(/doesn't use an avatar/);
     expect(() => engine.build(base({ overrides: { lighting: 'neon-rave' } }), presets)).toThrow(/Unknown lighting/);

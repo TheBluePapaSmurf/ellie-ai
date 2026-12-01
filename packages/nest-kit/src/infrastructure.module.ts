@@ -10,8 +10,8 @@ import { systemClock, type CachePort } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import type { Logger } from '@ellie/observability';
 import { CachedUrlSigner, GcsStorage, type StoragePort } from '@ellie/storage';
-import { RedisCache } from '@ellie/queue';
-import { CACHE, CLOCK, DB, LOGGER, REDIS, STORAGE, URL_SIGNER } from './tokens';
+import { RedisCache, RedisLimiter, type Limiter } from '@ellie/queue';
+import { CACHE, CLOCK, DB, LOGGER, RATE_LIMITER, REDIS, STORAGE, URL_SIGNER } from './tokens';
 
 export interface InfrastructureOptions {
   logger: Logger;
@@ -49,6 +49,7 @@ export class InfrastructureModule implements OnApplicationShutdown {
           useFactory: () => new Redis(options.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 }),
         },
         { provide: CACHE, inject: [REDIS], useFactory: (redis: Redis): CachePort => new RedisCache(redis) },
+        { provide: RATE_LIMITER, inject: [REDIS], useFactory: (redis: Redis): Limiter => new RedisLimiter(redis) },
         { provide: STORAGE, useFactory: (): StoragePort => new GcsStorage(options.storage) },
         {
           provide: URL_SIGNER,
@@ -56,7 +57,7 @@ export class InfrastructureModule implements OnApplicationShutdown {
           useFactory: (storage: StoragePort, cache: CachePort) => new CachedUrlSigner(storage, cache),
         },
       ],
-      exports: [LOGGER, CLOCK, DB, REDIS, CACHE, STORAGE, URL_SIGNER],
+      exports: [LOGGER, CLOCK, DB, REDIS, CACHE, RATE_LIMITER, STORAGE, URL_SIGNER],
     };
   }
 

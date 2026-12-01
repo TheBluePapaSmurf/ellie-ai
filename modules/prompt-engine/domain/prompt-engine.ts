@@ -44,6 +44,11 @@ export class PromptEngine {
   build(input: PromptInput, presets: readonly PromptPreset[]): PromptSpec {
     const text = TextSettings.safeParse(input.text);
     if (!text.success) throw new ValidationError(text.error.issues[0]?.message ?? 'Invalid text settings');
+    if (input.template.subject === 'avatar-portrait') {
+      if (!input.avatar) throw new ValidationError('An avatar portrait needs avatar attributes');
+    } else if (!input.product) {
+      throw new ValidationError('Choose a product');
+    }
     if (input.avatar && !input.template.acceptsAvatar) {
       throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
     }

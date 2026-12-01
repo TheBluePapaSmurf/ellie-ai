@@ -17,6 +17,7 @@ export class ProductConsistencyLayer implements PromptLayer {
 
   apply(context: LayerContext, draft: PromptDraft): void {
     const { input, model } = context;
+    if (!input.product) return;
     const room = model.maxReferenceImages - (identitySlotUsed(context) ? 1 : 0);
     const ids = input.product.referenceImageIds.slice(0, Math.max(0, room));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });

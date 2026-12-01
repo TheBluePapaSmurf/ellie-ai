@@ -37,8 +37,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Item status machine lives in `modules/generation/domain/lifecycle.ts`; never write statuses that `canTransition` doesn't allow.
 - Retries are scheduled through the outbox (`requeue`), not BullMQ retries, so the DB stays the source of truth.
 - Uncertain provider outcomes (possibly billed): max 1 retry; the user is charged once per item (hold per item).
-- `pnpm test:int` runs pipeline tests against local Postgres (needs `pnpm infra:up`). CI runs them too.
-- Dev on Windows: `node --watch` restarts kill in-flight jobs hard; recovery takes model timeout + 60s (redelivery) or ≤5 min (reconciler).
+- `pnpm test:int` runs pipeline tests against a SEPARATE database (`ellie_test`, override with TEST_DATABASE_URL; migrated automatically) so a running dev worker never races test data. Needs `pnpm infra:up`. CI runs them too.
+- Dev restarts (nodemon, see nodemon.json) kill in-flight jobs hard on Windows; recovery takes model timeout + 60s (redelivery) or ≤5 min (reconciler). Don't use `node --watch`: it also watches node_modules and restarts spuriously on Windows.
 - `AI_FAKE_PROVIDERS=true` (default) = free fake images; set false in .env and restart the worker for real OpenAI/Gemini calls.
 
 ## Media & editor (phase 5)
@@ -47,3 +47,24 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - "overlay" text mode: the generation worker calls the editor's `OverlayApplier` after storing the image; overlay failure never fails or re-bills the item.
 - Zip exports go through the outbox → `media` queue → `MediaExportProcessor`, streamed into storage (`StoragePort.openWriteStream`).
 - Media grid is virtualised (@tanstack/react-virtual) and only loads 512px WebP thumbnails.
+
+## Bulk & limits (phase 6)
+- Single and bulk share ONE creation path (`GenerationService.createJob`); single = one product line. Items carry their own `productId`.
+- Large batches are staggered at creation (`domain/schedule.ts`, from registry rpm/concurrency) via outbox `availableAt`.
+- Hard limits are shared across workers in Redis (`@ellie/queue` Limiter): per-model concurrency (leases), per-model requests/minute (window), per-user concurrency (fairness). No capacity → the item is deferred via the outbox; a deferral is NOT an attempt and costs nothing.
+- API rate limits: `@RateLimit({ name, limit, windowSeconds })` from nest-kit (per user, Redis); 429 + Retry-After.
+- Bulk cancel releases all held credits in one batch (`CreditLedger.releaseMany`).
+- Live progress UI polls while SSE is down and reopens a connection the browser gave up on.
+
+## Avatars (phase 7)
+- An avatar = attributes (prompt-library "avatars" preset keys) + an identity portrait. The portrait is a normal generation job (`purpose: 'avatar'`, internal template `avatar-portrait`, no product) so credits, outbox and recovery apply; its media asset has `kind: 'avatar'` and is hidden from the library.
+- Generation declares the ports it needs (AvatarSource, GenerationRequester, GenerationCompletionListener in generation contracts); the avatars module implements them. This avoids a package cycle between the two modules.
+- Portrait job ids are pre-assigned and stored on the avatar BEFORE the job starts (`pendingJobId`), so a fast completion can't be missed; the listener only applies results for the current pending job.
+- Person-with-product uses the portrait as AVATAR_IDENTITY_REFERENCE when the model supports that role; otherwise the avatar is described in text.
+
+## Billing (phase 8)
+- Plans live in `billing_plans` (seed: modules/billing/seed/plans.json); `pnpm billing:sync` creates/links Stripe prices per environment (lookup key includes amount → a price change creates a new Stripe price).
+- Stripe is behind a `BillingGateway` port; webhooks are normalised into provider-neutral `BillingEvent`s (Stripe moved period/price fields in recent API versions — only stripe-gateway.ts knows the payload shapes).
+- Webhooks: signature over the RAW body (`rawBody: true` in main.ts), each Stripe event id applied once (`stripe_events`), credits granted once per invoice (`invoice:<id>` idempotency key).
+- Credits: plan credits are a bucket (`subscription_remaining`) spent first and expired at renewal — never credits held for running generations; starter credits never expire.
+- Without STRIPE_SECRET_KEY the billing page shows plans but checkout/portal answer 503 "not set up".

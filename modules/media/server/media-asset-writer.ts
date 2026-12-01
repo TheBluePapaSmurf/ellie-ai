@@ -29,7 +29,7 @@ export class PrismaMediaAssetWriter implements MediaAssetWriter {
   async saveGeneratedImage(input: GeneratedImageInput): Promise<StoredMediaAsset> {
     const existing = await this.db.mediaAsset.findUnique({
       where: { generationItemId: input.generationItemId },
-      select: { id: true, storageKey: true, variants: true, width: true, height: true },
+      select: { id: true, storageKey: true, contentType: true, variants: true, width: true, height: true },
     });
     if (existing) return existing as StoredMediaAsset;
 
@@ -47,6 +47,7 @@ export class PrismaMediaAssetWriter implements MediaAssetWriter {
         id: newId(),
         userId: input.userId,
         source: 'generation',
+        kind: input.kind ?? 'content',
         generationItemId: input.generationItemId,
         generationJobId: input.generationJobId,
         productId: input.productId,
@@ -59,7 +60,7 @@ export class PrismaMediaAssetWriter implements MediaAssetWriter {
         height: info.height,
         sizeBytes: info.sizeBytes,
       },
-      select: { id: true, storageKey: true, variants: true, width: true, height: true },
+      select: { id: true, storageKey: true, contentType: true, variants: true, width: true, height: true },
     });
     return asset as StoredMediaAsset;
   }

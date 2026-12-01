@@ -1,0 +1,8 @@
+{
+  "//": "Dev restarts for api/worker: watch TypeScript sources only. node --watch also watched node_modules and restarted spuriously on Windows, killing in-flight jobs.",
+  "watch": ["src", "../../modules", "../../packages"],
+  "ext": "ts,json",
+  "ignore": ["**/node_modules/**", "**/generated/**", "**/*.test.ts", "**/tests/**", "**/.next/**", "**/ui/**"],
+  "delay": 500,
+  "signal": "SIGTERM"
+}

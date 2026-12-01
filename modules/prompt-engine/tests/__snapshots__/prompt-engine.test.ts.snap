@@ -1,5 +1,63 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
+{
+  "engineVersion": "1.0.0",
+  "layerTrace": [
+    "subject",
+    "composition",
+    "scene",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
+  "params": {
+    "aspectRatio": "3:4",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
+  },
+  "positive": "A professional identity portrait of a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, from mid-chest up, facing the camera with a natural, relaxed expression. This image is the reference for this exact person in future photos: show the face clearly and sharply, both eyes visible, hair away from the face, on a plain light-grey seamless background.
+
+Camera at eye level, straight-on perspective. Shot with an 85mm portrait lens, compressed background and creamy bokeh. Subject centred in the frame with balanced space around it.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Avoid: added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head.",
+  "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 1,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/85mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/avatar-portrait": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "styles/realistic": 1,
+  },
+  "references": [],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "85mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "avatar-portrait",
+  "templateVersion": "1.0.0",
+}
+`;
+
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
 {
   "engineVersion": "1.0.0",

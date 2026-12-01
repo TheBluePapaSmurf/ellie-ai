@@ -1,4 +1,4 @@
-import { Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import type { DbClient } from '@ellie/db';
 import { MEDIA_ASSET_READER, type MediaAssetReader } from '@ellie/mod-media/contracts';
@@ -8,12 +8,16 @@ import { GenerationEventHub } from '../server/events';
 import { JobViews } from '../server/job-views';
 import { GenerationController } from './generation.controller';
 import { GenerationService } from './generation.service';
+import { GENERATION_REQUESTER } from '../contracts';
 import { EVENT_HUB, JOB_VIEWS } from './tokens';
 
+/** Global: other modules start generations through the GENERATION_REQUESTER contract token. */
+@Global()
 @Module({
   controllers: [GenerationController],
   providers: [
     GenerationService,
+    { provide: GENERATION_REQUESTER, useExisting: GenerationService },
     {
       provide: JOB_VIEWS,
       inject: [DB, MEDIA_ASSET_READER, URL_SIGNER],
@@ -26,6 +30,7 @@ import { EVENT_HUB, JOB_VIEWS } from './tokens';
       useFactory: (redis: Redis) => new GenerationEventHub(redis.duplicate()),
     },
   ],
+  exports: [GENERATION_REQUESTER],
 })
 export class GenerationApiModule implements OnApplicationShutdown {
   constructor(@Inject(EVENT_HUB) private readonly hub: GenerationEventHub) {}

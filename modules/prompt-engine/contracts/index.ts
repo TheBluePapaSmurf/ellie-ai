@@ -53,7 +53,8 @@ export interface AvatarSnapshot {
 export interface PromptInput {
   template: TemplateConfig;
   model: ModelSpec;
-  product: ProductSnapshot;
+  /** Null only for the avatar portrait (no product in the image). */
+  product: ProductSnapshot | null;
   avatar?: AvatarSnapshot | null;
   aspectRatio: string;
   quality: string;

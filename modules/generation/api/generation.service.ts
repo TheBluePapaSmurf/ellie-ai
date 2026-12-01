@@ -1,29 +1,55 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
-import { MODEL_SOURCE, assertModelSupports, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
-import { PROMPT_BUILDER, type PromptBuilder, type PromptSpec } from '@ellie/mod-prompt-engine/contracts';
-import { PRESET_SOURCE, type PresetSource } from '@ellie/mod-prompt-library/contracts';
-import { PRODUCT_READER, type ProductReader } from '@ellie/mod-products/contracts';
-import { findTemplate } from '@ellie/mod-templates/contracts';
+import { MODEL_SOURCE, assertModelSupports, creditCostFor, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import { PROMPT_BUILDER, type AvatarSnapshot, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
+import { PRESET_SOURCE, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
+import { PRODUCT_READER, type ProductForGeneration, type ProductReader } from '@ellie/mod-products/contracts';
+import { AVATAR_PORTRAIT_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
 import { DB } from '@ellie/nest-kit';
 import { writeOutbox } from '@ellie/queue';
 import {
+  AVATAR_SOURCE,
   GENERATION_TOPIC,
+  type AvatarForGeneration,
+  type AvatarPortraitRequest,
+  type AvatarSource,
+  type CreateBulkGenerationInput,
   type CreateGenerationInput,
   type GenerationJobDto,
+  type GenerationRequester,
+  type GenerationSettings,
 } from '../contracts';
-import { refreshJobStatus } from '../server/job-views';
+import { IN_FLIGHT_STATUSES } from '../domain/lifecycle';
+import { staggerOffsetsMs } from '../domain/schedule';
 import type { StoredReference } from '../server/generation-processor';
-import type { JobViews } from '../server/job-views';
+import { refreshJobStatus, type JobViews } from '../server/job-views';
 import { JOB_VIEWS } from './tokens';
 
-/** Max items a user may have waiting or running at once (fair use across users). */
-const MAX_ACTIVE_ITEMS_PER_USER = 24;
+/** Upper bound on queued + running items per user (protects the queue from runaway batches). */
+const MAX_ACTIVE_ITEMS_PER_USER = 400;
+
+interface JobLine {
+  /** Null for avatar portraits (no product in the image). */
+  productId: string | null;
+  count: number;
+}
+
+interface JobSpec {
+  /** Pre-assigned id (avatar portraits); generated otherwise. */
+  id?: string;
+  type: 'single' | 'bulk';
+  purpose: 'content' | 'avatar';
+  subjectId: string | null;
+  settings: GenerationSettings;
+  lines: JobLine[];
+  /** Avatar used in the prompt (person templates, portraits). */
+  avatar: AvatarForGeneration | null;
+}
 
 @Injectable()
-export class GenerationService {
+export class GenerationService implements GenerationRequester {
   constructor(
     @Inject(DB) private readonly db: DbClient,
     @Inject(CREDIT_LEDGER) private readonly ledger: CreditLedger,
@@ -32,60 +58,82 @@ export class GenerationService {
     @Inject(PRESET_SOURCE) private readonly presets: PresetSource,
     @Inject(PROMPT_BUILDER) private readonly prompts: PromptBuilder,
     @Inject(JOB_VIEWS) private readonly views: JobViews,
+    @Optional() @Inject(AVATAR_SOURCE) private readonly avatars?: AvatarSource,
   ) {}
 
-  /**
-   * Validates everything up front (template, model, product, prompt), then in ONE transaction:
-   * reserves credits, creates the job + items and writes outbox messages. Either all of it
-   * happens or none of it — no charged-but-never-queued jobs.
-   */
   async create(userId: string, input: CreateGenerationInput): Promise<GenerationJobDto> {
-    const template = findTemplate(input.templateId);
+    const avatar = await this.loadAvatar(userId, input);
+    return this.createJob(userId, { type: 'single', purpose: 'content', subjectId: null, settings: input, lines: [{ productId: input.productId, count: input.count }], avatar });
+  }
+
+  async createBulk(userId: string, input: CreateBulkGenerationInput): Promise<GenerationJobDto> {
+    const avatar = await this.loadAvatar(userId, input);
+    return this.createJob(userId, { type: 'bulk', purpose: 'content', subjectId: null, settings: input, lines: input.products, avatar });
+  }
+
+  /** Avatar Studio: one identity portrait, through the regular pipeline (credits, outbox, recovery). */
+  async requestAvatarPortrait(request: AvatarPortraitRequest): Promise<{ jobId: string; creditCost: number }> {
+    const job = await this.createJob(request.userId, {
+      id: request.jobId,
+      type: 'single',
+      purpose: 'avatar',
+      subjectId: request.avatarId,
+      settings: {
+        templateId: AVATAR_PORTRAIT_TEMPLATE_ID,
+        modelKey: request.modelKey,
+        quality: request.quality,
+        aspectRatio: '3:4',
+        text: { mode: 'none' },
+      },
+      lines: [{ productId: null, count: 1 }],
+      avatar: { id: request.avatarId, name: request.name, attributes: request.attributes, portrait: null },
+    });
+    return { jobId: job.id, creditCost: job.creditCost };
+  }
+
+  /**
+   * One path for every job. Validates everything up front (template, model, products, avatar,
+   * prompts), then in ONE transaction: reserves credits, creates the job + items and writes
+   * outbox messages (staggered for large batches). All of it happens, or none of it.
+   */
+  private async createJob(userId: string, job: JobSpec): Promise<GenerationJobDto> {
+    const { settings, lines } = job;
+    const template = findTemplate(settings.templateId);
     if (!template) throw new ValidationError('Choose a template');
-    const model = await this.models.get(input.modelKey).catch(() => {
+    if (job.purpose === 'content' && !template.listed) throw new ValidationError('Choose a template');
+    const model = await this.models.get(settings.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
     });
-    assertModelSupports(model, { aspectRatio: input.aspectRatio, quality: input.quality });
-    const costPerImage = creditCostFor(model, input.quality);
+    assertModelSupports(model, { aspectRatio: settings.aspectRatio, quality: settings.quality });
+    const costPerImage = creditCostFor(model, settings.quality);
+    const total = lines.reduce((sum, line) => sum + line.count, 0);
 
-    const [product, presets, active] = await Promise.all([
-      this.products.getForGeneration(userId, input.productId),
+    const [products, presets, active] = await Promise.all([
+      Promise.all(lines.map((line) => (line.productId ? this.products.getForGeneration(userId, line.productId) : null))),
       this.presets.all(),
-      this.db.generationItem.count({ where: { userId, status: { in: ['queued', 'dispatching', 'provider_pending', 'storing'] } } }),
+      this.db.generationItem.count({ where: { userId, status: { in: ['queued', ...IN_FLIGHT_STATUSES] } } }),
     ]);
-    if (!product) throw new NotFoundError('Product', input.productId);
-    if (product.images.length === 0) throw new ValidationError('Add at least one photo to this product first');
-    if (active + input.count > MAX_ACTIVE_ITEMS_PER_USER) throw new RateLimitedError(30);
-
-    const jobId = newId();
-    const imagesById = new Map(product.images.map((img) => [img.id, img]));
-    const items = Array.from({ length: input.count }, (_, index) => {
-      const spec: PromptSpec = this.prompts.build(
-        {
-          template,
-          model,
-          product: {
-            name: product.name,
-            brand: product.brand,
-            description: product.description,
-            referenceImageIds: product.images.map((img) => img.id),
-          },
-          avatar: null,
-          aspectRatio: input.aspectRatio,
-          quality: input.quality,
-          text: input.text,
-          overrides: input.overrides,
-          variation: { index, seed: jobId },
-        },
-        presets,
-      );
-      const references: StoredReference[] = spec.references.map((ref) => {
-        const image = imagesById.get(ref.imageId);
-        if (!image) throw new ValidationError('A reference photo is missing');
-        return { role: ref.role, imageId: ref.imageId, storageKey: image.storageKey, contentType: image.contentType };
-      });
-      return { id: newId(), index, spec, references };
+    products.forEach((product, i) => {
+      if (!lines[i]!.productId) return;
+      if (!product) throw new NotFoundError('Product', lines[i]!.productId!);
+      if (product.images.length === 0) throw new ValidationError(`Add at least one photo to “${product.name}” first`);
     });
+    if (active + total > MAX_ACTIVE_ITEMS_PER_USER) throw new RateLimitedError(60);
+
+    const jobId = job.id ?? newId();
+    let index = 0;
+    const items = lines.flatMap((line, lineNo) => {
+      const product = products[lineNo] ?? null;
+      return Array.from({ length: line.count }, (_, variation) =>
+        this.planItem({ product, avatar: job.avatar, settings, template, model, presets }, {
+          index: index++,
+          // Seed per product: adding another product to a batch doesn't change this product's shots.
+          variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
+        }),
+      );
+    });
+    const offsets = staggerOffsetsMs(items.length, model.rateLimitRpm, model.maxConcurrency);
+    const now = Date.now();
 
     await this.db.$transaction(async (tx) => {
       await this.ledger.reserve(tx, userId, items.map((item) => ({ referenceId: item.id, amount: costPerImage })));
@@ -93,16 +141,19 @@ export class GenerationService {
         data: {
           id: jobId,
           userId,
-          type: 'single',
+          type: job.type,
+          purpose: job.purpose,
+          subjectId: job.subjectId,
+          avatarId: job.purpose === 'content' ? (job.avatar?.id ?? null) : null,
           status: 'queued',
           templateId: template.id,
           templateVersion: template.version,
           modelKey: model.key,
-          productId: product.id,
-          aspectRatio: input.aspectRatio,
-          quality: input.quality,
-          textMode: input.text.mode,
-          settings: input as object,
+          productId: lines.length === 1 ? lines[0]!.productId : null,
+          aspectRatio: settings.aspectRatio,
+          quality: settings.quality,
+          textMode: settings.text.mode,
+          settings: { ...settings, lines } as object,
           itemCount: items.length,
           creditCost: costPerImage * items.length,
         },
@@ -113,6 +164,7 @@ export class GenerationService {
           jobId,
           userId,
           index: item.index,
+          productId: item.productId,
           status: 'queued',
           promptSpec: item.spec as object,
           references: item.references as object,
@@ -121,11 +173,76 @@ export class GenerationService {
       });
       await writeOutbox(
         tx,
-        items.map((item) => ({ topic: GENERATION_TOPIC, dedupeKey: item.id, payload: { itemId: item.id } })),
+        items.map((item, i) => ({
+          topic: GENERATION_TOPIC,
+          dedupeKey: item.id,
+          payload: { itemId: item.id },
+          availableAt: new Date(now + offsets[i]!),
+        })),
       );
     });
 
     return (await this.views.job(userId, jobId))!;
+  }
+
+  private planItem(
+    ctx: {
+      product: ProductForGeneration | null;
+      avatar: AvatarForGeneration | null;
+      settings: GenerationSettings;
+      template: TemplateConfig;
+      model: ModelSpec;
+      presets: PromptPreset[];
+    },
+    position: { index: number; variation: { index: number; seed: string } },
+  ) {
+    const { product, avatar, settings } = ctx;
+    const avatarSnapshot: AvatarSnapshot | null = avatar
+      ? { name: avatar.name, attributes: avatar.attributes, referenceImageId: avatar.portrait?.imageId ?? null }
+      : null;
+    const spec = this.prompts.build(
+      {
+        template: ctx.template,
+        model: ctx.model,
+        product: product
+          ? {
+              name: product.name,
+              brand: product.brand,
+              description: product.description,
+              referenceImageIds: product.images.map((img) => img.id),
+            }
+          : null,
+        avatar: avatarSnapshot,
+        aspectRatio: settings.aspectRatio,
+        quality: settings.quality,
+        text: settings.text,
+        overrides: settings.overrides,
+        variation: position.variation,
+      },
+      ctx.presets,
+    );
+
+    // Every image the prompt refers to must resolve to a stored file.
+    const images = new Map<string, { storageKey: string; contentType: string }>(
+      (product?.images ?? []).map((img) => [img.id, img]),
+    );
+    if (avatar?.portrait) images.set(avatar.portrait.imageId, avatar.portrait);
+    const references: StoredReference[] = spec.references.map((ref) => {
+      const image = images.get(ref.imageId);
+      if (!image) throw new ValidationError('A reference photo is missing');
+      return { role: ref.role, imageId: ref.imageId, storageKey: image.storageKey, contentType: image.contentType };
+    });
+    return { id: newId(), index: position.index, productId: product?.id ?? null, spec, references };
+  }
+
+  /** Person templates may use a saved avatar; it must have its portrait before it can be used. */
+  private async loadAvatar(userId: string, settings: GenerationSettings): Promise<AvatarForGeneration | null> {
+    if (!settings.avatarId) return null;
+    if (!this.avatars) throw new ValidationError('Avatars are not available');
+    const avatar = await this.avatars.getForGeneration(userId, settings.avatarId);
+    if (!avatar) throw new NotFoundError('Avatar', settings.avatarId);
+    if (!avatar.portrait) throw new ValidationError(`“${avatar.name}” is still being created. Try again in a moment.`);
+    return avatar;
   }
 
   async get(userId: string, jobId: string): Promise<GenerationJobDto> {
@@ -138,7 +255,7 @@ export class GenerationService {
     return this.views.recentJobs(userId, 10);
   }
 
-  /** Cancels items that haven't started; their credits are released. Running items finish. */
+  /** Cancels items that haven't started; their credits are released in one batch. Running items finish. */
   async cancel(userId: string, jobId: string): Promise<GenerationJobDto> {
     await this.db.$transaction(async (tx) => {
       const job = await tx.generationJob.findFirst({ where: { id: jobId, userId }, select: { id: true } });
@@ -147,10 +264,9 @@ export class GenerationService {
         UPDATE generation_items SET status = 'cancelled', finished_at = now(), updated_at = now()
         WHERE job_id = ${jobId}::uuid AND status = 'queued'
         RETURNING id`;
-      for (const item of queued) await this.ledger.release(tx, item.id);
+      await this.ledger.releaseMany(tx, queued.map((item) => item.id));
       await refreshJobStatus(tx, jobId);
     });
     return this.get(userId, jobId);
   }
 }
-

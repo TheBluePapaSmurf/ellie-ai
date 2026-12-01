@@ -4,6 +4,7 @@ import type { Logger } from '@ellie/observability';
 
 interface HttpResponseLike {
   status(code: number): HttpResponseLike;
+  setHeader(name: string, value: string): void;
   json(body: unknown): void;
 }
 
@@ -20,6 +21,8 @@ export class AppErrorFilter implements ExceptionFilter {
 
     if (isAppError(exception)) {
       if (exception.status >= 500) this.logger.error({ err: exception }, exception.message);
+      const retryAfter = exception.details?.retryAfterSeconds;
+      if (exception.code === 'RATE_LIMITED' && typeof retryAfter === 'number') response.setHeader('Retry-After', String(retryAfter));
       response.status(exception.status).json({ error: exception.toJSON() });
       return;
     }

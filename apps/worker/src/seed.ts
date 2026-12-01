@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { authEnv, baseEnv, databaseEnv, loadEnv } from '@ellie/config';
 import { createPrismaClient } from '@ellie/db';
 import { createAuth, seedTestAccount } from '@ellie/mod-auth/server';
+import { seedPlans } from '@ellie/mod-billing/server';
 import { seedModels } from '@ellie/mod-models/server';
 import { seedPromptPresets } from '@ellie/mod-prompt-library/server';
 
@@ -24,6 +25,9 @@ async function main() {
   try {
     const models = await seedModels(db);
     console.warn(`[seed] models: ${models.created} created, ${models.existing} already present`);
+
+    const plans = await seedPlans(db);
+    console.warn(`[seed] billing plans: ${plans.created} created`);
 
     const presets = await seedPromptPresets(db);
     console.warn(`[seed] prompt presets: ${presets.created} created of ${presets.total}`);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { apiFetch } from '@ellie/ui';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '../contracts';
@@ -21,12 +22,13 @@ export function CreditsBadge() {
   const credits = useCredits();
   if (!credits.data) return null;
   return (
-    <span
-      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-backdrop px-3 text-sm font-medium tabular-nums"
+    <Link
+      href="/account"
+      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-backdrop px-3 text-sm font-medium tabular-nums hover:bg-line"
       title={t('tooltip', { reserved: credits.data.reserved })}
     >
       <span aria-hidden className="size-2 rounded-full bg-softbox" />
       {t('available', { count: credits.data.available })}
-    </span>
+    </Link>
   );
 }

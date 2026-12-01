@@ -6,12 +6,19 @@ model GenerationJob {
   userId          String           @map("user_id")
   /// single | bulk
   type            String
+  /// content (posts) | avatar (identity portrait for a saved avatar)
+  purpose         String           @default("content")
+  /// What the job is for, e.g. the avatar id of a portrait job.
+  subjectId       String?          @map("subject_id") @db.Uuid
+  /// Avatar used in "person with product" content.
+  avatarId        String?          @map("avatar_id") @db.Uuid
   /// queued | running | completed | partially_failed | failed | cancelled
   status          String
   templateId      String           @map("template_id")
   templateVersion String           @map("template_version")
   modelKey        String           @map("model_key")
-  productId       String           @map("product_id") @db.Uuid
+  /// Set for single-product jobs; bulk jobs may span several products (see items).
+  productId       String?          @map("product_id") @db.Uuid
   aspectRatio     String           @map("aspect_ratio")
   quality         String
   textMode        String           @map("text_mode")
@@ -34,6 +41,7 @@ model GenerationItem {
   job               GenerationJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
   userId            String              @map("user_id")
   index             Int
+  productId         String?             @map("product_id") @db.Uuid
   /// queued | dispatching | provider_pending | storing | succeeded | failed | cancelled
   status            String
   /// Full PromptSpec incl. engine/template/preset versions (reproducibility + audit).

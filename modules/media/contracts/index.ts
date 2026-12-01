@@ -70,12 +70,15 @@ export interface GeneratedImageInput {
   productId: string | null;
   templateId: string | null;
   modelKey: string | null;
+  /** 'avatar' portraits are kept out of the media library. */
+  kind?: 'content' | 'avatar';
   image: { mimeType: string; data: Buffer };
 }
 
 export interface StoredMediaAsset {
   id: string;
   storageKey: string;
+  contentType: string;
   variants: MediaVariants;
   width: number;
   height: number;

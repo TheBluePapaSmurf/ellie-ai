@@ -10,3 +10,5 @@ export const REDIS = Symbol('REDIS');
 export const CACHE = Symbol('CACHE');
 /** Cached signed-download-URL service (CachedUrlSigner). */
 export const URL_SIGNER = Symbol('URL_SIGNER');
+/** Shared Limiter (Redis): API rate limits. */
+export const RATE_LIMITER = Symbol('RATE_LIMITER');

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentUser, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import {
   CreateProductInput,
   CreateUploadInput,
@@ -28,6 +28,7 @@ export class ProductsController {
   }
 
   @Post('uploads')
+  @RateLimit({ name: 'products:upload', limit: 60, windowSeconds: 60 })
   createUpload(
     @CurrentUser() user: RequestUser,
     @Body(new ZodPipe(CreateUploadInput)) input: CreateUploadInput,

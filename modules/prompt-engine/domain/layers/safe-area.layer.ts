@@ -17,6 +17,8 @@ export class SafeAreaLayer implements PromptLayer {
   readonly name = 'safe-area';
 
   apply(context: LayerContext, draft: PromptDraft): void {
+    // Portraits are references, not posts: platform UI zones don't apply.
+    if (context.template.subject === 'avatar-portrait') return;
     const safeArea = findSafeArea(context);
     if (safeArea) draft.usePreset('safe-area', this.name, safeArea.preset);
   }

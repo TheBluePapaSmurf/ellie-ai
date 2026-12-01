@@ -1,0 +1,23 @@
+// Owned by modules/avatars. The portrait image itself is a media asset (kind "avatar"); the
+// avatar keeps its id. userId and the asset are referenced by id only (no cross-module relations).
+
+model Avatar {
+  id              String    @id @db.Uuid
+  userId          String    @map("user_id")
+  name            String
+  /// { gender: "gender-female", hairStyle: "hair-bob", … } — prompt-library avatar preset keys.
+  attributes      Json
+  /// generating | ready | failed
+  status          String
+  modelKey        String    @map("model_key")
+  /// Current identity portrait (media asset id).
+  portraitAssetId String?   @map("portrait_asset_id") @db.Uuid
+  /// The generation job producing the next portrait.
+  pendingJobId    String?   @map("pending_job_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  @@index([userId, deletedAt, createdAt(sort: Desc)])
+  @@map("avatars")
+}
