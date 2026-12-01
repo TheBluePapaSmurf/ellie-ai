@@ -8,6 +8,7 @@ import { editorMessages } from '@ellie/mod-editor/ui';
 import { generationMessages } from '@ellie/mod-generation/ui';
 import { mediaMessages } from '@ellie/mod-media/ui';
 import { productsMessages } from '@ellie/mod-products/ui';
+import { adminMessages } from '@ellie/mod-admin/ui';
 import { shellMessages } from './shell-messages';
 
 /**
@@ -25,6 +26,7 @@ const messages = {
   ...editorMessages,
   ...avatarsMessages,
   ...billingMessages,
+  ...adminMessages,
 };
 
 export default getRequestConfig(async () => ({ locale: 'en', messages }));

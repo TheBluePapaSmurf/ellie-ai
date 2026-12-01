@@ -1,4 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { AdminApiModule } from '@ellie/mod-admin/api';
 import { AuthApiModule } from '@ellie/mod-auth/api';
 import { AvatarsApiModule } from '@ellie/mod-avatars/api';
 import { BillingApiModule } from '@ellie/mod-billing/api';
@@ -51,6 +52,7 @@ export class AppModule {
         EditorApiModule,
         GenerationApiModule,
         AvatarsApiModule,
+        AdminApiModule,
         BillingApiModule.forRoot({
           appUrl: env.APP_URL,
           stripeSecretKey: env.STRIPE_SECRET_KEY || undefined,

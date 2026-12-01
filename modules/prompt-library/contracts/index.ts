@@ -131,3 +131,29 @@ export interface PresetSource {
 }
 
 export const PRESET_SOURCE = Symbol('PRESET_SOURCE');
+
+// ---- Admin ----
+
+export interface AdminPresetDto extends PromptPreset {
+  /** Number of stored versions (all kept for reproducibility). */
+  versions: number;
+}
+
+export const SavePresetInput = z.object({
+  label: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(200).nullable().optional(),
+  promptFragment: z.string().max(1000),
+  negativeFragment: z.string().max(1000).nullable().optional(),
+  modelOverrides: ModelOverrides.optional(),
+  enabled: z.boolean(),
+});
+export type SavePresetInput = z.infer<typeof SavePresetInput>;
+
+/** Port for the admin module (which adds checks that need other modules, e.g. templates). */
+export interface PresetAdmin {
+  list(): Promise<AdminPresetDto[]>;
+  /** Saves a change as a NEW version; earlier versions stay for reproducibility. */
+  saveVersion(category: PresetCategory, key: string, input: SavePresetInput): Promise<AdminPresetDto>;
+}
+
+export const PRESET_ADMIN = Symbol('PRESET_ADMIN');

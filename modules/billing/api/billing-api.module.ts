@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Post, Req, type DynamicModule } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Patch, Post, Req, type DynamicModule } from '@nestjs/common';
 import type { Request } from 'express';
 import { ValidationError } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import type { Logger } from '@ellie/observability';
-import { CurrentUser, DB, LOGGER, Public, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { CheckoutInput, type BillingOverviewDto, type RedirectDto } from '../contracts';
+import { CurrentUser, DB, LOGGER, Public, RateLimit, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { BILLING_STATS, CheckoutInput, UpdatePlanInput, type AdminPlanDto, type BillingOverviewDto, type RedirectDto } from '../contracts';
+import { PrismaBillingStats } from '../server/billing-stats';
 import { BillingService } from '../server/billing-service';
 import { StripeGateway } from '../server/stripe-gateway';
 
@@ -49,12 +50,29 @@ class BillingController {
   }
 }
 
+@RequireRole('admin')
+@Controller('admin/plans')
+class AdminPlansController {
+  constructor(@Inject(BILLING_SERVICE) private readonly billing: BillingService) {}
+
+  @Get()
+  list(): Promise<AdminPlanDto[]> {
+    return this.billing.adminPlans();
+  }
+
+  @Patch(':key')
+  update(@Param('key') key: string, @Body(new ZodPipe(UpdatePlanInput)) input: UpdatePlanInput): Promise<AdminPlanDto> {
+    return this.billing.updatePlan(key, input);
+  }
+}
+
 @Module({})
 export class BillingApiModule {
   static forRoot(options: BillingApiOptions): DynamicModule {
     return {
       module: BillingApiModule,
-      controllers: [BillingController],
+      global: true,
+      controllers: [BillingController, AdminPlansController],
       providers: [
         {
           provide: BILLING_SERVICE,
@@ -68,7 +86,9 @@ export class BillingApiModule {
               logger: logger.child({ component: 'billing' }),
             }),
         },
+        { provide: BILLING_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaBillingStats(db) },
       ],
+      exports: [BILLING_STATS],
     };
   }
 }

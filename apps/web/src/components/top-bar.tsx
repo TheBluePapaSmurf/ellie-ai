@@ -76,6 +76,12 @@ export function TopBar({ user }: { user: SessionUser }) {
               {t(`nav.${link.key}`)}
             </Link>
           ))}
+
+          {user.role === 'admin' ? (
+            <Link href="/admin" className={navItemClass(isActive('/admin'))}>
+              {t('nav.admin')}
+            </Link>
+          ) : null}
         </nav>
 
         <CreditsBadge />

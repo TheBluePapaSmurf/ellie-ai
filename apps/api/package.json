@@ -11,6 +11,7 @@
   "dependencies": {
     "@ellie/config": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-admin": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-avatars": "workspace:*",
     "@ellie/mod-billing": "workspace:*",

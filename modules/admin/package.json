@@ -1,0 +1,40 @@
+{
+  "name": "@ellie/mod-admin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Admin console: overview of usage, costs and errors; composes admin endpoints of other modules.",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./ui": "./ui/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-billing": "workspace:*",
+    "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-generation": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
+    "@ellie/mod-prompt-library": "workspace:*",
+    "@ellie/mod-templates": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@ellie/ui": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@tanstack/react-query": "^5.108.4",
+    "lucide-react": "^1.84.0",
+    "next": "^16.4.6",
+    "next-intl": "^4.16.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3"
+  }
+}

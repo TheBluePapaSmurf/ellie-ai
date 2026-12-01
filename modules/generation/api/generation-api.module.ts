@@ -8,7 +8,8 @@ import { GenerationEventHub } from '../server/events';
 import { JobViews } from '../server/job-views';
 import { GenerationController } from './generation.controller';
 import { GenerationService } from './generation.service';
-import { GENERATION_REQUESTER } from '../contracts';
+import { GENERATION_REQUESTER, GENERATION_STATS } from '../contracts';
+import { PrismaGenerationStats } from '../server/generation-stats';
 import { EVENT_HUB, JOB_VIEWS } from './tokens';
 
 /** Global: other modules start generations through the GENERATION_REQUESTER contract token. */
@@ -18,6 +19,7 @@ import { EVENT_HUB, JOB_VIEWS } from './tokens';
   providers: [
     GenerationService,
     { provide: GENERATION_REQUESTER, useExisting: GenerationService },
+    { provide: GENERATION_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaGenerationStats(db) },
     {
       provide: JOB_VIEWS,
       inject: [DB, MEDIA_ASSET_READER, URL_SIGNER],
@@ -30,7 +32,7 @@ import { EVENT_HUB, JOB_VIEWS } from './tokens';
       useFactory: (redis: Redis) => new GenerationEventHub(redis.duplicate()),
     },
   ],
-  exports: [GENERATION_REQUESTER],
+  exports: [GENERATION_REQUESTER, GENERATION_STATS],
 })
 export class GenerationApiModule implements OnApplicationShutdown {
   constructor(@Inject(EVENT_HUB) private readonly hub: GenerationEventHub) {}

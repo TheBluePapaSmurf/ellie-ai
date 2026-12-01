@@ -166,3 +166,34 @@ export interface GenerationItemFinished {
 export interface GenerationCompletionListener {
   onItemFinished(event: GenerationItemFinished): Promise<void>;
 }
+
+// ---------- Admin stats (read port) ----------
+
+export interface ModelUsageRow {
+  modelKey: string;
+  provider: string;
+  attempts: number;
+  succeeded: number;
+  failed: number;
+  /** Possibly billed by the provider without a result. */
+  uncertain: number;
+  avgDurationMs: number | null;
+  p95DurationMs: number | null;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface DailyVolumeRow {
+  day: string;
+  succeeded: number;
+  failed: number;
+}
+
+export interface GenerationStats {
+  modelUsage(since: Date): Promise<ModelUsageRow[]>;
+  dailyVolume(since: Date): Promise<DailyVolumeRow[]>;
+  durations(since: Date): Promise<{ avgMs: number | null; p95Ms: number | null }>;
+  errorCodes(since: Date): Promise<{ code: string; count: number }[]>;
+}
+
+export const GENERATION_STATS = Symbol('GENERATION_STATS');

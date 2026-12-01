@@ -4,7 +4,7 @@ import { toNodeHandler } from 'better-auth/node';
 import type { Express } from 'express';
 import type { DbClient } from '@ellie/db';
 import { DB, SESSION_RESOLVER, SessionGuard } from '@ellie/nest-kit';
-import { AUTH_BASE_PATH } from '../contracts';
+import { AUTH_BASE_PATH, USER_STATS, type UserStats } from '../contracts';
 import { BetterAuthSessionResolver, createAuth, type Auth } from '../server';
 import { AUTH } from './auth.tokens';
 import { MeController } from './me.controller';
@@ -44,8 +44,19 @@ export class AuthApiModule {
           useFactory: (auth: Auth) => new BetterAuthSessionResolver(auth),
         },
         { provide: APP_GUARD, useClass: SessionGuard },
+        {
+          provide: USER_STATS,
+          inject: [DB],
+          useFactory: (db: DbClient): UserStats => ({
+            async counts(since) {
+              const [total, fresh] = await Promise.all([db.user.count(), db.user.count({ where: { createdAt: { gte: since } } })]);
+              return { total, new: fresh };
+            },
+          }),
+        },
       ],
-      exports: [AUTH, SESSION_RESOLVER],
+      exports: [AUTH, SESSION_RESOLVER, USER_STATS],
+      global: true,
     };
   }
 }

@@ -34,10 +34,10 @@ export class PromptLibrary {
 
   private async load(): Promise<PromptPreset[]> {
     const rows = await this.db.promptPreset.findMany({
-      where: { enabled: true },
-      orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { version: 'desc' }],
+      orderBy: [{ category: 'asc' }, { key: 'asc' }, { version: 'desc' }],
     });
-    // Rows arrive newest version first per key: keep the first one seen.
+    // The NEWEST version decides; if that version is disabled, the preset is off (no fallback to
+    // an older version, which would silently resurrect text an admin replaced).
     const latest = new Map<string, PromptPreset>();
     for (const row of rows) {
       const id = `${row.category}/${row.key}`;
@@ -45,7 +45,9 @@ export class PromptLibrary {
       const parsed = PromptPreset.safeParse(row);
       if (parsed.success) latest.set(id, parsed.data);
     }
-    const presets = [...latest.values()];
+    const presets = [...latest.values()]
+      .filter((p) => p.enabled)
+      .sort((a, b) => a.category.localeCompare(b.category) || a.sortOrder - b.sortOrder);
     this.cache = { at: Date.now(), presets };
     return presets;
   }

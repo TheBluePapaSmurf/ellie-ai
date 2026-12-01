@@ -122,3 +122,33 @@ export function assertModelSupports(model: ModelSpec, request: GenerationRequest
 export function supportsReferenceRole(model: ModelSpec, role: ReferenceRole): boolean {
   return role === 'PRODUCT_REFERENCE' || model.referenceRoles.includes(role);
 }
+
+// ---- Admin ----
+
+/** Full model incl. operational fields, for the admin console only. */
+export interface AdminModelDto extends ModelSpec {
+  /** Our estimate of what the provider charges per image (USD), for cost reporting. */
+  costPerImageUsd: number | null;
+}
+
+export const UpdateModelInput = z
+  .object({
+    displayName: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(200).nullable(),
+    enabled: z.boolean(),
+    sortOrder: z.number().int(),
+    qualityOptions: z.array(QualityOption).min(1),
+    rateLimitRpm: z.number().int().min(1).max(10_000),
+    maxConcurrency: z.number().int().min(1).max(500),
+    timeoutMs: z.number().int().min(5_000).max(600_000),
+    costPerImageUsd: z.number().min(0).max(10).nullable(),
+  })
+  .partial();
+export type UpdateModelInput = z.infer<typeof UpdateModelInput>;
+
+export const ADMIN_MODELS_API = '/api/admin/models';
+
+export function costPerImageUsd(spec: ModelSpec): number | null {
+  const value = spec.params.costPerImageUsd;
+  return typeof value === 'number' ? value : null;
+}

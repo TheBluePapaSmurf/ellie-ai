@@ -39,3 +39,10 @@ export type SessionUser = z.infer<typeof SessionUser>;
 
 /** Base path where the auth HTTP handler is mounted (same origin via the web proxy). */
 export const AUTH_BASE_PATH = '/api/auth';
+
+/** Read port for the admin overview. */
+export interface UserStats {
+  counts(since: Date): Promise<{ total: number; new: number }>;
+}
+
+export const USER_STATS = Symbol('USER_STATS');

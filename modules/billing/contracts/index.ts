@@ -38,3 +38,38 @@ export const BILLING_API = '/api/billing';
 
 /** Subscriptions that grant credits and access. */
 export const ACTIVE_STATUSES: readonly SubscriptionStatus[] = ['active', 'trialing'];
+
+// ---- Admin ----
+
+export interface AdminPlanDto extends PlanDto {
+  enabled: boolean;
+  sortOrder: number;
+  stripePriceId: string | null;
+}
+
+export const UpdatePlanInput = z
+  .object({
+    name: z.string().trim().min(1).max(40),
+    description: z.string().trim().max(200),
+    priceCents: z.number().int().min(100).max(1_000_000),
+    monthlyCredits: z.number().int().min(1).max(1_000_000),
+    enabled: z.boolean(),
+    sortOrder: z.number().int(),
+  })
+  .partial();
+export type UpdatePlanInput = z.infer<typeof UpdatePlanInput>;
+
+export interface SubscriptionCount {
+  planKey: string | null;
+  status: string;
+  count: number;
+}
+
+/** Read port for the admin overview. */
+export interface BillingStats {
+  subscriptions(): Promise<SubscriptionCount[]>;
+  /** Monthly recurring revenue of active/trialing subscriptions, in cents per currency. */
+  mrr(): Promise<{ currency: string; cents: number }[]>;
+}
+
+export const BILLING_STATS = Symbol('BILLING_STATS');

@@ -61,3 +61,10 @@ export const CREDITS_API = '/api/credits';
 
 /** Shared client cache key, so every UI showing the balance reads one cached request. */
 export const CREDITS_QUERY_KEY = ['credits', 'balance'] as const;
+
+/** Read port for the admin overview. */
+export interface CreditStats {
+  totals(since: Date): Promise<{ granted: number; captured: number; expired: number }>;
+}
+
+export const CREDIT_STATS = Symbol('CREDIT_STATS');

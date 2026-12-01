@@ -2,7 +2,8 @@ import { AppError, NotFoundError, ValidationError } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { Logger } from '@ellie/observability';
-import type { BillingOverviewDto, PlanDto, SubscriptionDto, SubscriptionStatus } from '../contracts';
+import type { AdminPlanDto, BillingOverviewDto, PlanDto, SubscriptionDto, SubscriptionStatus, UpdatePlanInput } from '../contracts';
+import type { TxClient } from '@ellie/db';
 import { CREDIT_GRANTING_REASONS, normaliseStatus, type BillingEvent, type BillingGateway } from '../domain/billing-events';
 
 export interface BillingServiceDeps {
@@ -100,7 +101,7 @@ export class BillingService {
           return;
 
         case 'subscription_changed': {
-          const plan = event.priceId ? await tx.billingPlan.findUnique({ where: { stripePriceId: event.priceId } }) : null;
+          const plan = event.priceId ? await findPlanByPrice(tx, event.priceId) : null;
           const updated = await tx.billingSubscription.updateMany({
             where: { stripeCustomerId: event.customerId },
             data: {
@@ -126,7 +127,7 @@ export class BillingService {
           if (!event.billingReason || !CREDIT_GRANTING_REASONS.has(event.billingReason)) return;
           const [subscription, plan] = await Promise.all([
             tx.billingSubscription.findUnique({ where: { stripeCustomerId: event.customerId } }),
-            event.priceId ? tx.billingPlan.findUnique({ where: { stripePriceId: event.priceId } }) : null,
+            event.priceId ? findPlanByPrice(tx, event.priceId) : null,
           ]);
           if (!subscription || !plan) {
             this.deps.logger.error({ invoiceId: event.invoiceId, customerId: event.customerId, priceId: event.priceId }, 'paid invoice without known customer or plan');
@@ -146,10 +147,48 @@ export class BillingService {
     });
   }
 
+  // ---- Admin ----
+
+  async adminPlans(): Promise<AdminPlanDto[]> {
+    return this.deps.db.billingPlan.findMany({
+      orderBy: { sortOrder: 'asc' },
+      select: { ...PLAN_SELECT, enabled: true, sortOrder: true, stripePriceId: true },
+    });
+  }
+
+  /**
+   * Edits a plan. A new price (or currency) needs a new Stripe price: it is created right away when
+   * Stripe is configured; the old price id is kept so existing subscribers still map to this plan.
+   */
+  async updatePlan(key: string, input: UpdatePlanInput): Promise<AdminPlanDto> {
+    const plan = await this.deps.db.billingPlan.findUnique({ where: { key } });
+    if (!plan) throw new NotFoundError('Plan', key);
+    const priceChanged = input.priceCents !== undefined && input.priceCents !== plan.priceCents;
+    const updated = await this.deps.db.billingPlan.update({
+      where: { key },
+      data: {
+        ...input,
+        ...(priceChanged && plan.stripePriceId
+          ? { stripePriceId: null, legacyPriceIds: { push: plan.stripePriceId } }
+          : {}),
+      },
+    });
+    if (priceChanged && this.deps.gateway) {
+      const prices = await this.deps.gateway.syncPrices([updated]);
+      await this.deps.db.billingPlan.update({ where: { key }, data: { stripePriceId: prices[key] } });
+    }
+    return (await this.adminPlans()).find((p) => p.key === key)!;
+  }
+
   private requireGateway(): BillingGateway {
     if (!this.deps.gateway) throw new BillingNotConfiguredError();
     return this.deps.gateway;
   }
+}
+
+/** Current price first, then prices the plan had before (existing subscribers). */
+function findPlanByPrice(tx: TxClient, priceId: string) {
+  return tx.billingPlan.findFirst({ where: { OR: [{ stripePriceId: priceId }, { legacyPriceIds: { has: priceId } }] } });
 }
 
 function toSubscriptionDto(row: { planKey: string | null; status: string; currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolean } | null): SubscriptionDto {

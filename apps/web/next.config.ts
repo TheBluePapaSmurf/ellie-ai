@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
     '@ellie/mod-editor',
     '@ellie/mod-avatars',
     '@ellie/mod-billing',
+    '@ellie/mod-admin',
   ],
   output: 'standalone',
   poweredByHeader: false,

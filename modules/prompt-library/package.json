@@ -15,6 +15,7 @@
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
+    "@ellie/queue": "workspace:*",
     "@ellie/storage": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",

@@ -11,6 +11,8 @@ model BillingPlan {
   currency       String
   monthlyCredits Int      @map("monthly_credits")
   stripePriceId  String?  @unique @map("stripe_price_id")
+  /// Earlier Stripe prices of this plan: existing subscribers stay on them after a price change.
+  legacyPriceIds String[] @default([]) @map("legacy_price_ids")
   enabled        Boolean  @default(true)
   sortOrder      Int      @default(0) @map("sort_order")
   createdAt      DateTime @default(now()) @map("created_at")

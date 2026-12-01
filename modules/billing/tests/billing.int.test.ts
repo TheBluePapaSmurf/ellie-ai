@@ -129,4 +129,17 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
     await send('customer.subscription.deleted', { id: subscription, object: 'subscription', customer, status: 'canceled', items: { object: 'list', data: [] } });
     expect((await billing.overview(user)).subscription.status).toBe('canceled');
   });
+  it('keeps mapping the old Stripe price to the plan after an admin price change', async () => {
+    // Without a gateway nothing is created at Stripe; the old price moves to the legacy list.
+    const admin = new BillingService({ db, ledger, gateway: null, appUrl: 'http://localhost:3000', logger: createLogger({ service: 'test', level: 'silent' }) });
+    const plan = await admin.updatePlan(planKey, { priceCents: 5900 });
+    expect(plan).toMatchObject({ priceCents: 5900, stripePriceId: null });
+    expect((await db.billingPlan.findUniqueOrThrow({ where: { key: planKey } })).legacyPriceIds).toEqual([priceId]);
+
+    // An existing subscriber renews on the old price: still recognised, still granted.
+    const grants = () => db.creditTransaction.count({ where: { userId: user, type: 'GRANT' } });
+    const before = await grants();
+    await invoicePaid('subscription_cycle');
+    expect(await grants()).toBe(before + 1);
+  });
 });

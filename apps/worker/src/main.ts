@@ -17,7 +17,9 @@ import {
   OutboxRelay,
   QueueName,
   RedisCache,
+  RedisInvalidationBus,
   RedisLimiter,
+  InvalidationTopic,
   createQueue,
   createWorker,
   redisConnection,
@@ -54,7 +56,15 @@ async function main() {
   // --- module services ---
   const mediaWriter = new PrismaMediaAssetWriter(db, storage, urls);
   const mediaReader = new PrismaMediaAssetReader(db);
-  const editor = new EditorService({ db, assets: mediaReader, media: mediaWriter, storage, urls, presets: new PromptLibrary(db) });
+  // Cached reference data; admin edits on any instance invalidate it here too.
+  const models = new ModelRegistry(db);
+  const presets = new PromptLibrary(db);
+  const bus = new RedisInvalidationBus(redis, redis.duplicate());
+  await bus.subscribe(InvalidationTopic.Models, () => models.invalidate());
+  await bus.subscribe(InvalidationTopic.Presets, () => presets.invalidate());
+  shutdown.register('invalidation-bus', () => bus.close());
+
+  const editor = new EditorService({ db, assets: mediaReader, media: mediaWriter, storage, urls, presets });
   const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
   const processor = new GenerationProcessor({
     db,
@@ -64,7 +74,7 @@ async function main() {
     limiter: new RedisLimiter(redis),
     listeners: [new AvatarPortraitListener(db)],
     perUserConcurrency: env.GENERATION_PER_USER_CONCURRENCY,
-    models: new ModelRegistry(db),
+    models,
     providers,
     storage,
     events: new GenerationEventPublisher(redis),

@@ -12,3 +12,5 @@ export const CACHE = Symbol('CACHE');
 export const URL_SIGNER = Symbol('URL_SIGNER');
 /** Shared Limiter (Redis): API rate limits. */
 export const RATE_LIMITER = Symbol('RATE_LIMITER');
+/** Cross-instance cache invalidation (InvalidationBus). */
+export const INVALIDATION_BUS = Symbol('INVALIDATION_BUS');

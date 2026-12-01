@@ -1,0 +1,81 @@
+import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
+import { ValidationError } from '@ellie/core';
+import { USER_STATS, type UserStats } from '@ellie/mod-auth/contracts';
+import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
+import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
+import { GENERATION_STATS, type GenerationStats } from '@ellie/mod-generation/contracts';
+import { MODEL_SOURCE, costPerImageUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
+import { TEMPLATES } from '@ellie/mod-templates/contracts';
+import { RequireRole, ZodPipe } from '@ellie/nest-kit';
+import { OverviewQuery, type AdminOverviewDto } from '../contracts';
+import { fillDays, periodStart, presetsUsedByTemplates, sumCost, toModelOverview } from '../domain/overview';
+
+/** Admin console API. Reads other modules only through their stats/admin ports. */
+@RequireRole('admin')
+@Controller('admin')
+class AdminController {
+  private readonly protectedPresets = presetsUsedByTemplates(TEMPLATES);
+
+  constructor(
+    @Inject(GENERATION_STATS) private readonly generation: GenerationStats,
+    @Inject(CREDIT_STATS) private readonly credits: CreditStats,
+    @Inject(BILLING_STATS) private readonly billing: BillingStats,
+    @Inject(USER_STATS) private readonly users: UserStats,
+    @Inject(MODEL_SOURCE) private readonly models: ModelSource,
+    @Inject(PRESET_ADMIN) private readonly presets: PresetAdmin,
+  ) {}
+
+  @Get('overview')
+  async overview(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<AdminOverviewDto> {
+    const since = periodStart(query.days, new Date());
+    const [usage, daily, durations, errors, credits, subscriptions, mrr, users, models] = await Promise.all([
+      this.generation.modelUsage(since),
+      this.generation.dailyVolume(since),
+      this.generation.durations(since),
+      this.generation.errorCodes(since),
+      this.credits.totals(since),
+      this.billing.subscriptions(),
+      this.billing.mrr(),
+      this.users.counts(since),
+      this.models.list({ includeDisabled: true }),
+    ]);
+    const rows = toModelOverview(usage, new Map(models.map((m) => [m.key, { displayName: m.displayName, costPerImageUsd: costPerImageUsd(m) }])));
+    const succeeded = daily.reduce((s, d) => s + d.succeeded, 0);
+    const failed = daily.reduce((s, d) => s + d.failed, 0);
+    return {
+      days: query.days,
+      users,
+      images: { succeeded, failed, successRate: succeeded + failed > 0 ? succeeded / (succeeded + failed) : null, ...durations },
+      estimatedProviderCostUsd: sumCost(rows),
+      uncertainAttempts: usage.reduce((s, r) => s + r.uncertain, 0),
+      credits,
+      subscriptions,
+      mrr,
+      models: rows,
+      daily: fillDays(daily, since, query.days),
+      errors,
+    };
+  }
+
+  @Get('presets')
+  async listPresets(): Promise<(AdminPresetDto & { usedBy: string[] })[]> {
+    return (await this.presets.list()).map((p) => ({ ...p, usedBy: [...new Set(this.protectedPresets.get(`${p.category}/${p.key}`) ?? [])] }));
+  }
+
+  @Put('presets/:category/:key')
+  savePreset(
+    @Param('category', new ZodPipe(PresetCategory)) category: PresetCategory,
+    @Param('key') key: string,
+    @Body(new ZodPipe(SavePresetInput)) input: SavePresetInput,
+  ): Promise<AdminPresetDto> {
+    const usedBy = this.protectedPresets.get(`${category}/${key}`);
+    if (!input.enabled && usedBy) {
+      throw new ValidationError(`This preset is used by ${[...new Set(usedBy)].join(', ')}. Change the template first.`);
+    }
+    return this.presets.saveVersion(category, key, input);
+  }
+}
+
+@Module({ controllers: [AdminController] })
+export class AdminApiModule {}

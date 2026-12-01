@@ -68,3 +68,12 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Webhooks: signature over the RAW body (`rawBody: true` in main.ts), each Stripe event id applied once (`stripe_events`), credits granted once per invoice (`invoice:<id>` idempotency key).
 - Credits: plan credits are a bucket (`subscription_remaining`) spent first and expired at renewal — never credits held for running generations; starter credits never expire.
 - Without STRIPE_SECRET_KEY the billing page shows plans but checkout/portal answer 503 "not set up".
+
+## Admin (phase 9)
+- `/admin` is for `role: 'admin'` only: the web layout answers 404 for others and every endpoint carries `@RequireRole('admin')`. The seeded test account is an admin.
+- Admin write paths live in their OWNER module (`models` → PATCH /api/admin/models/:key, `billing` → PATCH /api/admin/plans/:key, prompt-library `PresetAdmin`); the `admin` module only composes read-only stats ports (GenerationStats, CreditStats, BillingStats, UserStats) and adds cross-module rules.
+- Registry/preset edits invalidate caches on EVERY process via `INVALIDATION_BUS` (Redis pub/sub, topics in `@ellie/queue` `InvalidationTopic`); the worker subscribes too.
+- Preset edits always insert version N+1; the newest version decides (disabled newest = preset off). Disabling a preset a template uses is refused.
+- Provider cost is an estimate: `params.costPerImageUsd` on the model × (succeeded + uncertain attempts). Unset = shown as "—".
+- A plan price change moves the old Stripe price to `legacyPriceIds` (existing subscribers keep mapping to the plan) and creates a new Stripe price when Stripe is configured.
+- Overview periods are whole UTC days ending today (`periodStart`/`fillDays`), so the chart always has one bar per day.

@@ -9,6 +9,7 @@ export const shellMessages = {
       products: 'Products',
       media: 'Media',
       account: 'Account',
+      admin: 'Admin',
       openStudioMenu: 'Open Studio menu',
       accountMenu: 'Account menu',
       signOut: 'Sign out',
