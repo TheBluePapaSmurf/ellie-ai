@@ -2,6 +2,7 @@ import type { ItemStatus, JobStatus } from '../contracts';
 
 /** Allowed item transitions. Anything else is a bug (or a duplicate job) and is ignored. */
 const TRANSITIONS: Record<ItemStatus, readonly ItemStatus[]> = {
+  blocked: ['queued', 'cancelled', 'failed'],
   queued: ['dispatching', 'cancelled', 'failed'],
   dispatching: ['provider_pending', 'storing', 'queued', 'failed'],
   provider_pending: ['storing', 'queued', 'failed'],
@@ -13,6 +14,8 @@ const TRANSITIONS: Record<ItemStatus, readonly ItemStatus[]> = {
 
 export const TERMINAL_ITEM_STATUSES: readonly ItemStatus[] = ['succeeded', 'failed', 'cancelled'];
 export const IN_FLIGHT_STATUSES: readonly ItemStatus[] = ['dispatching', 'provider_pending', 'storing'];
+/** Not started yet: can still be cancelled, and their credits are still held. */
+export const WAITING_STATUSES: readonly ItemStatus[] = ['blocked', 'queued'];
 
 export function canTransition(from: ItemStatus, to: ItemStatus): boolean {
   return TRANSITIONS[from].includes(to);
@@ -26,7 +29,7 @@ export function deriveJobStatus(counts: Partial<Record<ItemStatus, number>>): Jo
   const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
   const done = n('succeeded') + n('failed') + n('cancelled');
   if (total === 0) return 'queued';
-  if (done < total) return n('queued') === total ? 'queued' : 'running';
+  if (done < total) return n('queued') + n('blocked') === total ? 'queued' : 'running';
   if (n('succeeded') === total) return 'completed';
   if (n('cancelled') === total) return 'cancelled';
   if (n('succeeded') === 0) return n('failed') > 0 ? 'failed' : 'cancelled';

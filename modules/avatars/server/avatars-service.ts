@@ -65,7 +65,7 @@ export class AvatarsService {
   /** A new portrait for the same attributes (e.g. you didn't like the face). */
   async regenerate(userId: string, avatarId: string, input: RegenerateAvatarInput): Promise<AvatarDto> {
     const avatar = await this.requireOwned(userId, avatarId);
-    await this.startPortrait(userId, avatarId, avatar.name, avatar.attributes as Record<string, string>, input);
+    await this.startPortrait(userId, avatarId, avatar.name, avatar.attributes as AvatarAttributes, input);
     return this.get(userId, avatarId);
   }
 
@@ -87,7 +87,7 @@ export class AvatarsService {
     userId: string,
     avatarId: string,
     name: string,
-    attributes: Record<string, string>,
+    attributes: AvatarAttributes,
     model: { modelKey: string; quality: string },
   ): Promise<void> {
     // Record the job first: the portrait may finish (and notify us) before the request even returns.
@@ -122,7 +122,7 @@ export class AvatarsService {
       .filter((p) => p.category === 'avatars')
       .flatMap((p) => {
         const data = AvatarOptionData.safeParse(p.data);
-        return data.success ? [{ key: p.key, group: data.data.group }] : [];
+        return data.success ? [{ key: p.key, group: data.data.group, genders: data.data.genders, gender: data.data.gender }] : [];
       });
     assertValidAttributes(attributes, options);
   }

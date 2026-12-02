@@ -9,6 +9,7 @@ import { TEMPLATES_API, type TemplateDto } from '@ellie/mod-templates/contracts'
 import {
   GENERATIONS_API,
   type CreateBulkGenerationInput,
+  type CreateCarouselInput,
   type CreateGenerationInput,
   type GenerationEvent,
   type GenerationJobDto,
@@ -51,6 +52,18 @@ export function useCreateBulkGeneration() {
     onSuccess: (job) => {
       queryClient.setQueryData(generationKeys.job(job.id), job);
       void queryClient.invalidateQueries({ queryKey: ['credits'] });
+    },
+  });
+}
+
+export function useCreateCarousel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCarouselInput) => apiFetch<GenerationJobDto>(`${GENERATIONS_API}/carousel`, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+      void queryClient.invalidateQueries({ queryKey: generationKeys.recent });
     },
   });
 }
@@ -112,6 +125,8 @@ export function useLiveGeneration(jobId: string | null) {
         queryClient.setQueryData<GenerationJobDto>(generationKeys.job(jobId), (job) => (job ? { ...job, status: event.status } : job));
         if (TERMINAL.has(event.status)) {
           finish();
+          // Items settled without their own event (e.g. carousel slides failed with slide 1): reload once.
+          void queryClient.invalidateQueries({ queryKey: generationKeys.job(jobId) });
           void queryClient.invalidateQueries({ queryKey: ['credits'] });
           void queryClient.invalidateQueries({ queryKey: generationKeys.recent });
         }

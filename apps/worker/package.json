@@ -8,13 +8,15 @@
     "start": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/main.ts",
     "typecheck": "tsc -p .",
     "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/seed.ts",
-    "billing:sync": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/billing-sync.ts"
+    "billing:sync": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/billing-sync.ts",
+    "presets:previews": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/preset-previews.ts"
   },
   "dependencies": {
     "@ellie/ai-providers": "workspace:*",
     "@ellie/config": "workspace:*",
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/imaging": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-avatars": "workspace:*",
     "@ellie/mod-billing": "workspace:*",

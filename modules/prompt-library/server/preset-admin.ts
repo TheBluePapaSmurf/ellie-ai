@@ -49,6 +49,7 @@ export class PrismaPresetAdmin implements PresetAdmin {
         tags: current.tags,
         enabled: input.enabled,
         sortOrder: current.sortOrder,
+        previewImageKey: current.previewImageKey,
       },
     });
     this.library.invalidate();

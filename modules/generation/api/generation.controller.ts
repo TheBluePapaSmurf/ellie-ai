@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Inject, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
+import { SUPPORTED_AUDIO_TYPES, baseAudioType, isProviderError, type Transcriber } from '@ellie/ai-providers';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { NotFoundError } from '@ellie/core';
-import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { CreateBulkGenerationInput, CreateGenerationInput, type GenerationEvent, type GenerationJobDto } from '../contracts';
+import { AppError, NotFoundError, ValidationError } from '@ellie/core';
+import { CurrentUser, RateLimit, TRANSCRIBER, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CreateBulkGenerationInput, CreateCarouselInput, CreateGenerationInput, MAX_VOICE_BYTES, type GenerationEvent, type GenerationJobDto, type TranscriptionDto } from '../contracts';
 import type { GenerationEventHub } from '../server/events';
 import type { JobViews } from '../server/job-views';
 import { GenerationService } from './generation.service';
@@ -19,7 +20,29 @@ export class GenerationController {
     private readonly generations: GenerationService,
     @Inject(JOB_VIEWS) private readonly views: JobViews,
     @Inject(EVENT_HUB) private readonly hub: GenerationEventHub,
+    @Inject(TRANSCRIBER) private readonly transcriber: Transcriber,
   ) {}
+
+  /**
+   * Voice prompt → text. The raw audio clip is the request body (a few hundred KB; it is not
+   * stored), parsed by the `audio/*` raw body parser in main.ts.
+   */
+  @Post('transcriptions')
+  @HttpCode(200)
+  @RateLimit({ name: 'generation:transcribe', limit: 30, windowSeconds: 60 })
+  async transcribe(@Req() req: Request): Promise<TranscriptionDto> {
+    const type = baseAudioType(req.headers['content-type'] ?? '');
+    const data = req.body as unknown;
+    if (!SUPPORTED_AUDIO_TYPES.includes(type) || !Buffer.isBuffer(data)) throw new ValidationError('Send the recording as audio (webm, ogg, mp4, mp3 or wav).');
+    if (data.length === 0) throw new ValidationError('The recording is empty. Try again.');
+    if (data.length > MAX_VOICE_BYTES) throw new ValidationError('The recording is too long. Keep it under two minutes.');
+    try {
+      return { text: await this.transcriber.transcribe({ data, mimeType: type }) };
+    } catch (error) {
+      if (isProviderError(error)) throw new AppError('UNAVAILABLE', 'Speech recognition isn’t available right now. Type your prompt or try again.');
+      throw error;
+    }
+  }
 
   @Post()
   @RateLimit({ name: 'generation:create', limit: 20, windowSeconds: 60 })
@@ -28,6 +51,16 @@ export class GenerationController {
     @Body(new ZodPipe(CreateGenerationInput)) input: CreateGenerationInput,
   ): Promise<GenerationJobDto> {
     return this.generations.create(user.id, input);
+  }
+
+  /** Step 2 of a carousel: three slides from the (possibly edited) plan. */
+  @Post('carousel')
+  @RateLimit({ name: 'generation:create', limit: 20, windowSeconds: 60 })
+  createCarousel(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(CreateCarouselInput)) input: CreateCarouselInput,
+  ): Promise<GenerationJobDto> {
+    return this.generations.createCarousel(user.id, input);
   }
 
   @Post('bulk')

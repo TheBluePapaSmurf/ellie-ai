@@ -65,12 +65,23 @@ export const TEXT_LAYOUT = {
 export const EDITOR_API = '/api/editor';
 
 /** Port for the generation worker: apply the default text overlay after an "overlay" generation. */
+/** House-style colours (same roles as prompt-engine BrandStyle.palette). */
+export interface BrandPalette {
+  primary: string;
+  secondary: string;
+  accent: string;
+  text: string;
+  background: string;
+}
+
 export interface OverlayApplier {
   applyTextOverlay(input: {
     userId: string;
     assetId: string;
     aspectRatio: string;
     content: { headline?: string; price?: string; cta?: string };
+    /** The product's house-style colours; without them the typography presets decide. */
+    palette?: BrandPalette;
   }): Promise<void>;
 }
 

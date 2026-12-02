@@ -1,9 +1,11 @@
 'use client';
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { apiFetch } from '@ellie/ui';
 import {
+  MAX_DELETE_ASSETS,
   MEDIA_API,
+  type DeleteMediaResult,
   type ListMediaQuery,
   type MediaAssetDetailDto,
   type MediaExportDto,
@@ -46,11 +48,28 @@ export function useMediaDetail(id: string | null) {
   });
 }
 
+/**
+ * Deletes images (any number; sent in batches the API accepts). They disappear from the grid at
+ * once; the stored files are removed by the worker shortly after.
+ */
 export function useDeleteMedia() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => apiFetch<void>(`${MEDIA_API}/${id}`, { method: 'DELETE' }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: mediaKeys.all }),
+    mutationFn: async (ids: readonly string[]) => {
+      let deleted = 0;
+      for (let i = 0; i < ids.length; i += MAX_DELETE_ASSETS) {
+        const assetIds = ids.slice(i, i + MAX_DELETE_ASSETS);
+        deleted += (await apiFetch<DeleteMediaResult>(`${MEDIA_API}/delete`, { method: 'POST', json: { assetIds } })).deleted;
+      }
+      return deleted;
+    },
+    onSuccess: (_deleted, ids) => {
+      const gone = new Set(ids);
+      queryClient.setQueriesData<InfiniteData<MediaPageDto>>({ queryKey: ['media', 'list'] }, (data) =>
+        data ? { ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter((item) => !gone.has(item.id)) })) } : data,
+      );
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.all });
+    },
   });
 }
 

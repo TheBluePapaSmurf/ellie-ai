@@ -1,114 +1,131 @@
 'use client';
 
-import { AlertCircle, Download, Loader2, Maximize2 } from 'lucide-react';
+import { AlertCircle, Download, Hourglass, ImageIcon, Loader2, Maximize2, PenLine } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Button, Frame916, cn } from '@ellie/ui';
+import type { CSSProperties, ReactNode } from 'react';
+import { Button, cn } from '@ellie/ui';
 import type { GenerationItemDto, GenerationJobDto } from '../contracts';
 import { useCancelGeneration, useLiveGeneration, useRecentGenerations } from './use-generation';
 
-const ASPECT_CLASS: Record<string, string> = {
-  '9:16': 'aspect-[9/16]',
-  '3:4': 'aspect-[3/4]',
-  '4:5': 'aspect-[4/5]',
-  '1:1': 'aspect-square',
-  '16:9': 'aspect-[16/9]',
-};
+const RATIO: Record<string, number> = { '9:16': 9 / 16, '3:4': 3 / 4, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };
 
-/** Live results of the current job, then earlier generations. */
-export function GenerationResults({ jobId }: { jobId: string | null }) {
+/**
+ * The Studio stage: the current generation, as large as the space allows. Before anything is
+ * started it shows the latest single-image job, so a reload doesn't empty the screen.
+ */
+export function GenerationResults({ jobId, fallbackType = 'single', empty }: { jobId: string | null; fallbackType?: GenerationJobDto['type']; empty?: ReactNode }) {
   const t = useTranslations('generation.results');
-  const { job, connection } = useLiveGeneration(jobId);
   const recent = useRecentGenerations();
+  const shownId = jobId ?? recent.data?.find((j) => j.type === fallbackType)?.id ?? null;
+  const { job, connection } = useLiveGeneration(shownId);
   const cancel = useCancelGeneration();
-  const earlier = (recent.data ?? []).filter((j) => j.id !== jobId && j.items.some((i) => i.image));
-  const hasWaiting = job?.items.some((i) => i.status === 'queued');
+  const hasWaiting = job?.items.some((i) => i.status === 'queued' || i.status === 'blocked');
 
-  return (
-    <section aria-labelledby="results-title" className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
-      <div className="flex items-center justify-between gap-4">
-        <h2 id="results-title" className="font-display text-xl font-semibold">
-          {t('title')}
-        </h2>
-        {job && hasWaiting ? (
-          <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>
-            {t('cancel')}
-          </Button>
-        ) : null}
+  if (!job) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+        {recent.isPending && !jobId ? (
+          <Loader2 aria-label={t('loading')} className="size-5 animate-spin text-cyc" />
+        ) : (
+          (empty ?? (
+            <>
+              <ImageIcon aria-hidden className="size-8 text-ink-muted" />
+              <h2 className="font-display text-2xl font-semibold">{t('emptyTitle')}</h2>
+              <p className="max-w-sm text-ink-muted">{t('empty')}</p>
+            </>
+          ))
+        )}
       </div>
+    );
+  }
 
-      {connection === 'reconnecting' ? (
-        <p role="status" className="text-sm text-ink-muted">
-          {t('reconnecting')}
-        </p>
-      ) : null}
-
-      {job ? (
-        <ul className="grid grid-cols-2 gap-4">
-          {job.items.map((item) => (
-            <li key={item.id}>
-              <ResultTile item={item} aspectRatio={job.aspectRatio} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="flex items-center gap-5">
-          <Frame916 guides className="w-24 shrink-0 bg-transparent" />
-          <p className="max-w-xs text-sm text-ink-muted">{t('empty')}</p>
-        </div>
-      )}
-
-      {earlier.length > 0 ? (
-        <div className="flex flex-col gap-3 border-t border-line pt-6">
-          <h3 className="text-sm font-medium text-ink-muted">{t('recent')}</h3>
-          <ul className="grid grid-cols-4 gap-2">
-            {earlier.flatMap((j: GenerationJobDto) =>
-              j.items
-                .filter((i) => i.image)
-                .map((i) => (
-                  <li key={i.id}>
-                    <a href={i.image!.url} target="_blank" rel="noreferrer" className={cn('block overflow-hidden rounded-md bg-backdrop ring-1 ring-line', ASPECT_CLASS[j.aspectRatio] ?? 'aspect-square')}>
-                      <img src={i.image!.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
-                    </a>
-                  </li>
-                )),
-            )}
-          </ul>
+  const ratio = RATIO[job.aspectRatio] ?? 1;
+  return (
+    <section aria-label={t('title')} className="flex h-full flex-col gap-3">
+      {connection === 'reconnecting' || (job && hasWaiting) ? (
+        <div className="flex items-center justify-end gap-3 text-sm">
+          {connection === 'reconnecting' ? (
+            <span role="status" className="text-ink-muted">
+              {t('reconnecting')}
+            </span>
+          ) : null}
+          {hasWaiting ? (
+            <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>
+              {t('cancel')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
+      <ul className="grid min-h-[50vh] flex-1 gap-4 lg:min-h-0" style={{ gridTemplateColumns: `repeat(${job.items.length}, minmax(0, 1fr))` }}>
+        {job.items.map((item) => (
+          <li key={item.id} className="flex min-h-0 flex-col gap-2">
+            {job.type === 'carousel' ? (
+              <span className="text-center text-xs font-semibold tracking-wide text-ink-muted uppercase">{t(`slides.${item.index}`)}</span>
+            ) : null}
+            <div className="min-h-0 flex-1 [container-type:size]">
+              <StageImage item={item} ratio={ratio} />
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-function ResultTile({ item, aspectRatio }: { item: GenerationItemDto; aspectRatio: string }) {
+/** One result, sized to fit its cell while keeping the image's aspect ratio. */
+function StageImage({ item, ratio }: { item: GenerationItemDto; ratio: number }) {
   const t = useTranslations('generation.results');
   const busy = !['succeeded', 'failed', 'cancelled'].includes(item.status);
+  const size: CSSProperties = { width: `min(100cqw, calc(100cqh * ${ratio}))`, aspectRatio: String(ratio) };
   return (
-    <figure className="flex flex-col gap-2">
-      <div className={cn('relative overflow-hidden rounded-[var(--radius-panel)] bg-surface ring-1 ring-line', ASPECT_CLASS[aspectRatio] ?? 'aspect-square')}>
+    <figure className="flex h-full flex-col items-center justify-center">
+      <div style={size} className="group relative overflow-hidden rounded-[var(--radius-panel)] bg-surface ring-1 ring-line">
         {item.image ? (
-          <img src={item.image.previewUrl} alt="" className="size-full object-cover" />
+          <img src={item.image.previewUrl} alt={t('imageAlt', { index: item.index + 1 })} className="size-full object-cover" />
         ) : (
-          <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-ink-muted">
-            {busy ? <Loader2 aria-hidden className="size-5 animate-spin text-cyc" /> : <AlertCircle aria-hidden className="size-5 text-danger" />}
-            {item.error ? <span className="text-xs leading-snug">{item.error.message}</span> : null}
+          <div role="status" className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-ink-muted">
+            {item.status === 'blocked' ? (
+              <Hourglass aria-hidden className="size-6" />
+            ) : busy ? (
+              <Loader2 aria-hidden className="size-6 animate-spin text-cyc" />
+            ) : (
+              <AlertCircle aria-hidden className="size-6 text-danger" />
+            )}
+            <span className={cn(item.status === 'failed' && 'text-danger')}>{t(`status.${item.status}`)}</span>
+            {item.error ? <span className="max-w-60 text-xs leading-snug">{item.error.message}</span> : null}
           </div>
         )}
-      </div>
-      <figcaption className="flex items-center justify-between gap-2 text-sm">
-        <span className={cn(item.status === 'failed' ? 'text-danger' : 'text-ink-muted')} role="status">
-          {t(`status.${item.status}`)}
-        </span>
         {item.image ? (
-          <span className="flex gap-1">
-            <a href={item.image.url} target="_blank" rel="noreferrer" aria-label={t('open')} title={t('open')} className="grid size-8 place-items-center rounded-md text-ink-muted hover:bg-backdrop hover:text-ink">
+          <figcaption className="absolute inset-x-2 bottom-2 flex justify-end gap-1.5 opacity-100 transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+            <StageAction href={item.image.url} label={t('open')} external>
               <Maximize2 aria-hidden className="size-4" />
-            </a>
-            <a href={item.image.url} download aria-label={t('download')} title={t('download')} className="grid size-8 place-items-center rounded-md text-ink-muted hover:bg-backdrop hover:text-ink">
+            </StageAction>
+            <StageAction href={`/media/${item.image.assetId}/edit`} label={t('editText')}>
+              <PenLine aria-hidden className="size-4" />
+            </StageAction>
+            <StageAction href={item.image.url} label={t('download')} download>
               <Download aria-hidden className="size-4" />
-            </a>
-          </span>
+            </StageAction>
+          </figcaption>
         ) : null}
-      </figcaption>
+      </div>
     </figure>
+  );
+}
+
+function StageAction({ href, label, external, download, children }: { href: string; label: string; external?: boolean; download?: boolean; children: React.ReactNode }) {
+  const className = 'grid size-9 place-items-center rounded-full bg-surface/95 text-ink shadow ring-1 ring-line hover:bg-surface';
+  if (external || download) {
+    return (
+      <a href={href} target={external ? '_blank' : undefined} rel="noreferrer" download={download || undefined} aria-label={label} title={label} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} aria-label={label} title={label} className={className}>
+      {children}
+    </Link>
   );
 }

@@ -43,7 +43,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     const ledger = new PrismaCreditLedger(db, 50);
     const models: ModelSource = { get: async () => model, list: async () => [model] };
     const products: ProductReader = {
-      getForGeneration: async (_u, id) => ({ id, name: 'Serum', brand: 'Lumi', description: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] }),
+      getForGeneration: async (_u, id) => ({ id, name: 'Serum', brand: 'Lumi', description: null, brandStyle: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] }),
     };
     generation = new GenerationService(
       db,

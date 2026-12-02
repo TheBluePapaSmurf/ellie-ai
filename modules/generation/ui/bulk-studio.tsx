@@ -4,15 +4,16 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { MAX_BULK_PER_PRODUCT, MAX_BULK_TOTAL } from '../contracts';
 import { BulkProgress } from './bulk-progress';
+import { PromptBar } from './prompt-bar';
 import {
-  GenerationSettingsFields,
+  PanelField,
+  StudioSettingsFields,
   type RenderAvatarPicker,
-  Section,
-  SubmitBar,
   useAvailableCredits,
   useGenerationSettings,
   useSubmitErrorMessage,
 } from './settings-form';
+import { StudioWorkspace } from './studio-workspace';
 import { useCreateBulkGeneration } from './use-generation';
 
 export interface ProductLine {
@@ -27,7 +28,7 @@ export interface BulkStudioProps {
   renderAvatarPicker?: RenderAvatarPicker;
 }
 
-/** Bulk generation: the same settings for several products, up to 200 images in one batch. */
+/** Bulk generation: the same settings and prompt for several products, up to 200 images in one batch. */
 export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStudioProps) {
   const t = useTranslations('generation.bulk');
   const ts = useTranslations('generation.studio');
@@ -42,13 +43,17 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
   const total = lines.reduce((sum, line) => sum + line.count, 0);
   const cost = settings.costPerImage * total;
 
+  const validate = () => {
+    if (lines.length === 0) return t('chooseProducts');
+    if (total > MAX_BULK_TOTAL) return t('tooMany', { max: MAX_BULK_TOTAL });
+    if (cost > available) return ts('notEnoughCredits');
+    return null;
+  };
+
   async function generate() {
     setError(null);
     const base = settings.toSettings();
-    if (lines.length === 0) return setError(t('chooseProducts'));
-    if (total > MAX_BULK_TOTAL) return setError(t('tooMany', { max: MAX_BULK_TOTAL }));
     if (!base) return;
-    if (cost > available) return setError(ts('notEnoughCredits'));
     try {
       setJobId((await create.mutateAsync({ ...base, products: lines })).id);
     } catch (e) {
@@ -57,31 +62,30 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:gap-14">
-      <div className="flex flex-col gap-8">
-        <header className="flex flex-col gap-2">
-          <h1 className="font-display text-[clamp(2rem,4vw,2.75rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('title')}</h1>
-          <p className="text-ink-muted">{t('intro', { max: MAX_BULK_TOTAL })}</p>
-        </header>
-
-        <Section title={t('products')}>
-          <p className="-mt-1 text-sm text-ink-muted">{t('productsHint', { max: MAX_BULK_PER_PRODUCT })}</p>
-          {renderProductPicker(lines, setLines, MAX_BULK_PER_PRODUCT)}
-        </Section>
-        <GenerationSettingsFields settings={settings} renderAvatarPicker={renderAvatarPicker} />
-
-        <SubmitBar
+    <StudioWorkspace
+      title={t('title')}
+      panel={
+        <>
+          <PanelField label={t('products')}>
+            <p className="text-xs text-ink-muted">{t('productsHint', { max: MAX_BULK_PER_PRODUCT })}</p>
+            {renderProductPicker(lines, setLines, MAX_BULK_PER_PRODUCT)}
+          </PanelField>
+          <StudioSettingsFields settings={settings} renderAvatarPicker={renderAvatarPicker} />
+        </>
+      }
+      stage={<BulkProgress jobId={jobId} />}
+      promptBar={
+        <PromptBar
+          settings={settings}
+          imageCount={total}
           cost={cost}
           available={available}
-          label={t('generate', { count: total })}
           pending={create.isPending}
-          disabled={!settings.model || total === 0}
           error={error}
-          onSubmit={() => void generate()}
+          validate={validate}
+          onConfirm={() => void generate()}
         />
-      </div>
-
-      <BulkProgress jobId={jobId} />
-    </div>
+      }
+    />
   );
 }

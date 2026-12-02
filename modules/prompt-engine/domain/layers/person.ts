@@ -1,20 +1,9 @@
 import type { ModelProvider } from '@ellie/mod-models/contracts';
-import type { AvatarAttributeGroup, AvatarSnapshot } from '../../contracts';
+import { AVATAR_GROUPS } from '@ellie/mod-prompt-library/contracts';
+import type { AvatarSnapshot } from '../../contracts';
 import type { PresetIndex } from '../preset-index';
 import { promptFragment } from '../preset-index';
 import type { PromptDraft } from '../prompt-draft';
-
-/** Fixed order produces natural phrasing: "a woman in their twenties of … descent, with … skin, …". */
-const ORDER: AvatarAttributeGroup[] = [
-  'gender',
-  'ageRange',
-  'ethnicity',
-  'skinTone',
-  'hairStyle',
-  'hairColor',
-  'bodyType',
-  'outfit',
-];
 
 const FALLBACK = 'a friendly, natural-looking adult';
 
@@ -26,13 +15,16 @@ export function describePerson(
   draft: PromptDraft,
 ): string {
   if (!avatar) return FALLBACK;
+  // Group order (prompt library) gives natural phrasing: "a woman in their twenties of … descent, with …".
   const parts: string[] = [];
-  for (const group of ORDER) {
-    const key = avatar.attributes[group];
-    if (!key) continue;
-    const preset = presets.get('avatars', key);
-    draft.presetVersions[`avatars/${key}`] = preset.version;
-    parts.push(promptFragment(preset, provider));
+  for (const group of AVATAR_GROUPS) {
+    const value = avatar.attributes[group];
+    const keys = value === undefined ? [] : Array.isArray(value) ? value : [value];
+    for (const key of keys) {
+      const preset = presets.get('avatars', key);
+      draft.presetVersions[`avatars/${key}`] = preset.version;
+      parts.push(promptFragment(preset, provider));
+    }
   }
   if (parts.length === 0) return FALLBACK;
   // Identity words read as one phrase ("a woman in their twenties of … descent"); the rest as a list.

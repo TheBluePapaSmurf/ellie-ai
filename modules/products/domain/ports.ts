@@ -17,6 +17,8 @@ export interface ProductRecord {
   name: string;
   brand: string;
   description: string | null;
+  /** Raw JSON; validated as BrandStyle where it's read. */
+  brandStyle: unknown;
   createdAt: Date;
   updatedAt: Date;
   images: ProductImageRecord[];
@@ -30,12 +32,15 @@ export interface ProductSummaryRecord {
   updatedAt: Date;
   imageCount: number;
   coverThumbKey: string | null;
+  brandStyle: unknown;
 }
 
 export interface ProductFieldChanges {
   name?: string;
   brand?: string;
   description?: string | null;
+  /** null clears it. */
+  brandStyle?: object | null;
 }
 
 export interface ProductImageChanges {

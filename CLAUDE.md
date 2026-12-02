@@ -23,6 +23,7 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Tailwind scans `modules/` and `packages/ui` via `@source` in `apps/web/src/app/globals.css` (directory paths; globs failed).
 - Auth: every API route requires a session (global SessionGuard); mark open routes with `@Public()`.
 - Seeds: `pnpm db:seed` (apps/worker/src/seed.ts) inserts models + prompt presets idempotently; never overwrites admin edits. To change a preset, add a new `version` in modules/prompt-library/seed.
+- Preset example images: `pnpm presets:previews` generates them ONCE (real Gemini Flash, ≈ $0.08 each; `--dry-run`, `--only=styles/anime`, `--force`) into modules/prompt-library/seed/previews (committed). `pnpm db:seed` uploads them per environment under content-hashed keys and links every version; no generation needed on deploy.
 - Prompt text is server-only: `PresetDto`/`AiModelDto` must never carry fragments, rate limits or provider ids (tests enforce).
 - Prompt Engine changes: update snapshots with `pnpm vitest run -u` and review the diff; bump `ENGINE_VERSION` when output changes.
 - Run `pnpm check` before declaring work done.
@@ -30,6 +31,7 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 ## Deploy notes (collect for phase 10)
 - GCS bucket needs a CORS rule (origin = APP_URL, methods PUT/GET, header Content-Type) for direct browser uploads.
 - GCS lifecycle rule: delete objects under `uploads/` older than 1 day (abandoned product uploads).
+- GCS lifecycle rule: delete `.zip` objects (`matchesSuffix: [".zip"]`) older than 1 day — media zip exports; their download links last 15 minutes.
 - Cloud Run service account needs `iam.serviceAccounts.signBlob` on itself to create V4 signed URLs.
 
 ## Generation pipeline (phase 4)
@@ -47,6 +49,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - "overlay" text mode: the generation worker calls the editor's `OverlayApplier` after storing the image; overlay failure never fails or re-bills the item.
 - Zip exports go through the outbox → `media` queue → `MediaExportProcessor`, streamed into storage (`StoragePort.openWriteStream`).
 - Media grid is virtualised (@tanstack/react-virtual) and only loads 512px WebP thumbnails.
+- Deleting media: `deletedAt` + a `purge` job on the media queue in ONE transaction (image hidden at once); `MediaPurgeProcessor` removes every stored object (`assetStorageKeys`: original, display version, all thumbnails), calls `MediaPurgeListener`s (editor drops its document) and then deletes the row. Avatar portraits can't be deleted here.
+- Outbox dedupe keys become BullMQ job ids: no `:` (writeOutbox rejects them). A message the queue refuses is retried with backoff and never blocks the rest of the outbox.
 
 ## Bulk & limits (phase 6)
 - Single and bulk share ONE creation path (`GenerationService.createJob`); single = one product line. Items carry their own `productId`.
@@ -61,6 +65,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Generation declares the ports it needs (AvatarSource, GenerationRequester, GenerationCompletionListener in generation contracts); the avatars module implements them. This avoids a package cycle between the two modules.
 - Portrait job ids are pre-assigned and stored on the avatar BEFORE the job starts (`pendingJobId`), so a fast completion can't be missed; the listener only applies results for the current pending job.
 - Person-with-product uses the portrait as AVATAR_IDENTITY_REFERENCE when the model supports that role; otherwise the avatar is described in text.
+- Attribute groups are defined ONCE: `AVATAR_GROUPS` in prompt-library contracts (order = description order); avatars and Prompt Engine import it. `features`, `distinctiveFeatures`, `accessories` are multi-choice (lists, max 3). Option presets may carry `data.genders` (e.g. facial hair → male); validation and the Studio respect it. Only female/male (non-binary retired via a disabled v2).
+- Never change an existing avatar preset's text in place (existing avatars must keep their description): add options or new versions. Each option has a preview tile (`pnpm presets:previews --only=avatars`).
 
 ## Billing (phase 8)
 - Plans live in `billing_plans` (seed: modules/billing/seed/plans.json); `pnpm billing:sync` creates/links Stripe prices per environment (lookup key includes amount → a price change creates a new Stripe price).
@@ -77,3 +83,24 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Provider cost is an estimate: `params.costPerImageUsd` on the model × (succeeded + uncertain attempts). Unset = shown as "—".
 - A plan price change moves the old Stripe price to `legacyPriceIds` (existing subscribers keep mapping to the plan) and creates a new Stripe price when Stripe is configured.
 - Overview periods are whole UTC days ending today (`periodStart`/`fillDays`), so the chart always has one bar per day.
+
+## Studio (layout, prompt, voice)
+- Single and bulk share one layout (`StudioWorkspace`): settings panel left (product, template, avatar, text, scene), the generation large in the middle, `PromptBar` at the bottom (prompt, voice, model, format, amount). Quality isn't offered: requests use the model's first quality option.
+- Generate is two steps: the first click shows the credit preview, the second confirms. Keep it that way — it's the user's guard against spending credits by accident.
+- The Studio prompt is `prompt` in `GenerationSettings` → `PromptInput.brief` → `BriefLayer` (section `brief`, after the scene). Empty prompt = identical output to before; ENGINE_VERSION 1.1.0 added it.
+- Voice prompts: browser records (MediaRecorder) → `POST /api/generations/transcriptions` with the raw audio as body (`audio/*` raw parser in main.ts, max 4 MB / 2 min) → `Transcriber` port in `@ellie/ai-providers` (OpenAI `OPENAI_TRANSCRIBE_MODEL`, fake when AI_FAKE_PROVIDERS). Deliberate exception to "files via signed URLs": clips are small, transient and never stored.
+
+
+## Carousels (product focus)
+- Two steps. 1) `POST /api/carousels/plan`: a text model (registry row with capability `text`, adapter `TextModelAdapter` in @ellie/ai-providers) studies the product + cover photo and returns a `CarouselPlan` (prompt-engine contracts; planner instructions in prompt-engine `domain/carousel-planner.ts`). Free, rate-limited, not stored; one quiet retry. 2) `POST /api/generations/carousel` with the (edited) plan → `GenerationService.createJob` (type `carousel`, internal template `product-carousel`, 3 items, item index = slide: problem/solution/conversion).
+- Slide copy is painted in by the image model via `CarouselSlideLayer`; TextLayer/BriefLayer don't apply to slides. The problem slide never gets product references.
+- Same person: with a saved avatar all slides run in parallel on its portrait. Without one, slides 2–3 start `blocked` (no outbox message) with a `carousel-slide-1` placeholder reference; slide 1's success transaction releases them with slide 1's image as identity reference (only for models validated for that role; otherwise the plan persona carries it). Slide 1 failing for good fails them and releases their credits.
+- `blocked` is a real item status: cancel and the active-items limit include it; never write it for anything but chained slides.
+- Fake mode: the API's text model answers with `fakeCarouselPlanAnswer` (prompt-engine api), so the whole flow works offline.
+
+## Brand house style
+- `BrandStyle` (prompt-engine contracts; palette roles primary/secondary/accent/text/background, typography, graphicStyle, mood, source detected|edited) is saved per product (`products.brand_style`). Products depends on prompt-engine contracts, never the reverse.
+- Detection (`BrandStyleService`, products api; `POST /api/products/:id/brand-style/detect`): exact colours from the photos via `extractPalette` (@ellie/imaging), then a text model (BrandStyleAnalyst, prompt-engine domain) assigns roles and describes type/graphics/mood; `ensureReadable` enforces WCAG ≥ 4.5 text/background. An `edited` style is never replaced without `force`.
+- Runs automatically: the product page detects when there is no style (and after a cover change, unless edited); carousel planning calls `BrandStyleProvider.ensure`. Generation itself never waits for detection.
+- Used by: CarouselSlideLayer and in-model TextLayer via `brandLook()` (no style = neutral look, unbranded output unchanged); `PromptSpec.brandPalette` → overlay text colours (`defaultLayers` palette). The Studio product picker shows the palette strip.
+- Text-model calls take 10–40 s: `experimental.proxyTimeout` is 120 s in apps/web next.config (the default 30 s cut detection off). `TEXT_MODELS`/`TRANSCRIBER` are nest-kit tokens provided by `apps/api/src/ai.module.ts`.

@@ -18,6 +18,7 @@ import type {
   UpdateProductInput,
   UploadTicket,
 } from '../contracts';
+import { brandColors, readBrandStyle } from '../domain/brand-style';
 import { planImages, uploadPrefix } from '../domain/image-plan';
 import {
   PRODUCT_REPOSITORY,
@@ -71,6 +72,7 @@ export class ProductsService {
         brand: p.brand,
         imageCount: p.imageCount,
         coverThumbUrl: p.coverThumbKey ? signed[coverUrls.get(p.coverThumbKey)!]! : null,
+        brandColors: brandColors(readBrandStyle(p.brandStyle)),
         updatedAt: p.updatedAt.toISOString(),
       })),
     };
@@ -91,6 +93,7 @@ export class ProductsService {
         name: input.name,
         brand: input.brand,
         description: input.description ?? null,
+        brandStyle: null,
         images,
       });
       this.discardUploads(plan.add.map((a) => a.uploadKey));
@@ -103,7 +106,13 @@ export class ProductsService {
 
   async update(userId: string, productId: string, input: UpdateProductInput): Promise<ProductDetailDto> {
     const current = await this.requireOwned(userId, productId);
-    const fields = { name: input.name, brand: input.brand, description: input.description };
+    const fields = {
+      name: input.name,
+      brand: input.brand,
+      description: input.description,
+      // A style the user saves is theirs: detection won't overwrite it.
+      ...(input.brandStyle !== undefined ? { brandStyle: input.brandStyle ? { ...input.brandStyle, source: 'edited' as const } : null } : {}),
+    };
 
     if (!input.images) return this.toDetail(await this.products.update(productId, fields));
 
@@ -156,6 +165,7 @@ export class ProductsService {
       name: product.name,
       brand: product.brand,
       description: product.description,
+      brandStyle: readBrandStyle(product.brandStyle),
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),
       images: product.images.map((image, i) => ({

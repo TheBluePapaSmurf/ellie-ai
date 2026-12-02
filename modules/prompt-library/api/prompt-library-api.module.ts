@@ -1,6 +1,7 @@
 import { Controller, Get, Global, Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
-import { DB, INVALIDATION_BUS } from '@ellie/nest-kit';
+import { DB, INVALIDATION_BUS, URL_SIGNER } from '@ellie/nest-kit';
+import type { CachedUrlSigner } from '@ellie/storage';
 import { InvalidationTopic, type InvalidationBus } from '@ellie/queue';
 import { PRESET_ADMIN, PRESET_SOURCE, PresetCategory, toPresetDto, type PromptLibraryDto } from '../contracts';
 import { PrismaPresetAdmin } from '../server/preset-admin';
@@ -10,13 +11,23 @@ export const PROMPT_LIBRARY = Symbol('PROMPT_LIBRARY');
 
 @Controller('prompt-library')
 class PromptLibraryController {
-  constructor(@Inject(PROMPT_LIBRARY) private readonly library: PromptLibrary) {}
+  constructor(
+    @Inject(PROMPT_LIBRARY) private readonly library: PromptLibrary,
+    @Inject(URL_SIGNER) private readonly urls: CachedUrlSigner,
+  ) {}
 
-  /** Every category with its presets — labels and structured data only, never prompt text. */
+  /** Every category with its presets — labels, structured data and example images, never prompt text. */
   @Get()
   async list(): Promise<PromptLibraryDto> {
+    const presets = await this.library.all();
+    const keys = presets.flatMap((p) => (p.previewImageKey ? [p.previewImageKey] : []));
+    const signed = new Map(keys.map((key, i) => [key, i]));
+    const urls = await this.urls.urlsFor(keys); // one batched (cached) signing call
     const grouped = Object.fromEntries(PresetCategory.options.map((c) => [c, []])) as unknown as PromptLibraryDto;
-    for (const preset of await this.library.all()) grouped[preset.category].push(toPresetDto(preset));
+    for (const preset of presets) {
+      const url = preset.previewImageKey ? urls[signed.get(preset.previewImageKey)!]! : null;
+      grouped[preset.category].push(toPresetDto(preset, url));
+    }
     return grouped;
   }
 }

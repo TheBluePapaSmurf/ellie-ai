@@ -17,6 +17,7 @@ export interface OutboxMessage {
  */
 export async function writeOutbox(tx: TxClient, messages: OutboxMessage[]): Promise<void> {
   if (messages.length === 0) return;
+  for (const m of messages) assertValidDedupeKey(m.dedupeKey);
   await tx.outboxEvent.createMany({
     data: messages.map((m) => ({
       id: newId(),
@@ -27,6 +28,11 @@ export async function writeOutbox(tx: TxClient, messages: OutboxMessage[]): Prom
     })),
     skipDuplicates: true,
   });
+}
+
+/** BullMQ rejects custom job ids containing ':' (and plain integers); fail in the request, not in the relay. */
+export function assertValidDedupeKey(key: string): void {
+  if (!key || key.includes(':') || /^\d+$/.test(key)) throw new Error(`Invalid outbox dedupe key "${key}": use letters, digits and dashes`);
 }
 
 export interface OutboxRelayLogger {
@@ -106,8 +112,19 @@ export class OutboxRelay {
           await tx.$executeRaw`UPDATE outbox_events SET attempts = attempts + 1, last_error = 'no queue for topic' WHERE id = ${row.id}::uuid`;
           continue;
         }
-        await queue.add(row.topic, row.payload, { jobId: row.dedupe_key });
-        published.push(row.id);
+        try {
+          await queue.add(row.topic, row.payload, { jobId: row.dedupe_key });
+          published.push(row.id);
+        } catch (error) {
+          // One bad message must never block the rest: record it and retry later with backoff.
+          const message = error instanceof Error ? error.message : String(error);
+          this.logger.error({ err: error, id: row.id, topic: row.topic }, 'outbox message could not be published');
+          await tx.$executeRaw`
+            UPDATE outbox_events
+            SET attempts = attempts + 1, last_error = ${message.slice(0, 500)},
+                available_at = now() + make_interval(secs => power(2, least(attempts, 8)))
+            WHERE id = ${row.id}::uuid`;
+        }
       }
       if (published.length > 0) {
         await tx.$executeRaw`UPDATE outbox_events SET published_at = now() WHERE id = ANY(${published}::uuid[])`;

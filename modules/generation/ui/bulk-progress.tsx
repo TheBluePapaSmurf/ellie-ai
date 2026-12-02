@@ -1,10 +1,10 @@
 'use client';
 
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Layers, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import { Button, Frame916, cn } from '@ellie/ui';
+import { Button, cn } from '@ellie/ui';
 import type { GenerationItemDto } from '../contracts';
 import { useCancelGeneration, useLiveGeneration } from './use-generation';
 
@@ -30,9 +30,10 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
 
   if (!job) {
     return (
-      <section className="flex items-center gap-5 lg:sticky lg:top-24 lg:self-start">
-        <Frame916 guides className="w-24 shrink-0 bg-transparent" />
-        <p className="max-w-xs text-sm text-ink-muted">{t('empty')}</p>
+      <section className="flex h-full flex-col items-center justify-center gap-3 text-center">
+        <Layers aria-hidden className="size-8 text-ink-muted" />
+        <h2 className="font-display text-2xl font-semibold">{t('emptyTitle')}</h2>
+        <p className="max-w-sm text-ink-muted">{t('empty')}</p>
       </section>
     );
   }
@@ -44,7 +45,7 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
   const reasons = [...new Set(failures.map((i) => i.error?.message).filter(Boolean))];
 
   return (
-    <section aria-labelledby="bulk-progress" className="flex flex-col gap-5 lg:sticky lg:top-24 lg:self-start">
+    <section aria-labelledby="bulk-progress" className="flex h-full min-h-0 flex-col gap-5">
       <div className="flex items-center justify-between gap-4">
         <h2 id="bulk-progress" className="font-display text-xl font-semibold">
           {finished === total ? t('finished') : t('title')}
@@ -85,7 +86,7 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
         ) : null}
       </div>
 
-      <ul className="grid max-h-[65dvh] grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-5">
+      <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-5 xl:grid-cols-7">
         {job.items.map((item) => (
           <li key={item.id}>
             <Thumb item={item} />

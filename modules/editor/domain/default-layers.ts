@@ -1,5 +1,6 @@
 import type { FrameRect, SafeAreaData, TextRole, TypographyData } from '@ellie/mod-prompt-library/contracts';
-import type { TextLayer } from '../contracts';
+import { readableOn } from '@ellie/core';
+import type { BrandPalette, TextLayer } from '../contracts';
 
 export interface TypographyStyle {
   key: string;
@@ -17,13 +18,26 @@ const ANCHOR: Record<TypographyData['position'], number> = {
 const FALLBACK_SAFE: FrameRect = { x: 0.06, y: 0.08, w: 0.88, h: 0.8 };
 
 /**
+ * Brand colours per text role: the headline sits on a panel in the brand's background colour,
+ * the price in the accent colour, the CTA in the brand colour; text is black or white by contrast
+ * (the headline uses the brand text colour, which is readable on the brand background).
+ */
+function brandColors(role: TextRole, palette: BrandPalette): { color: string; background: string } {
+  if (role === 'headline') return { color: palette.text, background: palette.background };
+  const background = role === 'price' ? palette.accent : palette.primary;
+  return { color: readableOn(background), background };
+}
+
+/**
  * Initial text layers for "overlay" generations and for new edits: one layer per provided text,
- * styled by the typography presets and placed inside the platform safe area.
+ * styled by the typography presets (colours from the house style when there is one) and placed
+ * inside the platform safe area.
  */
 export function defaultLayers(
   content: Partial<Record<Exclude<TextRole, never>, string>>,
   styles: readonly TypographyStyle[],
   safeArea: SafeAreaData | null,
+  palette?: BrandPalette | null,
 ): TextLayer[] {
   const area = safeArea?.safeArea ?? FALLBACK_SAFE;
   const layers: TextLayer[] = [];
@@ -32,6 +46,7 @@ export function defaultLayers(
     if (!text) continue;
     const style = styles.find((s) => s.data.role === role)?.data;
     const overlay = style?.overlay;
+    const brand = palette ? brandColors(role, palette) : null;
     layers.push({
       id: role,
       text,
@@ -42,8 +57,8 @@ export function defaultLayers(
       font: overlay?.fontFamily === 'Bricolage Grotesque' ? 'display' : 'sans',
       weight: normalizeWeight(overlay?.fontWeight ?? 700),
       size: overlay?.sizeRatio ?? 0.05,
-      color: overlay?.color ?? '#FFFFFF',
-      background: overlay?.background ?? null,
+      color: brand?.color ?? overlay?.color ?? '#FFFFFF',
+      background: brand ? brand.background : (overlay?.background ?? null),
       align: 'center',
     });
   }

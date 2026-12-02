@@ -4,11 +4,11 @@ import { createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener } from '@ellie/mod-avatars/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
-import { EditorService } from '@ellie/mod-editor/server';
+import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
 import { GenerationEventPublisher, GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
-import { MEDIA_TOPIC } from '@ellie/mod-media/contracts';
-import { MediaExportProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
+import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
+import { MediaExportProcessor, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
@@ -66,6 +66,7 @@ async function main() {
 
   const editor = new EditorService({ db, assets: mediaReader, media: mediaWriter, storage, urls, presets });
   const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
+  const purge = new MediaPurgeProcessor(db, storage, urls, [new EditorPurgeListener(db)], logger.child({ component: 'media-purge' }));
   const processor = new GenerationProcessor({
     db,
     ledger: new PrismaCreditLedger(db),
@@ -98,10 +99,11 @@ async function main() {
 
   const mediaQueue = createQueue(QueueName.Media, connection);
   shutdown.register('media-queue', () => mediaQueue.close());
-  const mediaWorker = createWorker<{ exportId: string }>(QueueName.Media, async (job) => exports.process(job.data.exportId), {
-    connection,
-    concurrency: 2,
-  });
+  const mediaWorker = createWorker<MediaJob>(
+    QueueName.Media,
+    async ({ data }) => (data.type === 'purge' ? purge.process(data.userId, data.assetIds) : exports.process(data.exportId)),
+    { connection, concurrency: 2 },
+  );
 
   const relay = new OutboxRelay(
     db,

@@ -1,10 +1,12 @@
 import { Global, Module } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { DB } from '@ellie/nest-kit';
-import { PRODUCT_READER, type ProductReader } from '../contracts';
+import { BRAND_STYLE_PROVIDER, PRODUCT_READER, type ProductReader } from '../contracts';
+import { readBrandStyle } from '../domain/brand-style';
 import { PRODUCT_REPOSITORY, type ProductRepository } from '../domain/ports';
 import { PrismaProductRepository } from '../server/prisma-product.repository';
 import { ProductsController } from './products.controller';
+import { BrandStyleService } from './brand-style.service';
 import { ProductsService } from './products.service';
 
 /** Global: exposes PRODUCT_READER so generation can read products through the contract only. */
@@ -13,6 +15,8 @@ import { ProductsService } from './products.service';
   controllers: [ProductsController],
   providers: [
     ProductsService,
+    BrandStyleService,
+    { provide: BRAND_STYLE_PROVIDER, useExisting: BrandStyleService },
     { provide: PRODUCT_REPOSITORY, inject: [DB], useFactory: (db: DbClient) => new PrismaProductRepository(db) },
     {
       provide: PRODUCT_READER,
@@ -27,11 +31,12 @@ import { ProductsService } from './products.service';
             brand: product.brand,
             description: product.description,
             images: product.images.map((i) => ({ id: i.id, storageKey: i.storageKey, contentType: i.contentType })),
+            brandStyle: readBrandStyle(product.brandStyle),
           };
         },
       }),
     },
   ],
-  exports: [ProductsService, PRODUCT_READER],
+  exports: [ProductsService, PRODUCT_READER, BRAND_STYLE_PROVIDER],
 })
 export class ProductsApiModule {}

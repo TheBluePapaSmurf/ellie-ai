@@ -1,8 +1,12 @@
 import { z } from 'zod';
+import { CarouselLanguage, CarouselPlan } from '@ellie/mod-prompt-engine/contracts';
+import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
 
 export const ItemStatus = z.enum([
+  /** Waiting for another item first (carousel slides 2–3 wait for slide 1). No outbox message yet. */
+  'blocked',
   'queued',
   'dispatching',
   'provider_pending',
@@ -30,6 +34,15 @@ const sceneKeys = z
   })
   .partial();
 
+export const MAX_PROMPT_LENGTH = 1000;
+
+/** Voice prompts: about two minutes of compressed speech. */
+export const MAX_VOICE_BYTES = 4 * 1024 * 1024;
+export const MAX_VOICE_SECONDS = 120;
+export interface TranscriptionDto {
+  text: string;
+}
+
 /** Settings shared by single and bulk generation. */
 const GenerationSettings = z.object({
   templateId: z.string().min(1),
@@ -47,6 +60,8 @@ const GenerationSettings = z.object({
       .optional(),
   }),
   overrides: sceneKeys.optional(),
+  /** The user's own description from the Studio prompt box (optional). */
+  prompt: z.string().trim().max(MAX_PROMPT_LENGTH, `Keep the description under ${MAX_PROMPT_LENGTH} characters`).optional(),
   /** Saved avatar for "person with product" (optional). */
   avatarId: z.uuid().optional(),
 });
@@ -57,6 +72,31 @@ export const CreateGenerationInput = GenerationSettings.extend({
   count: z.number().int().min(1).max(MAX_SINGLE_COUNT),
 });
 export type CreateGenerationInput = z.infer<typeof CreateGenerationInput>;
+
+// ---- Carousels ----
+
+/** Step 1: let the AI plan the carousel (free, a few seconds; nothing is stored). */
+export const PlanCarouselInput = z.object({
+  productId: z.uuid('Choose a product'),
+  language: CarouselLanguage,
+  /** Optional direction from the prompt box (occasion, audience…). */
+  direction: z.string().trim().max(500).optional(),
+  avatarId: z.uuid().optional(),
+});
+export type PlanCarouselInput = z.infer<typeof PlanCarouselInput>;
+
+/** Step 2: generate the three slides from the (possibly edited) plan. */
+export const CreateCarouselInput = z.object({
+  productId: z.uuid('Choose a product'),
+  plan: CarouselPlan,
+  avatarId: z.uuid().optional(),
+  modelKey: z.string().min(1),
+  aspectRatio: z.string().min(1),
+  overrides: z.object({ styles: z.string(), lighting: z.string() }).partial().optional(),
+});
+export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
+
+export const CAROUSELS_API = '/api/carousels';
 
 export const MAX_BULK_TOTAL = 200;
 export const MAX_BULK_PRODUCTS = 20;
@@ -93,7 +133,7 @@ export interface GenerationItemDto {
 
 export interface GenerationJobDto {
   id: string;
-  type: 'single' | 'bulk';
+  type: 'single' | 'bulk' | 'carousel';
   status: JobStatus;
   templateId: string;
   modelKey: string;
@@ -123,7 +163,7 @@ export interface AvatarForGeneration {
   id: string;
   name: string;
   /** Avatar preset keys per attribute group. */
-  attributes: Record<string, string>;
+  attributes: AvatarAttributeValues;
   /** Identity portrait, once generated. */
   portrait: { imageId: string; storageKey: string; contentType: string } | null;
 }
@@ -140,7 +180,7 @@ export interface AvatarPortraitRequest {
   userId: string;
   avatarId: string;
   name: string;
-  attributes: Record<string, string>;
+  attributes: AvatarAttributeValues;
   modelKey: string;
   quality: string;
 }

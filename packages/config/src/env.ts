@@ -31,6 +31,9 @@ export const storageEnv = z.object({
 
 export const aiEnv = z.object({
   OPENAI_API_KEY: z.string().optional(),
+  OPENAI_PROJECT_ID: z.string().optional(),
+  /** Speech-to-text model for voice prompts (empty = the adapter's default). */
+  OPENAI_TRANSCRIBE_MODEL: z.string().optional(),
   GOOGLE_AI_API_KEY: z.string().optional(),
   /** Forces the fake provider everywhere — no external calls, no costs. */
   AI_FAKE_PROVIDERS: bool.default(false),

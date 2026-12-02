@@ -1,8 +1,10 @@
 import { ValidationError } from '@ellie/core';
-import type { ModelProvider } from '@ellie/mod-models/contracts';
+import { providerParams, type ModelProvider } from '@ellie/mod-models/contracts';
 import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { ENGINE_VERSION, TextSettings, type PromptInput, type PromptSpec } from '../contracts';
 import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
+import { BriefLayer } from './layers/brief.layer';
+import { CarouselSlideLayer } from './layers/carousel-slide.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
 import { CompositionLayer, SceneLayer } from './layers/scene.layers';
@@ -15,10 +17,12 @@ import { resolveScene } from './scene';
 
 export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SubjectLayer(),
+  new CarouselSlideLayer(),
   new ProductConsistencyLayer(),
   new AvatarConsistencyLayer(),
   new CompositionLayer(),
   new SceneLayer(),
+  new BriefLayer(),
   new SafeAreaLayer(),
   new TextLayer(),
   new VariationLayer(),
@@ -49,6 +53,9 @@ export class PromptEngine {
     } else if (!input.product) {
       throw new ValidationError('Choose a product');
     }
+    if ((input.template.subject === 'carousel-slide') !== Boolean(input.slide)) {
+      throw new ValidationError('Carousel slides need the carousel template and a slide plan');
+    }
     if (input.avatar && !input.template.acceptsAvatar) {
       throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
     }
@@ -75,13 +82,14 @@ export class PromptEngine {
       positive: formatted.positive,
       negative: formatted.negative,
       references: draft.references,
-      params: { ...input.model.params, aspectRatio: input.aspectRatio, quality: input.quality },
+      params: { ...providerParams(input.model.params), aspectRatio: input.aspectRatio, quality: input.quality },
       engineVersion: ENGINE_VERSION,
       templateId: input.template.id,
       templateVersion: input.template.version,
       scene,
       presetVersions: draft.presetVersions,
       layerTrace: [...draft.trace, `format:${formatter.provider}`],
+      ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
     };
   }
 }

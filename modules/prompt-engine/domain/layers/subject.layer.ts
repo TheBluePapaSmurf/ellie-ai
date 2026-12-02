@@ -16,7 +16,7 @@ export class SubjectLayer implements PromptLayer {
       );
       return;
     }
-    if (!input.product) return;
+    if (!input.product || template.subject === 'carousel-slide') return; // carousel slides: CarouselSlideLayer
     const product = `the ${input.product.brand} ${input.product.name}`;
     if (template.subject === 'product-only') {
       draft.add('subject', this.name, `A commercial product photo for a TikTok Shop listing, showing ${product} as the hero of the image.`);

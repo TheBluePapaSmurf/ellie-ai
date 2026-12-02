@@ -71,10 +71,57 @@ export const TypographyData = z.object({
 });
 export type TypographyData = z.infer<typeof TypographyData>;
 
+/**
+ * The avatar attribute groups — the ONE list (avatars, Prompt Engine and the Studio all use it).
+ * Order = the order a person is described in prompts.
+ */
+export const AVATAR_GROUPS = [
+  'gender',
+  'ageRange',
+  'ethnicity',
+  'skinTone',
+  'height',
+  'headShape',
+  'neck',
+  'eyeShape',
+  'eyeColor',
+  'features',
+  'facialHair',
+  'distinctiveFeatures',
+  'hairStyle',
+  'hairColor',
+  'bodyType',
+  'outfit',
+  'accessories',
+] as const;
+export type AvatarGroup = (typeof AVATAR_GROUPS)[number];
+
+/** Groups where a person can have several options at once (e.g. freckles + a nose piercing). */
+export const MULTI_AVATAR_GROUPS: readonly AvatarGroup[] = ['features', 'distinctiveFeatures', 'accessories'];
+export const MAX_MULTI_OPTIONS = 3;
+
+export const AvatarGender = z.enum(['female', 'male']);
+export type AvatarGender = z.infer<typeof AvatarGender>;
+
 export const AvatarOptionData = z.object({
-  group: z.enum(['gender', 'ageRange', 'ethnicity', 'skinTone', 'hairStyle', 'hairColor', 'bodyType', 'outfit']),
+  group: z.enum(AVATAR_GROUPS),
+  /** Only offered for these genders (e.g. facial hair); absent = everyone. */
+  genders: z.array(AvatarGender).min(1).optional(),
+  /** For gender presets: which gender this option is. */
+  gender: AvatarGender.optional(),
 });
 export type AvatarOptionData = z.infer<typeof AvatarOptionData>;
+
+/** An avatar's chosen options: one preset key per group, a list for multi-choice groups. */
+export type AvatarAttributeValues = Partial<Record<AvatarGroup, string | string[]>>;
+
+/** Every chosen preset key, in description order. */
+export function avatarOptionKeys(attributes: AvatarAttributeValues): string[] {
+  return AVATAR_GROUPS.flatMap((group) => {
+    const value = attributes[group];
+    return value === undefined ? [] : Array.isArray(value) ? value : [value];
+  });
+}
 
 /** Per-provider wording when a model responds better to different phrasing. */
 export const ModelOverrides = z.partialRecord(
@@ -96,6 +143,8 @@ export const PromptPreset = z.object({
   tags: z.array(z.string()).default([]),
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
+  /** Storage key of the square example image shown on the Studio tile (set by the seed). */
+  previewImageKey: z.string().nullable().default(null),
 });
 export type PromptPreset = z.infer<typeof PromptPreset>;
 
@@ -108,12 +157,15 @@ export interface PresetDto {
   tags: string[];
   /** Structured data (safe-area rectangles, typography, avatar option group). Never prompt text. */
   data: Record<string, unknown>;
+  /** Signed URL of the 512px example image, when the preset has one. */
+  previewUrl: string | null;
 }
 
 export type PromptLibraryDto = Record<PresetCategory, PresetDto[]>;
 
-export function toPresetDto(preset: PromptPreset): PresetDto {
+export function toPresetDto(preset: PromptPreset, previewUrl: string | null = null): PresetDto {
   return {
+    previewUrl,
     category: preset.category,
     key: preset.key,
     label: preset.label,

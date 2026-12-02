@@ -49,7 +49,7 @@ export class OpenAIPromptFormatter implements PromptFormatter {
 
   format(draft: PromptDraft): FormattedPrompt {
     const refs = describeReferences(draft.references);
-    const body = paragraphs(draft, ['subject', 'references', 'consistency', 'composition', 'scene', 'safe-area', 'text', 'variation'], {
+    const body = paragraphs(draft, ['subject', 'references', 'consistency', 'composition', 'scene', 'brief', 'safe-area', 'text', 'variation'], {
       references: refs ? `Reference images: ${refs}.` : null,
     });
     const negative = draft.negatives.join(', ');
@@ -63,7 +63,7 @@ export class GooglePromptFormatter implements PromptFormatter {
 
   format(draft: PromptDraft): FormattedPrompt {
     const refs = describeReferences(draft.references);
-    const body = paragraphs(draft, ['subject', 'scene', 'composition', 'references', 'consistency', 'safe-area', 'text', 'variation'], {
+    const body = paragraphs(draft, ['subject', 'scene', 'composition', 'brief', 'references', 'consistency', 'safe-area', 'text', 'variation'], {
       references: refs ? `Use the attached images as references: ${refs}.` : null,
     });
     const negative = draft.negatives.join(', ');

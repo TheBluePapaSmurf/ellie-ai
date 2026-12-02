@@ -1,3 +1,4 @@
+import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 import type { DbClient } from '@ellie/db';
 import type { AvatarForGeneration, AvatarSource, GenerationCompletionListener, GenerationItemFinished } from '@ellie/mod-generation/contracts';
 import type { MediaAssetReader } from '@ellie/mod-media/contracts';
@@ -19,7 +20,7 @@ export class PrismaAvatarSource implements AvatarSource {
     return {
       id: avatar.id,
       name: avatar.name,
-      attributes: avatar.attributes as Record<string, string>,
+      attributes: avatar.attributes as AvatarAttributeValues,
       portrait: portrait ? { imageId: portrait.id, storageKey: portrait.storageKey, contentType: portrait.contentType } : null,
     };
   }

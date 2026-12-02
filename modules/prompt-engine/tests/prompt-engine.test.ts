@@ -123,6 +123,18 @@ describe('PromptEngine behaviour', () => {
     expect(overlay.positive).toContain('Do not render any text yourself');
   });
 
+  it('includes the user’s own description after the scene, without letting it replace the product rules', () => {
+    const plain = engine.build(base(), presets);
+    expect(plain.layerTrace).not.toContain('brief');
+
+    const spec = engine.build(base({ brief: '  Black Friday deal:\n 6 jars for €10  ' }), presets);
+    expect(spec.layerTrace).toContain('brief');
+    expect(spec.positive).toContain('"Black Friday deal: 6 jars for €10"');
+    expect(spec.positive.indexOf('Black Friday')).toBeGreaterThan(spec.positive.indexOf('About the product'));
+    expect(spec.positive).toContain('never change the product itself');
+    expect(engine.build(base({ brief: 'x'.repeat(5000) }), presets).positive).not.toContain('x'.repeat(1001));
+  });
+
   it('records versions for reproducibility', () => {
     const spec = engine.build(base(), presets);
     expect(spec.engineVersion).toMatch(/^\d+\.\d+\.\d+$/);

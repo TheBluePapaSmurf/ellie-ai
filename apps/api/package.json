@@ -9,6 +9,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ellie/ai-providers": "workspace:*",
     "@ellie/config": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/mod-admin": "workspace:*",

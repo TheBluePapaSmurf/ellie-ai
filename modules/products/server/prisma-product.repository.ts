@@ -1,5 +1,5 @@
 import type { CursorPosition } from '@ellie/core';
-import type { DbClient } from '@ellie/db';
+import { Prisma, type DbClient } from '@ellie/db';
 import type {
   ProductFieldChanges,
   ProductImageChanges,
@@ -25,6 +25,7 @@ const PRODUCT_SELECT = {
   name: true,
   brand: true,
   description: true,
+  brandStyle: true,
   createdAt: true,
   updatedAt: true,
   images: { select: IMAGE_SELECT, orderBy: { position: 'asc' } },
@@ -53,6 +54,7 @@ export class PrismaProductRepository implements ProductRepository {
         id: true,
         name: true,
         brand: true,
+        brandStyle: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { images: true } },
@@ -67,6 +69,7 @@ export class PrismaProductRepository implements ProductRepository {
       updatedAt: row.updatedAt,
       imageCount: row._count.images,
       coverThumbKey: row.images[0]?.thumbKey ?? null,
+      brandStyle: row.brandStyle,
     }));
   }
 
@@ -111,8 +114,16 @@ export class PrismaProductRepository implements ProductRepository {
       }
       return tx.product.update({
         where: { id: productId },
-        // Touch updatedAt even when only images changed.
-        data: { ...fields, updatedAt: new Date() },
+        // Touch updatedAt even when only images changed. JSON null must be Prisma.DbNull.
+        data: {
+          name: fields.name,
+          brand: fields.brand,
+          description: fields.description,
+          ...(fields.brandStyle === undefined
+            ? {}
+            : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
+          updatedAt: new Date(),
+        },
         select: PRODUCT_SELECT,
       });
     });

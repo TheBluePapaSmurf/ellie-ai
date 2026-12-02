@@ -14,3 +14,7 @@ export const URL_SIGNER = Symbol('URL_SIGNER');
 export const RATE_LIMITER = Symbol('RATE_LIMITER');
 /** Cross-instance cache invalidation (InvalidationBus). */
 export const INVALIDATION_BUS = Symbol('INVALIDATION_BUS');
+/** Text models for planning and analysis (TextModelRegistry from @ellie/ai-providers). Provided by the API shell. */
+export const TEXT_MODELS = Symbol('TEXT_MODELS');
+/** Speech-to-text for voice prompts (Transcriber from @ellie/ai-providers). Provided by the API shell. */
+export const TRANSCRIBER = Symbol('TRANSCRIBER');

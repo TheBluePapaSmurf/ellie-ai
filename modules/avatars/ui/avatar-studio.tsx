@@ -6,12 +6,11 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
 import { MODELS_API, type AiModelDto } from '@ellie/mod-models/contracts';
-import { AvatarOptionData, PROMPT_LIBRARY_API, type PromptLibraryDto } from '@ellie/mod-prompt-library/contracts';
+import { PROMPT_LIBRARY_API, type PromptLibraryDto } from '@ellie/mod-prompt-library/contracts';
 import { ApiError, Button, FormError, TextField, apiFetch, cn } from '@ellie/ui';
-import { AVATAR_GROUPS, REQUIRED_AVATAR_GROUPS, type AvatarAttributes, type AvatarDto, type AvatarGroup } from '../contracts';
+import { REQUIRED_AVATAR_GROUPS, type AvatarAttributes, type AvatarDto } from '../contracts';
+import { AvatarAttributesForm, useAvatarOptions } from './avatar-attributes-form';
 import { useAvatars, useCreateAvatar, useDeleteAvatar, useRegenerateAvatar } from './use-avatars';
-
-type Option = { key: string; label: string };
 
 const DEFAULTS: AvatarAttributes = {
   gender: 'gender-female',
@@ -35,14 +34,7 @@ export function AvatarStudio() {
   const [modelKey, setModelKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const options = useMemo(() => {
-    const grouped = Object.fromEntries(AVATAR_GROUPS.map((g) => [g, [] as Option[]])) as Record<AvatarGroup, Option[]>;
-    for (const preset of library.data?.avatars ?? []) {
-      const data = AvatarOptionData.safeParse(preset.data);
-      if (data.success) grouped[data.data.group].push({ key: preset.key, label: preset.label });
-    }
-    return grouped;
-  }, [library.data]);
+  const options = useAvatarOptions(library.data?.avatars);
 
   // Models that can use the portrait as an identity reference first: that's what keeps the face.
   const sortedModels = useMemo(
@@ -76,39 +68,7 @@ export function AvatarStudio() {
 
         <TextField label={t('name')} placeholder={t('namePlaceholder')} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
 
-        {AVATAR_GROUPS.map((group) => (
-          <fieldset key={group} className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">
-              {t(`groups.${group}`)}
-              {REQUIRED_AVATAR_GROUPS.includes(group) ? null : <span className="ml-2 font-normal text-ink-muted">{t('optional')}</span>}
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {options[group].map((option) => {
-                const selected = attributes[group] === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() =>
-                      setAttributes((prev) => ({
-                        ...prev,
-                        // Optional groups can be cleared by clicking the selected option again.
-                        [group]: selected && !REQUIRED_AVATAR_GROUPS.includes(group) ? undefined : option.key,
-                      }))
-                    }
-                    className={cn(
-                      'h-9 rounded-full px-3.5 text-sm font-medium ring-1 transition-colors',
-                      selected ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-ink-muted/50',
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        ))}
+        <AvatarAttributesForm attributes={attributes} onChange={setAttributes} options={options} />
 
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">{t('model')}</span>

@@ -1,6 +1,9 @@
 import { TypographyData, type TextRole } from '@ellie/mod-prompt-library/contracts';
 import { promptFragment } from '../preset-index';
+import { brandLook } from '../brand-look';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
+
+const ROLE_WORDS = { headline: 'headline', price: 'price badge', cta: 'call-to-action button' } as const;
 
 const POSITION_WORDS: Record<TypographyData['position'], string> = {
   top: 'top',
@@ -20,6 +23,7 @@ export class TextLayer implements PromptLayer {
 
   apply(context: LayerContext, draft: PromptDraft): void {
     const { input, presets, provider } = context;
+    if (input.slide) return; // carousel slides lay out their own copy (CarouselSlideLayer)
     const noText = presets.find('negative-prompts', 'no-text');
 
     if (input.text.mode === 'none') {
@@ -49,10 +53,16 @@ export class TextLayer implements PromptLayer {
       return;
     }
 
+    // With a house style the brand decides the lettering and colours; otherwise the typography presets.
+    const brand = input.product?.brandStyle ?? null;
     const lines: string[] = [];
     for (const role of ['headline', 'price', 'cta'] as const) {
       const value = content[role];
       if (!value) continue;
+      if (brand) {
+        lines.push(`"${value}" as the ${ROLE_WORDS[role]}`);
+        continue;
+      }
       const style = styleFor(role);
       if (style) draft.presetVersions[`typography/${style.preset.key}`] = style.preset.version;
       const look = style ? promptFragment(style.preset, provider) : `the ${role}`;
@@ -61,7 +71,8 @@ export class TextLayer implements PromptLayer {
     draft.add(
       'text',
       this.name,
-      `Add this text to the image, spelled exactly as written and fully legible: ${lines.join('; ')}. All text stays inside the safe area. Add no other text.`,
+      `Add this text to the image, spelled exactly as written and fully legible: ${lines.join('; ')}. All text stays inside the safe area. Add no other text.` +
+        (brand ? ` ${brandLook(brand)}` : ''),
     );
     draft.addNegative('misspelled text, extra words, duplicated text');
   }

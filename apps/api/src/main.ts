@@ -26,6 +26,8 @@ async function bootstrap() {
   mountAuthHandler(app);
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { extended: true, limit: '1mb' });
+  // Voice prompts (POST /api/generations/transcriptions): short clips, kept in memory, never stored.
+  app.useBodyParser('raw', { type: 'audio/*', limit: '4mb' });
 
   app.setGlobalPrefix('api', { exclude: ['health/live', 'health/ready'] });
   app.enableCors({ origin: env.APP_URL, credentials: true });

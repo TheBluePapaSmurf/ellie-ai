@@ -12,9 +12,12 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ellie/ai-providers": "workspace:*",
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/imaging": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
+    "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@ellie/storage": "workspace:*",

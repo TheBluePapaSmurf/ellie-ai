@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { BrandStyle } from '@ellie/mod-prompt-engine/contracts';
+
+export { BrandStyle };
 
 /** Public contract of the products module (browser + API + other modules such as generation). */
 
@@ -45,11 +48,17 @@ const images = z
 export const CreateProductInput = z.object({ name, brand, description: description.optional(), images });
 export type CreateProductInput = z.infer<typeof CreateProductInput>;
 
+/** A house style saved by the user (always marked `edited`, so detection never overwrites it). */
+export const BrandStyleInput = BrandStyle.omit({ source: true });
+export type BrandStyleInput = z.infer<typeof BrandStyleInput>;
+
 export const UpdateProductInput = z.object({
   name: name.optional(),
   brand: brand.optional(),
   description: description.optional(),
   images: images.optional(),
+  /** null = clear it (Ellie detects it again next time). */
+  brandStyle: BrandStyleInput.nullable().optional(),
 });
 export type UpdateProductInput = z.infer<typeof UpdateProductInput>;
 
@@ -74,6 +83,8 @@ export interface ProductSummaryDto {
   brand: string;
   imageCount: number;
   coverThumbUrl: string | null;
+  /** The house style's colours (primary, secondary, accent, text, background), or null. */
+  brandColors: string[] | null;
   updatedAt: string;
 }
 
@@ -83,6 +94,7 @@ export interface ProductDetailDto {
   brand: string;
   description: string | null;
   images: ProductImageDto[];
+  brandStyle: BrandStyle | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -101,6 +113,7 @@ export interface ProductForGeneration {
   brand: string;
   description: string | null;
   images: { id: string; storageKey: string; contentType: string }[];
+  brandStyle: BrandStyle | null;
 }
 
 /** Port for other modules (generation). Owner-scoped: returns null for someone else's product. */
@@ -109,3 +122,19 @@ export interface ProductReader {
 }
 
 export const PRODUCT_READER = Symbol('PRODUCT_READER');
+
+/**
+ * Port for other modules: the product's house style, detected on first use. Best effort: when
+ * detection isn't possible right now it answers null and the caller continues in a neutral style.
+ */
+export interface BrandStyleProvider {
+  ensure(userId: string, productId: string): Promise<BrandStyle | null>;
+}
+
+export const BRAND_STYLE_PROVIDER = Symbol('BRAND_STYLE_PROVIDER');
+
+export const DetectBrandStyleInput = z.object({
+  /** Replace a style the user edited (the UI asks first). */
+  force: z.boolean().default(false),
+});
+export type DetectBrandStyleInput = z.infer<typeof DetectBrandStyleInput>;

@@ -1,0 +1,98 @@
+import type { BenefitIcon, CarouselPlan, CarouselRole } from '../../contracts';
+import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
+import { brandLook } from '../brand-look';
+import { describePerson } from './person';
+
+const ICON_WORDS: Record<BenefitIcon, string> = {
+  thermometer: 'thermometer',
+  stretch: 'outward-pointing arrows',
+  ruler: 'measuring tape',
+  sparkle: 'sparkle',
+  heart: 'heart',
+  shield: 'shield',
+  leaf: 'leaf',
+  bolt: 'lightning bolt',
+  clock: 'clock',
+  droplet: 'water droplet',
+  sun: 'sun',
+  star: 'star',
+  check: 'check mark',
+  gift: 'gift box',
+  truck: 'delivery truck',
+  tag: 'price tag',
+};
+
+const SLIDE_NO: Record<CarouselRole, number> = { problem: 1, solution: 2, conversion: 3 };
+
+/**
+ * One slide of a product carousel: the scene from the plan, the same person on every slide, and
+ * the slide's copy laid out as designed graphic elements (badges, speech bubbles, benefit pills,
+ * a CTA button). Replaces the subject and text layers for carousel slides.
+ */
+export class CarouselSlideLayer implements PromptLayer {
+  readonly name = 'carousel-slide';
+
+  apply(context: LayerContext, draft: PromptDraft): void {
+    const { input, presets, provider } = context;
+    if (!input.slide || !input.product) return;
+    const { role, plan } = input.slide;
+    const avatarDescribed = input.avatar && Object.keys(input.avatar.attributes).length > 0;
+    const person = avatarDescribed ? describePerson(input.avatar!, presets, provider, draft) : plan.persona;
+    const product = `the ${input.product.brand} ${input.product.name}`;
+    const intro = `Slide ${SLIDE_NO[role]} of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide.`;
+
+    const who = `The person: ${capitalise(person.trim().replace(/[.\s]+$/, ''))}.`;
+    draft.add('subject', this.name, `${intro} ${subjectFor(role, plan, product)} ${who}`);
+    draft.add('text', this.name, `${textFor(role, plan)} ${brandLook(input.product.brandStyle)} ${TEXT_RULES}`);
+    draft.addNegative('misspelled text, extra words, duplicated text, garbled letters, random logos');
+    if (role === 'problem') draft.addNegative(`${product}, product packaging`);
+  }
+}
+
+const TEXT_RULES =
+  'Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.';
+
+function subjectFor(role: CarouselRole, plan: CarouselPlan, product: string): string {
+  switch (role) {
+    case 'problem':
+      return `A relatable, authentic photo of the person described below. ${plan.problem.scene} The frustration is clear at a glance. ${capitalise(product)} does not appear in this image.`;
+    case 'solution':
+      return `A photo of the same person, now happy and confident thanks to ${product}. ${plan.solution.scene}`;
+    case 'conversion':
+      return `The final sales slide: the same person with ${product} as the hero of the image. ${plan.conversion.scene}`;
+  }
+}
+
+/**
+ * What goes on each slide, as structure only (which elements, which words, where). How the
+ * elements look comes from the brand's house style (brandLook), never from a fixed template.
+ */
+function textFor(role: CarouselRole, plan: CarouselPlan): string {
+  switch (role) {
+    case 'problem': {
+      const captions = plan.problem.captions.map((c) => `"${c}"`).join(' and ');
+      return (
+        `Design the copy into the image: a headline label reading "${plan.problem.headline}" in the upper part, ` +
+        `and ${plan.problem.captions.length === 1 ? 'a speech-bubble or caption card' : 'speech-bubble or caption cards'} reading ${captions}, ` +
+        'placed beside the person, optionally with a small arrow towards the problem.'
+      );
+    }
+    case 'solution':
+      return (
+        `Design the copy into the image: a headline label reading "${plan.solution.headline}", ` +
+        `then large text lines reading ${plan.solution.lines.map((l) => `"${l}"`).join(' and ')}. ` +
+        `Add a circular close-up inset that shows: ${plan.solution.detail}, linked to the product with a small arrow.`
+      );
+    case 'conversion': {
+      const pills = plan.conversion.benefits.map((b) => `a ${ICON_WORDS[b.icon]} icon with "${b.label}"`).join('; ');
+      return (
+        `Design the copy into the image: a large title reading "${plan.conversion.title}" at the top; ` +
+        `a vertical list of benefit labels, each with a simple icon and a short text: ${pills}; ` +
+        `a small sticker or badge reading "${plan.conversion.claim}"; ` +
+        `and at the bottom a wide call-to-action button reading "${plan.conversion.cta}" with a shopping-cart icon.`
+      );
+    }
+  }
+}
+
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

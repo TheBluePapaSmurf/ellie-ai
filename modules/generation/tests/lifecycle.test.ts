@@ -12,11 +12,22 @@ describe('item transitions', () => {
     expect(canTransition('cancelled', 'dispatching')).toBe(false);
     expect(canTransition('dispatching', 'cancelled')).toBe(false);
   });
+
+  it('lets a blocked slide start, fail or be cancelled, but never skip the queue', () => {
+    expect(canTransition('blocked', 'queued')).toBe(true);
+    expect(canTransition('blocked', 'failed')).toBe(true);
+    expect(canTransition('blocked', 'cancelled')).toBe(true);
+    expect(canTransition('blocked', 'dispatching')).toBe(false);
+    expect(canTransition('queued', 'blocked')).toBe(false);
+  });
 });
 
 describe('deriveJobStatus', () => {
   it('follows the items', () => {
     expect(deriveJobStatus({ queued: 2 })).toBe('queued');
+    expect(deriveJobStatus({ queued: 1, blocked: 2 })).toBe('queued');
+    expect(deriveJobStatus({ dispatching: 1, blocked: 2 })).toBe('running');
+    expect(deriveJobStatus({ succeeded: 1, blocked: 2 })).toBe('running');
     expect(deriveJobStatus({ queued: 1, dispatching: 1 })).toBe('running');
     expect(deriveJobStatus({ succeeded: 2 })).toBe('completed');
     expect(deriveJobStatus({ succeeded: 1, failed: 1 })).toBe('partially_failed');

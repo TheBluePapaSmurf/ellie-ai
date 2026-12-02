@@ -78,7 +78,7 @@ export class EditorService implements OverlayApplier {
       safeAreas.find((s) => s.platform === 'tiktok' && s.aspectRatio === input.aspectRatio) ??
       safeAreas.find((s) => s.aspectRatio === input.aspectRatio) ??
       null;
-    const layers = defaultLayers(input.content, styles, safeArea);
+    const layers = defaultLayers(input.content, styles, safeArea, input.palette);
     if (layers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers });
   }
 

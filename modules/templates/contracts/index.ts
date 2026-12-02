@@ -7,7 +7,8 @@ import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/
  * Engine turns them into prompts. Adding a template = adding a config object here.
  */
 
-export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait']);
+/** `carousel-slide`: one slide of a planned carousel; the slide role and plan come with the request. */
+export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide']);
 export type SubjectMode = z.infer<typeof SubjectMode>;
 
 const sceneShape = Object.fromEntries(SCENE_CATEGORIES.map((c) => [c, z.string().optional()])) as Record<
@@ -123,13 +124,40 @@ const avatarPortrait: TemplateConfig = {
   listed: false,
 };
 
+/**
+ * Internal: the slides of a product carousel (problem → solution → conversion). The planner writes
+ * each scene, so only style and lighting come from presets; setting and pose are part of the plan.
+ */
+const productCarousel: TemplateConfig = {
+  id: 'product-carousel',
+  version: '1.0.0',
+  name: 'Product carousel',
+  description: 'Three slides: the problem, the product as the solution, and why to buy it now.',
+  subject: 'carousel-slide',
+  acceptsAvatar: true,
+  defaults: {
+    styles: 'realistic',
+    lighting: 'natural',
+    camera: 'eye-level',
+    lenses: '35mm',
+    composition: 'rule-of-thirds',
+  },
+  overridable: ['styles', 'lighting'],
+  negativePresets: ['general'],
+  variation: {},
+  recommendedAspectRatio: '3:4',
+  sortOrder: 110,
+  listed: false,
+};
+
 /** All templates, ordered for display. */
-export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, avatarPortrait];
+export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, avatarPortrait, productCarousel];
 
 /** Templates users can pick in the Studio. */
 export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) => t.listed);
 
 export const AVATAR_PORTRAIT_TEMPLATE_ID = avatarPortrait.id;
+export const PRODUCT_CAROUSEL_TEMPLATE_ID = productCarousel.id;
 
 export function findTemplate(id: string): TemplateConfig | undefined {
   return TEMPLATES.find((t) => t.id === id);

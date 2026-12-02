@@ -53,6 +53,18 @@ export function useSaveProduct(id?: string) {
   });
 }
 
+/** Detects the house style from the product photos (force = replace a style the user edited). */
+export function useDetectBrandStyle(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (force: boolean) => apiFetch<ProductDetailDto>(`${PRODUCTS_API}/${id}/brand-style/detect`, { method: 'POST', json: { force } }),
+    onSuccess: (product) => {
+      queryClient.setQueryData(productKeys.detail(product.id), product);
+      void queryClient.invalidateQueries({ queryKey: productKeys.list() });
+    },
+  });
+}
+
 export function useDeleteProduct() {
   const queryClient = useQueryClient();
   return useMutation({

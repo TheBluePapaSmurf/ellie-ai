@@ -57,9 +57,30 @@ export interface MediaExportDto {
   error: string | null;
 }
 
+export const MAX_DELETE_ASSETS = 100;
+export const DeleteMediaInput = z.object({
+  assetIds: z.array(z.uuid()).min(1, 'Select at least one image').max(MAX_DELETE_ASSETS, `Select at most ${MAX_DELETE_ASSETS} images`),
+});
+export type DeleteMediaInput = z.infer<typeof DeleteMediaInput>;
+
+export interface DeleteMediaResult {
+  deleted: number;
+}
+
 export const MEDIA_API = '/api/media';
-/** Queue / outbox topic for media jobs (zip exports). */
+/** Queue / outbox topic for media jobs (zip exports, deleting stored files). */
 export const MEDIA_TOPIC = 'media';
+
+/** Payload of a media queue job. Jobs written before `type` existed are exports. */
+export type MediaJob = { type?: 'export'; exportId: string } | { type: 'purge'; userId: string; assetIds: string[] };
+
+/**
+ * Called by the worker after deleted assets' files are removed, so modules that keep data per
+ * asset (e.g. the editor's text documents) can drop it. Must be idempotent.
+ */
+export interface MediaPurgeListener {
+  onAssetsPurged(userId: string, assetIds: readonly string[]): Promise<void>;
+}
 
 // ---------- Ports for other modules ----------
 

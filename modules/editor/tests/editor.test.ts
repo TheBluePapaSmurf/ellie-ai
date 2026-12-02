@@ -27,6 +27,14 @@ describe('defaultLayers', () => {
     expect(EditDocument.safeParse({ version: 1, layers }).success).toBe(true);
   });
 
+  it('uses the house-style colours when the product has them, always readable', () => {
+    const palette = { primary: '#2F5D3A', secondary: '#C9B27C', accent: '#F2C14E', text: '#1B1B1B', background: '#F3EEE3' };
+    const [headline, price, cta] = defaultLayers({ headline: 'Perfect schuim', price: '€24,99', cta: 'Shop nu' }, styles, tiktok, palette);
+    expect(headline).toMatchObject({ color: '#1B1B1B', background: '#F3EEE3' });
+    expect(price).toMatchObject({ background: '#F2C14E', color: '#111111' });
+    expect(cta).toMatchObject({ background: '#2F5D3A', color: '#FFFFFF' });
+  });
+
   it('skips empty texts', () => {
     expect(defaultLayers({ headline: '  ' }, styles, tiktok)).toEqual([]);
   });

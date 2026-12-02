@@ -9,12 +9,13 @@ import {
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { OverlayApplier } from '@ellie/mod-editor/contracts';
 import type { MediaAssetWriter } from '@ellie/mod-media/contracts';
-import type { ModelSource } from '@ellie/mod-models/contracts';
+import { providerParams, type ModelSource } from '@ellie/mod-models/contracts';
 import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { writeOutbox, type Limiter } from '@ellie/queue';
 import type { StoragePort } from '@ellie/storage';
 import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus } from '../contracts';
+import { resolveSlideOne } from '../domain/carousel';
 import { decideFailure, isTerminal, type FailureKind } from '../domain/lifecycle';
 import type { GenerationEventPublisher } from './events';
 import { refreshJobStatus, type JobViews } from './job-views';
@@ -121,12 +122,13 @@ export class GenerationProcessor {
         id: true,
         userId: true,
         jobId: true,
+        index: true,
         attempts: true,
         uncertainRetries: true,
         productId: true,
         promptSpec: true,
         references: true,
-        job: { select: { modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true, purpose: true, subjectId: true } },
+        job: { select: { type: true, modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true, purpose: true, subjectId: true } },
       },
     });
     await db.generationJob.updateMany({ where: { id: item.jobId, status: 'queued' }, data: { status: 'running' } });
@@ -162,7 +164,7 @@ export class GenerationProcessor {
           referenceImages,
           aspectRatio: spec.params.aspectRatio,
           quality: spec.params.quality,
-          params: model.params,
+          params: providerParams(model.params),
         },
         {
           signal: AbortSignal.timeout(model.timeoutMs),
@@ -197,7 +199,7 @@ export class GenerationProcessor {
         image,
       });
 
-      if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job);
+      if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec.brandPalette);
 
       await db.$transaction(async (tx) => {
         const done = await tx.generationItem.updateMany({
@@ -205,6 +207,10 @@ export class GenerationProcessor {
           data: { status: 'succeeded', mediaAssetId: asset.id, finishedAt: new Date(), errorCode: null, errorMessage: null },
         });
         if (done.count > 0) await this.deps.ledger.capture(tx, itemId);
+        // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
+        if (done.count > 0 && item.job.type === 'carousel' && item.index === 0) {
+          await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });
+        }
         await refreshJobStatus(tx, item.jobId);
       });
       logger.info({ itemId, model: model.key, durationMs: Date.now() - startedAt }, 'generation item succeeded');
@@ -252,6 +258,7 @@ export class GenerationProcessor {
           data: { status: 'failed', errorCode: decision.code, errorMessage: decision.message, finishedAt: new Date() },
         });
         await this.deps.ledger.release(tx, item.id);
+        await this.failBlockedSlides(tx, item.id, item.jobId);
       }
       await refreshJobStatus(tx, item.jobId);
     });
@@ -259,6 +266,20 @@ export class GenerationProcessor {
       const job = await this.deps.db.generationJob.findUnique({ where: { id: item.jobId }, select: { purpose: true, subjectId: true } });
       await this.announce({ userId: item.userId, jobId: item.jobId, itemId: item.id, purpose: (job?.purpose ?? 'content') as GenerationItemFinished['purpose'], subjectId: job?.subjectId ?? null, status: 'failed', assetId: null });
     }
+  }
+
+  /** Carousel slide 1 failed for good: the slides waiting for it can't be made; return their credits. */
+  private async failBlockedSlides(tx: TxClient, itemId: string, jobId: string): Promise<void> {
+    const failed = await tx.generationItem.findUnique({ where: { id: itemId }, select: { index: true, job: { select: { type: true } } } });
+    if (failed?.job.type !== 'carousel' || failed.index !== 0) return;
+    const dependents = await tx.$queryRaw<{ id: string }[]>`
+      UPDATE generation_items
+      SET status = 'failed', error_code = 'CAROUSEL_SLIDE_1_FAILED',
+          error_message = 'Slide 1 couldn’t be made, so this slide wasn’t either. Your credits were returned.',
+          finished_at = now(), updated_at = now()
+      WHERE job_id = ${jobId}::uuid AND status = 'blocked'
+      RETURNING id`;
+    await this.deps.ledger.releaseMany(tx, dependents.map((d) => d.id));
   }
 
   /** Listener failures are logged, never propagated: the item's own state is already final. */
@@ -312,11 +333,12 @@ export class GenerationProcessor {
     userId: string,
     assetId: string,
     job: { aspectRatio: string; settings: unknown },
+    palette?: PromptSpec['brandPalette'],
   ): Promise<void> {
     if (!this.deps.overlay) return;
     const content = (job.settings as { text?: { content?: Record<string, string> } }).text?.content ?? {};
     try {
-      await this.deps.overlay.applyTextOverlay({ userId, assetId, aspectRatio: job.aspectRatio, content });
+      await this.deps.overlay.applyTextOverlay({ userId, assetId, aspectRatio: job.aspectRatio, content, ...(palette ? { palette } : {}) });
     } catch (error) {
       this.deps.logger.warn({ err: error, assetId }, 'text overlay failed; original image kept');
     }
@@ -341,6 +363,16 @@ export class GenerationProcessor {
       this.deps.logger.debug({ err: error, itemId }, 'progress notification failed');
     }
   }
+}
+
+/** Queues the blocked slides of a carousel with slide 1's image as their face reference. */
+async function releaseBlockedSlides(tx: TxClient, jobId: string, slideOne: { storageKey: string; contentType: string }): Promise<void> {
+  const blocked = await tx.generationItem.findMany({ where: { jobId, status: 'blocked' }, select: { id: true, references: true } });
+  for (const slide of blocked) {
+    const references = resolveSlideOne(slide.references as unknown as StoredReference[], slideOne);
+    await tx.generationItem.updateMany({ where: { id: slide.id, status: 'blocked' }, data: { status: 'queued', references: references as object } });
+  }
+  await writeOutbox(tx, blocked.map((slide) => ({ topic: GENERATION_TOPIC, dedupeKey: slide.id, payload: { itemId: slide.id } })));
 }
 
 /** Re-schedules a queued item for later (capacity full). Unique key per deferral. */

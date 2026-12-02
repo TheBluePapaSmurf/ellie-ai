@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ValidationError } from '@ellie/core';
-import type { ModelSpec } from '../contracts';
+import { providerParams, type ModelSpec } from '../contracts';
 import { assertModelSupports, creditCostFor, supportsReferenceRole } from '../domain/model-rules';
 import { ModelRegistry } from '../server/model-registry';
 import { SeedModels } from '../server/seed-models';
@@ -15,11 +15,19 @@ describe('seed data', () => {
     expect(models.some((m) => m.provider === 'openai' && m.enabled)).toBe(true);
     expect(models.some((m) => m.provider === 'google' && m.enabled)).toBe(true);
   });
+
+  it('gives every image model formats and prices, and has a text model for planning', () => {
+    for (const m of models.filter((m) => m.capabilities.includes('image'))) {
+      expect(m.aspectRatios.length, m.key).toBeGreaterThan(0);
+      expect(m.qualityOptions.length, m.key).toBeGreaterThan(0);
+    }
+    expect(models.some((m) => m.capabilities.includes('text') && m.enabled)).toBe(true);
+  });
 });
 
 describe('model rules', () => {
   it('prices per quality and rejects unknown qualities', () => {
-    expect(creditCostFor(flash, 'standard')).toBe(1);
+    expect(creditCostFor(flash, 'standard')).toBe(2);
     expect(() => creditCostFor(flash, 'ultra')).toThrow(ValidationError);
   });
 
@@ -47,11 +55,16 @@ describe('ModelRegistry', () => {
     const [a, b] = await Promise.all([registry.list(), registry.list({ capability: 'image' })]);
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(a.map((m) => m.sortOrder)).toEqual([...a.map((m) => m.sortOrder)].sort((x, y) => x - y));
-    expect(b).toHaveLength(a.length);
+    expect(b.map((m) => m.key)).toEqual(a.filter((m) => m.capabilities.includes('image')).map((m) => m.key));
+    expect(b.some((m) => m.capabilities.includes('text'))).toBe(false);
 
     now = 2000;
     await registry.get(flash.key);
     expect(findMany).toHaveBeenCalledTimes(2);
     await expect(registry.get('nope')).rejects.toThrow(/not found/);
+  });
+
+  it('never sends internal bookkeeping params to a provider', () => {
+    expect(providerParams({ sizes: { '1:1': '1024x1024' }, costPerImageUsd: 0.08 })).toEqual({ sizes: { '1:1': '1024x1024' } });
   });
 });

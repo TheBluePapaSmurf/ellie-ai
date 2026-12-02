@@ -12,6 +12,7 @@ import { Wordmark } from './wordmark';
 
 const STUDIO_TOOLS = [
   { key: 'image', href: '/studio/image', available: true },
+  { key: 'carousel', href: '/studio/carousel', available: true },
   { key: 'bulk', href: '/studio/bulk', available: true },
   { key: 'avatar', href: '/studio/avatar', available: true },
   { key: 'video', href: '/studio/video', available: false },

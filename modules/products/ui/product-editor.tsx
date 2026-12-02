@@ -7,9 +7,10 @@ import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { ApiError, Button, FormError, TextAreaField, TextField } from '@ellie/ui';
 import { CreateProductInput } from '../contracts';
+import { HouseStyle } from './house-style';
 import { PhotoSlots } from './photo-slots';
 import { usePhotoSlots } from './use-photo-slots';
-import { useDeleteProduct, useProduct, useSaveProduct } from './use-products';
+import { useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
 
 type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'images', string>>;
 
@@ -19,6 +20,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const router = useRouter();
   const product = useProduct(productId);
   const save = useSaveProduct(productId);
+  const redetect = useDetectBrandStyle(productId ?? '');
   const photos = usePhotoSlots(product.data?.images);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -52,7 +54,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
     }
     setErrors({});
     try {
+      const coverBefore = product.data?.images[0]?.id;
       const saved = await save.mutateAsync(parsed.data);
+      // A new cover photo can change the look; refresh a detected style (never the user's own edits).
+      if (productId && saved.images[0]?.id !== coverBefore && saved.brandStyle?.source !== 'edited') redetect.mutate(true);
       if (productId) setSavedAt(Date.now());
       else router.replace(`/products/${saved.id}`);
     } catch (error) {
@@ -101,6 +106,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
           {productId ? <DeleteProduct productId={productId} /> : null}
         </div>
       </form>
+      {detail ? <HouseStyle product={detail} /> : null}
     </div>
   );
 }

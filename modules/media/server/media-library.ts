@@ -5,6 +5,8 @@ import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
 import {
   MEDIA_TOPIC,
   type CreateExportInput,
+  type DeleteMediaResult,
+  type MediaJob,
   type ListMediaQuery,
   type MediaAssetDetailDto,
   type MediaAssetDto,
@@ -94,12 +96,25 @@ export class MediaLibrary {
     return { ...dto!, downloadUrl: download.url, originalDownloadUrl: original.url };
   }
 
-  async remove(userId: string, assetId: string): Promise<void> {
-    const { count } = await this.db.mediaAsset.updateMany({
-      where: { id: assetId, userId, deletedAt: null },
-      data: { deletedAt: new Date() },
+  /**
+   * Deletes images: hidden at once (deletedAt) and, in the same transaction, a job for the worker
+   * that removes the stored files and the rows. Already deleted images count as done.
+   */
+  async remove(userId: string, assetIds: readonly string[]): Promise<DeleteMediaResult> {
+    const ids = [...new Set(assetIds)];
+    return this.db.$transaction(async (tx) => {
+      const owned = await tx.mediaAsset.findMany({
+        where: { id: { in: ids }, userId, kind: 'content' },
+        select: { id: true, deletedAt: true },
+      });
+      if (owned.length !== ids.length) throw new NotFoundError('Image');
+      const pending = owned.filter((a) => !a.deletedAt).map((a) => a.id);
+      if (pending.length === 0) return { deleted: 0 };
+      await tx.mediaAsset.updateMany({ where: { id: { in: pending }, deletedAt: null }, data: { deletedAt: new Date() } });
+      const job: MediaJob = { type: 'purge', userId, assetIds: pending };
+      await writeOutbox(tx, [{ topic: MEDIA_TOPIC, dedupeKey: `purge-${newId()}`, payload: job }]);
+      return { deleted: pending.length };
     });
-    if (count === 0) throw new NotFoundError('Image', assetId);
   }
 
   async createExport(userId: string, input: CreateExportInput): Promise<MediaExportDto> {
@@ -108,7 +123,7 @@ export class MediaLibrary {
     if (owned !== new Set(input.assetIds).size) throw new NotFoundError('Image');
     await this.db.$transaction(async (tx) => {
       await tx.mediaExport.create({ data: { id, userId, status: 'queued', assetIds: [...new Set(input.assetIds)] } });
-      await writeOutbox(tx, [{ topic: MEDIA_TOPIC, dedupeKey: id, payload: { exportId: id } }]);
+      await writeOutbox(tx, [{ topic: MEDIA_TOPIC, dedupeKey: id, payload: { type: 'export', exportId: id } satisfies MediaJob }]);
     });
     return this.getExport(userId, id);
   }

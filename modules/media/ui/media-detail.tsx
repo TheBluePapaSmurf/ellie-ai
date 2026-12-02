@@ -73,7 +73,7 @@ export function MediaDetail({ assetId, onClose }: { assetId: string | null; onCl
                     className="bg-danger hover:bg-danger/90"
                     disabled={remove.isPending}
                     onClick={async () => {
-                      await remove.mutateAsync(asset.id);
+                      await remove.mutateAsync([asset.id]);
                       onClose();
                     }}
                   >

@@ -57,3 +57,4 @@ export async function createThumbnail(data: Buffer, size = 512): Promise<Buffer>
     .webp({ quality: 80 })
     .toBuffer();
 }
+export { extractPalette, type PaletteColor } from './palette';

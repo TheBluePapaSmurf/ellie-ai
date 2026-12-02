@@ -537,5 +537,1189 @@
       "group": "outfit"
     },
     "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "gender-female",
+    "version": 2,
+    "label": "Female",
+    "promptFragment": "a woman",
+    "data": {
+      "group": "gender",
+      "gender": "female"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "gender-male",
+    "version": 2,
+    "label": "Male",
+    "promptFragment": "a man",
+    "data": {
+      "group": "gender",
+      "gender": "male"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "gender-non-binary",
+    "version": 2,
+    "label": "Non-binary",
+    "promptFragment": "an androgynous person",
+    "data": {
+      "group": "gender"
+    },
+    "sortOrder": 2,
+    "enabled": false
+  },
+  {
+    "category": "avatars",
+    "key": "skin-tan",
+    "version": 1,
+    "label": "Tan",
+    "promptFragment": "with tanned skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "skin-deep",
+    "version": 1,
+    "label": "Deep",
+    "promptFragment": "with deep dark skin",
+    "data": {
+      "group": "skinTone"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "height-petite",
+    "version": 1,
+    "label": "Petite",
+    "promptFragment": "petite and short",
+    "data": {
+      "group": "height"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "height-average",
+    "version": 1,
+    "label": "Average height",
+    "promptFragment": "of average height",
+    "data": {
+      "group": "height"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "height-tall",
+    "version": 1,
+    "label": "Tall",
+    "promptFragment": "tall",
+    "data": {
+      "group": "height"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "head-oval",
+    "version": 1,
+    "label": "Oval",
+    "promptFragment": "with an oval face",
+    "data": {
+      "group": "headShape"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "head-round",
+    "version": 1,
+    "label": "Round",
+    "promptFragment": "with a round face",
+    "data": {
+      "group": "headShape"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "head-square",
+    "version": 1,
+    "label": "Square",
+    "promptFragment": "with a square face",
+    "data": {
+      "group": "headShape"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "head-heart",
+    "version": 1,
+    "label": "Heart",
+    "promptFragment": "with a heart-shaped face",
+    "data": {
+      "group": "headShape"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "head-oblong",
+    "version": 1,
+    "label": "Long",
+    "promptFragment": "with a long, oblong face",
+    "data": {
+      "group": "headShape"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "head-diamond",
+    "version": 1,
+    "label": "Diamond",
+    "promptFragment": "with a diamond-shaped face and defined cheekbones",
+    "data": {
+      "group": "headShape"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "neck-slender",
+    "version": 1,
+    "label": "Slender",
+    "promptFragment": "with a slender neck",
+    "data": {
+      "group": "neck"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "neck-average",
+    "version": 1,
+    "label": "Average",
+    "promptFragment": "with an average neck",
+    "data": {
+      "group": "neck"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "neck-long",
+    "version": 1,
+    "label": "Long",
+    "promptFragment": "with a long, elegant neck",
+    "data": {
+      "group": "neck"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "neck-broad",
+    "version": 1,
+    "label": "Broad",
+    "promptFragment": "with a broad, strong neck",
+    "data": {
+      "group": "neck"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-almond",
+    "version": 1,
+    "label": "Almond",
+    "promptFragment": "with almond-shaped eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-round",
+    "version": 1,
+    "label": "Round",
+    "promptFragment": "with large round eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-hooded",
+    "version": 1,
+    "label": "Hooded",
+    "promptFragment": "with hooded eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-monolid",
+    "version": 1,
+    "label": "Monolid",
+    "promptFragment": "with monolid eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-upturned",
+    "version": 1,
+    "label": "Upturned",
+    "promptFragment": "with upturned eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-downturned",
+    "version": 1,
+    "label": "Downturned",
+    "promptFragment": "with downturned eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-deep-set",
+    "version": 1,
+    "label": "Deep-set",
+    "promptFragment": "with deep-set eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "eyes-wide-set",
+    "version": 1,
+    "label": "Wide-set",
+    "promptFragment": "with wide-set eyes",
+    "data": {
+      "group": "eyeShape"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-dark-brown",
+    "version": 1,
+    "label": "Dark brown",
+    "promptFragment": "with dark brown eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-brown",
+    "version": 1,
+    "label": "Brown",
+    "promptFragment": "with brown eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-hazel",
+    "version": 1,
+    "label": "Hazel",
+    "promptFragment": "with hazel eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-amber",
+    "version": 1,
+    "label": "Amber",
+    "promptFragment": "with amber eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-green",
+    "version": 1,
+    "label": "Green",
+    "promptFragment": "with green eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-blue",
+    "version": 1,
+    "label": "Blue",
+    "promptFragment": "with blue eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-light-blue",
+    "version": 1,
+    "label": "Light blue",
+    "promptFragment": "with light blue eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "eyecolor-grey",
+    "version": 1,
+    "label": "Grey",
+    "promptFragment": "with grey eyes",
+    "data": {
+      "group": "eyeColor"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "feature-full-lips",
+    "version": 1,
+    "label": "Full lips",
+    "promptFragment": "with full lips",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "feature-thin-lips",
+    "version": 1,
+    "label": "Thin lips",
+    "promptFragment": "with thin lips",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "feature-high-cheekbones",
+    "version": 1,
+    "label": "High cheekbones",
+    "promptFragment": "with high cheekbones",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "feature-strong-jaw",
+    "version": 1,
+    "label": "Strong jawline",
+    "promptFragment": "with a strong, defined jawline",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "feature-soft-jaw",
+    "version": 1,
+    "label": "Soft jawline",
+    "promptFragment": "with a soft jawline",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "feature-button-nose",
+    "version": 1,
+    "label": "Button nose",
+    "promptFragment": "with a small button nose",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "feature-straight-nose",
+    "version": 1,
+    "label": "Straight nose",
+    "promptFragment": "with a straight nose",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "feature-aquiline-nose",
+    "version": 1,
+    "label": "Aquiline nose",
+    "promptFragment": "with an aquiline nose",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "feature-thick-brows",
+    "version": 1,
+    "label": "Thick brows",
+    "promptFragment": "with thick, full eyebrows",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 8
+  },
+  {
+    "category": "avatars",
+    "key": "feature-arched-brows",
+    "version": 1,
+    "label": "Arched brows",
+    "promptFragment": "with arched eyebrows",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 9
+  },
+  {
+    "category": "avatars",
+    "key": "feature-cleft-chin",
+    "version": 1,
+    "label": "Cleft chin",
+    "promptFragment": "with a cleft chin",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 10
+  },
+  {
+    "category": "avatars",
+    "key": "feature-dimples",
+    "version": 1,
+    "label": "Dimples",
+    "promptFragment": "with dimples when smiling",
+    "data": {
+      "group": "features"
+    },
+    "sortOrder": 11
+  },
+  {
+    "category": "avatars",
+    "key": "beard-clean-shaven",
+    "version": 1,
+    "label": "Clean-shaven",
+    "promptFragment": "clean-shaven",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "beard-stubble",
+    "version": 1,
+    "label": "Stubble",
+    "promptFragment": "with light stubble",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "beard-short",
+    "version": 1,
+    "label": "Short beard",
+    "promptFragment": "with a short, neatly trimmed beard",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "beard-full",
+    "version": 1,
+    "label": "Full beard",
+    "promptFragment": "with a full beard",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "beard-long",
+    "version": 1,
+    "label": "Long beard",
+    "promptFragment": "with a long beard",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "beard-goatee",
+    "version": 1,
+    "label": "Goatee",
+    "promptFragment": "with a goatee",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "beard-mustache",
+    "version": 1,
+    "label": "Mustache",
+    "promptFragment": "with a mustache",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "beard-circle",
+    "version": 1,
+    "label": "Circle beard",
+    "promptFragment": "with a circle beard",
+    "data": {
+      "group": "facialHair",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "mark-freckles",
+    "version": 1,
+    "label": "Freckles",
+    "promptFragment": "with freckles across the nose and cheeks",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "mark-beauty-mark",
+    "version": 1,
+    "label": "Beauty mark",
+    "promptFragment": "with a small beauty mark",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "mark-rosy-cheeks",
+    "version": 1,
+    "label": "Rosy cheeks",
+    "promptFragment": "with naturally rosy cheeks",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "mark-vitiligo",
+    "version": 1,
+    "label": "Vitiligo",
+    "promptFragment": "with vitiligo patches on the skin",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "mark-small-scar",
+    "version": 1,
+    "label": "Small scar",
+    "promptFragment": "with a small faint scar on the eyebrow",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "mark-gap-teeth",
+    "version": 1,
+    "label": "Gap teeth",
+    "promptFragment": "with a small gap between the front teeth",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "mark-nose-piercing",
+    "version": 1,
+    "label": "Nose piercing",
+    "promptFragment": "with a small nose piercing",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "mark-lip-piercing",
+    "version": 1,
+    "label": "Lip piercing",
+    "promptFragment": "with a small lip piercing",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "mark-neck-tattoo",
+    "version": 1,
+    "label": "Neck tattoo",
+    "promptFragment": "with a small fine-line tattoo on the neck",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 8
+  },
+  {
+    "category": "avatars",
+    "key": "mark-sleeve-tattoo",
+    "version": 1,
+    "label": "Sleeve tattoo",
+    "promptFragment": "with a tattoo sleeve on one arm",
+    "data": {
+      "group": "distinctiveFeatures"
+    },
+    "sortOrder": 9
+  },
+  {
+    "category": "avatars",
+    "key": "hair-long-layered",
+    "version": 1,
+    "label": "Long layered",
+    "promptFragment": "with long layered hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 10
+  },
+  {
+    "category": "avatars",
+    "key": "hair-curtain-bangs",
+    "version": 1,
+    "label": "Curtain bangs",
+    "promptFragment": "with long hair and curtain bangs",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "female"
+      ]
+    },
+    "sortOrder": 11
+  },
+  {
+    "category": "avatars",
+    "key": "hair-lob",
+    "version": 1,
+    "label": "Lob",
+    "promptFragment": "with a shoulder-length lob haircut",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "female"
+      ]
+    },
+    "sortOrder": 12
+  },
+  {
+    "category": "avatars",
+    "key": "hair-high-ponytail",
+    "version": 1,
+    "label": "High ponytail",
+    "promptFragment": "with hair in a sleek high ponytail",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "female"
+      ]
+    },
+    "sortOrder": 13
+  },
+  {
+    "category": "avatars",
+    "key": "hair-half-up",
+    "version": 1,
+    "label": "Half-up",
+    "promptFragment": "with long hair styled half-up, half-down",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "female"
+      ]
+    },
+    "sortOrder": 14
+  },
+  {
+    "category": "avatars",
+    "key": "hair-afro",
+    "version": 1,
+    "label": "Afro",
+    "promptFragment": "with a voluminous afro",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 15
+  },
+  {
+    "category": "avatars",
+    "key": "hair-locs",
+    "version": 1,
+    "label": "Locs",
+    "promptFragment": "with locs",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 16
+  },
+  {
+    "category": "avatars",
+    "key": "hair-cornrows",
+    "version": 1,
+    "label": "Cornrows",
+    "promptFragment": "with neat cornrows",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 17
+  },
+  {
+    "category": "avatars",
+    "key": "hair-slicked-back",
+    "version": 1,
+    "label": "Slicked back",
+    "promptFragment": "with slicked-back hair",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 18
+  },
+  {
+    "category": "avatars",
+    "key": "hair-undercut",
+    "version": 1,
+    "label": "Undercut",
+    "promptFragment": "with an undercut hairstyle",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 19
+  },
+  {
+    "category": "avatars",
+    "key": "hair-skin-fade",
+    "version": 1,
+    "label": "Skin fade",
+    "promptFragment": "with a skin fade haircut",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 20
+  },
+  {
+    "category": "avatars",
+    "key": "hair-quiff",
+    "version": 1,
+    "label": "Quiff",
+    "promptFragment": "with a quiff hairstyle",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 21
+  },
+  {
+    "category": "avatars",
+    "key": "hair-side-part",
+    "version": 1,
+    "label": "Side part",
+    "promptFragment": "with a classic side-parted haircut",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 22
+  },
+  {
+    "category": "avatars",
+    "key": "hair-man-bun",
+    "version": 1,
+    "label": "Man bun",
+    "promptFragment": "with long hair tied in a man bun",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 23
+  },
+  {
+    "category": "avatars",
+    "key": "hair-textured-crop",
+    "version": 1,
+    "label": "Textured crop",
+    "promptFragment": "with a textured crop haircut",
+    "data": {
+      "group": "hairStyle",
+      "genders": [
+        "male"
+      ]
+    },
+    "sortOrder": 24
+  },
+  {
+    "category": "avatars",
+    "key": "hair-mullet",
+    "version": 1,
+    "label": "Modern mullet",
+    "promptFragment": "with a modern mullet",
+    "data": {
+      "group": "hairStyle"
+    },
+    "sortOrder": 25
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-platinum",
+    "version": 1,
+    "label": "Platinum",
+    "promptFragment": "platinum blonde hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-auburn",
+    "version": 1,
+    "label": "Auburn",
+    "promptFragment": "auburn hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 8
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-chestnut",
+    "version": 1,
+    "label": "Chestnut",
+    "promptFragment": "chestnut brown hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 9
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-salt-pepper",
+    "version": 1,
+    "label": "Salt and pepper",
+    "promptFragment": "salt-and-pepper hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 10
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-white",
+    "version": 1,
+    "label": "White",
+    "promptFragment": "white hair colour",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 11
+  },
+  {
+    "category": "avatars",
+    "key": "haircolor-balayage",
+    "version": 1,
+    "label": "Balayage",
+    "promptFragment": "brown hair with blonde balayage",
+    "data": {
+      "group": "hairColor"
+    },
+    "sortOrder": 12
+  },
+  {
+    "category": "avatars",
+    "key": "body-muscular",
+    "version": 1,
+    "label": "Muscular",
+    "promptFragment": "muscular build",
+    "data": {
+      "group": "bodyType"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-streetwear",
+    "version": 1,
+    "label": "Streetwear",
+    "promptFragment": "wearing trendy streetwear",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-smart-casual",
+    "version": 1,
+    "label": "Smart casual",
+    "promptFragment": "wearing smart casual clothes",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-elegant",
+    "version": 1,
+    "label": "Elegant evening",
+    "promptFragment": "wearing an elegant evening outfit",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-boho",
+    "version": 1,
+    "label": "Boho",
+    "promptFragment": "wearing a flowing boho outfit",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 8
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-minimalist",
+    "version": 1,
+    "label": "Minimalist",
+    "promptFragment": "wearing a minimalist neutral-toned outfit",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 9
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-gym",
+    "version": 1,
+    "label": "Gym",
+    "promptFragment": "wearing gym workout clothes",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 10
+  },
+  {
+    "category": "avatars",
+    "key": "outfit-y2k",
+    "version": 1,
+    "label": "Y2K",
+    "promptFragment": "wearing a playful Y2K-style outfit",
+    "data": {
+      "group": "outfit"
+    },
+    "sortOrder": 11
+  },
+  {
+    "category": "avatars",
+    "key": "acc-glasses",
+    "version": 1,
+    "label": "Glasses",
+    "promptFragment": "wearing glasses",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 0
+  },
+  {
+    "category": "avatars",
+    "key": "acc-sunglasses-head",
+    "version": 1,
+    "label": "Sunglasses on head",
+    "promptFragment": "with sunglasses pushed up on the head",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 1
+  },
+  {
+    "category": "avatars",
+    "key": "acc-gold-hoops",
+    "version": 1,
+    "label": "Gold hoops",
+    "promptFragment": "wearing gold hoop earrings",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "avatars",
+    "key": "acc-studs",
+    "version": 1,
+    "label": "Stud earrings",
+    "promptFragment": "wearing small stud earrings",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 3
+  },
+  {
+    "category": "avatars",
+    "key": "acc-necklace",
+    "version": 1,
+    "label": "Delicate necklace",
+    "promptFragment": "wearing a delicate necklace",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 4
+  },
+  {
+    "category": "avatars",
+    "key": "acc-chain",
+    "version": 1,
+    "label": "Chain necklace",
+    "promptFragment": "wearing a chain necklace",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 5
+  },
+  {
+    "category": "avatars",
+    "key": "acc-watch",
+    "version": 1,
+    "label": "Wristwatch",
+    "promptFragment": "wearing a wristwatch",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 6
+  },
+  {
+    "category": "avatars",
+    "key": "acc-cap",
+    "version": 1,
+    "label": "Baseball cap",
+    "promptFragment": "wearing a baseball cap",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 7
+  },
+  {
+    "category": "avatars",
+    "key": "acc-beanie",
+    "version": 1,
+    "label": "Beanie",
+    "promptFragment": "wearing a beanie",
+    "data": {
+      "group": "accessories"
+    },
+    "sortOrder": 8
   }
 ]

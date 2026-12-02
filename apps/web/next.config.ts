@@ -23,6 +23,10 @@ const nextConfig: NextConfig = {
     '@ellie/mod-admin',
   ],
   output: 'standalone',
+  experimental: {
+    // AI planning and house-style detection answer in 10–40 s; the default proxy timeout is 30 s.
+    proxyTimeout: 120_000,
+  },
   poweredByHeader: false,
   // Same-origin API: the browser only talks to the web app, so auth cookies stay first-party.
   async rewrites() {

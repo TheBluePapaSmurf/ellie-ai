@@ -4,7 +4,7 @@ import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 function identitySlotUsed(context: LayerContext): boolean {
   const { input, template, model } = context;
   return Boolean(
-    template.subject === 'person-with-product' &&
+    (template.subject === 'person-with-product' || template.subject === 'carousel-slide') &&
       input.avatar?.referenceImageId &&
       model.referenceRoles.includes('AVATAR_IDENTITY_REFERENCE') &&
       model.maxReferenceImages > 1,
@@ -18,6 +18,7 @@ export class ProductConsistencyLayer implements PromptLayer {
   apply(context: LayerContext, draft: PromptDraft): void {
     const { input, model } = context;
     if (!input.product) return;
+    if (input.slide?.role === 'problem') return; // the problem slide never shows the product
     const room = model.maxReferenceImages - (identitySlotUsed(context) ? 1 : 0);
     const ids = input.product.referenceImageIds.slice(0, Math.max(0, room));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });
@@ -41,7 +42,7 @@ export class AvatarConsistencyLayer implements PromptLayer {
 
   apply(context: LayerContext, draft: PromptDraft): void {
     const { input, template, presets, scene } = context;
-    if (template.subject !== 'person-with-product') return;
+    if (template.subject !== 'person-with-product' && template.subject !== 'carousel-slide') return;
 
     if (identitySlotUsed(context) && input.avatar?.referenceImageId) {
       draft.addReference({ role: 'AVATAR_IDENTITY_REFERENCE', imageId: input.avatar.referenceImageId });
@@ -55,6 +56,10 @@ export class AvatarConsistencyLayer implements PromptLayer {
     }
 
     if (scene.poses) draft.usePreset('composition', this.name, presets.get('poses', scene.poses));
-    draft.add('consistency', this.name, 'Hands look natural with five fingers, holding the product with a realistic grip.');
+    draft.add(
+      'consistency',
+      this.name,
+      input.slide?.role === 'problem' ? 'Hands look natural with five fingers.' : 'Hands look natural with five fingers, holding the product with a realistic grip.',
+    );
   }
 }

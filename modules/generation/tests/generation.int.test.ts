@@ -10,7 +10,7 @@ import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
-import { PromptEngine } from '@ellie/mod-prompt-engine/server';
+import { PromptEngine, sampleCarouselPlan } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import type { ProductReader } from '@ellie/mod-products/contracts';
 import { solidPng } from '@ellie/ai-providers';
@@ -19,7 +19,7 @@ import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
 import { createLogger } from '@ellie/observability';
 import { EditorService } from '@ellie/mod-editor/server';
 import { GenerationService } from '../api/generation.service';
-import type { CreateGenerationInput } from '../contracts';
+import type { AvatarSource, CreateCarouselInput, CreateGenerationInput } from '../contracts';
 import { GenerationProcessor } from '../server/generation-processor';
 import { JobViews } from '../server/job-views';
 
@@ -30,9 +30,19 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
   const storage = new InMemoryStorage();
   const users: string[] = [];
   const productId = newId();
+  /** A product with a saved house style (for the brand-style tests). */
+  const brandedProductId = newId();
+  const brandStyle = {
+    palette: { primary: '#2F5D3A', secondary: '#C9B27C', accent: '#D96C2C', text: '#1B1B1B', background: '#F3EEE3' },
+    typography: { headline: 'elegant high-contrast serif', body: 'light humanist sans-serif' },
+    graphicStyle: 'thin gold outlines, soft rounded corners',
+    mood: 'premium, calm, Japanese minimal',
+    source: 'edited' as const,
+  };
   const imageId = newId();
-  // gemini flash: 1 credit per image
-  const model = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')!;
+  // Gemini Flash, pinned to 1 credit per image so the ledger arithmetic doesn't follow price changes.
+  const seedModel = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')!;
+  const model = { ...seedModel, qualityOptions: seedModel.qualityOptions.map((q) => ({ ...q, creditCost: 1 })) };
 
   const models: ModelSource = {
     get: async (key) => {
@@ -47,6 +57,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       name: 'Glow Serum',
       brand: 'Lumi',
       description: null,
+      brandStyle: id === brandedProductId ? brandStyle : null,
       images: [{ id: imageId, storageKey: 'refs/serum.png', contentType: 'image/png' }],
     }),
   };
@@ -144,6 +155,16 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect(done.items[0]!.image?.width).toBe(288);
     expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0, available: 49 });
     expect(await db.creditTransaction.count({ where: { userId: user, type: 'CAPTURE' } })).toBe(1);
+  });
+
+  it('includes the Studio prompt in the stored prompt, and leaves it out when empty', async () => {
+    const user = newUser();
+    const { service } = setup(new FakeImageAdapter());
+    const withPrompt = await service.create(user, { ...input(), prompt: 'Black Friday: two jars for €10' });
+    const without = await service.create(user, input());
+    const spec = async (id: string) => (await item(id)).promptSpec as { positive: string; layerTrace: string[] };
+    expect((await spec(withPrompt.items[0]!.id)).positive).toContain('"Black Friday: two jars for €10"');
+    expect((await spec(without.items[0]!.id)).layerTrace).not.toContain('brief');
   });
 
   it('permanent failure: item fails, credits are released', async () => {
@@ -254,6 +275,32 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     await db.mediaEdit.delete({ where: { assetId: asset.id } });
   });
 
+  it('uses the product house style: in the stored prompt, and in the colours of overlay text', async () => {
+    const user = newUser();
+    const { service, processor } = setup(new FakeImageAdapter());
+    const inModel = await service.create(user, { ...input(), productId: brandedProductId, text: { mode: 'in-model', content: { headline: 'Perfect schuim' } } });
+    const spec = (await item(inModel.items[0]!.id)).promptSpec as { positive: string; brandPalette?: { accent: string } };
+    expect(spec.positive).toContain('premium, calm, Japanese minimal');
+    expect(spec.brandPalette?.accent).toBe('#D96C2C');
+
+    const overlay = await service.create(user, { ...input(), productId: brandedProductId, text: { mode: 'overlay', content: { headline: 'Perfect schuim', cta: 'Shop nu' } } });
+    await processor.process(overlay.items[0]!.id);
+    const done = await item(overlay.items[0]!.id);
+    const edit = await db.mediaEdit.findUniqueOrThrow({ where: { assetId: done.mediaAssetId! } });
+    const layers = (edit.document as { layers: { role: string; background: string | null }[] }).layers;
+    expect(layers.find((l) => l.role === 'headline')?.background).toBe('#F3EEE3');
+    expect(layers.find((l) => l.role === 'cta')?.background).toBe('#2F5D3A');
+
+    const carousel = await service.createCarousel(user, {
+      productId: brandedProductId,
+      plan: sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' }),
+      modelKey: model.key,
+      aspectRatio: '3:4',
+    });
+    const slide = (await item(carousel.items[2]!.id)).promptSpec as { positive: string };
+    expect(slide.positive).toContain('thin gold outlines');
+  });
+
   it('bulk: several products in one job, staggered, product per item, charged per success', async () => {
     const user = newUser();
     const { service, processor, ledger } = setup(new FakeImageAdapter());
@@ -322,5 +369,83 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect((error as AppError).code).toBe('PAYMENT_REQUIRED');
     expect(await db.generationJob.count({ where: { userId: user } })).toBe(0);
     expect((await ledger.balance(user)).reserved).toBe(49);
+  });
+  describe('carousels', () => {
+    const carousel = (): CreateCarouselInput => ({
+      productId,
+      plan: sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' }),
+      modelKey: model.key,
+      aspectRatio: '3:4',
+    });
+    const items = (jobId: string) => db.generationItem.findMany({ where: { jobId }, orderBy: { index: 'asc' } });
+
+    it('without an avatar: slide 1 first, then slides 2–3 with slide 1 as the face reference', async () => {
+      const user = newUser();
+      const { service, processor, ledger } = setup(new FakeImageAdapter());
+      const job = await service.createCarousel(user, carousel());
+      expect(job.type).toBe('carousel');
+      expect((await items(job.id)).map((i) => i.status)).toEqual(['queued', 'blocked', 'blocked']);
+      expect(await ledger.balance(user)).toMatchObject({ reserved: 3 });
+      const [one, two, three] = await items(job.id);
+      expect(await db.outboxEvent.count({ where: { dedupeKey: { in: [two!.id, three!.id] } } })).toBe(0);
+      expect((one!.references as unknown[]).length).toBe(0); // the problem slide never shows the product
+
+      await processor.process(one!.id);
+      const released = await items(job.id);
+      expect(released.map((i) => i.status)).toEqual(['succeeded', 'queued', 'queued']);
+      const slideOne = await db.mediaAsset.findUniqueOrThrow({ where: { id: released[0]!.mediaAssetId! } });
+      for (const slide of released.slice(1)) {
+        expect(slide.references).toContainEqual(expect.objectContaining({ role: 'AVATAR_IDENTITY_REFERENCE', storageKey: slideOne.storageKey }));
+        expect(await db.outboxEvent.count({ where: { dedupeKey: slide.id } })).toBe(1);
+      }
+
+      await processor.process(two!.id);
+      await processor.process(three!.id);
+      expect((await service.get(user, job.id)).status).toBe('completed');
+      expect(await ledger.balance(user)).toMatchObject({ balance: 47, reserved: 0 });
+    });
+
+    it('if slide 1 fails for good, slides 2–3 fail too and nothing is charged', async () => {
+      const user = newUser();
+      const { service, processor, ledger } = setup(failing('content_policy', 1));
+      const job = await service.createCarousel(user, carousel());
+      const [one] = await items(job.id);
+      await processor.process(one!.id);
+      const after = await items(job.id);
+      expect(after.map((i) => i.status)).toEqual(['failed', 'failed', 'failed']);
+      expect(after[1]!.errorCode).toBe('CAROUSEL_SLIDE_1_FAILED');
+      expect((await service.get(user, job.id)).status).toBe('failed');
+      expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 0 });
+    });
+
+    it('cancelling releases the slides that are still waiting', async () => {
+      const user = newUser();
+      const { service, ledger } = setup(new FakeImageAdapter());
+      const job = await service.createCarousel(user, carousel());
+      await service.cancel(user, job.id);
+      expect((await items(job.id)).map((i) => i.status)).toEqual(['cancelled', 'cancelled', 'cancelled']);
+      expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 0 });
+    });
+
+    it('with a saved avatar: all three slides start at once with the avatar portrait', async () => {
+      const user = newUser();
+      const portrait = { imageId: newId(), storageKey: 'avatars/mia.png', contentType: 'image/png' };
+      await storage.putObject(portrait.storageKey, solidPng(64, 64, [90, 60, 50]), { contentType: 'image/png' });
+      const avatars: AvatarSource = {
+        getForGeneration: async (_u, id) => ({ id, name: 'Mia', attributes: { gender: 'gender-female' }, portrait }),
+      };
+      const { processor } = setup(new FakeImageAdapter());
+      const ledger = new PrismaCreditLedger(db, 50);
+      const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
+      const presets = loadSeedPresets();
+      const service = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, avatars);
+      const job = await service.createCarousel(user, { ...carousel(), avatarId: newId() });
+      const all = await items(job.id);
+      expect(all.map((i) => i.status)).toEqual(['queued', 'queued', 'queued']);
+      for (const slide of all) expect(slide.references).toContainEqual(expect.objectContaining({ role: 'AVATAR_IDENTITY_REFERENCE', storageKey: portrait.storageKey }));
+      for (const slide of all) await processor.process(slide.id);
+      expect((await views.job(user, job.id))!.status).toBe('completed');
+      expect(await ledger.balance(user)).toMatchObject({ balance: 47, reserved: 0 });
+    });
   });
 });

@@ -3,10 +3,10 @@ import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import { MODEL_SOURCE, assertModelSupports, creditCostFor, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
-import { PROMPT_BUILDER, type AvatarSnapshot, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
+import { PROMPT_BUILDER, type AvatarSnapshot, type CarouselPlan, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PRODUCT_READER, type ProductForGeneration, type ProductReader } from '@ellie/mod-products/contracts';
-import { AVATAR_PORTRAIT_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
+import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
 import { DB } from '@ellie/nest-kit';
 import { writeOutbox } from '@ellie/queue';
 import {
@@ -16,12 +16,14 @@ import {
   type AvatarPortraitRequest,
   type AvatarSource,
   type CreateBulkGenerationInput,
+  type CreateCarouselInput,
   type CreateGenerationInput,
   type GenerationJobDto,
   type GenerationRequester,
   type GenerationSettings,
 } from '../contracts';
-import { IN_FLIGHT_STATUSES } from '../domain/lifecycle';
+import { CAROUSEL_SLIDES, CAROUSEL_SLIDE_ONE_REF, isChained, roleOfSlide, startsBlocked } from '../domain/carousel';
+import { IN_FLIGHT_STATUSES, WAITING_STATUSES } from '../domain/lifecycle';
 import { staggerOffsetsMs } from '../domain/schedule';
 import type { StoredReference } from '../server/generation-processor';
 import { refreshJobStatus, type JobViews } from '../server/job-views';
@@ -39,13 +41,15 @@ interface JobLine {
 interface JobSpec {
   /** Pre-assigned id (avatar portraits); generated otherwise. */
   id?: string;
-  type: 'single' | 'bulk';
+  type: 'single' | 'bulk' | 'carousel';
   purpose: 'content' | 'avatar';
   subjectId: string | null;
   settings: GenerationSettings;
   lines: JobLine[];
   /** Avatar used in the prompt (person templates, portraits). */
   avatar: AvatarForGeneration | null;
+  /** Carousels: the approved plan; slide = item index. */
+  carousel?: { plan: CarouselPlan; chained: boolean };
 }
 
 @Injectable()
@@ -69,6 +73,35 @@ export class GenerationService implements GenerationRequester {
   async createBulk(userId: string, input: CreateBulkGenerationInput): Promise<GenerationJobDto> {
     const avatar = await this.loadAvatar(userId, input);
     return this.createJob(userId, { type: 'bulk', purpose: 'content', subjectId: null, settings: input, lines: input.products, avatar });
+  }
+
+  /**
+   * A product carousel: three slides from an approved plan. Without a saved avatar, slides 2–3
+   * wait for slide 1 and reuse its person (see domain/carousel.ts).
+   */
+  async createCarousel(userId: string, input: CreateCarouselInput): Promise<GenerationJobDto> {
+    const model = await this.models.get(input.modelKey).catch(() => {
+      throw new ValidationError('Choose an available model');
+    });
+    const settings: GenerationSettings = {
+      templateId: PRODUCT_CAROUSEL_TEMPLATE_ID,
+      modelKey: input.modelKey,
+      quality: model.qualityOptions[0]?.key ?? 'standard',
+      aspectRatio: input.aspectRatio,
+      text: { mode: 'none' },
+      overrides: input.overrides,
+      ...(input.avatarId ? { avatarId: input.avatarId } : {}),
+    };
+    const avatar = await this.loadAvatar(userId, settings);
+    return this.createJob(userId, {
+      type: 'carousel',
+      purpose: 'content',
+      subjectId: null,
+      settings,
+      lines: [{ productId: input.productId, count: CAROUSEL_SLIDES }],
+      avatar,
+      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)) },
+    });
   }
 
   /** Avatar Studio: one identity portrait, through the regular pipeline (credits, outbox, recovery). */
@@ -100,7 +133,7 @@ export class GenerationService implements GenerationRequester {
     const { settings, lines } = job;
     const template = findTemplate(settings.templateId);
     if (!template) throw new ValidationError('Choose a template');
-    if (job.purpose === 'content' && !template.listed) throw new ValidationError('Choose a template');
+    if (job.purpose === 'content' && !template.listed && !job.carousel) throw new ValidationError('Choose a template');
     const model = await this.models.get(settings.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
     });
@@ -111,7 +144,7 @@ export class GenerationService implements GenerationRequester {
     const [products, presets, active] = await Promise.all([
       Promise.all(lines.map((line) => (line.productId ? this.products.getForGeneration(userId, line.productId) : null))),
       this.presets.all(),
-      this.db.generationItem.count({ where: { userId, status: { in: ['queued', ...IN_FLIGHT_STATUSES] } } }),
+      this.db.generationItem.count({ where: { userId, status: { in: [...WAITING_STATUSES, ...IN_FLIGHT_STATUSES] } } }),
     ]);
     products.forEach((product, i) => {
       if (!lines[i]!.productId) return;
@@ -125,7 +158,7 @@ export class GenerationService implements GenerationRequester {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings, template, model, presets }, {
+        this.planItem({ product, avatar: job.avatar, settings, template, model, presets, carousel: job.carousel }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
@@ -153,7 +186,7 @@ export class GenerationService implements GenerationRequester {
           aspectRatio: settings.aspectRatio,
           quality: settings.quality,
           textMode: settings.text.mode,
-          settings: { ...settings, lines } as object,
+          settings: { ...settings, lines, ...(job.carousel ? { carousel: job.carousel } : {}) } as object,
           itemCount: items.length,
           creditCost: costPerImage * items.length,
         },
@@ -165,20 +198,18 @@ export class GenerationService implements GenerationRequester {
           userId,
           index: item.index,
           productId: item.productId,
-          status: 'queued',
+          status: item.blocked ? 'blocked' : 'queued',
           promptSpec: item.spec as object,
           references: item.references as object,
           creditCost: costPerImage,
         })),
       });
+      // Blocked items get their message when they are released (carousel slide 1 succeeded).
       await writeOutbox(
         tx,
-        items.map((item, i) => ({
-          topic: GENERATION_TOPIC,
-          dedupeKey: item.id,
-          payload: { itemId: item.id },
-          availableAt: new Date(now + offsets[i]!),
-        })),
+        items.flatMap((item, i) =>
+          item.blocked ? [] : [{ topic: GENERATION_TOPIC, dedupeKey: item.id, payload: { itemId: item.id }, availableAt: new Date(now + offsets[i]!) }],
+        ),
       );
     });
 
@@ -193,13 +224,17 @@ export class GenerationService implements GenerationRequester {
       template: TemplateConfig;
       model: ModelSpec;
       presets: PromptPreset[];
+      carousel?: { plan: CarouselPlan; chained: boolean };
     },
     position: { index: number; variation: { index: number; seed: string } },
   ) {
-    const { product, avatar, settings } = ctx;
+    const { product, avatar, settings, carousel } = ctx;
+    const blocked = carousel ? startsBlocked(position.index, carousel.chained) : false;
     const avatarSnapshot: AvatarSnapshot | null = avatar
       ? { name: avatar.name, attributes: avatar.attributes, referenceImageId: avatar.portrait?.imageId ?? null }
-      : null;
+      : blocked
+        ? { name: 'slide 1', attributes: {}, referenceImageId: CAROUSEL_SLIDE_ONE_REF }
+        : null;
     const spec = this.prompts.build(
       {
         template: ctx.template,
@@ -209,6 +244,7 @@ export class GenerationService implements GenerationRequester {
               name: product.name,
               brand: product.brand,
               description: product.description,
+              brandStyle: product.brandStyle,
               referenceImageIds: product.images.map((img) => img.id),
             }
           : null,
@@ -217,6 +253,8 @@ export class GenerationService implements GenerationRequester {
         quality: settings.quality,
         text: settings.text,
         overrides: settings.overrides,
+        brief: settings.prompt || undefined,
+        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan } } : {}),
         variation: position.variation,
       },
       ctx.presets,
@@ -227,12 +265,14 @@ export class GenerationService implements GenerationRequester {
       (product?.images ?? []).map((img) => [img.id, img]),
     );
     if (avatar?.portrait) images.set(avatar.portrait.imageId, avatar.portrait);
+    // Filled in with slide 1's image when this slide is released (GenerationProcessor).
+    if (blocked) images.set(CAROUSEL_SLIDE_ONE_REF, { storageKey: '', contentType: 'image/png' });
     const references: StoredReference[] = spec.references.map((ref) => {
       const image = images.get(ref.imageId);
       if (!image) throw new ValidationError('A reference photo is missing');
       return { role: ref.role, imageId: ref.imageId, storageKey: image.storageKey, contentType: image.contentType };
     });
-    return { id: newId(), index: position.index, productId: product?.id ?? null, spec, references };
+    return { id: newId(), index: position.index, productId: product?.id ?? null, spec, references, blocked };
   }
 
   /** Person templates may use a saved avatar; it must have its portrait before it can be used. */
@@ -262,7 +302,7 @@ export class GenerationService implements GenerationRequester {
       if (!job) throw new NotFoundError('Generation', jobId);
       const queued = await tx.$queryRaw<{ id: string }[]>`
         UPDATE generation_items SET status = 'cancelled', finished_at = now(), updated_at = now()
-        WHERE job_id = ${jobId}::uuid AND status = 'queued'
+        WHERE job_id = ${jobId}::uuid AND status IN ('queued', 'blocked')
         RETURNING id`;
       await this.ledger.releaseMany(tx, queued.map((item) => item.id));
       await refreshJobStatus(tx, jobId);

@@ -24,13 +24,15 @@
       {
         "key": "standard",
         "label": "Standard",
-        "creditCost": 1
+        "creditCost": 2
       }
     ],
     "rateLimitRpm": 60,
     "maxConcurrency": 8,
     "timeoutMs": 120000,
-    "params": {},
+    "params": {
+      "costPerImageUsd": 0.08
+    },
     "enabled": true,
     "sortOrder": 10
   },
@@ -65,13 +67,15 @@
       {
         "key": "high",
         "label": "High (4K)",
-        "creditCost": 5
+        "creditCost": 6
       }
     ],
     "rateLimitRpm": 20,
     "maxConcurrency": 4,
     "timeoutMs": 180000,
-    "params": {},
+    "params": {
+      "costPerImageUsd": 0.134
+    },
     "enabled": true,
     "sortOrder": 20
   },
@@ -97,12 +101,12 @@
       {
         "key": "standard",
         "label": "Standard",
-        "creditCost": 2
+        "creditCost": 3
       },
       {
         "key": "high",
         "label": "High",
-        "creditCost": 4
+        "creditCost": 8
       }
     ],
     "rateLimitRpm": 30,
@@ -114,7 +118,8 @@
         "3:4": "1536x2048",
         "1:1": "1024x1024",
         "16:9": "2048x1152"
-      }
+      },
+      "costPerImageUsd": 0.09
     },
     "enabled": true,
     "sortOrder": 30
@@ -149,7 +154,7 @@
       {
         "key": "high",
         "label": "High",
-        "creditCost": 5
+        "creditCost": 8
       }
     ],
     "rateLimitRpm": 30,
@@ -161,9 +166,32 @@
         "3:4": "1536x2048",
         "1:1": "1024x1024",
         "16:9": "2048x1152"
-      }
+      },
+      "costPerImageUsd": 0.09
     },
     "enabled": true,
     "sortOrder": 40
+  },
+  {
+    "key": "google-gemini-text-flash",
+    "provider": "google",
+    "providerModelId": "gemini-3.8-flash",
+    "displayName": "Gemini Flash (planning)",
+    "description": "Writes carousel plans: problem, solution, benefits and call to action.",
+    "capabilities": [
+      "text"
+    ],
+    "aspectRatios": [],
+    "maxReferenceImages": 4,
+    "referenceRoles": [
+      "PRODUCT_REFERENCE"
+    ],
+    "qualityOptions": [],
+    "rateLimitRpm": 60,
+    "maxConcurrency": 8,
+    "timeoutMs": 60000,
+    "params": {},
+    "enabled": true,
+    "sortOrder": 100
   }
 ]

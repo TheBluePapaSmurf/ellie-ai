@@ -6,7 +6,8 @@ import { ValidationError } from '@ellie/core';
 export const ModelProvider = z.enum(['openai', 'google']);
 export type ModelProvider = z.infer<typeof ModelProvider>;
 
-export const ModelCapability = z.enum(['image', 'editing', 'video']);
+/** `text` = structured-text models used for planning (carousel copy); they never make images. */
+export const ModelCapability = z.enum(['image', 'editing', 'video', 'text']);
 export type ModelCapability = z.infer<typeof ModelCapability>;
 
 /**
@@ -38,10 +39,12 @@ export const ModelSpec = z.object({
   displayName: z.string().min(1),
   description: z.string().nullable(),
   capabilities: z.array(ModelCapability).min(1),
-  aspectRatios: z.array(AspectRatio).min(1),
+  /** Empty for text models; every image model has at least one (seed test). */
+  aspectRatios: z.array(AspectRatio),
   maxReferenceImages: z.number().int().min(0).max(16),
   referenceRoles: z.array(ReferenceRole),
-  qualityOptions: z.array(QualityOption).min(1),
+  /** Empty for text models (planning is free); every image model has at least one. */
+  qualityOptions: z.array(QualityOption),
   rateLimitRpm: z.number().int().positive(),
   maxConcurrency: z.number().int().positive(),
   timeoutMs: z.number().int().positive(),
@@ -137,7 +140,8 @@ export const UpdateModelInput = z
     description: z.string().trim().max(200).nullable(),
     enabled: z.boolean(),
     sortOrder: z.number().int(),
-    qualityOptions: z.array(QualityOption).min(1),
+    /** Empty for text models (planning is free); every image model has at least one. */
+  qualityOptions: z.array(QualityOption),
     rateLimitRpm: z.number().int().min(1).max(10_000),
     maxConcurrency: z.number().int().min(1).max(500),
     timeoutMs: z.number().int().min(5_000).max(600_000),
@@ -147,6 +151,14 @@ export const UpdateModelInput = z
 export type UpdateModelInput = z.infer<typeof UpdateModelInput>;
 
 export const ADMIN_MODELS_API = '/api/admin/models';
+
+/** Params that are bookkeeping for Ellie, never sent to a provider. */
+const INTERNAL_PARAMS = new Set(['costPerImageUsd']);
+
+/** The model params a provider call may use (internal bookkeeping such as cost removed). */
+export function providerParams(params: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(params).filter(([key]) => !INTERNAL_PARAMS.has(key)));
+}
 
 export function costPerImageUsd(spec: ModelSpec): number | null {
   const value = spec.params.costPerImageUsd;

@@ -5,9 +5,11 @@ import { CurrentUser, DB, STORAGE, URL_SIGNER, ZodPipe, type RequestUser } from 
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
 import {
   CreateExportInput,
+  DeleteMediaInput,
   ListMediaQuery,
   MEDIA_ASSET_READER,
   MEDIA_ASSET_WRITER,
+  type DeleteMediaResult,
   type MediaAssetDetailDto,
   type MediaExportDto,
   type MediaPageDto,
@@ -33,6 +35,13 @@ class MediaController {
     return this.library.createExport(user.id, input);
   }
 
+  /** Deletes up to 100 images at once. */
+  @Post('delete')
+  @HttpCode(200)
+  removeMany(@CurrentUser() user: RequestUser, @Body(new ZodPipe(DeleteMediaInput)) input: DeleteMediaInput): Promise<DeleteMediaResult> {
+    return this.library.remove(user.id, input.assetIds);
+  }
+
   @Get('exports/:id')
   getExport(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(Id)) id: string): Promise<MediaExportDto> {
     return this.library.getExport(user.id, id);
@@ -46,7 +55,7 @@ class MediaController {
   @Delete(':id')
   @HttpCode(204)
   async remove(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(Id)) id: string): Promise<void> {
-    await this.library.remove(user.id, id);
+    await this.library.remove(user.id, [id]);
   }
 }
 

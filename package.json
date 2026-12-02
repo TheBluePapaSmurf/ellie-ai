@@ -22,7 +22,8 @@
     "db:migrate": "pnpm --filter @ellie/db migrate:dev",
     "db:seed": "pnpm --filter @ellie/worker seed",
     "test:int": "node scripts/test-int.mjs",
-    "billing:sync": "pnpm --filter @ellie/worker billing:sync"
+    "billing:sync": "pnpm --filter @ellie/worker billing:sync",
+    "presets:previews": "pnpm --filter @ellie/worker presets:previews"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -2,16 +2,16 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
-import { Check, Download, Loader2 } from 'lucide-react';
+import { Check, Download, Loader2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PRODUCTS_API, type ProductPageDto } from '@ellie/mod-products/contracts';
 import { TEMPLATES_API, type TemplateDto } from '@ellie/mod-templates/contracts';
 import { Button, apiFetch, cn } from '@ellie/ui';
 import type { MediaAssetDto } from '../contracts';
 import { MediaDetail } from './media-detail';
-import { useCreateExport, useExport, useMediaList, type MediaFilters } from './use-media';
+import { useCreateExport, useDeleteMedia, useExport, useMediaList, type MediaFilters } from './use-media';
 
 const GAP = 12;
 
@@ -87,7 +87,7 @@ export function MediaLibrary() {
         />
       ) : null}
 
-      {selecting && selected.size > 0 ? <SelectionBar ids={[...selected]} /> : null}
+      {selecting && selected.size > 0 ? <SelectionBar ids={[...selected]} onDeleted={() => setSelected(new Set())} /> : null}
       <MediaDetail assetId={openId} onClose={() => setOpenId(null)} />
     </div>
   );
@@ -155,10 +155,12 @@ function VirtualGrid({
 
 function Tile({ item, selecting, selected, onOpen }: { item: MediaAssetDto; selecting: boolean; selected: boolean; onOpen: () => void }) {
   const t = useTranslations('media.library');
+  const format = useFormatter();
   return (
     <button
       type="button"
       onClick={onOpen}
+      aria-label={t('tileLabel', { date: format.dateTime(new Date(item.createdAt), { dateStyle: 'medium', timeStyle: 'short' }) })}
       aria-pressed={selecting ? selected : undefined}
       className={cn(
         'group relative block size-full overflow-hidden rounded-[var(--radius-control)] bg-surface ring-1 ring-line',
@@ -232,37 +234,70 @@ function FilterSelect(props: { label: string; value: string; onChange: (v: strin
   );
 }
 
-function SelectionBar({ ids }: { ids: string[] }) {
+function SelectionBar({ ids, onDeleted }: { ids: string[]; onDeleted: () => void }) {
   const t = useTranslations('media.library');
   const create = useCreateExport();
+  const remove = useDeleteMedia();
   const [exportId, setExportId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const job = useExport(exportId);
-  useEffect(() => setExportId(null), [ids.length]);
+  useEffect(() => {
+    setExportId(null);
+    setConfirming(false);
+  }, [ids.length]);
 
   return (
     <div className="fixed inset-x-0 bottom-6 z-30 flex justify-center px-4">
-      <div role="status" className="flex items-center gap-4 rounded-full bg-ink py-2 pr-2 pl-5 text-sm text-white shadow-lg">
-        <span className="tabular-nums">{t('selected', { count: ids.length })}</span>
-        {job.data?.status === 'ready' && job.data.downloadUrl ? (
-          <Button asChild size="sm" className="rounded-full">
-            <a href={job.data.downloadUrl}>
-              <Download aria-hidden className="size-4" />
-              {t('exportDownload')}
-            </a>
-          </Button>
-        ) : job.data?.status === 'failed' ? (
-          <span className="text-softbox">{t('exportFailed')}</span>
-        ) : exportId ? (
-          <span className="flex items-center gap-2 pr-3">
-            <Loader2 aria-hidden className="size-4 animate-spin" />
-            {t('preparing')}
-          </span>
+      <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-ink py-2 pr-2 pl-5 text-sm text-white shadow-lg">
+        {confirming ? (
+          <>
+            <span>{t('confirmDelete', { count: ids.length })}</span>
+            <Button size="sm" variant="secondary" className="rounded-full" onClick={() => setConfirming(false)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              size="sm"
+              className="rounded-full bg-danger hover:bg-danger/90"
+              disabled={remove.isPending}
+              onClick={async () => {
+                await remove.mutateAsync(ids);
+                onDeleted();
+              }}
+            >
+              {remove.isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Trash2 aria-hidden className="size-4" />}
+              {t('deleteConfirm')}
+            </Button>
+          </>
         ) : (
-          <Button size="sm" className="rounded-full" disabled={create.isPending} onClick={async () => setExportId((await create.mutateAsync(ids)).id)}>
-            <Download aria-hidden className="size-4" />
-            {t('downloadSelected')}
-          </Button>
+          <>
+            <span className="tabular-nums">{t('selected', { count: ids.length })}</span>
+            {job.data?.status === 'ready' && job.data.downloadUrl ? (
+              <Button asChild size="sm" className="rounded-full">
+                <a href={job.data.downloadUrl}>
+                  <Download aria-hidden className="size-4" />
+                  {t('exportDownload')}
+                </a>
+              </Button>
+            ) : job.data?.status === 'failed' ? (
+              <span className="text-softbox">{t('exportFailed')}</span>
+            ) : exportId ? (
+              <span className="flex items-center gap-2 pr-3">
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+                {t('preparing')}
+              </span>
+            ) : (
+              <Button size="sm" className="rounded-full" disabled={create.isPending} onClick={async () => setExportId((await create.mutateAsync(ids)).id)}>
+                <Download aria-hidden className="size-4" />
+                {t('downloadSelected')}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="rounded-full text-white hover:bg-white/10 hover:text-white" onClick={() => setConfirming(true)}>
+              <Trash2 aria-hidden className="size-4" />
+              {t('delete')}
+            </Button>
+          </>
         )}
+        {remove.isError ? <span role="alert" className="text-softbox">{t('deleteFailed')}</span> : null}
       </div>
     </div>
   );

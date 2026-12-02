@@ -4,12 +4,14 @@ import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-k
 import {
   CreateProductInput,
   CreateUploadInput,
+  DetectBrandStyleInput,
   ListProductsQuery,
   UpdateProductInput,
   type ProductDetailDto,
   type ProductPageDto,
   type UploadTicket,
 } from '../contracts';
+import { BrandStyleService } from './brand-style.service';
 import { ProductsService } from './products.service';
 
 const ProductId = z.uuid();
@@ -17,7 +19,23 @@ const ProductId = z.uuid();
 /** Thin HTTP adapter: validation via the shared contracts, logic in ProductsService. */
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly brandStyles: BrandStyleService,
+  ) {}
+
+  /** Detects the product's house style from its photos (a text-model call; limited per user). */
+  @Post(':id/brand-style/detect')
+  @HttpCode(200)
+  @RateLimit({ name: 'products:brand-style', limit: 10, windowSeconds: 60 })
+  async detectBrandStyle(
+    @CurrentUser() user: RequestUser,
+    @Param('id', new ZodPipe(ProductId)) id: string,
+    @Body(new ZodPipe(DetectBrandStyleInput)) input: DetectBrandStyleInput,
+  ): Promise<ProductDetailDto> {
+    await this.brandStyles.detect(user.id, id, input);
+    return this.products.get(user.id, id);
+  }
 
   @Get()
   list(

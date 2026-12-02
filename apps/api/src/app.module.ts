@@ -15,6 +15,7 @@ import { TemplatesApiModule } from '@ellie/mod-templates/api';
 import type { Logger } from '@ellie/observability';
 import { InfrastructureModule } from '@ellie/nest-kit';
 import type { ApiEnv } from './env';
+import { AiModule } from './ai.module';
 import { HealthController } from './health.controller';
 
 /**
@@ -50,6 +51,7 @@ export class AppModule {
         CreditsApiModule,
         MediaApiModule,
         EditorApiModule,
+        AiModule.forRoot(env),
         GenerationApiModule,
         AvatarsApiModule,
         AdminApiModule,

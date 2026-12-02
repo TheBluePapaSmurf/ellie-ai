@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { authEnv, baseEnv, databaseEnv, loadEnv } from '@ellie/config';
+import { authEnv, baseEnv, databaseEnv, loadEnv, storageEnv } from '@ellie/config';
 import { createPrismaClient } from '@ellie/db';
 import { createAuth, seedTestAccount } from '@ellie/mod-auth/server';
 import { seedPlans } from '@ellie/mod-billing/server';
 import { seedModels } from '@ellie/mod-models/server';
-import { seedPromptPresets } from '@ellie/mod-prompt-library/server';
+import { seedPresetPreviews, seedPromptPresets } from '@ellie/mod-prompt-library/server';
+import { GcsStorage } from '@ellie/storage';
 
 /**
  * `pnpm db:seed` — one composition root for all seeds. Reference data (models, prompt presets)
@@ -14,6 +15,7 @@ const env = loadEnv(
   baseEnv
     .extend(databaseEnv.shape)
     .extend(authEnv.shape)
+    .extend(storageEnv.shape)
     .extend({
       TEST_ACCOUNT_EMAIL: z.email().default('test@ellie.local'),
       TEST_ACCOUNT_PASSWORD: z.string().min(8).optional(),
@@ -31,6 +33,10 @@ async function main() {
 
     const presets = await seedPromptPresets(db);
     console.warn(`[seed] prompt presets: ${presets.created} created of ${presets.total}`);
+
+    const storage = new GcsStorage({ bucket: env.GCS_BUCKET, projectId: env.GCS_PROJECT_ID, emulatorHost: env.GCS_EMULATOR_HOST });
+    const previews = await seedPresetPreviews(db, storage);
+    console.warn(`[seed] preset previews: ${previews.uploaded} uploaded, ${previews.linked} preset versions linked`);
 
     if (env.NODE_ENV !== 'production' && env.TEST_ACCOUNT_PASSWORD) {
       const auth = createAuth({

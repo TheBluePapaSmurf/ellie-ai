@@ -2,7 +2,7 @@ export const mediaMessages = {
   media: {
     library: {
       title: 'Media',
-      intro: 'Every image you create is saved here. Download it, or add text before you post.',
+      intro: 'Every image you create is saved here. Download it, add text before you post, or delete what you don’t need.',
       count: '{count, plural, one {# image} other {# images}}',
       filters: {
         product: 'Product',
@@ -20,12 +20,18 @@ export const mediaMessages = {
       exportReady: 'Your download is ready.',
       exportDownload: 'Download zip',
       exportFailed: 'The download could not be prepared. Try again.',
+      delete: 'Delete',
+      confirmDelete: '{count, plural, one {Delete # image for good?} other {Delete # images for good?}}',
+      deleteConfirm: 'Delete',
+      deleteFailed: 'Deleting failed. Try again.',
+      cancel: 'Cancel',
       emptyTitle: 'No images yet',
       emptyBody: 'Images you create in the Studio appear here automatically.',
       emptyFiltered: 'No images match these filters.',
       openStudio: 'Open Studio',
       error: 'Images couldn’t be loaded. Refresh the page to try again.',
       edited: 'Edited',
+      tileLabel: 'Image from {date}',
     },
     detail: {
       close: 'Close',

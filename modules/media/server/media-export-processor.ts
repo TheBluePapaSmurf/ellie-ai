@@ -32,7 +32,12 @@ export class MediaExportProcessor {
 
       for (const [i, asset] of assets.entries()) {
         const source = asset.displayKey ?? asset.storageKey;
-        const data = await this.storage.getObject(source);
+        // An image deleted while the zip is being built is left out instead of failing the download.
+        const data = await this.storage.getObject(source).catch(async (error: unknown) => {
+          if (await this.storage.exists(source)) throw error;
+          return null;
+        });
+        if (!data) continue;
         const ext = source.split('.').pop() ?? 'png';
         archive.append(data, { name: `ellie-${String(i + 1).padStart(3, '0')}-${asset.id.slice(-6)}.${ext}`, date: asset.createdAt });
       }
