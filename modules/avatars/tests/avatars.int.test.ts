@@ -42,7 +42,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     const presets = loadSeedPresets();
     const urls = new CachedUrlSigner(storage, new InMemoryCache());
     const reader = new PrismaMediaAssetReader(db);
-    const ledger = new PrismaCreditLedger(db, 50);
+    const ledger = new PrismaCreditLedger(db, 500);
     const models: ModelSource = { get: async () => model, list: async () => [model] };
     const products: ProductReader = {
       getForGeneration: async (_u, id) => ({ id, name: 'Serum', brand: 'Lumi', description: null, priceCents: null, brandStyle: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] }),

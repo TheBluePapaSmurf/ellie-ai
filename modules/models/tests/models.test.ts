@@ -27,7 +27,7 @@ describe('seed data', () => {
 
 describe('model rules', () => {
   it('prices per quality and rejects unknown qualities', () => {
-    expect(creditCostFor(flash, 'standard')).toBe(2);
+    expect(creditCostFor(flash, 'standard')).toBe(40);
     expect(() => creditCostFor(flash, 'ultra')).toThrow(ValidationError);
   });
 

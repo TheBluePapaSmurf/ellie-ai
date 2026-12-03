@@ -1,0 +1,75 @@
+# Credit pricing: costs, margin and credit value (Dec 2026)
+
+## Assumptions
+| | |
+|---|---|
+| Exchange rate | $1 = €0.90 |
+| Plan prices | incl. 21% VAT (NL consumer); net = price / 1.21 |
+| Stripe | 1.5% + €0.25 per payment (EU cards) + 0.7% Stripe Billing |
+| Overhead per image | +5% (uncertain retries, storage, thumbnails) |
+| Cloud (fixed) | ≈ €100 / month (Cloud Run worker, Redis, Cloud SQL) |
+| Usage | conservative: every credit gets used |
+| Target gross margin | ≥ 65% on the cheapest credit (Business) |
+
+## API cost per image (conservative, direct; batch = half)
+| Model | USD | EUR incl. overhead |
+|---|---|---|
+| Gemini 3.1 Flash, 1K | $0.090 | €0.085 |
+| Gemini 3 Pro, 1K | $0.175 | €0.165 |
+| Gemini 3 Pro, 4K | $0.270 | €0.255 |
+| GPT Image 2.5 Flare, medium | $0.050 | €0.047 |
+| GPT Image 2, medium | $0.070 | €0.066 |
+| OpenAI high | $0.250 | €0.236 |
+
+Gemini: measured ~1,450–1,500 output tokens/image (official 1,120). Flare: measured 556 output + ~2,660 input tokens (9 samples, verify in the OpenAI dashboard).
+
+## What one credit is worth
+| Plan | Price | Net after VAT + Stripe | Old: credits | Old: net €/credit | New: credits | New: net €/credit |
+|---|---|---|---|---|---|---|
+| Starter | €19 | €15.03 | 200 | €0.0752 | 1,900 | €0.0079 |
+| Pro | €49 | €39.17 | 600 | €0.0653 | 5,500 | €0.0071 |
+| Business | €129 | €103.52 | 2,000 | €0.0518 | 16,000 | €0.0065 |
+
+New scale: 1 credit ≈ 1 cent (Starter), with volume discount (Pro −11%, Business −19%).
+
+## Credits per image and gross margin
+| Model | Old credits | Old margin (Starter / Business) | New credits (direct) | New credits (batch) | New margin (Starter / Business) |
+|---|---|---|---|---|---|
+| Gemini 3.1 Flash, 1K | 2 | 43% / 18% | 40 | 20 | 73% / 67% |
+| Gemini 3 Pro, 1K | 3 | 27% / **−6%** | 75 | 40 | 72% / 66% |
+| Gemini 3 Pro, 4K | 6 | 43% / 18% | 120 | 60 | 73% / 67% |
+| GPT Image 2.5 Flare | 3 | 79% / 70% | 20 | 10 | 70% / 63% |
+| GPT Image 2 | 3 | 71% / 57% | 30 | 15 | 72% / 66% |
+| OpenAI high | 8 | 61% / 43% | 100 | 50 | 70% / 63% |
+
+Rule: credits = API cost × 1.05 / (1 − 0.65) / Business net €/credit, rounded to a round number.
+
+## Images per plan (direct)
+| Plan | Flash old → new | Pro 1K old → new | Flare old → new | GPT Image 2 old → new |
+|---|---|---|---|---|
+| Starter | 100 → 47 | 66 → 25 | 66 → 95 | 66 → 63 |
+| Pro | 300 → 137 | 200 → 73 | 200 → 275 | 200 → 183 |
+| Business | 1,000 → 400 | 666 → 213 | 666 → 800 | 666 → 533 |
+
+## Fixed costs
+Contribution per subscriber at full usage (Flash, new scale): Starter €11, Pro €27, Business €70.
+Cloud ≈ €100/month is covered by ~10 Starter or ~2 Business subscribers.
+
+## Proposal per plan (full usage of all credits, one model)
+| | Free (once) | Starter | Pro | Business |
+|---|---|---|---|---|
+| Price incl. VAT | €0 | €19 | €49 | €129 |
+| VAT / Stripe | – | €3.30 / €0.67 | €8.50 / €1.33 | €22.39 / €3.09 |
+| Net revenue | – | €15.03 | €39.17 | €103.52 |
+| Credits | 300 | 1,900 | 5,500 | 16,000 |
+| Price per credit | – | 1.00 ct | 0.89 ct | 0.81 ct |
+| Flare images | 15 | 95 | 275 | 800 |
+| Gemini Flash images | 7 | 47 | 137 | 400 |
+| Gemini Pro 1K images | 4 | 25 | 73 | 213 |
+| Max API cost | ≈ €0.71 | ≈ €4.49 | ≈ €12.99 | ≈ €37.80 |
+| Min profit (before cloud) | −€0.71 | €10.55 (70%) | €26.17 (67%) | €65.72 (63%) |
+| Max profit (before cloud) | – | €11.21 (75%) | €27.69 (71%) | €69.59 (67%) |
+
+Carousel (3 slides): Flare 60, GPT Image 2 90, Gemini Flash 120, Gemini Pro 1K 225 credits.
+Free credits never expire; 300 = e.g. one avatar portrait (40) + a few Flare images or one carousel.
+Existing balances (only the admin account today): multiply by 10 once when switching.

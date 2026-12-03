@@ -1,7 +1,7 @@
 export const billingMessages = {
   billing: {
     title: 'Plan and credits',
-    intro: 'Credits pay for images: most models use 1–5 credits per image.',
+    intro: 'Credits pay for images: an image costs 20–120 credits, depending on the model.',
     credits: {
       available: '{count, plural, one {# credit available} other {# credits available}}',
       fromSubscription: '{count} from this month’s plan · renews {date}',

@@ -55,7 +55,7 @@ export interface CreditLedger {
 export const CREDIT_LEDGER = Symbol('CREDIT_LEDGER');
 
 /** Credits every new account receives during the alpha (before subscriptions exist). */
-export const ALPHA_STARTER_CREDITS = 50;
+export const ALPHA_STARTER_CREDITS = 300;
 
 export const CREDITS_API = '/api/credits';
 

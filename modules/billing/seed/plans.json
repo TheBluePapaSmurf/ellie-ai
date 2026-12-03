@@ -5,7 +5,7 @@
     "description": "For sellers testing a few products.",
     "priceCents": 1900,
     "currency": "eur",
-    "monthlyCredits": 200,
+    "monthlyCredits": 1900,
     "sortOrder": 10
   },
   {
@@ -14,7 +14,7 @@
     "description": "For shops posting every day.",
     "priceCents": 4900,
     "currency": "eur",
-    "monthlyCredits": 600,
+    "monthlyCredits": 5500,
     "sortOrder": 20
   },
   {
@@ -23,7 +23,7 @@
     "description": "For brands and agencies running bulk campaigns.",
     "priceCents": 12900,
     "currency": "eur",
-    "monthlyCredits": 2000,
+    "monthlyCredits": 16000,
     "sortOrder": 30
   }
 ]

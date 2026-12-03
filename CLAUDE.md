@@ -79,6 +79,7 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Stripe is behind a `BillingGateway` port; webhooks are normalised into provider-neutral `BillingEvent`s (Stripe moved period/price fields in recent API versions — only stripe-gateway.ts knows the payload shapes).
 - Webhooks: signature over the RAW body (`rawBody: true` in main.ts), each Stripe event id applied once (`stripe_events`), credits granted once per invoice (`invoice:<id>` idempotency key).
 - Credits: plan credits are a bucket (`subscription_remaining`) spent first and expired at renewal — never credits held for running generations; starter credits never expire.
+- Credit scale (docs/research/credit-pricing.md): 1 credit ≈ €0.01; credits per image = provider cost × 1.05 / (1 − 0.65 margin) / Business net €/credit. Seeds never update existing rows: change prices for existing environments with a data migration (see `20261204090000_credit_scale_x10`).
 - Without STRIPE_SECRET_KEY the billing page shows plans but checkout/portal answer 503 "not set up".
 
 ## Admin (phase 9)
