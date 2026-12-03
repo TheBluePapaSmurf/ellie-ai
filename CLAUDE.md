@@ -112,8 +112,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Text-model calls take 10–40 s: `experimental.proxyTimeout` is 120 s in apps/web next.config (the default 30 s cut detection off). `TEXT_MODELS`/`TRANSCRIBER` are nest-kit tokens provided by `apps/api/src/ai.module.ts`.
 
 ## Prices & offers
-- `Product.priceCents` = standard price (euro cents). Offers (`Offer` in prompt-engine contracts: price | sale | percent | bundle) are chosen per generation and resolved ONLY by `formatOffer` against the product's price (also used by the Studio preview), so prompt, overlay and preview always show the same words.
-- Single/bulk: `text.offer` (+ `text.language` for deal wording) → `context.texts` → TextLayer (in-model) or `PromptSpec.overlayText` → editor `defaultLayers` (roles `was-price` with `strike`, `deal`). A fixed sale price is single-product only.
+- `Product.priceCents` = standard price (euro cents). An `Offer` (prompt-engine contracts) combines ONE price action (`price.kind`: none | standard | sale | percent) with an optional `bundle` ("1+1 GRATIS") and optional `freeShipping`; at least one must be set. Sale and percent never combine (both are "the new price"). Offers are chosen per generation and resolved ONLY by `formatOffer` against the product's price (also used by the Studio preview) into `OfferText` {price, wasPrice, deal, bundle, shipping}, so prompt, overlay and preview always show the same words.
+- Single/bulk: `text.offer` (+ `text.language` for deal/shipping wording) → `context.texts` → TextLayer (in-model) or `PromptSpec.overlayText` → editor `defaultLayers` (roles `was-price` with `strike`, `shipping`, `deal` for both badges). A fixed sale price is single-product only.
 - Carousels: `offer` on the carousel input → shown on the conversion slide only (`priceBlock`); the planner is told about the deal but never writes prices itself.
 
 ## Self avatars ("Myself")

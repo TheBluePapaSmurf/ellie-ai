@@ -101,12 +101,15 @@ function textFor(role: CarouselRole, plan: CarouselPlan, offer: OfferText): stri
 /** The offer on the last slide: deal badge and price block, right above the call to action (empty without an offer). */
 function priceBlock(offer: OfferText): string {
   const parts: string[] = [];
-  if (offer.deal) parts.push(`a large, bold deal badge reading "${offer.deal}" (a sticker or burst shape that clearly stands out)`);
+  const badges = [offer.deal, offer.bundle].filter(Boolean);
+  if (badges.length === 1) parts.push(`a large, bold deal badge reading "${badges[0]}" (a sticker or burst shape that clearly stands out)`);
+  if (badges.length === 2) parts.push(`two bold deal badges side by side reading "${badges[0]}" and "${badges[1]}" (sticker or burst shapes that clearly stand out)`);
   if (offer.price && offer.wasPrice) {
     parts.push(`a price block with the old price "${offer.wasPrice}" small and crossed out with one clean strike-through line, next to the new price "${offer.price}" large and bold`);
   } else if (offer.price) {
     parts.push(`a clear price label reading "${offer.price}"`);
   }
+  if (offer.shipping) parts.push(`a small label with a delivery-truck icon reading "${offer.shipping}"`);
   return parts.length ? `just above the button, ${parts.join(' and ')} (these prices spelled exactly as written); ` : '';
 }
 

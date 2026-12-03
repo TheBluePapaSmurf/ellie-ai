@@ -156,7 +156,7 @@ export class GenerationService implements GenerationRequester {
       if (product.images.length === 0) throw new ValidationError(`Add at least one photo to “${product.name}” first`);
       assertOfferFits(settings.text, product);
     });
-    if (settings.text.offer?.kind === 'sale' && lines.length > 1) {
+    if (settings.text.offer?.price.kind === 'sale' && lines.length > 1) {
       throw new ValidationError('A sale price belongs to one product: use a percentage discount for several products');
     }
     if (active + total > MAX_ACTIVE_ITEMS_PER_USER) throw new RateLimitedError(60);

@@ -310,23 +310,27 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       plan: sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' }),
       modelKey: model.key,
       aspectRatio: '3:4',
-      offer: { kind: 'sale', salePriceCents: 1000 },
+      offer: { price: { kind: 'sale', salePriceCents: 1000 }, freeShipping: true },
     });
     const specs = await Promise.all(carousel.items.map(async (i) => ((await item(i.id)).promptSpec as { positive: string }).positive));
     expect(specs[2]).toMatch(/old price "€20" small and crossed out .* new price "€10"/);
+    expect(specs[2]).toContain('"GRATIS VERZENDING"');
     expect(specs[0]).not.toContain('€10');
     expect(specs[1]).not.toContain('€10');
   });
 
-  it('price offers: the sale price in the prompt, a crossed-out old price and deal badge in the overlay', async () => {
+  it('price offers: the sale price in the prompt; old price, shipping and both deal badges in the overlay', async () => {
     const user = newUser();
     const { service, processor } = setup(new FakeImageAdapter());
-    const sale = await service.create(user, { ...input(), text: { mode: 'in-model', offer: { kind: 'sale', salePriceCents: 1495 }, language: 'nl' } });
+    const sale = await service.create(user, { ...input(), text: { mode: 'in-model', offer: { price: { kind: 'sale', salePriceCents: 1495 } }, language: 'nl' } });
     const spec = (await item(sale.items[0]!.id)).promptSpec as { positive: string };
     expect(spec.positive).toContain('"€14,95"');
     expect(spec.positive).toMatch(/"€20" as the old price/);
 
-    const deal = await service.create(user, { ...input(), text: { mode: 'overlay', offer: { kind: 'percent', percent: 25 } } });
+    const deal = await service.create(user, {
+      ...input(),
+      text: { mode: 'overlay', offer: { price: { kind: 'percent', percent: 25 }, bundle: { buy: 1, free: 1 }, freeShipping: true } },
+    });
     await processor.process(deal.items[0]!.id);
     const done = await item(deal.items[0]!.id);
     const edit = await db.mediaEdit.findUniqueOrThrow({ where: { assetId: done.mediaAssetId! } });
@@ -334,14 +338,16 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect(layers.map((l) => [l.role, l.text])).toEqual([
       ['price', '€15'],
       ['was-price', '€20'],
+      ['shipping', 'GRATIS VERZENDING'],
       ['deal', '-25%'],
+      ['deal', '1+1 GRATIS'],
     ]);
     expect(layers[1]!.strike).toBe(true);
 
     await expect(
       service.createBulk(user, {
         ...input(),
-        text: { mode: 'in-model', offer: { kind: 'sale', salePriceCents: 1000 } },
+        text: { mode: 'in-model', offer: { price: { kind: 'sale', salePriceCents: 1000 }, bundle: { buy: 2, free: 1 } } },
         products: [
           { productId, count: 1 },
           { productId: newId(), count: 1 },

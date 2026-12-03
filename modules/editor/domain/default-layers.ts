@@ -34,8 +34,8 @@ const DEAL_RED = '#E11D48';
 /**
  * Initial text layers for "overlay" generations and for new edits: one layer per provided text,
  * styled by the typography presets (colours from the house style when there is one) and placed
- * inside the platform safe area. Offer texts stack above the price: deal badge, then the old
- * price (smaller, crossed out), then the price.
+ * inside the platform safe area. Offer texts stack upwards from the price: the old price (smaller,
+ * crossed out), free shipping, then the discount and bundle badges.
  */
 export function defaultLayers(
   content: OverlayContent,
@@ -86,11 +86,23 @@ export function defaultLayers(
     layers.push(layer('was-price', 'was-price', was, { ...priceLook, y: Math.max(top, y), size, weight: 600, color: '#FFFFFF', background: null }, { strike: true }));
     y -= size * 0.5;
   }
-  if (deal) {
+  let stacked = Boolean(price || was);
+  const shipping = content.shipping?.trim();
+  if (shipping) {
+    const size = priceLook.size * 0.5;
+    const background = palette ? palette.primary : '#111827';
+    y = stacked ? y - priceLook.size * 0.45 - size * 0.9 : y;
+    layers.push(layer('shipping', 'shipping', shipping, { ...priceLook, y: Math.max(top, y), size, weight: 700, background, color: readableOn(background) }));
+    stacked = true;
+  }
+  // Discount and bundle badges on top; two badges stack, each a full badge.
+  const background = palette ? palette.accent : DEAL_RED;
+  for (const [id, text] of [['deal', deal], ['bundle', content.bundle?.trim()]] as const) {
+    if (!text) continue;
     const size = priceLook.size * 1.05;
-    const background = palette ? palette.accent : DEAL_RED;
-    y = price || was ? y - priceLook.size * 0.5 - size * 0.9 : y;
-    layers.push(layer('deal', 'deal', deal, { ...priceLook, y: Math.max(top, y), size, weight: 800, background, color: readableOn(background) }));
+    y = stacked ? y - priceLook.size * 0.5 - size * 0.9 : y;
+    layers.push(layer(id, 'deal', text, { ...priceLook, y: Math.max(top, y), size, weight: 800, background, color: readableOn(background) }));
+    stacked = true;
   }
 
   const cta = content.cta?.trim();

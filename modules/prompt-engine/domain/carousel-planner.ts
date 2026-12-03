@@ -64,10 +64,16 @@ export class CarouselPlannerV1 implements CarouselPlanner {
 
 /** The deal is drawn on slide 3 separately: the copy may build on it, but never repeats or invents numbers. */
 function offerLine(offer: OfferText): string {
-  const what = [offer.deal ? `deal "${offer.deal}"` : null, offer.wasPrice ? `normally ${offer.wasPrice}` : null, offer.price ? `now ${offer.price}` : null]
+  const what = [
+    offer.deal ? `deal "${offer.deal}"` : null,
+    offer.bundle ? `bundle deal "${offer.bundle}"` : null,
+    offer.wasPrice ? `normally ${offer.wasPrice}` : null,
+    offer.price ? `now ${offer.price}` : null,
+    offer.shipping ? `"${offer.shipping}"` : null,
+  ]
     .filter(Boolean)
     .join(', ');
-  return `There is a price offer (${what}). Slide 3 shows it separately as a price block, so do not put prices, percentages or the deal itself in any copy. Let the claim and call to action create urgency around the deal instead (e.g. "Only while the deal lasts").`;
+  return `There is a price offer (${what}). Slide 3 shows it separately as a price block, so do not put prices, percentages, the deals or free shipping in any copy. Let the claim and call to action create urgency around the deal instead (e.g. "Only while the deal lasts").`;
 }
 
 /** Shortens over-long strings (at a word) and trims over-long lists, so a near miss isn't a failure. */

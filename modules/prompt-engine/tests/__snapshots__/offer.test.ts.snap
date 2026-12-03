@@ -1,0 +1,71 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`offers in prompts > paints two combined deals and free shipping 1`] = `
+{
+  "engineVersion": "1.7.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "composition",
+    "scene",
+    "safe-area",
+    "text",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Glow Serum as the hero of the image.
+
+Reference images: image 1 shows the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+
+Add this text to the image, spelled exactly as written and fully legible: "-20%" as a bold, eye-catching deal badge (a sticker or burst shape that clearly stands out); "1+1 GRATIS" as a second deal badge right next to the first, in the same bold sticker style; "€20" as the old price: smaller, in a muted colour and crossed out with one clean strike-through line, placed right next to the new price "€16"; "€16" as the price in a rounded badge with a solid colour background, clearly legible; "GRATIS VERZENDING" as a small, clean label with a delivery-truck icon, close to the price. All text stays inside the safe area. Add no other text.
+
+Avoid: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/50mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 1,
+    "styles/realistic": 1,
+    "typography/price-badge": 1,
+  },
+  "references": [
+    {
+      "imageId": "img",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "50mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.0.0",
+}
+`;

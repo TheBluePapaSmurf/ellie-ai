@@ -9,7 +9,7 @@ import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
 import { ApiError, PickerField, TextField, apiFetch } from '@ellie/ui';
 import type { GenerationSettings } from '../contracts';
-import { OfferFields, useOfferState, type OfferChoice, type PriceContext } from './offer-fields';
+import { OfferFields, useOfferState, type PriceContext } from './offer-fields';
 import { useModels, usePromptLibrary, useTemplates } from './use-generation';
 
 type TextMode = GenerationSettings['text']['mode'];
@@ -116,13 +116,12 @@ export function StudioSettingsFields({
 }) {
   const t = useTranslations('generation.studio');
   // A price or deal is text on the image: choosing one turns text on; "No text" removes it.
-  const chooseOffer = (kind: OfferChoice) => {
-    s.offer.setKind(kind);
-    if (kind !== 'none' && s.textMode === 'none') s.setTextMode('in-model');
+  const activateOffer = () => {
+    if (s.textMode === 'none') s.setTextMode('in-model');
   };
   const chooseTextMode = (mode: TextMode) => {
     s.setTextMode(mode);
-    if (mode === 'none') s.offer.setKind('none');
+    if (mode === 'none') s.offer.clear();
   };
   return (
     <>
@@ -159,7 +158,7 @@ export function StudioSettingsFields({
         </div>
       ) : null}
 
-      <OfferFields state={s.offer} price={price} onChoose={chooseOffer} />
+      <OfferFields state={s.offer} price={price} onActivate={activateOffer} />
 
       <SceneFields settings={s} />
     </>

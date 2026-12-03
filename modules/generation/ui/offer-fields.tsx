@@ -1,16 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { BadgePercent, Ban, Gift, Tag, TrendingDown } from 'lucide-react';
+import { BadgePercent, Ban, Gift, Tag, TrendingDown, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   CarouselLanguage,
   formatOffer,
   formatPrice,
   type Offer,
-  type OfferKind,
+  type OfferPrice,
+  type OfferPriceKind,
   type OfferText,
 } from '@ellie/mod-prompt-engine/contracts';
 import {
@@ -18,56 +19,75 @@ import {
   parsePriceInput,
   type ProductDetailDto,
 } from '@ellie/mod-products/contracts';
-import { PickerField, TextField, apiFetch } from '@ellie/ui';
+import { PickerField, TextField, apiFetch, cn } from '@ellie/ui';
 
-export type OfferChoice = OfferKind | 'none';
-
-/** The Studio's price/deal state. The offer itself is validated by the Prompt Engine's `Offer` schema on the server. */
+/**
+ * The Studio's price/deal state: one price action plus, optionally, a bundle deal and free shipping.
+ * The offer itself is validated by the Prompt Engine's `Offer` schema on the server.
+ */
 export function useOfferState() {
-  const [kind, setKind] = useState<OfferChoice>('none');
+  const [priceKind, setPriceKind] = useState<OfferPriceKind>('none');
   const [salePrice, setSalePrice] = useState('');
   const [percent, setPercent] = useState('20');
+  const [bundleOn, setBundleOn] = useState(false);
   const [buy, setBuy] = useState(1);
   const [free, setFree] = useState(1);
+  const [freeShipping, setFreeShipping] = useState(false);
   const [language, setLanguage] = useState<CarouselLanguage>('nl');
 
-  /** The offer for the request, or a problem the user has to fix first. */
+  /** Nothing about price or deals on the image. */
+  const isEmpty = priceKind === 'none' && !bundleOn && !freeShipping;
+  const clear = useCallback(() => {
+    setPriceKind('none');
+    setBundleOn(false);
+    setFreeShipping(false);
+  }, []);
+
+  /** The offer for the request (null = none), or a problem the user has to fix first. */
   const build = (): { offer: Offer | null; problem: 'salePrice' | 'percent' | null } => {
-    switch (kind) {
-      case 'none':
-        return { offer: null, problem: null };
-      case 'price':
-        return { offer: { kind }, problem: null };
+    let price: OfferPrice;
+    switch (priceKind) {
       case 'sale': {
         const cents = parsePriceInput(salePrice);
-        return cents && !Number.isNaN(cents)
-          ? { offer: { kind, salePriceCents: cents }, problem: null }
-          : { offer: null, problem: 'salePrice' };
+        if (!cents || Number.isNaN(cents)) return { offer: null, problem: 'salePrice' };
+        price = { kind: 'sale', salePriceCents: cents };
+        break;
       }
       case 'percent': {
         const value = Number(percent);
-        return Number.isInteger(value) && value >= 5 && value <= 90
-          ? { offer: { kind, percent: value }, problem: null }
-          : { offer: null, problem: 'percent' };
+        if (!Number.isInteger(value) || value < 5 || value > 90) return { offer: null, problem: 'percent' };
+        price = { kind: 'percent', percent: value };
+        break;
       }
-      case 'bundle':
-        return { offer: { kind, buy, free }, problem: null };
+      default:
+        price = { kind: priceKind };
     }
+    if (isEmpty) return { offer: null, problem: null };
+    return {
+      offer: { price, ...(bundleOn ? { bundle: { buy, free } } : {}), ...(freeShipping ? { freeShipping: true } : {}) },
+      problem: null,
+    };
   };
 
   return {
-    kind,
-    setKind,
+    priceKind,
+    setPriceKind,
     salePrice,
     setSalePrice,
     percent,
     setPercent,
+    bundleOn,
+    setBundleOn,
     buy,
     setBuy,
     free,
     setFree,
+    freeShipping,
+    setFreeShipping,
     language,
     setLanguage,
+    isEmpty,
+    clear,
     build,
   };
 }
@@ -99,35 +119,35 @@ export function useOfferProblem(state: OfferState, price: PriceContext): string 
   const { offer, problem } = state.build();
   if (problem) return t(`problems.${problem}`);
   if (!offer || price.mode === 'bulk') {
-    return offer?.kind === 'sale' ? t('problems.saleInBulk') : null;
+    return offer?.price.kind === 'sale' ? t('problems.saleInBulk') : null;
   }
   if (price.standardPriceCents === undefined) return null;
   const result = formatOffer(offer, price.standardPriceCents, state.language);
   return result.ok ? null : t(`problems.${result.reason}`);
 }
 
-const ICONS: Record<OfferChoice, typeof Tag> = {
+const ICONS: Record<OfferPriceKind, typeof Tag> = {
   none: Ban,
-  price: Tag,
+  standard: Tag,
   sale: TrendingDown,
   percent: BadgePercent,
-  bundle: Gift,
 };
 
 /**
- * "Price & offer": the user picks what the image says about the price, then fills in only what
- * that choice needs, with a live preview of the exact words that will appear on the image.
+ * "Price & offer": a price action (none, standard, sale or discount %), plus a bundle deal and free
+ * shipping that can be switched on next to it, with a live preview of the exact words on the image.
  */
 export function OfferFields({
   state: s,
   price,
-  onChoose,
+  onActivate,
   hideLanguage = false,
   note,
 }: {
   state: OfferState;
   price: PriceContext;
-  onChoose: (kind: OfferChoice) => void;
+  /** Called when the user switches something on (e.g. to turn on text on the image). */
+  onActivate?: () => void;
   /** The carousel sets the language for all its copy, the deal wording included. */
   hideLanguage?: boolean;
   /** Extra line under the picker (e.g. "Shown on the last slide"). */
@@ -135,60 +155,44 @@ export function OfferFields({
 }) {
   const t = useTranslations('generation.studio.offer');
   const tc = useTranslations('generation.studio');
-  const kinds: OfferChoice[] =
-    price.mode === 'bulk'
-      ? ['none', 'price', 'percent', 'bundle']
-      : ['none', 'price', 'sale', 'percent', 'bundle'];
+  const kinds: OfferPriceKind[] = price.mode === 'bulk' ? ['none', 'standard', 'percent'] : ['none', 'standard', 'sale', 'percent'];
   const standard = price.mode === 'single' ? price.standardPriceCents : undefined;
   const standardText = standard ? formatPrice(standard, s.language) : null;
   const problem = useOfferProblem(s, price);
   const { offer } = s.build();
-  const preview =
-    offer && price.mode === 'single' && standard !== undefined
-      ? formatOffer(offer, standard, s.language)
-      : null;
+  const preview = offer && price.mode === 'single' && standard !== undefined ? formatOffer(offer, standard, s.language) : null;
+  const turnOn = (apply: () => void) => {
+    apply();
+    onActivate?.();
+  };
 
   return (
     <div className="flex flex-col gap-3">
       <PickerField
         label={t('label')}
         closeLabel={tc('close')}
-        value={s.kind}
-        onChange={(v) => onChoose(v as OfferChoice)}
-        hint={
-          note && s.kind !== 'none'
-            ? `${t(`kinds.${s.kind}.hint`)} ${note}`
-            : t(`kinds.${s.kind}.hint`)
-        }
+        value={s.priceKind}
+        onChange={(v) => (v === 'none' ? s.setPriceKind('none') : turnOn(() => s.setPriceKind(v as OfferPriceKind)))}
+        hint={note && !s.isEmpty ? `${t(`kinds.${s.priceKind}.hint`)} ${note}` : t(`kinds.${s.priceKind}.hint`)}
         options={kinds.map((kind) => {
           const Icon = ICONS[kind];
-          return {
-            value: kind,
-            title: t(`kinds.${kind}.label`),
-            description: t(`kinds.${kind}.hint`),
-            icon: <Icon aria-hidden className="size-6" />,
-          };
+          return { value: kind, title: t(`kinds.${kind}.label`), description: t(`kinds.${kind}.hint`), icon: <Icon aria-hidden className="size-6" /> };
         })}
       />
 
-      {s.kind === 'none' ? null : (
+      {s.priceKind === 'sale' || s.priceKind === 'percent' || (s.priceKind === 'standard' && price.mode === 'bulk') ? (
         <div className="-mt-1 flex flex-col gap-3 rounded-[var(--radius-control)] bg-surface p-3 ring-1 ring-line ring-inset">
-          {s.kind === 'sale' ? (
+          {s.priceKind === 'sale' ? (
             <TextField
               label={t('salePrice')}
               placeholder={t('salePricePlaceholder')}
               inputMode="decimal"
               value={s.salePrice}
               onChange={(e) => s.setSalePrice(e.target.value)}
-              hint={
-                standardText
-                  ? t('salePriceHint', { price: standardText })
-                  : t('salePriceHintNoStandard')
-              }
+              hint={standardText ? t('salePriceHint', { price: standardText }) : t('salePriceHintNoStandard')}
             />
           ) : null}
-
-          {s.kind === 'percent' ? (
+          {s.priceKind === 'percent' ? (
             <TextField
               label={t('percent')}
               type="number"
@@ -197,43 +201,41 @@ export function OfferFields({
               step={1}
               value={s.percent}
               onChange={(e) => s.setPercent(e.target.value)}
-              hint={
-                price.mode === 'bulk'
-                  ? t('percentHintBulk')
-                  : standardText
-                    ? t('percentHint', { price: standardText })
-                    : t('percentHintNoStandard')
-              }
+              hint={price.mode === 'bulk' ? t('percentHintBulk') : standardText ? t('percentHint', { price: standardText }) : t('percentHintNoStandard')}
             />
           ) : null}
+          {s.priceKind === 'standard' ? <p className="text-xs text-ink-muted">{t('priceHintBulk')}</p> : null}
+        </div>
+      ) : null}
 
-          {s.kind === 'bundle' ? (
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-sm font-semibold">{t('bundle')}</legend>
-              <div className="flex items-center gap-2 text-sm">
-                <NumberSelect label={t('buy')} value={s.buy} onChange={s.setBuy} />
-                <span aria-hidden className="font-semibold">
-                  +
-                </span>
-                <NumberSelect label={t('free')} value={s.free} onChange={s.setFree} />
-                <span className="text-ink-muted">{t('freeWord')}</span>
-              </div>
-              <p className="text-xs text-ink-muted">
-                {t('bundleHint', { buy: s.buy, free: s.free, total: s.buy + s.free })}
-              </p>
-            </fieldset>
-          ) : null}
+      <ExtraSwitch
+        icon={Gift}
+        label={t('bundleToggle')}
+        hint={t('bundleToggleHint')}
+        checked={s.bundleOn}
+        onChange={(on) => (on ? turnOn(() => s.setBundleOn(true)) : s.setBundleOn(false))}
+      >
+        <div className="flex items-center gap-2 text-sm">
+          <NumberSelect label={t('buy')} value={s.buy} onChange={s.setBuy} />
+          <span aria-hidden className="font-semibold">
+            +
+          </span>
+          <NumberSelect label={t('free')} value={s.free} onChange={s.setFree} />
+          <span className="text-ink-muted">{t('freeWord')}</span>
+        </div>
+        <p className="text-xs text-ink-muted">{t('bundleHint', { buy: s.buy, free: s.free, total: s.buy + s.free })}</p>
+      </ExtraSwitch>
 
-          {s.kind === 'price' ? (
-            <p className="text-xs text-ink-muted">
-              {price.mode === 'bulk'
-                ? t('priceHintBulk')
-                : standardText
-                  ? t('priceHint', { price: standardText })
-                  : null}
-            </p>
-          ) : null}
+      <ExtraSwitch
+        icon={Truck}
+        label={t('shippingToggle')}
+        hint={t('shippingToggleHint')}
+        checked={s.freeShipping}
+        onChange={(on) => (on ? turnOn(() => s.setFreeShipping(true)) : s.setFreeShipping(false))}
+      />
 
+      {s.isEmpty ? null : (
+        <div className="flex flex-col gap-3 rounded-[var(--radius-control)] bg-surface p-3 ring-1 ring-line ring-inset">
           {hideLanguage ? null : (
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-semibold">{t('language')}</span>
@@ -250,7 +252,6 @@ export function OfferFields({
               </select>
             </label>
           )}
-
           {problem ? (
             <p role="alert" className="text-sm text-danger">
               {problem}{' '}
@@ -271,18 +272,55 @@ export function OfferFields({
   );
 }
 
+/** A switch for an add-on to the price (bundle deal, free shipping), with its own fields when on. */
+function ExtraSwitch({
+  icon: Icon,
+  label,
+  hint,
+  checked,
+  onChange,
+  children,
+}: {
+  icon: typeof Tag;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className={cn('flex flex-col gap-2 rounded-[var(--radius-control)] p-3 ring-1 ring-inset', checked ? 'bg-surface ring-cyc/60' : 'ring-line')}>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[var(--color-cyc)]" />
+        <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-muted" />
+        <span className="flex flex-col text-sm">
+          <span className="font-semibold">{label}</span>
+          <span className="text-ink-muted">{hint}</span>
+        </span>
+      </label>
+      {checked && children ? <div className="flex flex-col gap-1.5 pl-7">{children}</div> : null}
+    </div>
+  );
+}
+
 /** The exact words that go on the image, roughly as they will look. */
 function OfferPreview({ text, label }: { text: OfferText; label: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-ink-muted">{label}</span>
-      {text.deal ? (
-        <span className="rounded-full bg-[#E11D48] px-2.5 py-0.5 font-bold text-white">
-          {text.deal}
+      {[text.deal, text.bundle].filter(Boolean).map((badge) => (
+        <span key={badge} className="rounded-full bg-[#E11D48] px-2.5 py-0.5 font-bold text-white">
+          {badge}
         </span>
-      ) : null}
+      ))}
       {text.wasPrice ? <s className="text-ink-muted">{text.wasPrice}</s> : null}
       {text.price ? <span className="font-display text-base font-bold">{text.price}</span> : null}
+      {text.shipping ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-white">
+          <Truck aria-hidden className="size-3.5" />
+          {text.shipping}
+        </span>
+      ) : null}
     </div>
   );
 }

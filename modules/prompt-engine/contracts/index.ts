@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.6.0';
+export const ENGINE_VERSION = '1.7.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -23,34 +23,53 @@ export type CarouselLanguage = z.infer<typeof CarouselLanguage>;
 // ---- Price and offers ----
 
 /**
- * What the image says about the price. The amounts come from the product's standard price
- * (`ProductSnapshot.priceCents`), except a sale price, which is entered per generation.
- * - price: the standard price.
- * - sale: a new (lower) price; the standard price is shown crossed out.
- * - percent: "-25%"; with a standard price also the discounted and crossed-out price.
- * - bundle: "1+1 GRATIS" (buy N, get M free); with a standard price also the price.
+ * What the image says about the price. A price action plus, optionally, a bundle deal and free
+ * shipping, so two promotions can be combined ("-20% + 1+1 GRATIS", sale price + "2+1 GRATIS").
+ * Amounts come from the product's standard price (`ProductSnapshot.priceCents`), except a sale
+ * price, which is entered per generation.
+ * - price none: no price text (only the deal / free shipping).
+ * - price standard: the standard price.
+ * - price sale: a new (lower) price; the standard price is shown crossed out.
+ * - price percent: "-25%"; with a standard price also the discounted and crossed-out price.
+ * - bundle: "1+1 GRATIS" (buy N, get M free).
+ * - freeShipping: "GRATIS VERZENDING".
  */
-export const Offer = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('price') }),
+export const OfferPrice = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({ kind: z.literal('standard') }),
   z.object({ kind: z.literal('sale'), salePriceCents: z.number().int().min(1, 'Enter the sale price').max(10_000_000) }),
   z.object({ kind: z.literal('percent'), percent: z.number().int().min(5, 'Use 5% or more').max(90, 'Use 90% or less') }),
-  z.object({
-    kind: z.literal('bundle'),
-    buy: z.number().int().min(1).max(9),
-    free: z.number().int().min(1).max(9),
-  }),
 ]);
-export type Offer = z.infer<typeof Offer>;
-export type OfferKind = Offer['kind'];
+export type OfferPrice = z.infer<typeof OfferPrice>;
+export type OfferPriceKind = OfferPrice['kind'];
 
-/** The price texts an offer puts on the image. */
+export const OfferBundle = z.object({ buy: z.number().int().min(1).max(9), free: z.number().int().min(1).max(9) });
+export type OfferBundle = z.infer<typeof OfferBundle>;
+
+export const Offer = z
+  .object({
+    price: OfferPrice,
+    bundle: OfferBundle.optional(),
+    freeShipping: z.boolean().optional(),
+  })
+  .refine((o) => o.price.kind !== 'none' || Boolean(o.bundle) || o.freeShipping === true, {
+    message: 'Choose a price, a bundle deal or free shipping',
+    path: ['price'],
+  });
+export type Offer = z.infer<typeof Offer>;
+
+/** The texts an offer puts on the image. */
 export interface OfferText {
   /** The price to pay (standard, sale or discounted). */
   price?: string;
   /** The old price, shown crossed out. */
   wasPrice?: string;
-  /** Deal badge: "-25%", "1+1 GRATIS". */
+  /** Discount badge: "-25%". */
   deal?: string;
+  /** Bundle badge: "1+1 GRATIS". */
+  bundle?: string;
+  /** "GRATIS VERZENDING". */
+  shipping?: string;
 }
 
 export type OfferResult = { ok: true; text: OfferText } | { ok: false; reason: 'needs-price' | 'sale-not-lower' };
@@ -60,6 +79,13 @@ const FREE_WORD: Record<CarouselLanguage, (buy: number, free: number) => string>
   en: (b, f) => `BUY ${b} GET ${f} FREE`,
   de: (b, f) => `${b}+${f} GRATIS`,
   fr: (b, f) => `${b}+${f} OFFERT${f > 1 ? 'S' : ''}`,
+};
+
+const FREE_SHIPPING: Record<CarouselLanguage, string> = {
+  nl: 'GRATIS VERZENDING',
+  en: 'FREE SHIPPING',
+  de: 'GRATIS VERSAND',
+  fr: 'LIVRAISON OFFERTE',
 };
 
 /** "€20", "€19,95" (en: "€19.95"): short, the way prices appear in social ads. */
@@ -73,24 +99,34 @@ export function formatPrice(cents: number, language: CarouselLanguage): string {
 
 /** Turns an offer and the product's standard price into the texts on the image (pure; also used by the Studio preview). */
 export function formatOffer(offer: Offer, standardPriceCents: number | null, language: CarouselLanguage): OfferResult {
+  const priced = formatOfferPrice(offer.price, standardPriceCents, language);
+  if (!priced.ok) return priced;
+  return {
+    ok: true,
+    text: {
+      ...priced.text,
+      ...(offer.bundle ? { bundle: FREE_WORD[language](offer.bundle.buy, offer.bundle.free) } : {}),
+      ...(offer.freeShipping ? { shipping: FREE_SHIPPING[language] } : {}),
+    },
+  };
+}
+
+function formatOfferPrice(price: OfferPrice, standardPriceCents: number | null, language: CarouselLanguage): OfferResult {
   const fmt = (cents: number) => formatPrice(cents, language);
-  switch (offer.kind) {
-    case 'price':
+  switch (price.kind) {
+    case 'none':
+      return { ok: true, text: {} };
+    case 'standard':
       return standardPriceCents ? { ok: true, text: { price: fmt(standardPriceCents) } } : { ok: false, reason: 'needs-price' };
     case 'sale':
-      if (standardPriceCents && offer.salePriceCents >= standardPriceCents) return { ok: false, reason: 'sale-not-lower' };
-      return { ok: true, text: { price: fmt(offer.salePriceCents), ...(standardPriceCents ? { wasPrice: fmt(standardPriceCents) } : {}) } };
+      if (standardPriceCents && price.salePriceCents >= standardPriceCents) return { ok: false, reason: 'sale-not-lower' };
+      return { ok: true, text: { price: fmt(price.salePriceCents), ...(standardPriceCents ? { wasPrice: fmt(standardPriceCents) } : {}) } };
     case 'percent': {
-      const deal = `-${offer.percent}%`;
+      const deal = `-${price.percent}%`;
       if (!standardPriceCents) return { ok: true, text: { deal } };
-      const discounted = Math.round((standardPriceCents * (100 - offer.percent)) / 100);
+      const discounted = Math.round((standardPriceCents * (100 - price.percent)) / 100);
       return { ok: true, text: { deal, price: fmt(discounted), wasPrice: fmt(standardPriceCents) } };
     }
-    case 'bundle':
-      return {
-        ok: true,
-        text: { deal: FREE_WORD[language](offer.buy, offer.free), ...(standardPriceCents ? { price: fmt(standardPriceCents) } : {}) },
-      };
   }
 }
 
@@ -244,8 +280,8 @@ export interface PromptSpec {
   overlayText?: OverlayText;
 }
 
-/** Texts per overlay role (headline, price, crossed-out old price, deal badge, call to action). */
-export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'deal' | 'cta', string>>;
+/** Texts per overlay role (headline, price, crossed-out old price, discount and bundle badges, free shipping, call to action). */
+export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'deal' | 'bundle' | 'shipping' | 'cta', string>>;
 
 export type { PresetCategory };
 

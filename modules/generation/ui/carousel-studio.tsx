@@ -185,7 +185,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
             hint={t('languageHint')}
             options={CarouselLanguage.options.map((lang) => ({ value: lang, title: t(`languages.${lang}`) }))}
           />
-          <OfferFields state={settings.offer} price={price} onChoose={settings.offer.setKind} hideLanguage note={t('offerOnLastSlide')} />
+          <OfferFields state={settings.offer} price={price} hideLanguage note={t('offerOnLastSlide')} />
           <ScenePresetField category="styles" fallbackKey={TEMPLATE.defaults.styles} value={styles} onChange={setStyles} />
           <ScenePresetField category="lighting" fallbackKey={TEMPLATE.defaults.lighting} value={lighting} onChange={setLighting} />
           <p className="text-xs text-ink-muted">{t('sceneByAi')}</p>

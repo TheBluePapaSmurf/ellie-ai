@@ -9,10 +9,20 @@ const ROLE_WORDS = { headline: 'headline', price: 'price badge', cta: 'call-to-a
 const OLD_PRICE = (value: string, next: string | undefined) =>
   `"${value}" as the old price: smaller, in a muted colour and crossed out with one clean strike-through line${next ? `, placed right next to the new price "${next}"` : ''}`;
 const DEAL = (value: string) => `"${value}" as a bold, eye-catching deal badge (a sticker or burst shape that clearly stands out)`;
+const SECOND_DEAL = (value: string) => `"${value}" as a second deal badge right next to the first, in the same bold sticker style`;
+const SHIPPING = (value: string) => `"${value}" as a small, clean label with a delivery-truck icon, close to the price`;
 
-/** Text roles in reading order; old price and deal sit with the price. */
-const ROLES = ['headline', 'deal', 'wasPrice', 'price', 'cta'] as const;
-const STYLE_ROLE: Record<(typeof ROLES)[number], TextRole> = { headline: 'headline', deal: 'price', wasPrice: 'price', price: 'price', cta: 'cta' };
+/** Text roles in reading order; deal badges, old price and free shipping sit with the price. */
+const ROLES = ['headline', 'deal', 'bundle', 'wasPrice', 'price', 'shipping', 'cta'] as const;
+const STYLE_ROLE: Record<(typeof ROLES)[number], TextRole> = {
+  headline: 'headline',
+  deal: 'price',
+  bundle: 'price',
+  wasPrice: 'price',
+  price: 'price',
+  shipping: 'price',
+  cta: 'cta',
+};
 
 const POSITION_WORDS: Record<TypographyData['position'], string> = {
   top: 'top',
@@ -70,8 +80,12 @@ export class TextLayer implements PromptLayer {
         lines.push(OLD_PRICE(value, content.price));
         continue;
       }
-      if (role === 'deal') {
-        lines.push(DEAL(value));
+      if (role === 'deal' || role === 'bundle') {
+        lines.push(role === 'bundle' && content.deal ? SECOND_DEAL(value) : DEAL(value));
+        continue;
+      }
+      if (role === 'shipping') {
+        lines.push(SHIPPING(value));
         continue;
       }
       if (brand) {
