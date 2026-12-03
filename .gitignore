@@ -26,3 +26,7 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# quality evaluation output (pnpm quality:eval) and local product photos
+eval/runs/
+eval/products/

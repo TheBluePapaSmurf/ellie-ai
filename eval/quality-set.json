@@ -1,0 +1,73 @@
+{
+  "description": "Fixed evaluation set for generation quality. Same products, scenarios and models on every run, so two runs differ only in what you changed (preset versions, engine code). Product photos are optional: put them in eval/products/<id>/ (cover first, sorted by file name).",
+  "aspectRatio": "9:16",
+  "models": ["google-gemini-3-1-flash-image", "openai-gpt-image-2"],
+  "products": [
+    {
+      "id": "serum",
+      "brand": "Lumora",
+      "name": "Vitamin C Glow Serum 30 ml",
+      "description": "Amber glass dropper bottle with a white label and a gold pipette cap; brightening face serum."
+    },
+    {
+      "id": "lip-oil",
+      "brand": "Peachy",
+      "name": "Tinted Lip Oil",
+      "description": "Small clear tube with pink tinted oil inside, rose-gold cap and a doe-foot applicator."
+    },
+    {
+      "id": "blender",
+      "brand": "Zipp",
+      "name": "Portable Mini Blender",
+      "description": "Handheld cylindrical blender bottle in mint green with a USB-C charging port and a one-button base."
+    },
+    {
+      "id": "power-bank",
+      "brand": "Voltix",
+      "name": "Magnetic Power Bank 5000 mAh",
+      "description": "Slim matte black power bank that snaps magnetically onto the back of a phone, small white logo and four LED dots."
+    },
+    {
+      "id": "leggings",
+      "brand": "Sculpt",
+      "name": "High-Waist Seamless Leggings",
+      "description": "Seamless sage-green sports leggings with a high waistband and subtle ribbed texture."
+    },
+    {
+      "id": "matcha",
+      "brand": "Kumo",
+      "name": "Ceremonial Matcha Powder 50 g",
+      "description": "Matte white tin with a green lid and a minimalist green leaf logo; fine bright-green matcha powder."
+    },
+    {
+      "id": "gummies",
+      "brand": "Daily Bloom",
+      "name": "Hair & Nails Vitamin Gummies",
+      "description": "Pastel pink plastic jar with a white screw lid and a flower logo, filled with heart-shaped pink gummies."
+    },
+    {
+      "id": "hair-brush",
+      "brand": "Aria",
+      "name": "Hot Air Styling Brush",
+      "description": "Lilac hot-air round brush with a matte handle, soft bristles and a small digital temperature display."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "hero",
+      "template": "product-only",
+      "description": "Product-only template with its default scene (realistic style)."
+    },
+    {
+      "id": "person",
+      "template": "person-with-product",
+      "description": "Person-with-product template with its default scene (realistic style)."
+    },
+    {
+      "id": "person-ugc",
+      "template": "person-with-product",
+      "overrides": { "styles": "ugc" },
+      "description": "Person-with-product in the UGC style: the TikTok 'a customer filmed it' look."
+    }
+  ]
+}

@@ -26,6 +26,8 @@ model AiModel {
   params             Json     @default("{}")
   enabled            Boolean  @default(true)
   sortOrder          Int      @default(0) @map("sort_order")
+  /// Studio highlight label key (e.g. "best-results"); null = none.
+  badge              String?
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 

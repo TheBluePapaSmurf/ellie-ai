@@ -2,13 +2,15 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
 import type { AiModelDto } from '@ellie/mod-models/contracts';
+import { TEXT_LIMITS } from '@ellie/mod-prompt-engine/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
 import { ApiError, PickerField, TextField, apiFetch } from '@ellie/ui';
 import type { GenerationSettings } from '../contracts';
+import { HeadlineSuggest } from './headline-suggest';
 import { OfferFields, useOfferState, type PriceContext } from './offer-fields';
 import { useModels, usePromptLibrary, useTemplates } from './use-generation';
 
@@ -146,14 +148,23 @@ export function StudioSettingsFields({
       {s.textMode !== 'none' ? (
         <div className="-mt-2 flex flex-col gap-3">
           {(['headline', 'cta'] as const).map((field) => (
-            <TextField
-              key={field}
-              label={t(`text.${field}`)}
-              placeholder={t(`text.${field}Placeholder`)}
-              maxLength={field === 'headline' ? 40 : 24}
-              value={s.text[field]}
-              onChange={(e) => s.setText((prev) => ({ ...prev, [field]: e.target.value }))}
-            />
+            <Fragment key={field}>
+              <TextField
+                label={t(`text.${field}`)}
+                placeholder={t(`text.${field}Placeholder`)}
+                maxLength={TEXT_LIMITS[field]}
+                value={s.text[field]}
+                onChange={(e) => s.setText((prev) => ({ ...prev, [field]: e.target.value }))}
+              />
+              {/* Suggestions need one product to read (single image only). */}
+              {field === 'headline' && price.mode === 'single' ? (
+                <HeadlineSuggest
+                  productId={price.productId}
+                  language={s.offer.language}
+                  onPick={(headline) => s.setText((prev) => ({ ...prev, headline }))}
+                />
+              ) : null}
+            </Fragment>
           ))}
         </div>
       ) : null}

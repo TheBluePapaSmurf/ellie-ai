@@ -98,6 +98,17 @@ export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 
 export const CAROUSELS_API = '/api/carousels';
 
+/** "Write a headline for me": the AI suggests problem-question headlines from the product (free, nothing stored). */
+export const SuggestHeadlinesInput = z.object({
+  productId: z.uuid('Choose a product'),
+  language: CarouselLanguage,
+});
+export type SuggestHeadlinesInput = z.infer<typeof SuggestHeadlinesInput>;
+export interface HeadlineSuggestionsDto {
+  headlines: string[];
+}
+export const HEADLINES_API = '/api/copy/headlines';
+
 export const MAX_BULK_TOTAL = 200;
 export const MAX_BULK_PRODUCTS = 20;
 export const MAX_BULK_PER_PRODUCT = 50;

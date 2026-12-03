@@ -10,6 +10,16 @@
   },
   {
     "category": "styles",
+    "key": "realistic",
+    "version": 2,
+    "label": "Realistic",
+    "promptFragment": "Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.",
+    "description": "Looks like a real photo.",
+    "negativeFragment": "plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look",
+    "sortOrder": 0
+  },
+  {
+    "category": "styles",
     "key": "ultra-realistic",
     "version": 1,
     "label": "Ultra realistic",
@@ -33,6 +43,16 @@
     "promptFragment": "Authentic user-generated content look: shot on a smartphone, casual framing, natural home lighting, real and relatable rather than polished.",
     "description": "Looks like a customer filmed it.",
     "negativeFragment": "studio backdrop, professional lighting rig, overly perfect styling",
+    "sortOrder": 3
+  },
+  {
+    "category": "styles",
+    "key": "ugc",
+    "version": 2,
+    "label": "UGC",
+    "promptFragment": "Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter.",
+    "description": "Looks like a customer filmed it.",
+    "negativeFragment": "studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look",
     "sortOrder": 3
   },
   {

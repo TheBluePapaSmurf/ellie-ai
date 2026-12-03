@@ -43,6 +43,7 @@ export class ModelAdmin {
         rateLimitRpm: next.data.rateLimitRpm,
         maxConcurrency: next.data.maxConcurrency,
         timeoutMs: next.data.timeoutMs,
+        badge: next.data.badge,
         params: params as object,
       },
     });

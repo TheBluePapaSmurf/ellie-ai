@@ -18,6 +18,12 @@ export const generationMessages = {
         headlinePlaceholder: 'Glow in 7 days',
         cta: 'Call to action',
         ctaPlaceholder: 'Shop now',
+        suggest: 'Write a headline for me',
+        suggestAgain: 'Other suggestions',
+        suggesting: 'Writing…',
+        suggestions: 'Headline suggestions',
+        suggestNeedsProduct: 'Choose a product first',
+        suggestRateLimited: 'Too many suggestions in a short time. Try again in a minute.',
       },
       offer: {
         label: 'Price & offer',
@@ -61,7 +67,7 @@ export const generationMessages = {
       scene: {
         automatic: 'Automatic',
         automaticWith: 'Automatic ({label})',
-        automaticHint: 'The template picks what suits it, and varies it across a batch.',
+        automaticHint: 'Ellie picks what suits your product best, and varies it across a batch.',
         categories: {
           styles: 'Style',
           lighting: 'Lighting',
@@ -80,6 +86,7 @@ export const generationMessages = {
         count: 'Images',
         images: '{count, plural, one {# image} other {# images}}',
         perImage: '{count, plural, one {# credit} other {# credits}}',
+        badgeBestResults: 'Best results',
         available: '{available, plural, one {# credit} other {# credits}} available',
         generate: '{count, plural, =0 {Generate} one {Generate image} other {Generate # images}}',
         starting: 'Starting…',

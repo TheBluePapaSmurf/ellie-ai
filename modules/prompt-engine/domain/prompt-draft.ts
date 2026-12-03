@@ -1,5 +1,5 @@
 import type { ModelProvider, ModelSpec } from '@ellie/mod-models/contracts';
-import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
+import type { PromptPreset, SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 import type { OverlayText, PromptInput, PromptReference } from '../contracts';
 import { negativeFragment, promptFragment, type PresetIndex } from './preset-index';
@@ -23,6 +23,8 @@ export interface LayerContext {
   scene: ScenePresetKeys;
   /** Categories whose preset came from batch variation (not default, not user choice). */
   varied: string[];
+  /** Categories left to the model (automatic: no user choice, no template default). */
+  auto: SceneCategory[];
   /** The exact on-image texts (headline, price, old price, deal, CTA), offers already resolved. */
   texts: OverlayText;
 }

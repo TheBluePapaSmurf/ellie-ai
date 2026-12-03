@@ -28,7 +28,7 @@ export const TemplateConfig = z.object({
   /** Whether a saved avatar can be attached (person templates). */
   acceptsAvatar: z.boolean(),
   defaults: ScenePresetKeys,
-  /** Categories the user may change in the Studio. */
+  /** Categories the user may change in the Studio. One without a default is automatic: Ellie lets the model choose. */
   overridable: z.array(z.enum(SCENE_CATEGORIES)),
   negativePresets: z.array(z.string()).min(1),
   /** Pools the engine draws from for image #2, #3… in a batch (categories the user didn't fix). */
@@ -44,26 +44,21 @@ export type TemplateDto = TemplateConfig;
 
 const productOnly: TemplateConfig = {
   id: 'product-only',
-  version: '1.0.0',
+  // 1.1.0: UGC by default (TikTok look).
+  // 1.2.0: light, camera, lens, framing and setting are automatic: Ellie lets the model choose what
+  // suits the product (no fixed eye-level/50mm/centred defaults) unless the user picks one.
+  version: '1.2.0',
   name: 'Product only',
   description: 'Your product as the hero of the shot, no people.',
   subject: 'product-only',
   acceptsAvatar: false,
+  // Overridable categories without a default are automatic (see the Prompt Engine's ArtDirectionLayer).
   defaults: {
-    styles: 'realistic',
-    lighting: 'softbox',
-    camera: 'eye-level',
-    lenses: '50mm',
-    composition: 'centered',
-    environments: 'studio',
+    styles: 'ugc',
   },
   overridable: ['styles', 'lighting', 'camera', 'lenses', 'composition', 'environments'],
   negativePresets: ['general', 'product-only'],
-  variation: {
-    camera: ['eye-level', 'low-angle', 'close-up', 'top-down'],
-    composition: ['centered', 'rule-of-thirds', 'negative-space'],
-    environments: ['studio', 'kitchen', 'bedroom', 'outdoor'],
-  },
+  variation: {},
   recommendedAspectRatio: '9:16',
   sortOrder: 10,
   listed: true,
@@ -71,26 +66,20 @@ const productOnly: TemplateConfig = {
 
 const personWithProduct: TemplateConfig = {
   id: 'person-with-product',
-  version: '1.0.0',
+  // 1.1.0: UGC by default (TikTok look). 1.2.0: automatic light, camera, lens, framing and setting.
+  version: '1.2.0',
   name: 'Person with product',
   description: 'A person holding or using your product. Pick a saved avatar to keep the same face.',
   subject: 'person-with-product',
   acceptsAvatar: true,
   defaults: {
-    styles: 'realistic',
-    lighting: 'natural',
-    camera: 'eye-level',
-    lenses: '50mm',
-    composition: 'rule-of-thirds',
-    environments: 'bedroom',
+    styles: 'ugc',
     poses: 'holding-product',
   },
   overridable: ['styles', 'lighting', 'camera', 'lenses', 'composition', 'environments', 'poses'],
   negativePresets: ['general', 'person-with-product'],
   variation: {
     poses: ['holding-product', 'presenting', 'using-product', 'sitting'],
-    camera: ['eye-level', 'close-up', 'low-angle'],
-    environments: ['bedroom', 'kitchen', 'outdoor', 'gym'],
   },
   recommendedAspectRatio: '9:16',
   sortOrder: 20,

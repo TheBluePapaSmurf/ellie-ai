@@ -2,7 +2,7 @@
 
 exports[`carousel slides > conversion / google 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -13,14 +13,14 @@ exports[`carousel slides > conversion / google 1`] = `
     "negative",
     "format:google",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
   },
   "positive": "Slide 3 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. The final sales slide: the same person with the WarmLegs Thermo panty met fleece as the hero of the image. She presents Thermo panty met fleece proudly in a bright, styled room. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
@@ -32,7 +32,7 @@ Keep the product and important details inside the central area, away from the bo
 
 Design the copy into the image: a large title reading "Thermo panty met fleece" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Shop now via the cart" with a shopping-cart icon. Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -40,7 +40,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [
     {
@@ -66,7 +66,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > conversion / openai 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -77,7 +77,7 @@ exports[`carousel slides > conversion / openai 1`] = `
     "negative",
     "format:openai",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
@@ -96,13 +96,13 @@ The product must match the product reference photos exactly: same shape, proport
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
 
 Design the copy into the image: a large title reading "Thermo panty met fleece" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Shop now via the cart" with a shopping-cart icon. Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -110,7 +110,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [
     {
@@ -136,7 +136,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / google 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -146,14 +146,14 @@ exports[`carousel slides > problem / google 1`] = `
     "negative",
     "format:google",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
   },
   "positive": "Slide 1 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. A relatable, authentic photo of the person described below. She shivers at a windy bus stop in a skirt and thin tights. The frustration is clear at a glance. The WarmLegs Thermo panty met fleece does not appear in this image. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
@@ -163,7 +163,7 @@ Keep the product and important details inside the central area, away from the bo
 
 Design the copy into the image: a headline label reading "Het probleem:" in the upper part, and speech-bubble or caption cards reading "Je wilt zó graag een rokje aan…" and "…maar je krijgt koude benen.", placed beside the person, optionally with a small arrow towards the problem. Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -171,7 +171,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [],
   "scene": {
@@ -188,7 +188,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > problem / openai 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -198,7 +198,7 @@ exports[`carousel slides > problem / openai 1`] = `
     "negative",
     "format:openai",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
@@ -215,13 +215,13 @@ Hands look natural with five fingers.
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
 
 Design the copy into the image: a headline label reading "Het probleem:" in the upper part, and speech-bubble or caption cards reading "Je wilt zó graag een rokje aan…" and "…maar je krijgt koude benen.", placed beside the person, optionally with a small arrow towards the problem. Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, the WarmLegs Thermo panty met fleece, product packaging, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -229,7 +229,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [],
   "scene": {
@@ -246,7 +246,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / google 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -257,14 +257,14 @@ exports[`carousel slides > solution / google 1`] = `
     "negative",
     "format:google",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
   },
   "positive": "Slide 2 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. A photo of the same person, now happy and confident thanks to the WarmLegs Thermo panty met fleece. She smiles, holding Thermo panty met fleece in the same living room, the problem clearly solved. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
@@ -276,7 +276,7 @@ Keep the product and important details inside the central area, away from the bo
 
 Design the copy into the image: a headline label reading "The solution", then large text lines reading "Thermo panty met fleece makes it easy." and "Made to last, simple to use.". Add a circular close-up inset that shows: A close-up of the product showing its quality material and finish., linked to the product with a small arrow. Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -284,7 +284,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [
     {
@@ -310,7 +310,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > solution / openai 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -321,7 +321,7 @@ exports[`carousel slides > solution / openai 1`] = `
     "negative",
     "format:openai",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
@@ -340,13 +340,13 @@ The product must match the product reference photos exactly: same shape, proport
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
 
 Design the copy into the image: a headline label reading "The solution", then large text lines reading "Thermo panty met fleece makes it easy." and "Made to last, simple to use.". Add a circular close-up inset that shows: A close-up of the product showing its quality material and finish., linked to the product with a small arrow. Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -354,7 +354,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [
     {
