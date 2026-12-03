@@ -1,14 +1,20 @@
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 
-/** Reference images first claim avatar identity (1 slot), then products fill what the model allows. */
-function identitySlotUsed(context: LayerContext): boolean {
+/**
+ * Reference images first claim avatar identity, then products fill what the model allows. Identity:
+ * the avatar portrait; for the user's own avatar also up to 2 of their photos (better likeness),
+ * always leaving at least one slot for the product.
+ */
+function identityReferences(context: LayerContext): string[] {
   const { input, template, model } = context;
-  return Boolean(
+  const usable =
     (template.subject === 'person-with-product' || template.subject === 'carousel-slide') &&
-      input.avatar?.referenceImageId &&
-      model.referenceRoles.includes('AVATAR_IDENTITY_REFERENCE') &&
-      model.maxReferenceImages > 1,
-  );
+    input.avatar?.referenceImageId &&
+    model.referenceRoles.includes('AVATAR_IDENTITY_REFERENCE') &&
+    model.maxReferenceImages > 1;
+  if (!usable) return [];
+  const extra = input.avatar!.kind === 'self' ? (input.avatar!.identityPhotoIds ?? []).slice(0, 2) : [];
+  return [input.avatar!.referenceImageId!, ...extra].slice(0, model.maxReferenceImages - 1);
 }
 
 /** Keeps the product identical to the seller's real product. */
@@ -19,7 +25,7 @@ export class ProductConsistencyLayer implements PromptLayer {
     const { input, model } = context;
     if (!input.product) return;
     if (input.slide?.role === 'problem') return; // the problem slide never shows the product
-    const room = model.maxReferenceImages - (identitySlotUsed(context) ? 1 : 0);
+    const room = model.maxReferenceImages - identityReferences(context).length;
     const ids = input.product.referenceImageIds.slice(0, Math.max(0, room));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });
 
@@ -44,8 +50,9 @@ export class AvatarConsistencyLayer implements PromptLayer {
     const { input, template, presets, scene } = context;
     if (template.subject !== 'person-with-product' && template.subject !== 'carousel-slide') return;
 
-    if (identitySlotUsed(context) && input.avatar?.referenceImageId) {
-      draft.addReference({ role: 'AVATAR_IDENTITY_REFERENCE', imageId: input.avatar.referenceImageId });
+    const identity = identityReferences(context);
+    if (identity.length > 0) {
+      for (const imageId of identity) draft.addReference({ role: 'AVATAR_IDENTITY_REFERENCE', imageId });
       draft.add(
         'consistency',
         this.name,

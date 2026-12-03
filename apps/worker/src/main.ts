@@ -101,7 +101,12 @@ async function main() {
   shutdown.register('media-queue', () => mediaQueue.close());
   const mediaWorker = createWorker<MediaJob>(
     QueueName.Media,
-    async ({ data }) => (data.type === 'purge' ? purge.process(data.userId, data.assetIds) : exports.process(data.exportId)),
+    async ({ data }) =>
+      data.type === 'purge'
+        ? purge.process(data.userId, data.assetIds)
+        : data.type === 'purge-objects'
+          ? purge.purgeObjects(data.userId, data.keys, data.avatarAssetIds)
+          : exports.process(data.exportId),
     { connection, concurrency: 2 },
   );
 

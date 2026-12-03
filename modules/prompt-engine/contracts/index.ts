@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.5.0';
+export const ENGINE_VERSION = '1.6.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -187,6 +187,12 @@ export interface AvatarSnapshot {
   attributes: AvatarAttributeValues;
   /** Portrait used as identity reference, when the model supports it. */
   referenceImageId: string | null;
+  /** fictional (described, AI face) or self (the user, from their own photos). Absent = fictional. */
+  kind?: 'fictional' | 'self';
+  /** Self avatars: the user's own photos (main photo first), used as identity references. */
+  identityPhotoIds?: string[];
+  /** Self avatars: extra description in the user's words. */
+  notes?: string | null;
 }
 
 export interface PromptInput {

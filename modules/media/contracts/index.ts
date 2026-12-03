@@ -72,7 +72,11 @@ export const MEDIA_API = '/api/media';
 export const MEDIA_TOPIC = 'media';
 
 /** Payload of a media queue job. Jobs written before `type` existed are exports. */
-export type MediaJob = { type?: 'export'; exportId: string } | { type: 'purge'; userId: string; assetIds: string[] };
+export type MediaJob =
+  | { type?: 'export'; exportId: string }
+  | { type: 'purge'; userId: string; assetIds: string[] }
+  /** Other modules' private files (e.g. self-avatar photos), plus avatar portraits to remove with them. */
+  | { type: 'purge-objects'; userId: string; keys: string[]; avatarAssetIds?: string[] };
 
 /**
  * Called by the worker after deleted assets' files are removed, so modules that keep data per

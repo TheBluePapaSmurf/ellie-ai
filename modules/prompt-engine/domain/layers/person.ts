@@ -15,6 +15,7 @@ export function describePerson(
   draft: PromptDraft,
 ): string {
   if (!avatar) return FALLBACK;
+  if (avatar.kind === 'self') return describeSelf(avatar, presets, provider, draft);
   // Group order (prompt library) gives natural phrasing: "a woman in their twenties of … descent, with …".
   const parts: string[] = [];
   for (const group of AVATAR_GROUPS) {
@@ -33,4 +34,21 @@ export function describePerson(
   const details = parts.slice(identityCount);
   const head = avatar.attributes.gender ? identity : `a person ${identity}`.trim();
   return [head, ...details].join(', ');
+}
+
+/**
+ * The user themself: the photos show who they are; the words only add what photos can't
+ * (age, height, their own notes). The name is never used, so it can't end up written in the image.
+ */
+function describeSelf(avatar: AvatarSnapshot, presets: PresetIndex, provider: ModelProvider, draft: PromptDraft): string {
+  const traits: string[] = [];
+  for (const group of ['gender', 'ageRange', 'height', 'bodyType'] as const) {
+    const key = avatar.attributes[group];
+    if (typeof key !== 'string') continue;
+    const preset = presets.get('avatars', key);
+    draft.presetVersions[`avatars/${key}`] = preset.version;
+    traits.push(promptFragment(preset, provider));
+  }
+  const notes = avatar.notes?.trim() ? `; ${avatar.notes.trim()}` : '';
+  return `the exact person shown in the identity reference photos (${traits.join(', ') || 'an adult'}${notes})`;
 }

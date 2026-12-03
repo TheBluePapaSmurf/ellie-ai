@@ -56,6 +56,8 @@ const GenerationSettings = z.object({
   prompt: z.string().trim().max(MAX_PROMPT_LENGTH, `Keep the description under ${MAX_PROMPT_LENGTH} characters`).optional(),
   /** Saved avatar for "person with product" (optional). */
   avatarId: z.uuid().optional(),
+  /** Required when the avatar is the user's own: "this avatar is me" (stored with the job). */
+  selfConsent: z.literal(true).optional(),
 });
 export type GenerationSettings = z.infer<typeof GenerationSettings>;
 
@@ -89,6 +91,8 @@ export const CreateCarouselInput = z.object({
   overrides: z.object({ styles: z.string(), lighting: z.string() }).partial().optional(),
   /** Price offer shown on the last (conversion) slide, resolved against the product's standard price. */
   offer: Offer.optional(),
+  /** Required when the avatar is the user's own: "this avatar is me". */
+  selfConsent: z.literal(true).optional(),
 });
 export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 
@@ -157,7 +161,13 @@ export const generationChannel = (userId: string) => `gen:events:${userId}`;
 /** What generation needs from a saved avatar. Implemented by the avatars module. */
 export interface AvatarForGeneration {
   id: string;
+  /** self = the user, from their own photos (needs `selfConsent` and an identity-capable model). */
+  kind: 'fictional' | 'self';
   name: string;
+  /** Self avatars: extra description in the user's words. */
+  notes: string | null;
+  /** Self avatars: the user's photos, main photo first (identity references). */
+  photos: { imageId: string; storageKey: string; contentType: string }[];
   /** Avatar preset keys per attribute group. */
   attributes: AvatarAttributeValues;
   /** Identity portrait, once generated. */
@@ -177,6 +187,10 @@ export interface AvatarPortraitRequest {
   avatarId: string;
   name: string;
   attributes: AvatarAttributeValues;
+  /** Self avatars: the portrait is made from the user's own photos. */
+  kind: 'fictional' | 'self';
+  notes: string | null;
+  photos: { imageId: string; storageKey: string; contentType: string }[];
   modelKey: string;
   quality: string;
 }

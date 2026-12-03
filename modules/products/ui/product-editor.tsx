@@ -4,13 +4,18 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
-import { ApiError, Button, FormError, TextAreaField, TextField } from '@ellie/ui';
-import { CreateProductInput, parsePriceInput, priceInputValue } from '../contracts';
+import { useMemo, useState, type FormEvent } from 'react';
+import { ApiError, Button, FormError, PhotoGrid, TextAreaField, TextField, usePhotoUploads, type PhotoUploadConfig } from '@ellie/ui';
+import { ALLOWED_IMAGE_TYPES, CreateProductInput, MAX_IMAGE_BYTES, MAX_PRODUCT_IMAGES, parsePriceInput, priceInputValue } from '../contracts';
 import { HouseStyle } from './house-style';
-import { PhotoSlots } from './photo-slots';
-import { usePhotoSlots } from './use-photo-slots';
-import { useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
+import { requestUploadTicket, useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
+
+const PHOTO_UPLOADS: PhotoUploadConfig = {
+  max: MAX_PRODUCT_IMAGES,
+  allowedTypes: ALLOWED_IMAGE_TYPES,
+  maxBytes: MAX_IMAGE_BYTES,
+  requestTicket: requestUploadTicket,
+};
 
 type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'priceCents' | 'images', string>>;
 
@@ -21,7 +26,13 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const product = useProduct(productId);
   const save = useSaveProduct(productId);
   const redetect = useDetectBrandStyle(productId ?? '');
-  const photos = usePhotoSlots(product.data?.images);
+  const tp = useTranslations('products.photos');
+  const images = product.data?.images;
+  const initialPhotos = useMemo(
+    () => images && [...images].sort((a, b) => a.position - b.position).map((i) => ({ id: i.id, previewUrl: i.thumbUrl, width: i.width, height: i.height })),
+    [images],
+  );
+  const photos = usePhotoUploads(initialPhotos, PHOTO_UPLOADS);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -45,7 +56,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       brand: form.get('brand'),
       description: form.get('description') ?? '',
       priceCents: parsePriceInput(String(form.get('price') ?? '')),
-      images: photos.toImageRefs(),
+      images: photos.toRefs(),
     });
     if (!parsed.success) {
       const next: FieldErrors = {};
@@ -79,7 +90,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-8">
         <FormError message={formError} />
-        <PhotoSlots photos={photos} />
+        <PhotoGrid photos={photos} t={tp} />
         {errors.images ? <p className="-mt-6 text-sm text-danger">{errors.images}</p> : null}
 
         <div className="grid gap-5 sm:grid-cols-2">

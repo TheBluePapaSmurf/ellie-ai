@@ -29,15 +29,18 @@ export interface PromptBarProps {
    * preview. When it is set, Generate isn't offered.
    */
   step?: { label: string; pendingLabel: string; pending: boolean; run: () => void };
+  /** The user's own avatar is used: the confirm step asks "This avatar is me" before Generate. */
+  confirmSelf?: boolean;
 }
 
 /**
  * The Studio's prompt box: a growing text field with voice input, model / format / amount, and a
  * two-step Generate (first a credit preview, then confirm).
  */
-export function PromptBar({ settings: s, extraControl, imageCount, cost, available, pending, error, validate, onConfirm, generateLabel, placeholder, step }: PromptBarProps) {
+export function PromptBar({ settings: s, extraControl, imageCount, cost, available, pending, error, validate, onConfirm, generateLabel, placeholder, step, confirmSelf = false }: PromptBarProps) {
   const t = useTranslations('generation.studio.promptBar');
   const [confirming, setConfirming] = useState(false);
+  const [isMe, setIsMe] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -56,7 +59,9 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
   }, [s.prompt]);
 
   // Any change to what would be generated cancels a pending confirmation.
-  useEffect(() => setConfirming(false), [cost, imageCount, s.prompt]);
+  useEffect(() => setConfirming(false), [cost, imageCount, s.prompt, confirmSelf]);
+  // "This avatar is me" is asked again for every generation.
+  useEffect(() => setIsMe(false), [confirming]);
 
   const askToConfirm = () => {
     if (step) {
@@ -127,6 +132,14 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
       <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
         {confirming ? (
           <>
+            {confirmSelf ? (
+              <label className="flex basis-full items-start gap-2 rounded-[var(--radius-control)] bg-backdrop p-3 text-sm">
+                <input type="checkbox" checked={isMe} onChange={(e) => setIsMe(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-cyc)]" />
+                <span>
+                  <span className="font-semibold">{t('selfConfirm')}</span> <span className="text-ink-muted">{t('selfConfirmHint')}</span>
+                </span>
+              </label>
+            ) : null}
             <p className="mr-auto text-sm" role="status">
               <span className="font-semibold">{t('confirmCost', { count: imageCount, cost })}</span>
               <span className="block text-ink-muted tabular-nums">{t('confirmRemaining', { remaining })}</span>
@@ -135,8 +148,8 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
               {t('cancel')}
             </Button>
             <Button
-              autoFocus
-              disabled={pending}
+              autoFocus={!confirmSelf}
+              disabled={pending || (confirmSelf && !isMe)}
               onClick={() => {
                 setConfirming(false);
                 onConfirm();

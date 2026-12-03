@@ -1,3 +1,4 @@
+import type { AvatarSnapshot } from '../../contracts';
 import type { PromptDraft } from '../prompt-draft';
 
 /**
@@ -17,4 +18,25 @@ const APPEAL_NEGATIVES = 'unflattering angle, harsh shadows on the face, awkward
 export function addPersonAppeal(draft: PromptDraft, layer: string): void {
   draft.add('subject', layer, PERSON_APPEAL);
   draft.addNegative(APPEAL_NEGATIVES);
+}
+
+/**
+ * The user's own avatar: flattering, but really them. Light, styling and a groomed look improve;
+ * face, body and features stay exactly as in their photos (beautifying would make it someone else).
+ */
+export const SELF_FLATTERING =
+  'Show this person at their best, the way a professional photographer would: soft, flattering light, well-groomed and styled hair, ' +
+  'a natural, light retouch and a confident, relaxed presence. Never change who they are: keep their exact face, facial proportions, ' +
+  'skin tone and texture, body shape, age and distinctive features as in the identity photos.';
+
+const SELF_NEGATIVES = 'different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face';
+
+/** Self avatars get SELF_FLATTERING instead of PERSON_APPEAL; everyone else the regular appeal. */
+export function addAppealFor(draft: PromptDraft, layer: string, avatar: AvatarSnapshot | null | undefined): void {
+  if (avatar?.kind === 'self') {
+    draft.add('subject', layer, SELF_FLATTERING);
+    draft.addNegative(SELF_NEGATIVES);
+    return;
+  }
+  addPersonAppeal(draft, layer);
 }

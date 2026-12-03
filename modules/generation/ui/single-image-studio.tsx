@@ -75,6 +75,7 @@ export function SingleImageStudio({ renderProductPicker, renderAvatarPicker }: S
           error={error}
           validate={validate}
           onConfirm={() => void generate()}
+          confirmSelf={settings.usesSelfAvatar}
           extraControl={
             <BarSelect label={t('promptBar.count')} value={count} onChange={(v) => setCount(Number(v))}>
               {Array.from({ length: MAX_SINGLE_COUNT }, (_, i) => i + 1).map((n) => (

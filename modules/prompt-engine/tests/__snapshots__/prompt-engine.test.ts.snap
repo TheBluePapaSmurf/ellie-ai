@@ -2,7 +2,7 @@
 
 exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "composition",
@@ -60,7 +60,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -146,7 +146,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / none 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -227,7 +227,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / overlay 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -314,7 +314,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / in-model 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -402,7 +402,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / none 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -485,7 +485,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / overlay 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -574,7 +574,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / in-model 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -648,7 +648,7 @@ Do not include: changed product design, different label text, different logo, mi
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / none 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -717,7 +717,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / overlay 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -792,7 +792,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / in-model 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -872,7 +872,7 @@ Avoid: changed product design, different label text, different logo, misspelled 
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / none 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -947,7 +947,7 @@ Avoid: changed product design, different label text, different logo, added capti
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / overlay 1`] = `
 {
-  "engineVersion": "1.5.0",
+  "engineVersion": "1.6.0",
   "layerTrace": [
     "subject",
     "product-consistency",

@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
-import { MODEL_SOURCE, assertModelSupports, creditCostFor, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import { MODEL_SOURCE, assertModelSupports, creditCostFor, supportsReferenceRole, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import { PROMPT_BUILDER, formatOffer, type AvatarSnapshot, type CarouselPlan, type Offer, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PRODUCT_READER, type ProductForGeneration, type ProductReader } from '@ellie/mod-products/contracts';
@@ -91,6 +91,7 @@ export class GenerationService implements GenerationRequester {
       text: { mode: 'none' },
       overrides: input.overrides,
       ...(input.avatarId ? { avatarId: input.avatarId } : {}),
+      ...(input.selfConsent ? { selfConsent: input.selfConsent } : {}),
     };
     const avatar = await this.loadAvatar(userId, settings);
     return this.createJob(userId, {
@@ -119,7 +120,7 @@ export class GenerationService implements GenerationRequester {
         text: { mode: 'none' },
       },
       lines: [{ productId: null, count: 1 }],
-      avatar: { id: request.avatarId, name: request.name, attributes: request.attributes, portrait: null },
+      avatar: { id: request.avatarId, kind: request.kind, name: request.name, notes: request.notes, attributes: request.attributes, photos: request.photos, portrait: null },
     });
     return { jobId: job.id, creditCost: job.creditCost };
   }
@@ -138,6 +139,9 @@ export class GenerationService implements GenerationRequester {
       throw new ValidationError('Choose an available model');
     });
     assertModelSupports(model, { aspectRatio: settings.aspectRatio, quality: settings.quality });
+    if (job.avatar?.kind === 'self' && !supportsReferenceRole(model, 'AVATAR_IDENTITY_REFERENCE')) {
+      throw new ValidationError(`${model.displayName} can’t keep your face. Choose a model that supports your own avatar.`);
+    }
     const costPerImage = creditCostFor(model, settings.quality);
     const total = lines.reduce((sum, line) => sum + line.count, 0);
 
@@ -235,7 +239,14 @@ export class GenerationService implements GenerationRequester {
     const { product, avatar, settings, carousel } = ctx;
     const blocked = carousel ? startsBlocked(position.index, carousel.chained) : false;
     const avatarSnapshot: AvatarSnapshot | null = avatar
-      ? { name: avatar.name, attributes: avatar.attributes, referenceImageId: avatar.portrait?.imageId ?? null }
+      ? {
+          name: avatar.name,
+          attributes: avatar.attributes,
+          referenceImageId: avatar.portrait?.imageId ?? null,
+          kind: avatar.kind,
+          notes: avatar.notes,
+          identityPhotoIds: avatar.photos.map((p) => p.imageId),
+        }
       : blocked
         ? { name: 'slide 1', attributes: {}, referenceImageId: CAROUSEL_SLIDE_ONE_REF }
         : null;
@@ -270,6 +281,7 @@ export class GenerationService implements GenerationRequester {
       (product?.images ?? []).map((img) => [img.id, img]),
     );
     if (avatar?.portrait) images.set(avatar.portrait.imageId, avatar.portrait);
+    for (const photo of avatar?.photos ?? []) images.set(photo.imageId, photo);
     // Filled in with slide 1's image when this slide is released (GenerationProcessor).
     if (blocked) images.set(CAROUSEL_SLIDE_ONE_REF, { storageKey: '', contentType: 'image/png' });
     const references: StoredReference[] = spec.references.map((ref) => {
@@ -287,6 +299,8 @@ export class GenerationService implements GenerationRequester {
     const avatar = await this.avatars.getForGeneration(userId, settings.avatarId);
     if (!avatar) throw new NotFoundError('Avatar', settings.avatarId);
     if (!avatar.portrait) throw new ValidationError(`“${avatar.name}” is still being created. Try again in a moment.`);
+    // Someone's real likeness: they confirm it's them every time it's used.
+    if (avatar.kind === 'self' && settings.selfConsent !== true) throw new ValidationError('Confirm that this avatar is you');
     return avatar;
   }
 

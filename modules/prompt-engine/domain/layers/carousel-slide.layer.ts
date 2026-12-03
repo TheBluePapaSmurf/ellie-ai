@@ -1,7 +1,7 @@
 import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { brandLook } from '../brand-look';
-import { addPersonAppeal } from './appeal';
+import { addAppealFor } from './appeal';
 import { describePerson } from './person';
 
 const ICON_WORDS: Record<BenefitIcon, string> = {
@@ -44,7 +44,7 @@ export class CarouselSlideLayer implements PromptLayer {
 
     const who = `The person: ${capitalise(person.trim().replace(/[.\s]+$/, ''))}.`;
     draft.add('subject', this.name, `${intro} ${subjectFor(role, plan, product)} ${who}`);
-    addPersonAppeal(draft, this.name);
+    addAppealFor(draft, this.name, input.avatar);
     draft.add('text', this.name, `${textFor(role, plan, context.texts)} ${brandLook(input.product.brandStyle)} ${TEXT_RULES}`);
     draft.addNegative('misspelled text, extra words, duplicated text, garbled letters, random logos');
     if (role === 'problem') draft.addNegative(`${product}, product packaging`);

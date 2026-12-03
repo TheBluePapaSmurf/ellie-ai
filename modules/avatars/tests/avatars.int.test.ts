@@ -9,7 +9,8 @@ import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { GenerationService } from '@ellie/mod-generation/api';
 import { GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
-import { MediaLibrary, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
+import type { MediaJob } from '@ellie/mod-media/contracts';
+import { MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { PromptEngine } from '@ellie/mod-prompt-engine/server';
@@ -27,6 +28,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
   let db: DbClient;
   const storage = new InMemoryStorage();
   const user = `test-${newId()}`;
+  const selfUser = `test-${newId()}`;
   const productId = newId();
   const model = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
 
@@ -55,7 +57,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
       new JobViews(db, reader, urls),
       new PrismaAvatarSource(db, reader),
     );
-    avatars = new AvatarsService({ db, generation, presets: { all: async () => presets }, assets: reader, urls });
+    avatars = new AvatarsService({ db, generation, presets: { all: async () => presets }, assets: reader, urls, storage, models });
     const registry = new ProviderAdapterRegistry();
     registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'google' }));
     processor = new GenerationProcessor({
@@ -74,14 +76,15 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
   });
 
   afterAll(async () => {
-    const items = await db.generationItem.findMany({ where: { userId: user }, select: { id: true } });
-    await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${items.map((i) => i.id)})`;
-    await db.avatar.deleteMany({ where: { userId: user } });
-    await db.mediaAsset.deleteMany({ where: { userId: user } });
-    await db.generationJob.deleteMany({ where: { userId: user } });
-    await db.creditTransaction.deleteMany({ where: { userId: user } });
-    await db.creditReservation.deleteMany({ where: { userId: user } });
-    await db.creditAccount.deleteMany({ where: { userId: user } });
+    const users = [user, selfUser];
+    const items = await db.generationItem.findMany({ where: { userId: { in: users } }, select: { id: true } });
+    await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${items.map((i) => i.id)}) OR payload->>'userId' = ANY(${users})`;
+    await db.avatar.deleteMany({ where: { userId: { in: users } } });
+    await db.mediaAsset.deleteMany({ where: { userId: { in: users } } });
+    await db.generationJob.deleteMany({ where: { userId: { in: users } } });
+    await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
+    await db.creditReservation.deleteMany({ where: { userId: { in: users } } });
+    await db.creditAccount.deleteMany({ where: { userId: { in: users } } });
     await db.$disconnect();
   });
 
@@ -141,6 +144,100 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     await expect(
       generation.create(user, { templateId: 'person-with-product', modelKey: model.key, quality: 'standard', aspectRatio: '9:16', text: { mode: 'none' }, productId, count: 1, avatarId: created.id }),
     ).rejects.toThrow(/still being created/);
+  });
+
+  describe('your own avatar ("Myself")', () => {
+    let n = 0;
+    /** A browser upload of a photo (distinct colour per photo, so none is a duplicate). */
+    const upload = async (side = 1024) => {
+      const key = `uploads/${selfUser}/${newId()}`;
+      n += 1;
+      await storage.putObject(key, solidPng(side, side, [n * 20, 100, 200 - n * 10]), { contentType: 'image/png' });
+      return { uploadKey: key };
+    };
+    const selfInput = async (count = 3) => ({
+      name: 'Sanne',
+      attributes: { gender: 'gender-female', ageRange: 'age-35-44' },
+      notes: 'round glasses',
+      photos: await Promise.all(Array.from({ length: count }, () => upload())),
+      consent: true as const,
+      modelKey: model.key,
+      quality: 'standard',
+    });
+    const personJob = (avatarId: string, selfConsent?: true) =>
+      generation.create(selfUser, {
+        templateId: 'person-with-product',
+        modelKey: model.key,
+        quality: 'standard',
+        aspectRatio: '9:16',
+        text: { mode: 'none' },
+        productId,
+        count: 1,
+        avatarId,
+        ...(selfConsent ? { selfConsent } : {}),
+      });
+    let selfId: string;
+
+    it('refuses photos that are too small', async () => {
+      const input = await selfInput();
+      input.photos[1] = await upload(400);
+      await expect(avatars.createSelf(selfUser, input)).rejects.toThrow(/sharper, larger photo/i);
+      expect(await db.avatar.count({ where: { userId: selfUser } })).toBe(0);
+    });
+
+    it('creates it from the photos, with consent, and makes the portrait from them', async () => {
+      const created = await avatars.createSelf(selfUser, await selfInput(3));
+      selfId = created.id;
+      expect(created).toMatchObject({ kind: 'self', status: 'generating' });
+      const row = await db.avatar.findUniqueOrThrow({ where: { id: created.id }, include: { photos: { orderBy: { position: 'asc' } } } });
+      expect(row.consentAt).toBeInstanceOf(Date);
+      expect(row.consentVersion).toBe(1);
+      expect(row.photos).toHaveLength(3);
+      for (const photo of row.photos) {
+        expect(await storage.exists(photo.storageKey)).toBe(true);
+        expect(await storage.exists(photo.thumbKey)).toBe(true);
+      }
+
+      const item = await db.generationItem.findFirstOrThrow({ where: { jobId: row.pendingJobId! } });
+      const refs = item.references as { role: string; storageKey: string }[];
+      expect(refs.map((r) => r.role)).toEqual(['AVATAR_IDENTITY_REFERENCE', 'AVATAR_IDENTITY_REFERENCE', 'AVATAR_IDENTITY_REFERENCE']);
+      expect(refs.map((r) => r.storageKey)).toEqual(row.photos.map((p) => p.storageKey));
+
+      await processJob(row.pendingJobId!);
+      const [listed] = await avatars.list(selfUser);
+      expect(listed).toMatchObject({ id: created.id, kind: 'self', status: 'ready', notes: 'round glasses' });
+      expect(listed!.photos).toHaveLength(3);
+    });
+
+    it('allows only one per account', async () => {
+      await expect(avatars.createSelf(selfUser, await selfInput())).rejects.toThrow(/already have your own avatar/);
+    });
+
+    it('asks "this is me" for every generation that uses it', async () => {
+      await expect(personJob(selfId)).rejects.toThrow(/Confirm that this avatar is you/);
+      const job = await personJob(selfId, true);
+      const item = await db.generationItem.findFirstOrThrow({ where: { jobId: job.id } });
+      const identity = (item.references as { role: string }[]).filter((r) => r.role === 'AVATAR_IDENTITY_REFERENCE');
+      expect(identity.length).toBeGreaterThanOrEqual(2); // the portrait plus own photos
+    });
+
+    it('deletes the photos and portrait for good', async () => {
+      const row = await db.avatar.findUniqueOrThrow({ where: { id: selfId }, include: { photos: true } });
+      await avatars.remove(selfUser, selfId);
+      expect(await db.avatar.findUnique({ where: { id: selfId } })).toBeNull();
+      expect(await db.avatarPhoto.count({ where: { avatarId: selfId } })).toBe(0);
+
+      const [message] = await db.$queryRaw<{ payload: MediaJob }[]>`SELECT payload FROM outbox_events WHERE payload->>'type' = 'purge-objects' AND payload->>'userId' = ${selfUser}`;
+      expect(message).toBeDefined();
+      const job = message!.payload as Extract<MediaJob, { type: 'purge-objects' }>;
+      const purge = new MediaPurgeProcessor(db, storage, null, [], createLogger({ service: 'test', level: 'silent' }));
+      await purge.purgeObjects(job.userId, job.keys, job.avatarAssetIds);
+      for (const photo of row.photos) {
+        expect(await storage.exists(photo.storageKey)).toBe(false);
+        expect(await storage.exists(photo.thumbKey)).toBe(false);
+      }
+      expect(await db.mediaAsset.findUnique({ where: { id: row.portraitAssetId! } })).toBeNull();
+    });
   });
 
   it('keeps nothing when the portrait cannot be paid for', async () => {

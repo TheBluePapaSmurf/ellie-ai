@@ -4,9 +4,16 @@
 model Avatar {
   id              String    @id @db.Uuid
   userId          String    @map("user_id")
+  /// fictional (attributes + AI portrait) | self (the user, from their own photos; one per user)
+  kind            String    @default("fictional")
   name            String
   /// { gender: "gender-female", hairStyle: "hair-bob", … } — prompt-library avatar preset keys.
   attributes      Json
+  /// Self avatars: extra description in the user's words ("I wear glasses").
+  notes           String?
+  /// Self avatars: when the user confirmed the photos show them, and which consent text they saw.
+  consentAt       DateTime? @map("consent_at")
+  consentVersion  Int?      @map("consent_version")
   /// generating | ready | failed
   status          String
   modelKey        String    @map("model_key")
@@ -17,7 +24,26 @@ model Avatar {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")
+  photos          AvatarPhoto[]
 
   @@index([userId, deletedAt, createdAt(sort: Desc)])
   @@map("avatars")
+}
+
+/// Self avatars: the user's own reference photos (position 0 = main photo). Private; never in the media library.
+model AvatarPhoto {
+  id          String   @id @db.Uuid
+  avatarId    String   @map("avatar_id") @db.Uuid
+  avatar      Avatar   @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+  position    Int
+  storageKey  String   @map("storage_key")
+  thumbKey    String   @map("thumb_key")
+  contentType String   @map("content_type")
+  width       Int
+  height      Int
+  sizeBytes   Int      @map("size_bytes")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([avatarId, position])
+  @@map("avatar_photos")
 }

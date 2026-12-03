@@ -66,6 +66,11 @@ export class CarouselPlanningService {
     if (!avatar) throw new NotFoundError('Avatar', avatarId);
     const labels = new Map((await this.presets.all()).filter((p) => p.category === 'avatars').map((p) => [p.key, p.label]));
     const traits = avatarOptionKeys(avatar.attributes).map((key) => labels.get(key) ?? key);
+    if (avatar.kind === 'self') {
+      // The seller themself: real photos decide the look, so the persona must not invent one.
+      const notes = avatar.notes ? `; ${avatar.notes}` : '';
+      return `the seller themself, exactly as in their own photos (${traits.join(', ')}${notes}); describe only their clothing for each scene, never a different look`;
+    }
     return traits.length ? `${avatar.name} (${traits.join(', ')})` : avatar.name;
   }
 }

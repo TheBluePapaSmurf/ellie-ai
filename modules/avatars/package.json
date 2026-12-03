@@ -15,12 +15,14 @@
   "dependencies": {
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/imaging": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-generation": "workspace:*",
     "@ellie/mod-media": "workspace:*",
     "@ellie/mod-models": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
+    "@ellie/queue": "workspace:*",
     "@ellie/storage": "workspace:*",
     "@ellie/ui": "workspace:*",
     "@nestjs/common": "^12.6.3",
@@ -39,7 +41,6 @@
     "@ellie/mod-products": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/observability": "workspace:*",
-    "@ellie/queue": "workspace:*",
     "@types/react": "^19.3.3"
   }
 }

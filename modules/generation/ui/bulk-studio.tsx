@@ -88,6 +88,7 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
           error={error}
           validate={validate}
           onConfirm={() => void generate()}
+          confirmSelf={settings.usesSelfAvatar}
         />
       }
     />

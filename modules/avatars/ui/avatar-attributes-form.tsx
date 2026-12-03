@@ -78,6 +78,55 @@ export function randomAttributes(options: AvatarOptions): AvatarAttributes {
   return attributes;
 }
 
+/** One attribute group as a field with a pop-up of example tiles (nothing when no option suits the gender). */
+export function AvatarGroupField({
+  group,
+  attributes,
+  onChange,
+  options,
+}: {
+  group: AvatarGroup;
+  attributes: AvatarAttributes;
+  onChange: (next: AvatarAttributes) => void;
+  options: AvatarOptions;
+}) {
+  const t = useTranslations('avatars.studio');
+  const gender = genderOf(attributes, options);
+  const set = (value: string | string[] | undefined) => {
+    const next = { ...attributes, [group]: value };
+    onChange(group === 'gender' ? withGender(next, options) : next);
+  };
+  const list = (options.get(group) ?? []).filter((o) => suits(o, gender));
+  if (list.length === 0) return null;
+  const tiles: PickerOption[] = list.map((o) => ({ value: o.key, title: o.label, imageUrl: o.previewUrl }));
+  const optional = !REQUIRED_AVATAR_GROUPS.includes(group);
+  const label = t(`groups.${group}`) + (optional ? ` · ${t('optional')}` : '');
+  if (MULTI_AVATAR_GROUPS.includes(group)) {
+    return (
+      <MultiPickerField
+        label={label}
+        placeholder={t('none')}
+        options={tiles}
+        values={keysOf(attributes[group])}
+        onChange={set}
+        max={MAX_MULTI_OPTIONS}
+        countLabel={(count, max) => t('chosen', { count, max })}
+        doneLabel={t('done')}
+      />
+    );
+  }
+  return (
+    <PickerField
+      label={label}
+      placeholder={t('notSet')}
+      closeLabel={t('close')}
+      options={optional ? [{ value: '', title: t('notSet'), description: t('notSetHint'), icon: <CircleSlash aria-hidden className="size-6" />, imageUrl: null }, ...tiles] : tiles}
+      value={keysOf(attributes[group])[0] ?? (optional ? '' : null)}
+      onChange={(value) => set(value || undefined)}
+    />
+  );
+}
+
 /**
  * All avatar choices as fields that open a pop-up of example tiles, grouped in sections.
  * Options that don't suit the chosen gender are left out.
@@ -92,45 +141,7 @@ export function AvatarAttributesForm({
   options: AvatarOptions;
 }) {
   const t = useTranslations('avatars.studio');
-  const gender = genderOf(attributes, options);
-  const set = (group: AvatarGroup, value: string | string[] | undefined) => {
-    const next = { ...attributes, [group]: value };
-    onChange(group === 'gender' ? withGender(next, options) : next);
-  };
-
-  const field = (group: AvatarGroup) => {
-    const list = (options.get(group) ?? []).filter((o) => suits(o, gender));
-    if (list.length === 0) return null;
-    const tiles: PickerOption[] = list.map((o) => ({ value: o.key, title: o.label, imageUrl: o.previewUrl }));
-    const label = t(`groups.${group}`) + (REQUIRED_AVATAR_GROUPS.includes(group) ? '' : ` · ${t('optional')}`);
-    if (MULTI_AVATAR_GROUPS.includes(group)) {
-      return (
-        <MultiPickerField
-          key={group}
-          label={label}
-          placeholder={t('none')}
-          options={tiles}
-          values={keysOf(attributes[group])}
-          onChange={(values) => set(group, values)}
-          max={MAX_MULTI_OPTIONS}
-          countLabel={(count, max) => t('chosen', { count, max })}
-          doneLabel={t('done')}
-        />
-      );
-    }
-    const optional = !REQUIRED_AVATAR_GROUPS.includes(group);
-    return (
-      <PickerField
-        key={group}
-        label={label}
-        placeholder={t('notSet')}
-        closeLabel={t('close')}
-        options={optional ? [{ value: '', title: t('notSet'), description: t('notSetHint'), icon: <CircleSlash aria-hidden className="size-6" />, imageUrl: null }, ...tiles] : tiles}
-        value={keysOf(attributes[group])[0] ?? (optional ? '' : null)}
-        onChange={(value) => set(group, value || undefined)}
-      />
-    );
-  };
+  const field = (group: AvatarGroup) => <AvatarGroupField key={group} group={group} attributes={attributes} onChange={onChange} options={options} />;
 
   return (
     <div className="flex flex-col gap-4">

@@ -17,6 +17,23 @@ export class MediaPurgeProcessor {
     private readonly logger: Logger,
   ) {}
 
+  /**
+   * Deletes stored objects another module owns (idempotent: missing objects are ignored) and the
+   * given avatar portraits, which are marked deleted first and then purged like any asset.
+   */
+  async purgeObjects(userId: string, keys: readonly string[], avatarAssetIds: readonly string[] = []): Promise<void> {
+    if (avatarAssetIds.length > 0) {
+      await this.db.mediaAsset.updateMany({
+        where: { id: { in: [...avatarAssetIds] }, userId, kind: 'avatar', deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      await this.process(userId, avatarAssetIds);
+    }
+    for (const key of keys) await this.storage.deleteObject(key);
+    await this.urls?.forget([...keys]);
+    this.logger.info({ userId, objects: keys.length, portraits: avatarAssetIds.length }, 'private files purged');
+  }
+
   async process(userId: string, assetIds: readonly string[]): Promise<void> {
     const assets = await this.db.mediaAsset.findMany({
       where: { id: { in: [...assetIds] }, userId, deletedAt: { not: null } },

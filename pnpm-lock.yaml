@@ -584,6 +584,9 @@ importers:
       '@ellie/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ellie/imaging':
+        specifier: workspace:*
+        version: link:../../packages/imaging
       '@ellie/mod-credits':
         specifier: workspace:*
         version: link:../credits
@@ -602,6 +605,9 @@ importers:
       '@ellie/nest-kit':
         specifier: workspace:*
         version: link:../../packages/nest-kit
+      '@ellie/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       '@ellie/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -651,9 +657,6 @@ importers:
       '@ellie/observability':
         specifier: workspace:*
         version: link:../../packages/observability
-      '@ellie/queue':
-        specifier: workspace:*
-        version: link:../../packages/queue
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3

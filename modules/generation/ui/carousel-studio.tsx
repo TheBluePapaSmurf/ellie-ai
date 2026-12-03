@@ -31,12 +31,11 @@ export interface CarouselStudioProps {
 export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: CarouselStudioProps) {
   const t = useTranslations('generation.carousel');
   const ts = useTranslations('generation.studio');
-  const settings = useGenerationSettings();
+  const settings = useGenerationSettings({ avatarWithoutTemplate: true });
   const available = useAvailableCredits();
   const toMessage = useSubmitErrorMessage();
   const create = useCreateCarousel();
   const [productId, setProductId] = useState<string | null>(null);
-  const [avatarId, setAvatarId] = useState<string | null>(null);
   const [language, setLanguage] = useState<CarouselLanguage>('nl');
   const [styles, setStyles] = useState('');
   const [lighting, setLighting] = useState('');
@@ -44,7 +43,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { setAspectRatio } = settings;
+  const { setAspectRatio, avatarId, setAvatarId, usesSelfAvatar } = settings;
 
   const price: PriceContext = { mode: 'single', productId, standardPriceCents: useStandardPrice(productId) };
   const offerProblem = useOfferProblem(settings.offer, price);
@@ -100,6 +99,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
         productId,
         plan: CarouselPlan.parse(plan),
         ...(avatarId ? { avatarId } : {}),
+        ...(usesSelfAvatar ? { selfConsent: true as const } : {}),
         modelKey: settings.model.key,
         aspectRatio: settings.aspectRatio,
         ...(Object.keys(overrides).length ? { overrides } : {}),
@@ -202,6 +202,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
           error={error}
           validate={validate}
           onConfirm={() => void generate()}
+          confirmSelf={usesSelfAvatar}
           generateLabel={t('generate')}
           placeholder={t('placeholder')}
           step={!plan || jobId ? { label: plan ? t('planNew') : t('planButton'), pendingLabel: t('planning'), pending: planning.isPending, run: runPlanning } : undefined}

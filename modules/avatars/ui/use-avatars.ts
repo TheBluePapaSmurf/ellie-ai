@@ -2,7 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@ellie/ui';
-import { AVATARS_API, type AvatarDto, type CreateAvatarInput, type RegenerateAvatarInput } from '../contracts';
+import {
+  AVATARS_API,
+  type AvatarDto,
+  type CreateAvatarInput,
+  type CreateSelfAvatarInput,
+  type RegenerateAvatarInput,
+  type UpdateSelfAvatarInput,
+} from '../contracts';
 
 export const avatarKeys = { list: ['avatars', 'list'] as const };
 
@@ -36,3 +43,19 @@ export const useRegenerateAvatar = () =>
 
 export const useDeleteAvatar = () =>
   useAvatarMutation((id: string) => apiFetch<void>(`${AVATARS_API}/${id}`, { method: 'DELETE' }));
+
+/** Signed URL for one of your own photos (uploaded straight to storage). */
+export function requestAvatarUpload(file: File) {
+  return apiFetch<{ uploadKey: string; url: string; method: string; headers: Record<string, string> }>(`${AVATARS_API}/uploads`, {
+    method: 'POST',
+    json: { contentType: file.type, sizeBytes: file.size },
+  });
+}
+
+export const useCreateSelfAvatar = () =>
+  useAvatarMutation((input: CreateSelfAvatarInput) => apiFetch<AvatarDto>(`${AVATARS_API}/self`, { method: 'POST', json: input }));
+
+export const useUpdateSelfAvatar = () =>
+  useAvatarMutation(({ id, ...input }: UpdateSelfAvatarInput & { id: string }) =>
+    apiFetch<AvatarDto>(`${AVATARS_API}/${id}/self`, { method: 'PUT', json: input }),
+  );

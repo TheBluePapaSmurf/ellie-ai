@@ -6,3 +6,15 @@ export { Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator, MenuLabel } fr
 export { ApiError, apiFetch, uploadToSignedUrl } from './api-client';
 export { QueryProvider } from './query-provider';
 export { MultiPickerField, PickerField, type MultiPickerFieldProps, type PickerFieldProps, type PickerOption } from './picker';
+export {
+  PhotoGrid,
+  usePhotoUploads,
+  type InitialPhoto,
+  type PhotoGridText,
+  type PhotoGridTranslate,
+  type PhotoRef,
+  type PhotoSlot,
+  type PhotoUploadConfig,
+  type PhotoUploads,
+  type RejectedFile,
+} from './photo-grid';

@@ -2,8 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
+import type { AiModelDto } from '@ellie/mod-models/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
 import { ApiError, PickerField, TextField, apiFetch } from '@ellie/ui';
@@ -18,7 +19,7 @@ type TextMode = GenerationSettings['text']['mode'];
  * prompt. One hook, so both screens behave identically. Quality isn't offered in the Studio:
  * every request uses the model's first (standard) quality.
  */
-export function useGenerationSettings() {
+export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean } = {}) {
   const models = useModels();
   const templates = useTemplates();
   const [templateId, setTemplateId] = useState('product-only');
@@ -28,11 +29,19 @@ export function useGenerationSettings() {
   const [text, setText] = useState({ headline: '', cta: '' });
   const offer = useOfferState();
   const [overrides, setOverrides] = useState<Partial<Record<SceneCategory, string>>>({});
-  const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<{ id: string; isSelf: boolean } | null>(null);
   const [prompt, setPrompt] = useState('');
 
-  const model = models.data?.find((m) => m.key === modelKey) ?? models.data?.[0];
   const template = templates.data?.find((tpl) => tpl.id === templateId);
+  // Carousels have no template: the avatar always applies there.
+  const avatarId = options.avatarWithoutTemplate || template?.acceptsAvatar ? (avatar?.id ?? null) : null;
+  /** The user's own avatar is chosen: needs "this is me" at Generate and a model that keeps faces. */
+  const usesSelfAvatar = Boolean(avatarId && avatar?.isSelf);
+  const usableModels = useMemo(
+    () => (usesSelfAvatar ? (models.data ?? []).filter(keepsIdentity) : (models.data ?? [])),
+    [models.data, usesSelfAvatar],
+  );
+  const model = usableModels.find((m) => m.key === modelKey) ?? usableModels[0];
   const quality = model?.qualityOptions[0]?.key ?? 'standard';
   useEffect(() => {
     if (model && !model.aspectRatios.includes(aspectRatio as never)) setAspectRatio(model.aspectRatios[0]!);
@@ -54,12 +63,14 @@ export function useGenerationSettings() {
       text: { mode: textMode, ...(textMode === 'none' ? {} : { content }), ...(chosen ? { offer: chosen, language: offer.language } : {}) },
       overrides,
       ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
-      ...(template?.acceptsAvatar && avatarId ? { avatarId } : {}),
+      ...(avatarId ? { avatarId } : {}),
+      // Only sent after the user ticked "This avatar is me" in the confirm step (PromptBar `confirmSelf`).
+      ...(usesSelfAvatar ? { selfConsent: true as const } : {}),
     };
   };
 
   return {
-    models: models.data ?? [],
+    models: usableModels,
     templates: templates.data ?? [],
     model,
     template,
@@ -75,8 +86,9 @@ export function useGenerationSettings() {
     setText,
     overrides,
     setOverrides,
-    avatarId,
-    setAvatarId,
+    avatarId: avatar?.id ?? null,
+    setAvatarId: (id: string | null, isSelf = false) => setAvatar(id ? { id, isSelf } : null),
+    usesSelfAvatar,
     prompt,
     setPrompt,
     costPerImage,
@@ -87,7 +99,10 @@ export function useGenerationSettings() {
 export type GenerationSettingsState = ReturnType<typeof useGenerationSettings>;
 
 /** Avatar picker from the avatars module, composed in by the page. */
-export type RenderAvatarPicker = (value: string | null, onChange: (avatarId: string | null) => void) => ReactNode;
+export type RenderAvatarPicker = (value: string | null, onChange: (avatarId: string | null, isSelf?: boolean) => void) => ReactNode;
+
+/** Models that can take a person's photos/portrait as identity reference (required for your own avatar). */
+export const keepsIdentity = (m: AiModelDto) => m.referenceRoles.includes('AVATAR_IDENTITY_REFERENCE');
 
 /** Left-panel settings shared by single and bulk: template, avatar, text on the image, price/deal and the scene. */
 export function StudioSettingsFields({

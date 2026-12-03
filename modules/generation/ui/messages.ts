@@ -84,6 +84,8 @@ export const generationMessages = {
         confirmCost: '{count, plural, one {# image} other {# images}} · {cost, plural, one {# credit} other {# credits}}',
         confirmRemaining: '{remaining, plural, one {# credit} other {# credits}} left afterwards',
         confirm: 'Confirm and generate',
+        selfConfirm: 'This avatar is me.',
+        selfConfirmHint: 'I’m the person in my avatar photos, and I want images of myself.',
         cancel: 'Back',
         voiceStart: 'Speak your prompt',
         voiceStop: 'Stop recording',

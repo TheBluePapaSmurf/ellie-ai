@@ -481,7 +481,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const portrait = { imageId: newId(), storageKey: 'avatars/mia.png', contentType: 'image/png' };
       await storage.putObject(portrait.storageKey, solidPng(64, 64, [90, 60, 50]), { contentType: 'image/png' });
       const avatars: AvatarSource = {
-        getForGeneration: async (_u, id) => ({ id, name: 'Mia', attributes: { gender: 'gender-female' }, portrait }),
+        getForGeneration: async (_u, id) => ({ id, kind: 'fictional', name: 'Mia', notes: null, photos: [], attributes: { gender: 'gender-female' }, portrait }),
       };
       const { processor } = setup(new FakeImageAdapter());
       const ledger = new PrismaCreditLedger(db, 50);

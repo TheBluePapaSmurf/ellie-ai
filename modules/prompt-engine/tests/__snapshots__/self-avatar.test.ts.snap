@@ -1,0 +1,79 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`self avatars in prompts > builds the portrait from the user’s own photos, flattering but unchanged 1`] = `
+{
+  "engineVersion": "1.6.0",
+  "layerTrace": [
+    "subject",
+    "composition",
+    "scene",
+    "negative",
+    "format:google",
+  ],
+  "negative": "different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
+  "params": {
+    "aspectRatio": "3:4",
+    "quality": "standard",
+  },
+  "positive": "A professional identity portrait of the exact person shown in the identity reference photos (a woman, in their late thirties to early forties; always wears round glasses), from mid-chest up, facing the camera with a natural, relaxed expression, photographed like a high-end beauty or fashion headshot with soft, flattering light. This image is the reference for this exact person in future photos: show the face clearly and sharply, both eyes visible, hair away from the face, on a plain light-grey seamless background. Show this person at their best, the way a professional photographer would: soft, flattering light, well-groomed and styled hair, a natural, light retouch and a confident, relaxed presence. Never change who they are: keep their exact face, facial proportions, skin tone and texture, body shape, age and distinctive features as in the identity photos.
+
+On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+
+Camera at eye level, straight-on perspective. Shot with an 85mm portrait lens, compressed background and creamy bokeh. Subject centred in the frame with balanced space around it.
+
+Use the attached images as references: images 1–6 show the person's identity (same face and features).
+
+The identity reference photos (6) all show this one real person. Recreate exactly them: the same face, facial features and proportions, eyes, nose, mouth, skin tone, hair and body shape. Do not blend in anyone else or change their identity.
+
+Do not include: different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head.",
+  "presetVersions": {
+    "avatars/age-35-44": 1,
+    "avatars/gender-female": 2,
+    "camera/eye-level": 1,
+    "composition/centered": 1,
+    "environments/studio": 1,
+    "lenses/85mm": 1,
+    "lighting/softbox": 1,
+    "negative-prompts/avatar-portrait": 1,
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "styles/realistic": 1,
+  },
+  "references": [
+    {
+      "imageId": "photo-0",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+    {
+      "imageId": "photo-1",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+    {
+      "imageId": "photo-2",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+    {
+      "imageId": "photo-3",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+    {
+      "imageId": "photo-4",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+    {
+      "imageId": "photo-5",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
+  ],
+  "scene": {
+    "camera": "eye-level",
+    "composition": "centered",
+    "environments": "studio",
+    "lenses": "85mm",
+    "lighting": "softbox",
+    "styles": "realistic",
+  },
+  "templateId": "avatar-portrait",
+  "templateVersion": "1.0.0",
+}
+`;

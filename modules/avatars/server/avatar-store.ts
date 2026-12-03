@@ -13,13 +13,24 @@ export class PrismaAvatarSource implements AvatarSource {
   async getForGeneration(userId: string, avatarId: string): Promise<AvatarForGeneration | null> {
     const avatar = await this.db.avatar.findFirst({
       where: { id: avatarId, userId, deletedAt: null },
-      select: { id: true, name: true, attributes: true, portraitAssetId: true },
+      select: {
+        id: true,
+        kind: true,
+        name: true,
+        notes: true,
+        attributes: true,
+        portraitAssetId: true,
+        photos: { select: { id: true, storageKey: true, contentType: true }, orderBy: { position: 'asc' } },
+      },
     });
     if (!avatar) return null;
     const [portrait] = avatar.portraitAssetId ? await this.assets.findMany(userId, [avatar.portraitAssetId]) : [];
     return {
       id: avatar.id,
+      kind: avatar.kind === 'self' ? 'self' : 'fictional',
       name: avatar.name,
+      notes: avatar.notes,
+      photos: avatar.photos.map((p) => ({ imageId: p.id, storageKey: p.storageKey, contentType: p.contentType })),
       attributes: avatar.attributes as AvatarAttributeValues,
       portrait: portrait ? { imageId: portrait.id, storageKey: portrait.storageKey, contentType: portrait.contentType } : null,
     };
