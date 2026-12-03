@@ -2,7 +2,7 @@
 
 exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "composition",
@@ -60,7 +60,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -146,7 +146,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / none 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -227,7 +227,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / overlay 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -240,6 +240,9 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "format:google",
   ],
   "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "overlayText": {
+    "headline": "Glow in 7 days",
+  },
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -311,7 +314,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / in-model 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -399,7 +402,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / none 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -482,7 +485,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / overlay 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -495,6 +498,9 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "format:openai",
   ],
   "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "overlayText": {
+    "headline": "Glow in 7 days",
+  },
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -568,7 +574,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / in-model 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -642,7 +648,7 @@ Do not include: changed product design, different label text, different logo, mi
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / none 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -711,7 +717,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / overlay 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -723,6 +729,9 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "format:google",
   ],
   "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "overlayText": {
+    "headline": "Glow in 7 days",
+  },
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -783,7 +792,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / in-model 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -863,7 +872,7 @@ Avoid: changed product design, different label text, different logo, misspelled 
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / none 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -938,7 +947,7 @@ Avoid: changed product design, different label text, different logo, added capti
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / overlay 1`] = `
 {
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -950,6 +959,9 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "format:openai",
   ],
   "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "overlayText": {
+    "headline": "Glow in 7 days",
+  },
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",

@@ -291,6 +291,8 @@ function layerStyle(layer: TextLayer): CSSProperties {
     borderRadius: `${TEXT_LAYOUT.radius}em`,
     textAlign: layer.align,
     whiteSpace: 'pre-wrap',
+    textDecoration: layer.strike ? 'line-through' : 'none',
+    textDecorationThickness: `${TEXT_LAYOUT.strike}em`,
     textShadow: layer.background ? 'none' : '0 0.04em 0.25em rgba(0,0,0,0.35)',
   };
 }

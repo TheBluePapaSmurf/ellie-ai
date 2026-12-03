@@ -5,6 +5,7 @@ import {
   type CarouselLanguage,
   type CarouselPlanInput,
   type CarouselPlanner,
+  type OfferText,
   type PlannerRequest,
 } from '../contracts';
 
@@ -44,6 +45,7 @@ export class CarouselPlannerV1 implements CarouselPlanner {
         ? `Brand feel: ${input.product.brandStyle.mood}. Match the tone of the copy to it (e.g. premium = calm and refined, sporty = punchy).`
         : null,
       input.avatar ? `The person must be: ${input.avatar}. Base the persona on this person.` : null,
+      input.offer ? offerLine(input.offer) : null,
       input.direction?.trim() ? `Extra direction from the seller: ${input.direction.trim()}` : null,
       'The attached photo (if any) shows the product. Plan the carousel.',
     ]
@@ -58,6 +60,14 @@ export class CarouselPlannerV1 implements CarouselPlanner {
     if (!result.success) throw new ValidationError(`The carousel plan was incomplete (${result.error.issues[0]?.path.join('.') ?? 'unknown'}). Try again.`);
     return result.data;
   }
+}
+
+/** The deal is drawn on slide 3 separately: the copy may build on it, but never repeats or invents numbers. */
+function offerLine(offer: OfferText): string {
+  const what = [offer.deal ? `deal "${offer.deal}"` : null, offer.wasPrice ? `normally ${offer.wasPrice}` : null, offer.price ? `now ${offer.price}` : null]
+    .filter(Boolean)
+    .join(', ');
+  return `There is a price offer (${what}). Slide 3 shows it separately as a price block, so do not put prices, percentages or the deal itself in any copy. Let the claim and call to action create urgency around the deal instead (e.g. "Only while the deal lasts").`;
 }
 
 /** Shortens over-long strings (at a word) and trims over-long lists, so a near miss isn't a failure. */

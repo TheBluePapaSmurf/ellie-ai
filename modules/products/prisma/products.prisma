@@ -7,6 +7,8 @@ model Product {
   name        String
   brand       String
   description String?
+  /// Standard selling price in euro cents (used for price text and offers on images).
+  priceCents  Int?           @map("price_cents")
   /// House style (BrandStyle from prompt-engine contracts): palette, typography, graphic style, mood.
   brandStyle  Json?          @map("brand_style")
   createdAt   DateTime       @default(now()) @map("created_at")

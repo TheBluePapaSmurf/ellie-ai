@@ -8,6 +8,7 @@ import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
 import { ApiError, PickerField, TextField, apiFetch } from '@ellie/ui';
 import type { GenerationSettings } from '../contracts';
+import { OfferFields, useOfferState, type OfferChoice, type PriceContext } from './offer-fields';
 import { useModels, usePromptLibrary, useTemplates } from './use-generation';
 
 type TextMode = GenerationSettings['text']['mode'];
@@ -24,7 +25,8 @@ export function useGenerationSettings() {
   const [modelKey, setModelKey] = useState<string | null>(null);
   const [aspectRatio, setAspectRatio] = useState('9:16');
   const [textMode, setTextMode] = useState<TextMode>('none');
-  const [text, setText] = useState({ headline: '', price: '', cta: '' });
+  const [text, setText] = useState({ headline: '', cta: '' });
+  const offer = useOfferState();
   const [overrides, setOverrides] = useState<Partial<Record<SceneCategory, string>>>({});
   const [avatarId, setAvatarId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -43,12 +45,13 @@ export function useGenerationSettings() {
   const toSettings = (): GenerationSettings | null => {
     if (!model) return null;
     const content = Object.fromEntries(Object.entries(text).filter(([, v]) => v.trim() !== ''));
+    const chosen = textMode === 'none' ? null : offer.build().offer;
     return {
       templateId,
       modelKey: model.key,
       quality,
       aspectRatio,
-      text: { mode: textMode, ...(textMode === 'none' ? {} : { content }) },
+      text: { mode: textMode, ...(textMode === 'none' ? {} : { content }), ...(chosen ? { offer: chosen, language: offer.language } : {}) },
       overrides,
       ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
       ...(template?.acceptsAvatar && avatarId ? { avatarId } : {}),
@@ -67,6 +70,7 @@ export function useGenerationSettings() {
     setAspectRatio,
     textMode,
     setTextMode,
+    offer,
     text,
     setText,
     overrides,
@@ -85,9 +89,26 @@ export type GenerationSettingsState = ReturnType<typeof useGenerationSettings>;
 /** Avatar picker from the avatars module, composed in by the page. */
 export type RenderAvatarPicker = (value: string | null, onChange: (avatarId: string | null) => void) => ReactNode;
 
-/** Left-panel settings shared by single and bulk: template, avatar, text on the image, and the scene. */
-export function StudioSettingsFields({ settings: s, renderAvatarPicker }: { settings: GenerationSettingsState; renderAvatarPicker?: RenderAvatarPicker }) {
+/** Left-panel settings shared by single and bulk: template, avatar, text on the image, price/deal and the scene. */
+export function StudioSettingsFields({
+  settings: s,
+  price,
+  renderAvatarPicker,
+}: {
+  settings: GenerationSettingsState;
+  price: PriceContext;
+  renderAvatarPicker?: RenderAvatarPicker;
+}) {
   const t = useTranslations('generation.studio');
+  // A price or deal is text on the image: choosing one turns text on; "No text" removes it.
+  const chooseOffer = (kind: OfferChoice) => {
+    s.offer.setKind(kind);
+    if (kind !== 'none' && s.textMode === 'none') s.setTextMode('in-model');
+  };
+  const chooseTextMode = (mode: TextMode) => {
+    s.setTextMode(mode);
+    if (mode === 'none') s.offer.setKind('none');
+  };
   return (
     <>
       <PickerField
@@ -104,24 +125,26 @@ export function StudioSettingsFields({ settings: s, renderAvatarPicker }: { sett
         label={t('fields.text')}
         closeLabel={t('close')}
         value={s.textMode}
-        onChange={(v) => s.setTextMode(v as TextMode)}
+        onChange={(v) => chooseTextMode(v as TextMode)}
         hint={t(`text.${s.textMode}.hint`)}
         options={(['none', 'in-model', 'overlay'] as const).map((mode) => ({ value: mode, title: t(`text.${mode}.label`), description: t(`text.${mode}.hint`) }))}
       />
       {s.textMode !== 'none' ? (
         <div className="-mt-2 flex flex-col gap-3">
-          {(['headline', 'price', 'cta'] as const).map((field) => (
+          {(['headline', 'cta'] as const).map((field) => (
             <TextField
               key={field}
               label={t(`text.${field}`)}
               placeholder={t(`text.${field}Placeholder`)}
-              maxLength={field === 'headline' ? 40 : field === 'price' ? 12 : 24}
+              maxLength={field === 'headline' ? 40 : 24}
               value={s.text[field]}
               onChange={(e) => s.setText((prev) => ({ ...prev, [field]: e.target.value }))}
             />
           ))}
         </div>
       ) : null}
+
+      <OfferFields state={s.offer} price={price} onChoose={chooseOffer} />
 
       <SceneFields settings={s} />
     </>

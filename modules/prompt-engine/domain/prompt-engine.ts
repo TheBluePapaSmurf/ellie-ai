@@ -14,6 +14,7 @@ import { NegativePromptLayer, VariationLayer } from './layers/variation-negative
 import { PresetIndex } from './preset-index';
 import { PromptDraft, type LayerContext, type PromptLayer } from './prompt-draft';
 import { resolveScene } from './scene';
+import { resolveOffer, resolveTextContent } from './text-content';
 
 export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SubjectLayer(),
@@ -63,6 +64,13 @@ export class PromptEngine {
     const formatter = this.formatters.get(input.model.provider);
     if (!formatter) throw new ValidationError(`No prompt formatter for provider '${input.model.provider}'`);
 
+    // Carousel slides lay out their own copy (text settings are ignored); only their price offer is resolved here.
+    const price = input.product?.priceCents ?? null;
+    const texts = input.slide
+      ? input.slide.offer
+        ? resolveOffer(input.slide.offer, price, input.slide.plan.language)
+        : {}
+      : resolveTextContent(text.data, price);
     const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
     const context: LayerContext = {
       input: { ...input, text: text.data },
@@ -72,6 +80,7 @@ export class PromptEngine {
       presets: new PresetIndex(presets),
       scene,
       varied,
+      texts,
     };
 
     const draft = new PromptDraft(context.provider);
@@ -90,6 +99,7 @@ export class PromptEngine {
       presetVersions: draft.presetVersions,
       layerTrace: [...draft.trace, `format:${formatter.provider}`],
       ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
+      ...(text.data.mode === 'overlay' && Object.keys(texts).length > 0 ? { overlayText: texts } : {}),
     };
   }
 }

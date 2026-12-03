@@ -40,12 +40,41 @@ const description = z
   .max(2000, 'Keep the description under 2000 characters')
   .transform((v) => (v === '' ? null : v))
   .nullable();
+/** Standard selling price in euro cents (the form converts "19,95" to 1995). null = no price. */
+const priceCents = z
+  .number()
+  .int('Enter a price like 19,95')
+  .refine((v) => !Number.isNaN(v), 'Enter a price like 19,95')
+  .min(1, 'Enter a price above €0')
+  .max(10_000_000, 'Enter a price below €100.000')
+  .nullable();
+/**
+ * Reads a price typed by a person ("20", "19,95", "€ 19.95", "1.299,00") as euro cents.
+ * Empty = null; anything else unreadable = NaN (the schema then reports it).
+ */
+export function parsePriceInput(value: string): number | null {
+  const raw = value.replace(/[€\s]/g, '');
+  if (raw === '') return null;
+  // The last , or . followed by 1–2 digits is the decimal separator; other separators group thousands.
+  const match = /^(\d{1,3}(?:[.,]\d{3})*|\d+)(?:[.,](\d{1,2}))?$/.exec(raw);
+  if (!match) return Number.NaN;
+  const euros = Number(match[1]!.replace(/[.,]/g, ''));
+  const cents = match[2] ? Number(match[2].padEnd(2, '0')) : 0;
+  return euros * 100 + cents;
+}
+
+/** Cents back to the form's notation ("19,95", "20"). */
+export function priceInputValue(cents: number | null | undefined): string {
+  if (!cents) return '';
+  return cents % 100 === 0 ? String(cents / 100) : `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+}
+
 const images = z
   .array(ImageRef)
   .min(MIN_PRODUCT_IMAGES, 'Add at least one photo')
   .max(MAX_PRODUCT_IMAGES, `Add at most ${MAX_PRODUCT_IMAGES} photos`);
 
-export const CreateProductInput = z.object({ name, brand, description: description.optional(), images });
+export const CreateProductInput = z.object({ name, brand, description: description.optional(), priceCents: priceCents.optional(), images });
 export type CreateProductInput = z.infer<typeof CreateProductInput>;
 
 /** A house style saved by the user (always marked `edited`, so detection never overwrites it). */
@@ -56,6 +85,7 @@ export const UpdateProductInput = z.object({
   name: name.optional(),
   brand: brand.optional(),
   description: description.optional(),
+  priceCents: priceCents.optional(),
   images: images.optional(),
   /** null = clear it (Ellie detects it again next time). */
   brandStyle: BrandStyleInput.nullable().optional(),
@@ -83,6 +113,8 @@ export interface ProductSummaryDto {
   brand: string;
   imageCount: number;
   coverThumbUrl: string | null;
+  /** Standard price in euro cents, or null. */
+  priceCents: number | null;
   /** The house style's colours (primary, secondary, accent, text, background), or null. */
   brandColors: string[] | null;
   updatedAt: string;
@@ -93,6 +125,8 @@ export interface ProductDetailDto {
   name: string;
   brand: string;
   description: string | null;
+  /** Standard price in euro cents, or null. */
+  priceCents: number | null;
   images: ProductImageDto[];
   brandStyle: BrandStyle | null;
   createdAt: string;
@@ -112,6 +146,8 @@ export interface ProductForGeneration {
   name: string;
   brand: string;
   description: string | null;
+  /** Standard price in euro cents, or null. */
+  priceCents: number | null;
   images: { id: string; storageKey: string; contentType: string }[];
   brandStyle: BrandStyle | null;
 }

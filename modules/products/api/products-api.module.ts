@@ -30,6 +30,7 @@ import { ProductsService } from './products.service';
             name: product.name,
             brand: product.brand,
             description: product.description,
+            priceCents: product.priceCents,
             images: product.images.map((i) => ({ id: i.id, storageKey: i.storageKey, contentType: i.contentType })),
             brandStyle: readBrandStyle(product.brandStyle),
           };

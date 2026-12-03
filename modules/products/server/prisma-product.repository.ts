@@ -25,6 +25,7 @@ const PRODUCT_SELECT = {
   name: true,
   brand: true,
   description: true,
+  priceCents: true,
   brandStyle: true,
   createdAt: true,
   updatedAt: true,
@@ -54,6 +55,7 @@ export class PrismaProductRepository implements ProductRepository {
         id: true,
         name: true,
         brand: true,
+        priceCents: true,
         brandStyle: true,
         createdAt: true,
         updatedAt: true,
@@ -69,6 +71,7 @@ export class PrismaProductRepository implements ProductRepository {
       updatedAt: row.updatedAt,
       imageCount: row._count.images,
       coverThumbKey: row.images[0]?.thumbKey ?? null,
+      priceCents: row.priceCents,
       brandStyle: row.brandStyle,
     }));
   }
@@ -88,6 +91,7 @@ export class PrismaProductRepository implements ProductRepository {
         name: product.name,
         brand: product.brand,
         description: product.description,
+        priceCents: product.priceCents,
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -119,6 +123,7 @@ export class PrismaProductRepository implements ProductRepository {
           name: fields.name,
           brand: fields.brand,
           description: fields.description,
+          priceCents: fields.priceCents,
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),

@@ -9,7 +9,7 @@ exports[`brand house style in prompts > gives carousel slides the brand look ins
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -82,7 +82,7 @@ exports[`brand house style in prompts > styles in-model text in the house style;
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.4.0",
+  "engineVersion": "1.5.0",
   "layerTrace": [
     "subject",
     "product-consistency",

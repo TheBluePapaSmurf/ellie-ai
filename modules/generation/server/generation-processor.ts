@@ -199,7 +199,7 @@ export class GenerationProcessor {
         image,
       });
 
-      if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec.brandPalette);
+      if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
 
       await db.$transaction(async (tx) => {
         const done = await tx.generationItem.updateMany({
@@ -333,10 +333,12 @@ export class GenerationProcessor {
     userId: string,
     assetId: string,
     job: { aspectRatio: string; settings: unknown },
-    palette?: PromptSpec['brandPalette'],
+    spec: Pick<PromptSpec, 'brandPalette' | 'overlayText'>,
   ): Promise<void> {
     if (!this.deps.overlay) return;
-    const content = (job.settings as { text?: { content?: Record<string, string> } }).text?.content ?? {};
+    // The spec carries the resolved texts (incl. price/deal); older jobs only have the settings.
+    const content = spec.overlayText ?? (job.settings as { text?: { content?: Record<string, string> } }).text?.content ?? {};
+    const palette = spec.brandPalette;
     try {
       await this.deps.overlay.applyTextOverlay({ userId, assetId, aspectRatio: job.aspectRatio, content, ...(palette ? { palette } : {}) });
     } catch (error) {

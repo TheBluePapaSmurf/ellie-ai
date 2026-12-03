@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AppError, NotFoundError, ValidationError } from '@ellie/core';
 import { isProviderError, type ProviderId, type TextModelRegistry } from '@ellie/ai-providers';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
-import { CAROUSEL_PLANNER, type CarouselPlan, type CarouselPlanner } from '@ellie/mod-prompt-engine/contracts';
+import { CAROUSEL_PLANNER, OFFER_ERRORS, formatOffer, type CarouselLanguage, type CarouselPlan, type CarouselPlanner, type Offer, type OfferText } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, avatarOptionKeys, type PresetSource } from '@ellie/mod-prompt-library/contracts';
 import { BRAND_STYLE_PROVIDER, PRODUCT_READER, type BrandStyleProvider, type ProductReader } from '@ellie/mod-products/contracts';
 import { STORAGE, TEXT_MODELS } from '@ellie/nest-kit';
@@ -40,6 +40,7 @@ export class CarouselPlanningService {
       language: input.language,
       direction: input.direction,
       avatar: input.avatarId ? await this.describeAvatar(userId, input.avatarId) : null,
+      offer: input.offer ? offerText(input.offer, product.priceCents, input.language) : null,
     });
     const cover = product.images[0];
     const images = cover ? [{ mimeType: cover.contentType, data: await this.storage.getObject(cover.storageKey) }] : [];
@@ -67,4 +68,11 @@ export class CarouselPlanningService {
     const traits = avatarOptionKeys(avatar.attributes).map((key) => labels.get(key) ?? key);
     return traits.length ? `${avatar.name} (${traits.join(', ')})` : avatar.name;
   }
+}
+
+/** The offer's exact texts for the planner; refuses an offer the product's price doesn't allow (before paying for planning). */
+function offerText(offer: Offer, standardPriceCents: number | null, language: CarouselLanguage): OfferText {
+  const result = formatOffer(offer, standardPriceCents, language);
+  if (!result.ok) throw new ValidationError(OFFER_ERRORS[result.reason]);
+  return result.text;
 }

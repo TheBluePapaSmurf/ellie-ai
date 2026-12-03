@@ -12,6 +12,7 @@ import {
   useGenerationSettings,
   useSubmitErrorMessage,
 } from './settings-form';
+import { useOfferProblem, useStandardPrice, type PriceContext } from './offer-fields';
 import { StudioWorkspace } from './studio-workspace';
 import { useCreateGeneration } from './use-generation';
 
@@ -33,9 +34,12 @@ export function SingleImageStudio({ renderProductPicker, renderAvatarPicker }: S
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cost = settings.costPerImage * count;
+  const price: PriceContext = { mode: 'single', productId, standardPriceCents: useStandardPrice(productId) };
+  const offerProblem = useOfferProblem(settings.offer, price);
 
   const validate = () => {
     if (!productId) return t('chooseProduct');
+    if (settings.textMode !== 'none' && offerProblem) return offerProblem;
     if (cost > available) return t('notEnoughCredits');
     return null;
   };
@@ -57,7 +61,7 @@ export function SingleImageStudio({ renderProductPicker, renderAvatarPicker }: S
       panel={
         <>
           {renderProductPicker(productId, setProductId)}
-          <StudioSettingsFields settings={settings} renderAvatarPicker={renderAvatarPicker} />
+          <StudioSettingsFields settings={settings} price={price} renderAvatarPicker={renderAvatarPicker} />
         </>
       }
       stage={<GenerationResults jobId={jobId} />}

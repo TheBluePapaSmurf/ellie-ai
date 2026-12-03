@@ -73,7 +73,16 @@ function drawLayer(ctx: SKRSContext2D, layer: TextLayer, width: number, height: 
   ctx.fillStyle = layer.color;
   ctx.textAlign = layer.align;
   const x = layer.align === 'left' ? left + padX : layer.align === 'right' ? left + boxW - padX : cx;
-  lines.forEach((line, i) => ctx.fillText(line, x, top + padY + lineHeight * (i + 0.5)));
+  lines.forEach((line, i) => {
+    const y = top + padY + lineHeight * (i + 0.5);
+    ctx.fillText(line, x, y);
+    if (layer.strike) {
+      // Same thickness as the browser editor's text-decoration (STRIKE_EM).
+      const w = ctx.measureText(line).width;
+      const start = layer.align === 'left' ? x : layer.align === 'right' ? x - w : x - w / 2;
+      ctx.fillRect(start, y - (fontSize * TEXT_LAYOUT.strike) / 2, w, fontSize * TEXT_LAYOUT.strike);
+    }
+  });
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;

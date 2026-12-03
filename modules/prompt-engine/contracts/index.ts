@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.4.0';
+export const ENGINE_VERSION = '1.5.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -16,12 +16,106 @@ export const TextContent = z.object({
 });
 export type TextContent = z.infer<typeof TextContent>;
 
+/** Languages on-image copy can be written in (carousel copy, deal wording). */
+export const CarouselLanguage = z.enum(['nl', 'en', 'de', 'fr']);
+export type CarouselLanguage = z.infer<typeof CarouselLanguage>;
+
+// ---- Price and offers ----
+
+/**
+ * What the image says about the price. The amounts come from the product's standard price
+ * (`ProductSnapshot.priceCents`), except a sale price, which is entered per generation.
+ * - price: the standard price.
+ * - sale: a new (lower) price; the standard price is shown crossed out.
+ * - percent: "-25%"; with a standard price also the discounted and crossed-out price.
+ * - bundle: "1+1 GRATIS" (buy N, get M free); with a standard price also the price.
+ */
+export const Offer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('price') }),
+  z.object({ kind: z.literal('sale'), salePriceCents: z.number().int().min(1, 'Enter the sale price').max(10_000_000) }),
+  z.object({ kind: z.literal('percent'), percent: z.number().int().min(5, 'Use 5% or more').max(90, 'Use 90% or less') }),
+  z.object({
+    kind: z.literal('bundle'),
+    buy: z.number().int().min(1).max(9),
+    free: z.number().int().min(1).max(9),
+  }),
+]);
+export type Offer = z.infer<typeof Offer>;
+export type OfferKind = Offer['kind'];
+
+/** The price texts an offer puts on the image. */
+export interface OfferText {
+  /** The price to pay (standard, sale or discounted). */
+  price?: string;
+  /** The old price, shown crossed out. */
+  wasPrice?: string;
+  /** Deal badge: "-25%", "1+1 GRATIS". */
+  deal?: string;
+}
+
+export type OfferResult = { ok: true; text: OfferText } | { ok: false; reason: 'needs-price' | 'sale-not-lower' };
+
+const FREE_WORD: Record<CarouselLanguage, (buy: number, free: number) => string> = {
+  nl: (b, f) => `${b}+${f} GRATIS`,
+  en: (b, f) => `BUY ${b} GET ${f} FREE`,
+  de: (b, f) => `${b}+${f} GRATIS`,
+  fr: (b, f) => `${b}+${f} OFFERT${f > 1 ? 'S' : ''}`,
+};
+
+/** "€20", "€19,95" (en: "€19.95"): short, the way prices appear in social ads. */
+export function formatPrice(cents: number, language: CarouselLanguage): string {
+  const euros = Math.floor(cents / 100);
+  const rest = cents % 100;
+  const whole = euros.toLocaleString(language === 'en' ? 'en-GB' : `${language}-${language === 'nl' ? 'NL' : language.toUpperCase()}`);
+  if (rest === 0) return `€${whole}`;
+  return `€${whole}${language === 'en' ? '.' : ','}${String(rest).padStart(2, '0')}`;
+}
+
+/** Turns an offer and the product's standard price into the texts on the image (pure; also used by the Studio preview). */
+export function formatOffer(offer: Offer, standardPriceCents: number | null, language: CarouselLanguage): OfferResult {
+  const fmt = (cents: number) => formatPrice(cents, language);
+  switch (offer.kind) {
+    case 'price':
+      return standardPriceCents ? { ok: true, text: { price: fmt(standardPriceCents) } } : { ok: false, reason: 'needs-price' };
+    case 'sale':
+      if (standardPriceCents && offer.salePriceCents >= standardPriceCents) return { ok: false, reason: 'sale-not-lower' };
+      return { ok: true, text: { price: fmt(offer.salePriceCents), ...(standardPriceCents ? { wasPrice: fmt(standardPriceCents) } : {}) } };
+    case 'percent': {
+      const deal = `-${offer.percent}%`;
+      if (!standardPriceCents) return { ok: true, text: { deal } };
+      const discounted = Math.round((standardPriceCents * (100 - offer.percent)) / 100);
+      return { ok: true, text: { deal, price: fmt(discounted), wasPrice: fmt(standardPriceCents) } };
+    }
+    case 'bundle':
+      return {
+        ok: true,
+        text: { deal: FREE_WORD[language](offer.buy, offer.free), ...(standardPriceCents ? { price: fmt(standardPriceCents) } : {}) },
+      };
+  }
+}
+
+export const OFFER_ERRORS: Record<Exclude<OfferResult, { ok: true }>['reason'], string> = {
+  'needs-price': 'Set a standard price on the product first',
+  'sale-not-lower': 'The sale price must be lower than the standard price',
+};
+
 export const TextSettings = z
-  .object({ mode: TextMode, content: TextContent.optional() })
+  .object({
+    mode: TextMode,
+    content: TextContent.optional(),
+    /** Price or deal on the image; null/absent = no price text. */
+    offer: Offer.nullable().optional(),
+    /** Language of generated wording such as "1+1 GRATIS" (default Dutch). */
+    language: CarouselLanguage.optional(),
+  })
   .refine(
-    (t) => t.mode === 'none' || Boolean(t.content?.headline || t.content?.price || t.content?.cta),
+    (t) => t.mode === 'none' || Boolean(t.content?.headline || t.content?.price || t.content?.cta || t.offer),
     { message: 'Add a headline, price or call to action, or choose “No text”', path: ['content'] },
-  );
+  )
+  .refine((t) => !(t.mode === 'none' && t.offer), {
+    message: 'Choose how the text appears on the image to show a price or deal',
+    path: ['mode'],
+  });
 export type TextSettings = z.infer<typeof TextSettings>;
 
 /** Avatar attribute groups are defined once, by the prompt library. */
@@ -79,6 +173,8 @@ export interface ProductSnapshot {
   name: string;
   brand: string;
   description: string | null;
+  /** Standard price in euro cents (for price text and offers); null = not set. */
+  priceCents?: number | null;
   /** The product's house style; null = Ellie's neutral look. */
   brandStyle?: BrandStyle | null;
   /** Ordered: the cover first. */
@@ -108,7 +204,8 @@ export interface PromptInput {
   /** Scene choices the user made explicitly; these are never varied. */
   overrides?: ScenePresetKeys;
   /** Carousel slides: which slide this is and the (user-approved) plan it belongs to. */
-  slide?: { role: CarouselRole; plan: CarouselPlan };
+  /** Carousel slides: which slide this is, the (user-approved) plan, and an optional price offer (shown on the last slide). */
+  slide?: { role: CarouselRole; plan: CarouselPlan; offer?: Offer };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -137,7 +234,12 @@ export interface PromptSpec {
   layerTrace: string[];
   /** The house-style palette used (only when the product has one); overlay text reuses it. */
   brandPalette?: BrandStyle['palette'];
+  /** "overlay" text mode: the exact texts Ellie's editor places on the image (offer already resolved). */
+  overlayText?: OverlayText;
 }
+
+/** Texts per overlay role (headline, price, crossed-out old price, deal badge, call to action). */
+export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'deal' | 'cta', string>>;
 
 export type { PresetCategory };
 
@@ -149,10 +251,6 @@ export interface PromptBuilder {
 export const PROMPT_BUILDER = Symbol('PROMPT_BUILDER');
 
 // ---- Carousels ----
-
-/** Languages the on-image copy can be written in. */
-export const CarouselLanguage = z.enum(['nl', 'en', 'de', 'fr']);
-export type CarouselLanguage = z.infer<typeof CarouselLanguage>;
 
 /** The three slides of a product carousel, in order. */
 export const CAROUSEL_ROLES = ['problem', 'solution', 'conversion'] as const;
@@ -202,6 +300,8 @@ export interface CarouselPlanInput {
   direction?: string;
   /** Description of the saved avatar, when one is used: the persona must match it. */
   avatar?: string | null;
+  /** The price offer the last slide will show (exact texts), so the copy can lean on it. */
+  offer?: OfferText | null;
 }
 
 /** A provider-neutral request for a text model with a JSON answer. */

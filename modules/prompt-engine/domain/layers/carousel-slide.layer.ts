@@ -1,4 +1,4 @@
-import type { BenefitIcon, CarouselPlan, CarouselRole } from '../../contracts';
+import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { brandLook } from '../brand-look';
 import { addPersonAppeal } from './appeal';
@@ -45,7 +45,7 @@ export class CarouselSlideLayer implements PromptLayer {
     const who = `The person: ${capitalise(person.trim().replace(/[.\s]+$/, ''))}.`;
     draft.add('subject', this.name, `${intro} ${subjectFor(role, plan, product)} ${who}`);
     addPersonAppeal(draft, this.name);
-    draft.add('text', this.name, `${textFor(role, plan)} ${brandLook(input.product.brandStyle)} ${TEXT_RULES}`);
+    draft.add('text', this.name, `${textFor(role, plan, context.texts)} ${brandLook(input.product.brandStyle)} ${TEXT_RULES}`);
     draft.addNegative('misspelled text, extra words, duplicated text, garbled letters, random logos');
     if (role === 'problem') draft.addNegative(`${product}, product packaging`);
   }
@@ -69,7 +69,7 @@ function subjectFor(role: CarouselRole, plan: CarouselPlan, product: string): st
  * What goes on each slide, as structure only (which elements, which words, where). How the
  * elements look comes from the brand's house style (brandLook), never from a fixed template.
  */
-function textFor(role: CarouselRole, plan: CarouselPlan): string {
+function textFor(role: CarouselRole, plan: CarouselPlan, offer: OfferText): string {
   switch (role) {
     case 'problem': {
       const captions = plan.problem.captions.map((c) => `"${c}"`).join(' and ');
@@ -91,10 +91,23 @@ function textFor(role: CarouselRole, plan: CarouselPlan): string {
         `Design the copy into the image: a large title reading "${plan.conversion.title}" at the top; ` +
         `a vertical list of benefit labels, each with a simple icon and a short text: ${pills}; ` +
         `a small sticker or badge reading "${plan.conversion.claim}"; ` +
+        priceBlock(offer) +
         `and at the bottom a wide call-to-action button reading "${plan.conversion.cta}" with a shopping-cart icon.`
       );
     }
   }
+}
+
+/** The offer on the last slide: deal badge and price block, right above the call to action (empty without an offer). */
+function priceBlock(offer: OfferText): string {
+  const parts: string[] = [];
+  if (offer.deal) parts.push(`a large, bold deal badge reading "${offer.deal}" (a sticker or burst shape that clearly stands out)`);
+  if (offer.price && offer.wasPrice) {
+    parts.push(`a price block with the old price "${offer.wasPrice}" small and crossed out with one clean strike-through line, next to the new price "${offer.price}" large and bold`);
+  } else if (offer.price) {
+    parts.push(`a clear price label reading "${offer.price}"`);
+  }
+  return parts.length ? `just above the button, ${parts.join(' and ')} (these prices spelled exactly as written); ` : '';
 }
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

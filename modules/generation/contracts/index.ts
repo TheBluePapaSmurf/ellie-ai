@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CarouselLanguage, CarouselPlan } from '@ellie/mod-prompt-engine/contracts';
+import { CarouselLanguage, CarouselPlan, Offer, TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
@@ -49,16 +49,8 @@ const GenerationSettings = z.object({
   modelKey: z.string().min(1),
   quality: z.string().min(1),
   aspectRatio: z.string().min(1),
-  text: z.object({
-    mode: z.enum(['none', 'in-model', 'overlay']),
-    content: z
-      .object({
-        headline: z.string().trim().max(40).optional(),
-        price: z.string().trim().max(12).optional(),
-        cta: z.string().trim().max(24).optional(),
-      })
-      .optional(),
-  }),
+  /** Text on the image, incl. price/deal (validated by the Prompt Engine's schema). */
+  text: TextSettings,
   overrides: sceneKeys.optional(),
   /** The user's own description from the Studio prompt box (optional). */
   prompt: z.string().trim().max(MAX_PROMPT_LENGTH, `Keep the description under ${MAX_PROMPT_LENGTH} characters`).optional(),
@@ -82,6 +74,8 @@ export const PlanCarouselInput = z.object({
   /** Optional direction from the prompt box (occasion, audience…). */
   direction: z.string().trim().max(500).optional(),
   avatarId: z.uuid().optional(),
+  /** Price offer the last slide will show; the planner writes the copy around it. */
+  offer: Offer.optional(),
 });
 export type PlanCarouselInput = z.infer<typeof PlanCarouselInput>;
 
@@ -93,6 +87,8 @@ export const CreateCarouselInput = z.object({
   modelKey: z.string().min(1),
   aspectRatio: z.string().min(1),
   overrides: z.object({ styles: z.string(), lighting: z.string() }).partial().optional(),
+  /** Price offer shown on the last (conversion) slide, resolved against the product's standard price. */
+  offer: Offer.optional(),
 });
 export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 

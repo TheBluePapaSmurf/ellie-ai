@@ -17,7 +17,8 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #FFFFFF');
 export const TextLayer = z.object({
   id: z.string().min(1).max(40),
   text: z.string().trim().min(1, 'Text can’t be empty').max(120),
-  role: z.enum(['headline', 'price', 'cta', 'custom']),
+  /** was-price = the old price (crossed out); deal = an offer badge such as "1+1 GRATIS". */
+  role: z.enum(['headline', 'price', 'was-price', 'deal', 'cta', 'custom']),
   /** Centre of the text box. */
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
@@ -30,6 +31,8 @@ export const TextLayer = z.object({
   color: hex,
   background: hex.nullable(),
   align: z.enum(['left', 'center', 'right']),
+  /** Crossed out (old prices). */
+  strike: z.boolean().optional(),
 });
 export type TextLayer = z.infer<typeof TextLayer>;
 
@@ -60,6 +63,8 @@ export const TEXT_LAYOUT = {
   padY: 0.22,
   /** Corner radius in em (pill shapes for short labels). */
   radius: 0.5,
+  /** Strike-through thickness in em. */
+  strike: 0.08,
 } as const;
 
 export const EDITOR_API = '/api/editor';
@@ -74,12 +79,16 @@ export interface BrandPalette {
   background: string;
 }
 
+/** Texts for the default overlay, per role. */
+export type OverlayContent = Partial<Record<'headline' | 'price' | 'wasPrice' | 'deal' | 'cta', string>>;
+
 export interface OverlayApplier {
   applyTextOverlay(input: {
     userId: string;
     assetId: string;
     aspectRatio: string;
-    content: { headline?: string; price?: string; cta?: string };
+    /** Exact texts per role (price texts already resolved from the offer). */
+    content: OverlayContent;
     /** The product's house-style colours; without them the typography presets decide. */
     palette?: BrandPalette;
   }): Promise<void>;

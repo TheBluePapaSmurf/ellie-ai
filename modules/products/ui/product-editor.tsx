@@ -6,13 +6,13 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { ApiError, Button, FormError, TextAreaField, TextField } from '@ellie/ui';
-import { CreateProductInput } from '../contracts';
+import { CreateProductInput, parsePriceInput, priceInputValue } from '../contracts';
 import { HouseStyle } from './house-style';
 import { PhotoSlots } from './photo-slots';
 import { usePhotoSlots } from './use-photo-slots';
 import { useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
 
-type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'images', string>>;
+type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'priceCents' | 'images', string>>;
 
 /** Create (no id) or edit (id) a product. One form, one validation schema, shared with the API. */
 export function ProductEditor({ productId }: { productId?: string }) {
@@ -44,6 +44,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       name: form.get('name'),
       brand: form.get('brand'),
       description: form.get('description') ?? '',
+      priceCents: parsePriceInput(String(form.get('price') ?? '')),
       images: photos.toImageRefs(),
     });
     if (!parsed.success) {
@@ -93,6 +94,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
           defaultValue={detail?.description ?? ''}
           error={errors.description}
         />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            name="price"
+            label={t('price')}
+            placeholder={t('pricePlaceholder')}
+            hint={t('priceHint')}
+            inputMode="decimal"
+            defaultValue={priceInputValue(detail?.priceCents)}
+            error={errors.priceCents}
+          />
+        </div>
 
         <div className="flex flex-wrap items-center gap-4 border-t border-line pt-6">
           <Button type="submit" size="lg" disabled={save.isPending || photos.isUploading}>

@@ -17,6 +17,8 @@ export interface ProductRecord {
   name: string;
   brand: string;
   description: string | null;
+  /** Standard price in euro cents; null = not set. */
+  priceCents: number | null;
   /** Raw JSON; validated as BrandStyle where it's read. */
   brandStyle: unknown;
   createdAt: Date;
@@ -32,6 +34,7 @@ export interface ProductSummaryRecord {
   updatedAt: Date;
   imageCount: number;
   coverThumbKey: string | null;
+  priceCents: number | null;
   brandStyle: unknown;
 }
 
@@ -39,6 +42,8 @@ export interface ProductFieldChanges {
   name?: string;
   brand?: string;
   description?: string | null;
+  /** null clears it. */
+  priceCents?: number | null;
   /** null clears it. */
   brandStyle?: object | null;
 }

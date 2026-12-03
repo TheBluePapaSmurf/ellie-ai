@@ -110,3 +110,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Runs automatically: the product page detects when there is no style (and after a cover change, unless edited); carousel planning calls `BrandStyleProvider.ensure`. Generation itself never waits for detection.
 - Used by: CarouselSlideLayer and in-model TextLayer via `brandLook()` (no style = neutral look, unbranded output unchanged); `PromptSpec.brandPalette` → overlay text colours (`defaultLayers` palette). The Studio product picker shows the palette strip.
 - Text-model calls take 10–40 s: `experimental.proxyTimeout` is 120 s in apps/web next.config (the default 30 s cut detection off). `TEXT_MODELS`/`TRANSCRIBER` are nest-kit tokens provided by `apps/api/src/ai.module.ts`.
+
+## Prices & offers
+- `Product.priceCents` = standard price (euro cents). Offers (`Offer` in prompt-engine contracts: price | sale | percent | bundle) are chosen per generation and resolved ONLY by `formatOffer` against the product's price (also used by the Studio preview), so prompt, overlay and preview always show the same words.
+- Single/bulk: `text.offer` (+ `text.language` for deal wording) → `context.texts` → TextLayer (in-model) or `PromptSpec.overlayText` → editor `defaultLayers` (roles `was-price` with `strike`, `deal`). A fixed sale price is single-product only.
+- Carousels: `offer` on the carousel input → shown on the conversion slide only (`priceBlock`); the planner is told about the deal but never writes prices itself.

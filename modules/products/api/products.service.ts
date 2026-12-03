@@ -72,6 +72,7 @@ export class ProductsService {
         brand: p.brand,
         imageCount: p.imageCount,
         coverThumbUrl: p.coverThumbKey ? signed[coverUrls.get(p.coverThumbKey)!]! : null,
+        priceCents: p.priceCents,
         brandColors: brandColors(readBrandStyle(p.brandStyle)),
         updatedAt: p.updatedAt.toISOString(),
       })),
@@ -93,6 +94,7 @@ export class ProductsService {
         name: input.name,
         brand: input.brand,
         description: input.description ?? null,
+        priceCents: input.priceCents ?? null,
         brandStyle: null,
         images,
       });
@@ -110,6 +112,7 @@ export class ProductsService {
       name: input.name,
       brand: input.brand,
       description: input.description,
+      priceCents: input.priceCents,
       // A style the user saves is theirs: detection won't overwrite it.
       ...(input.brandStyle !== undefined ? { brandStyle: input.brandStyle ? { ...input.brandStyle, source: 'edited' as const } : null } : {}),
     };
@@ -165,6 +168,7 @@ export class ProductsService {
       name: product.name,
       brand: product.brand,
       description: product.description,
+      priceCents: product.priceCents,
       brandStyle: readBrandStyle(product.brandStyle),
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),

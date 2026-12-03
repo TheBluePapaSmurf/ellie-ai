@@ -35,6 +35,31 @@ describe('defaultLayers', () => {
     expect(cta).toMatchObject({ background: '#2F5D3A', color: '#FFFFFF' });
   });
 
+  it('stacks a deal badge and the crossed-out old price above the price, inside the safe area', () => {
+    const layers = defaultLayers({ deal: '-25%', wasPrice: '€20', price: '€15' }, styles, tiktok);
+    const [price, was, deal] = layers;
+    expect(layers.map((l) => l.role)).toEqual(['price', 'was-price', 'deal']);
+    expect(was).toMatchObject({ text: '€20', strike: true, background: null });
+    expect(was!.size).toBeLessThan(price!.size);
+    expect(deal).toMatchObject({ text: '-25%', background: '#E11D48', color: '#FFFFFF' });
+    expect(was!.y).toBeLessThan(price!.y);
+    expect(deal!.y).toBeLessThan(was!.y);
+    for (const layer of layers) expect(layer.y).toBeGreaterThanOrEqual(tiktok.safeArea.y);
+    expect(EditDocument.safeParse({ version: 1, layers }).success).toBe(true);
+  });
+
+  it('renders a crossed-out price', async () => {
+    const base = solidPng(200, 200, [255, 255, 255]);
+    const layer = { id: 'was', text: 'EEEE', role: 'was-price' as const, x: 0.5, y: 0.5, width: 0.9, font: 'sans' as const, weight: 700 as const, size: 0.1, color: '#000000', background: null, align: 'center' as const };
+    const plain = await renderEdit(base, { version: 1, layers: [layer] }, 'image/png');
+    const struck = await renderEdit(base, { version: 1, layers: [{ ...layer, strike: true }] }, 'image/png');
+    const dark = async (png: Buffer) => {
+      const { data } = await sharp(png).greyscale().raw().toBuffer({ resolveWithObject: true });
+      return data.filter((v) => v < 128).length;
+    };
+    expect(await dark(struck.data)).toBeGreaterThan(await dark(plain.data));
+  });
+
   it('skips empty texts', () => {
     expect(defaultLayers({ headline: '  ' }, styles, tiktok)).toEqual([]);
   });

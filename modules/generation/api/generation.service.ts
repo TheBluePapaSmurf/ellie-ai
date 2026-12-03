@@ -3,7 +3,7 @@ import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import { MODEL_SOURCE, assertModelSupports, creditCostFor, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
-import { PROMPT_BUILDER, type AvatarSnapshot, type CarouselPlan, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
+import { PROMPT_BUILDER, formatOffer, type AvatarSnapshot, type CarouselPlan, type Offer, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PRODUCT_READER, type ProductForGeneration, type ProductReader } from '@ellie/mod-products/contracts';
 import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
@@ -49,7 +49,7 @@ interface JobSpec {
   /** Avatar used in the prompt (person templates, portraits). */
   avatar: AvatarForGeneration | null;
   /** Carousels: the approved plan; slide = item index. */
-  carousel?: { plan: CarouselPlan; chained: boolean };
+  carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer };
 }
 
 @Injectable()
@@ -100,7 +100,7 @@ export class GenerationService implements GenerationRequester {
       settings,
       lines: [{ productId: input.productId, count: CAROUSEL_SLIDES }],
       avatar,
-      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)) },
+      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)), ...(input.offer ? { offer: input.offer } : {}) },
     });
   }
 
@@ -150,7 +150,11 @@ export class GenerationService implements GenerationRequester {
       if (!lines[i]!.productId) return;
       if (!product) throw new NotFoundError('Product', lines[i]!.productId!);
       if (product.images.length === 0) throw new ValidationError(`Add at least one photo to “${product.name}” first`);
+      assertOfferFits(settings.text, product);
     });
+    if (settings.text.offer?.kind === 'sale' && lines.length > 1) {
+      throw new ValidationError('A sale price belongs to one product: use a percentage discount for several products');
+    }
     if (active + total > MAX_ACTIVE_ITEMS_PER_USER) throw new RateLimitedError(60);
 
     const jobId = job.id ?? newId();
@@ -224,7 +228,7 @@ export class GenerationService implements GenerationRequester {
       template: TemplateConfig;
       model: ModelSpec;
       presets: PromptPreset[];
-      carousel?: { plan: CarouselPlan; chained: boolean };
+      carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer };
     },
     position: { index: number; variation: { index: number; seed: string } },
   ) {
@@ -245,6 +249,7 @@ export class GenerationService implements GenerationRequester {
               brand: product.brand,
               description: product.description,
               brandStyle: product.brandStyle,
+              priceCents: product.priceCents,
               referenceImageIds: product.images.map((img) => img.id),
             }
           : null,
@@ -254,7 +259,7 @@ export class GenerationService implements GenerationRequester {
         text: settings.text,
         overrides: settings.overrides,
         brief: settings.prompt || undefined,
-        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan } } : {}),
+        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
         variation: position.variation,
       },
       ctx.presets,
@@ -309,4 +314,16 @@ export class GenerationService implements GenerationRequester {
     });
     return this.get(userId, jobId);
   }
+}
+
+/** Names the product when its price doesn't fit the chosen offer (clearer than the engine's generic message in bulk). */
+function assertOfferFits(text: GenerationSettings['text'], product: ProductForGeneration): void {
+  if (text.mode === 'none' || !text.offer) return;
+  const result = formatOffer(text.offer, product.priceCents, text.language ?? 'nl');
+  if (result.ok) return;
+  throw new ValidationError(
+    result.reason === 'needs-price'
+      ? `Set a standard price on “${product.name}” first (product page)`
+      : `The sale price must be lower than the standard price of “${product.name}”`,
+  );
 }

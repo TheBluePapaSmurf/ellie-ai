@@ -48,6 +48,7 @@ describe.runIf(RUN)('house style detection (PostgreSQL)', () => {
       name: 'Matcha Whisk Set',
       brand: 'Kiyomi Tea',
       description: null,
+      priceCents: null,
       brandStyle: null,
       images: [{ id: newId(), position: 0, storageKey: key, thumbKey: key, contentType: 'image/png', width: 200, height: 200, sizeBytes: 100 }],
     });

@@ -13,6 +13,7 @@ import {
   useGenerationSettings,
   useSubmitErrorMessage,
 } from './settings-form';
+import { useOfferProblem, type PriceContext } from './offer-fields';
 import { StudioWorkspace } from './studio-workspace';
 import { useCreateBulkGeneration } from './use-generation';
 
@@ -42,10 +43,13 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
 
   const total = lines.reduce((sum, line) => sum + line.count, 0);
   const cost = settings.costPerImage * total;
+  const price: PriceContext = { mode: 'bulk' };
+  const offerProblem = useOfferProblem(settings.offer, price);
 
   const validate = () => {
     if (lines.length === 0) return t('chooseProducts');
     if (total > MAX_BULK_TOTAL) return t('tooMany', { max: MAX_BULK_TOTAL });
+    if (settings.textMode !== 'none' && offerProblem) return offerProblem;
     if (cost > available) return ts('notEnoughCredits');
     return null;
   };
@@ -70,7 +74,7 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
             <p className="text-xs text-ink-muted">{t('productsHint', { max: MAX_BULK_PER_PRODUCT })}</p>
             {renderProductPicker(lines, setLines, MAX_BULK_PER_PRODUCT)}
           </PanelField>
-          <StudioSettingsFields settings={settings} renderAvatarPicker={renderAvatarPicker} />
+          <StudioSettingsFields settings={settings} price={price} renderAvatarPicker={renderAvatarPicker} />
         </>
       }
       stage={<BulkProgress jobId={jobId} />}

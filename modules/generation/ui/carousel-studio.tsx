@@ -11,6 +11,7 @@ import { CAROUSELS_API } from '../contracts';
 import { CarouselPlanEditor } from './carousel-plan-editor';
 import { GenerationResults } from './generation-results';
 import { PromptBar } from './prompt-bar';
+import { OfferFields, useOfferProblem, useStandardPrice, type PriceContext } from './offer-fields';
 import { PanelField, ScenePresetField, type RenderAvatarPicker, useAvailableCredits, useGenerationSettings, useSubmitErrorMessage } from './settings-form';
 import { StudioWorkspace } from './studio-workspace';
 import { useCreateCarousel } from './use-generation';
@@ -45,6 +46,13 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
   const [error, setError] = useState<string | null>(null);
   const { setAspectRatio } = settings;
 
+  const price: PriceContext = { mode: 'single', productId, standardPriceCents: useStandardPrice(productId) };
+  const offerProblem = useOfferProblem(settings.offer, price);
+  const { setLanguage: setOfferLanguage } = settings.offer;
+  // Deal wording ("1+1 GRATIS") follows the carousel's language.
+  useEffect(() => setOfferLanguage(language), [language, setOfferLanguage]);
+  const offer = settings.offer.build().offer;
+
   // Carousels read best in 3:4 (the TikTok photo-carousel format).
   useEffect(() => setAspectRatio('3:4'), [setAspectRatio]);
 
@@ -52,7 +60,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
     mutationFn: () =>
       apiFetch<CarouselPlan>(`${CAROUSELS_API}/plan`, {
         method: 'POST',
-        json: { productId, language, direction: settings.prompt.trim() || undefined, avatarId: avatarId ?? undefined },
+        json: { productId, language, direction: settings.prompt.trim() || undefined, avatarId: avatarId ?? undefined, ...(offer ? { offer } : {}) },
       }),
     onSuccess: (next) => {
       setPlan(next);
@@ -65,11 +73,13 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
   const runPlanning = () => {
     setError(null);
     if (!productId) return setError(ts('chooseProduct'));
+    if (offerProblem) return setError(offerProblem);
     planning.mutate();
   };
 
   const validate = () => {
     if (!productId) return ts('chooseProduct');
+    if (offerProblem) return offerProblem;
     if (!plan) return t('planFirst');
     const parsed = CarouselPlan.safeParse(plan);
     if (!parsed.success) {
@@ -93,6 +103,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
         modelKey: settings.model.key,
         aspectRatio: settings.aspectRatio,
         ...(Object.keys(overrides).length ? { overrides } : {}),
+        ...(offer ? { offer } : {}),
       });
       setJobId(job.id);
     } catch (e) {
@@ -174,6 +185,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
             hint={t('languageHint')}
             options={CarouselLanguage.options.map((lang) => ({ value: lang, title: t(`languages.${lang}`) }))}
           />
+          <OfferFields state={settings.offer} price={price} onChoose={settings.offer.setKind} hideLanguage note={t('offerOnLastSlide')} />
           <ScenePresetField category="styles" fallbackKey={TEMPLATE.defaults.styles} value={styles} onChange={setStyles} />
           <ScenePresetField category="lighting" fallbackKey={TEMPLATE.defaults.lighting} value={lighting} onChange={setLighting} />
           <p className="text-xs text-ink-muted">{t('sceneByAi')}</p>
