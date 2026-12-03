@@ -19,6 +19,8 @@ const env = loadEnv(
     .extend({
       TEST_ACCOUNT_EMAIL: z.email().default('test@ellie.local'),
       TEST_ACCOUNT_PASSWORD: z.string().min(8).optional(),
+      /** Comma-separated: these (already registered) users become admins. Used in production. */
+      ADMIN_EMAILS: z.string().optional(),
     }),
 );
 
@@ -53,6 +55,11 @@ async function main() {
         role: 'admin',
       });
       console.warn(`[seed] test account ${env.TEST_ACCOUNT_EMAIL}: ${result}`);
+    }
+    const admins = (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+    if (admins.length > 0) {
+      const { count } = await db.user.updateMany({ where: { email: { in: admins } }, data: { role: 'admin' } });
+      console.warn(`[seed] admins: ${count} of ${admins.length} listed users are registered and now admin`);
     }
   } finally {
     await db.$disconnect();

@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.3.0';
+export const ENGINE_VERSION = '1.4.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;

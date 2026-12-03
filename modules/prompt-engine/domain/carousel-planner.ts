@@ -31,7 +31,7 @@ export class CarouselPlannerV1 implements CarouselPlanner {
       'Slide 2 (solution): the same person, now happy, using or wearing the product so the problem is solved. Headline plus one or two short lines on what it is and why it works, and one close-up detail that proves it (material, texture, mechanism).',
       'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 short benefits each with one fitting icon, a short claim (e.g. affordable, flattering, best value), and a call to action that tells viewers to shop via the cart on TikTok Shop.',
       'Rules: every claim must follow from the product name and description; never invent medical, health or legal claims, prices, discounts or certifications. Keep copy short enough to read on a phone. No emojis or hashtags. Use the brand and product name exactly as given.',
-      'The persona is ONE specific person (age range, look, hair, typical clothing) who fits the target audience; describe them so they can be drawn identically on all three slides.',
+      'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the target audience — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
       `Write all on-image copy (headlines, captions, lines, title, benefits, claim, call to action) in ${language}. Write the persona and scenes in English.`,
     ].join('\n');

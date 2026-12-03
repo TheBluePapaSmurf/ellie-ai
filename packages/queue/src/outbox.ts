@@ -87,13 +87,14 @@ export class OutboxRelay {
   async drain(): Promise<number> {
     let total = 0;
     for (;;) {
-      const published = await this.publishBatch();
+      const { seen, published } = await this.publishBatch();
       total += published;
-      if (published < (this.options.batchSize ?? 100)) return total;
+      // A full batch may have been all deferred messages: keep going until a batch isn't full.
+      if (seen < (this.options.batchSize ?? 100)) return total;
     }
   }
 
-  private async publishBatch(): Promise<number> {
+  private async publishBatch(): Promise<{ seen: number; published: number }> {
     const batchSize = this.options.batchSize ?? 100;
     return this.db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<OutboxRow[]>`
@@ -102,14 +103,19 @@ export class OutboxRelay {
         ORDER BY created_at
         LIMIT ${batchSize}
         FOR UPDATE SKIP LOCKED`;
-      if (rows.length === 0) return 0;
+      if (rows.length === 0) return { seen: 0, published: 0 };
 
       const published: string[] = [];
       for (const row of rows) {
         const queue = this.queues.get(row.topic);
         if (!queue) {
           this.logger.warn({ topic: row.topic, id: row.id }, 'outbox topic has no queue');
-          await tx.$executeRaw`UPDATE outbox_events SET attempts = attempts + 1, last_error = 'no queue for topic' WHERE id = ${row.id}::uuid`;
+          // Back off like a failed publish, so an unroutable message never starves the newer ones.
+          await tx.$executeRaw`
+            UPDATE outbox_events
+            SET attempts = attempts + 1, last_error = 'no queue for topic',
+                available_at = now() + make_interval(secs => power(2, least(attempts, 8)))
+            WHERE id = ${row.id}::uuid`;
           continue;
         }
         try {
@@ -129,7 +135,7 @@ export class OutboxRelay {
       if (published.length > 0) {
         await tx.$executeRaw`UPDATE outbox_events SET published_at = now() WHERE id = ANY(${published}::uuid[])`;
       }
-      return published.length;
+      return { seen: rows.length, published: published.length };
     });
   }
 }

@@ -28,10 +28,13 @@ describe.runIf(RUN)('outbox relay (PostgreSQL)', () => {
   it('publishes the other messages when one cannot be published, and retries that one later', async () => {
     const bad = `bad-${newId()}`;
     const good = `good-${newId()}`;
+    // Due a minute ago: the host clock (Windows) may run slightly ahead of the database's (Docker VM),
+    // and this test drains only once instead of on the relay's 500 ms tick.
+    const availableAt = new Date(Date.now() - 60_000);
     await db.$transaction((tx) =>
       writeOutbox(tx, [
-        { topic, dedupeKey: bad, payload: {} },
-        { topic, dedupeKey: good, payload: {} },
+        { topic, dedupeKey: bad, payload: {}, availableAt },
+        { topic, dedupeKey: good, payload: {}, availableAt },
       ]),
     );
     const added: string[] = [];

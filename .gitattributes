@@ -2,3 +2,6 @@
 *.png binary
 *.jpg binary
 *.webp binary
+# Shell scripts run in Linux containers and CI: always LF.
+*.sh text eol=lf
+docker/Dockerfile text eol=lf

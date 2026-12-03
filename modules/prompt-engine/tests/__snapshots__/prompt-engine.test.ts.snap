@@ -2,7 +2,7 @@
 
 exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "composition",
@@ -10,7 +10,7 @@ exports[`PromptEngine behaviour > builds an avatar identity portrait without pro
     "negative",
     "format:openai",
   ],
-  "negative": "added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
@@ -21,13 +21,13 @@ exports[`PromptEngine behaviour > builds an avatar identity portrait without pro
       "9:16": "1152x2048",
     },
   },
-  "positive": "A professional identity portrait of a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, from mid-chest up, facing the camera with a natural, relaxed expression. This image is the reference for this exact person in future photos: show the face clearly and sharply, both eyes visible, hair away from the face, on a plain light-grey seamless background.
+  "positive": "A professional identity portrait of a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, from mid-chest up, facing the camera with a natural, relaxed expression, photographed like a high-end beauty or fashion headshot with soft, flattering light. This image is the reference for this exact person in future photos: show the face clearly and sharply, both eyes visible, hair away from the face, on a plain light-grey seamless background. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
 
 Camera at eye level, straight-on perspective. Shot with an 85mm portrait lens, compressed background and creamy bokeh. Subject centred in the frame with balanced space around it.
 
 On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
 
-Avoid: added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -60,7 +60,7 @@ Avoid: added captions or lettering or overlaid text (text printed on the product
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -72,12 +72,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:google",
   ],
-  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
   },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
 In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
 
@@ -91,7 +91,7 @@ Keep the product, any face and all important details inside the central safe are
 
 Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text.
 
-Do not include: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -146,7 +146,7 @@ Do not include: changed product design, different label text, different logo, mi
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / none 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -157,12 +157,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:google",
   ],
-  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
   },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
 In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
 
@@ -174,7 +174,7 @@ The product must match the product reference photos exactly: same shape, proport
 
 Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
 
-Do not include: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -227,7 +227,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / overlay 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -239,12 +239,12 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:google",
   ],
-  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
   },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
 In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
 
@@ -258,7 +258,7 @@ Keep the product, any face and all important details inside the central safe are
 
 Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
 
-Do not include: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -311,7 +311,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / in-model 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -323,7 +323,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -334,7 +334,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
       "9:16": "1152x2048",
     },
   },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
 Reference images: images 1–3 show the product (reproduce it exactly).
 
@@ -348,7 +348,7 @@ Keep the product, any face and all important details inside the central safe are
 
 Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text.
 
-Avoid: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -399,7 +399,7 @@ Avoid: changed product design, different label text, different logo, misspelled 
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / none 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -410,7 +410,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -421,7 +421,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
       "9:16": "1152x2048",
     },
   },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
 Reference images: images 1–3 show the product (reproduce it exactly).
 
@@ -433,7 +433,7 @@ In a cosy, tidy bedroom with soft linens and warm decor. Soft natural daylight f
 
 Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
 
-Avoid: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -482,7 +482,7 @@ Avoid: changed product design, different label text, different logo, added capti
 
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / overlay 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -494,7 +494,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -505,7 +505,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
       "9:16": "1152x2048",
     },
   },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
 Reference images: images 1–3 show the product (reproduce it exactly).
 
@@ -519,7 +519,7 @@ Keep the product, any face and all important details inside the central safe are
 
 Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
 
-Avoid: changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -568,7 +568,7 @@ Avoid: changed product design, different label text, different logo, added capti
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / in-model 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -642,7 +642,7 @@ Do not include: changed product design, different label text, different logo, mi
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / none 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -711,7 +711,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / overlay 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -783,7 +783,7 @@ Do not include: changed product design, different label text, different logo, ad
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / in-model 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -863,7 +863,7 @@ Avoid: changed product design, different label text, different logo, misspelled 
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / none 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -938,7 +938,7 @@ Avoid: changed product design, different label text, different logo, added capti
 
 exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / overlay 1`] = `
 {
-  "engineVersion": "1.3.0",
+  "engineVersion": "1.4.0",
   "layerTrace": [
     "subject",
     "product-consistency",

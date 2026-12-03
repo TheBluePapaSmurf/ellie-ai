@@ -1,9 +1,9 @@
 name: CI
 
+# Runs on pull requests, and on main as the first job of the Deploy workflow.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

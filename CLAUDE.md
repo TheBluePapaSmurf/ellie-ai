@@ -28,6 +28,12 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Prompt Engine changes: update snapshots with `pnpm vitest run -u` and review the diff; bump `ENGINE_VERSION` when output changes.
 - Run `pnpm check` before declaring work done.
 
+## Production (phase 10) — see docs/DEPLOY.md
+- GCP project `ellie-app-production` (europe-west4). One image (`docker/Dockerfile --target server`) runs API, worker and the `ellie-release` job (ROLE env, `docker/start.sh`); `--target web` is Next standalone and needs `API_URL` at BUILD time (rewrites are baked in).
+- API and worker have internal ingress; web reaches the API through Direct VPC egress. Cloud SQL via unix socket (`?host=/cloudsql/...` in DATABASE_URL), Redis over the VPC.
+- `infra/gcp/setup.sh` (idempotent infra) and `infra/gcp/deploy.sh` (build → release job → api → worker → web). Shell scripts must stay LF.
+- Admins in production: `ADMIN_EMAILS` (registered users are promoted by the release job). No test account in production.
+
 ## Deploy notes (collect for phase 10)
 - GCS bucket needs a CORS rule (origin = APP_URL, methods PUT/GET, header Content-Type) for direct browser uploads.
 - GCS lifecycle rule: delete objects under `uploads/` older than 1 day (abandoned product uploads).

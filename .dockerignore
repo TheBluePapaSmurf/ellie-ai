@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+.git
+.github
+.env
+.env.*
+!.env.example
+docker/data
+packages/db/src/generated
+packages/db/prisma/schema/modules
+*.pem
+service-account*.json
+.claude
