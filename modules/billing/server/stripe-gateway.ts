@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { InvalidWebhookSignatureError, type BillingEvent, type BillingGateway } from '../domain/billing-events';
+import { InvalidWebhookSignatureError, type BillingEvent, type BillingGateway, type PaidInvoice, type SubscriptionState } from '../domain/billing-events';
 
 const id = (value: string | { id: string } | null | undefined): string | null =>
   value == null ? null : typeof value === 'string' ? value : value.id;
@@ -72,7 +72,24 @@ export class StripeGateway implements BillingGateway {
     } catch (error) {
       throw new InvalidWebhookSignatureError(error instanceof Error ? error.message : String(error));
     }
+    if (event.type === 'checkout.session.completed') {
+      // Also grants the first invoice's credits: no need to wait for (or subscribe to) `invoice.paid`.
+      return this.readCheckout(event.data.object.id, { eventId: event.id, type: event.type });
+    }
     return toBillingEvent(await this.withCurrentState(event));
+  }
+
+  async checkoutCompletion(sessionId: string): Promise<CheckoutCompleted | null> {
+    const event = await this.readCheckout(sessionId, { eventId: `checkout-return:${sessionId}`, type: 'checkout.session.returned' });
+    return event.kind === 'checkout_completed' ? event : null;
+  }
+
+  private async readCheckout(sessionId: string, base: { eventId: string; type: string }): Promise<BillingEvent> {
+    const session = await this.stripe.checkout.sessions.retrieve(sessionId);
+    if (session.status !== 'complete' || !['paid', 'no_payment_required'].includes(session.payment_status)) return { ...base, kind: 'ignored' };
+    const subscriptionId = id(session.subscription);
+    const subscription = subscriptionId ? await this.stripe.subscriptions.retrieve(subscriptionId, { expand: ['latest_invoice'] }) : null;
+    return checkoutEvent(base, session, subscription);
   }
 
   /**
@@ -175,48 +192,62 @@ export class StripeGateway implements BillingGateway {
 export function toBillingEvent(event: Stripe.Event): BillingEvent {
   const base = { eventId: event.id, type: event.type };
   switch (event.type) {
-    case 'checkout.session.completed': {
-      const session = event.data.object;
-      const userId = session.client_reference_id ?? session.metadata?.userId ?? null;
-      const customerId = id(session.customer);
-      if (!userId || !customerId || session.mode !== 'subscription') return { ...base, kind: 'ignored' };
-      return { ...base, kind: 'checkout_completed', userId, customerId, subscriptionId: id(session.subscription) };
-    }
+    case 'checkout.session.completed':
+      return checkoutEvent(base, event.data.object, null);
     case 'customer.subscription.created':
-    case 'customer.subscription.updated': {
-      const sub = event.data.object;
-      const item = sub.items.data[0];
-      return {
-        ...base,
-        kind: 'subscription_changed',
-        customerId: id(sub.customer)!,
-        subscriptionId: sub.id,
-        priceId: item?.price.id ?? null,
-        status: sub.status,
-        currentPeriodEnd: item?.current_period_end ? new Date(item.current_period_end * 1000) : null,
-        cancelAtPeriodEnd: sub.cancel_at_period_end,
-      };
-    }
+    case 'customer.subscription.updated':
+      return { ...base, kind: 'subscription_changed', ...subscriptionState(event.data.object) };
     case 'customer.subscription.deleted': {
       const sub = event.data.object;
       return { ...base, kind: 'subscription_deleted', customerId: id(sub.customer)!, subscriptionId: sub.id };
     }
-    case 'invoice.paid': {
-      const invoice = event.data.object;
-      // The plan's own line, not a proration line ("unused time on <old plan>") after a plan change.
-      const lines = invoice.lines.data;
-      const line = lines.find((l) => l.parent?.subscription_item_details && !l.parent.subscription_item_details.proration) ?? lines.at(-1);
-      return {
-        ...base,
-        kind: 'invoice_paid',
-        invoiceId: invoice.id!,
-        customerId: id(invoice.customer)!,
-        subscriptionId: id(invoice.parent?.subscription_details?.subscription),
-        priceId: id(line?.pricing?.price_details?.price),
-        billingReason: invoice.billing_reason ?? null,
-      };
-    }
+    case 'invoice.paid':
+      return { ...base, kind: 'invoice_paid', ...paidInvoice(event.data.object) };
     default:
       return { ...base, kind: 'ignored' };
   }
+}
+
+type CheckoutCompleted = Extract<BillingEvent, { kind: 'checkout_completed' }>;
+
+/** A completed subscription checkout; `subscription` (with `latest_invoice` expanded) when read fresh. */
+function checkoutEvent(base: { eventId: string; type: string }, session: Stripe.Checkout.Session, subscription: Stripe.Subscription | null): CheckoutCompleted | (typeof base & { kind: 'ignored' }) {
+  const userId = session.client_reference_id ?? session.metadata?.userId ?? null;
+  const customerId = id(session.customer);
+  if (!userId || !customerId || session.mode !== 'subscription') return { ...base, kind: 'ignored' };
+  const invoice = subscription && typeof subscription.latest_invoice === 'object' ? subscription.latest_invoice : null;
+  return {
+    ...base,
+    kind: 'checkout_completed',
+    userId,
+    customerId,
+    subscriptionId: id(session.subscription),
+    subscription: subscription ? subscriptionState(subscription) : null,
+    invoice: invoice?.status === 'paid' ? paidInvoice(invoice) : null,
+  };
+}
+
+function subscriptionState(sub: Stripe.Subscription): SubscriptionState {
+  const item = sub.items.data[0];
+  return {
+    customerId: id(sub.customer)!,
+    subscriptionId: sub.id,
+    priceId: item?.price.id ?? null,
+    status: sub.status,
+    currentPeriodEnd: item?.current_period_end ? new Date(item.current_period_end * 1000) : null,
+    cancelAtPeriodEnd: sub.cancel_at_period_end,
+  };
+}
+
+function paidInvoice(invoice: Stripe.Invoice): PaidInvoice {
+  // The plan's own line, not a proration line ("unused time on <old plan>") after a plan change.
+  const lines = invoice.lines.data;
+  const line = lines.find((l) => l.parent?.subscription_item_details && !l.parent.subscription_item_details.proration) ?? lines.at(-1);
+  return {
+    invoiceId: invoice.id!,
+    customerId: id(invoice.customer)!,
+    subscriptionId: id(invoice.parent?.subscription_details?.subscription),
+    priceId: id(line?.pricing?.price_details?.price),
+    billingReason: invoice.billing_reason ?? null,
+  };
 }

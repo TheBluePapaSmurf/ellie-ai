@@ -166,4 +166,52 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
       await db.billingPlan.update({ where: { key: planKey }, data: { enabled: false } });
     }
   });
+
+  it('grants credits as soon as the customer returns from checkout, and only once', async () => {
+    const buyer = `test-${newId()}`;
+    const buyerCustomer = `cus_${newId()}`;
+    const sub = `sub_${newId()}`;
+    const session = `cs_${newId().replaceAll('-', '')}`;
+    const invoice = {
+      id: `in_${newId()}`,
+      object: 'invoice',
+      status: 'paid',
+      customer: buyerCustomer,
+      billing_reason: 'subscription_create',
+      parent: { type: 'subscription_details', subscription_details: { subscription: sub } },
+      lines: { object: 'list', data: [{ id: 'il_1', pricing: { type: 'price_details', price_details: { price: priceId } } }] },
+    };
+    current.set(sub, {
+      id: sub,
+      object: 'subscription',
+      customer: buyerCustomer,
+      status: 'active',
+      cancel_at_period_end: false,
+      items: { object: 'list', data: [{ id: 'si_1', price: { id: priceId }, current_period_end: 1_900_000_000 }] },
+      latest_invoice: invoice,
+    });
+    const sessionObject = { id: session, object: 'checkout.session', mode: 'subscription', status: 'complete', payment_status: 'paid', client_reference_id: buyer, customer: buyerCustomer, subscription: sub };
+    vi.spyOn(stripe.checkout.sessions, 'retrieve').mockResolvedValue(sessionObject as never);
+    await db.billingSubscription.create({ data: { userId: buyer, stripeCustomerId: buyerCustomer } });
+    try {
+      // Someone else can't claim this checkout.
+      await expect(billing.confirmCheckout(`other-${newId()}`, session)).rejects.toThrow();
+
+      const overview = await billing.confirmCheckout(buyer, session);
+      expect(overview.subscription).toMatchObject({ planKey, status: 'active' });
+      expect((await ledger.balance(buyer)).fromSubscription).toBe(600);
+
+      // The webhooks arrive afterwards: nothing is granted twice.
+      await send('checkout.session.completed', sessionObject);
+      await send('invoice.paid', invoice);
+      await billing.confirmCheckout(buyer, session);
+      expect(await db.creditTransaction.count({ where: { userId: buyer, type: 'GRANT', idempotencyKey: `invoice:${invoice.id}` } })).toBe(1);
+      expect((await ledger.balance(buyer)).fromSubscription).toBe(600);
+    } finally {
+      await db.billingSubscription.deleteMany({ where: { userId: buyer } });
+      await db.creditTransaction.deleteMany({ where: { userId: buyer } });
+      await db.creditReservation.deleteMany({ where: { userId: buyer } });
+      await db.creditAccount.deleteMany({ where: { userId: buyer } });
+    }
+  });
 });

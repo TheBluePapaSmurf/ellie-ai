@@ -30,6 +30,10 @@ export interface BillingOverviewDto {
 export const CheckoutInput = z.object({ planKey: z.string().min(1) });
 export type CheckoutInput = z.infer<typeof CheckoutInput>;
 
+/** Sent by the account page when Stripe Checkout returns (`?session_id=`): applies the payment at once. */
+export const ConfirmCheckoutInput = z.object({ sessionId: z.string().regex(/^cs_[A-Za-z0-9_]+$/) });
+export type ConfirmCheckoutInput = z.infer<typeof ConfirmCheckoutInput>;
+
 export interface RedirectDto {
   url: string;
 }

@@ -2,19 +2,36 @@
  * Provider-neutral billing events. The Stripe gateway translates raw webhooks into these, so the
  * business rules below never depend on Stripe's payload shapes (which change between API versions).
  */
+export interface SubscriptionState {
+  customerId: string;
+  subscriptionId: string;
+  priceId: string | null;
+  status: string;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface PaidInvoice {
+  invoiceId: string;
+  customerId: string;
+  subscriptionId: string | null;
+  priceId: string | null;
+  billingReason: string | null;
+}
+
 export type BillingEvent = { eventId: string; type: string } & (
-  | { kind: 'checkout_completed'; userId: string; customerId: string; subscriptionId: string | null }
   | {
-      kind: 'subscription_changed';
+      kind: 'checkout_completed';
+      userId: string;
       customerId: string;
-      subscriptionId: string;
-      priceId: string | null;
-      status: string;
-      currentPeriodEnd: Date | null;
-      cancelAtPeriodEnd: boolean;
+      subscriptionId: string | null;
+      /** Current subscription and its paid first invoice, when read from the provider: applied at once. */
+      subscription: SubscriptionState | null;
+      invoice: PaidInvoice | null;
     }
+  | ({ kind: 'subscription_changed' } & SubscriptionState)
   | { kind: 'subscription_deleted'; customerId: string; subscriptionId: string }
-  | { kind: 'invoice_paid'; invoiceId: string; customerId: string; subscriptionId: string | null; priceId: string | null; billingReason: string | null }
+  | ({ kind: 'invoice_paid' } & PaidInvoice)
   | { kind: 'ignored' }
 );
 
@@ -36,6 +53,11 @@ export interface BillingGateway {
    * arrive out of order, so subscription/invoice state is read fresh from the provider, not from the payload.
    */
   parseEvent(rawBody: Buffer, signature: string): Promise<BillingEvent>;
+  /**
+   * Reads a Checkout Session the customer just returned from. A completed subscription checkout becomes
+   * a `checkout_completed` event (with subscription state and paid first invoice); otherwise null.
+   */
+  checkoutCompletion(sessionId: string): Promise<Extract<BillingEvent, { kind: 'checkout_completed' }> | null>;
   /** Creates (or finds) a recurring monthly price per plan; returns plan key → price id. */
   syncPrices(plans: { key: string; name: string; description: string; priceCents: number; currency: string }[]): Promise<Record<string, string>>;
   /**

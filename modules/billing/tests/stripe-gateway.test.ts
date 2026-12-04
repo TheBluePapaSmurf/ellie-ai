@@ -70,6 +70,44 @@ describe('StripeGateway', () => {
     });
   });
 
+  it('turns a completed checkout into plan state plus the paid first invoice (no wait for invoice.paid)', async () => {
+    const { client, gateway, signed } = setup();
+    const session = { id: 'cs_1', object: 'checkout.session', mode: 'subscription', status: 'complete', payment_status: 'paid', client_reference_id: 'user-1', customer: 'cus_1', subscription: 'sub_1' };
+    vi.spyOn(client.checkout.sessions, 'retrieve').mockResolvedValue(session as never);
+    const retrieveSub = vi.spyOn(client.subscriptions, 'retrieve').mockResolvedValue({
+      ...subscription('active'),
+      latest_invoice: {
+        id: 'in_1',
+        object: 'invoice',
+        status: 'paid',
+        customer: 'cus_1',
+        billing_reason: 'subscription_create',
+        parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_1' } },
+        lines: { object: 'list', data: [{ id: 'il_1', pricing: { type: 'price_details', price_details: { price: 'price_pro' } } }] },
+      },
+    } as never);
+
+    const expected = {
+      kind: 'checkout_completed',
+      userId: 'user-1',
+      customerId: 'cus_1',
+      subscription: { status: 'active', priceId: 'price_pro' },
+      invoice: { invoiceId: 'in_1', priceId: 'price_pro', billingReason: 'subscription_create' },
+    };
+    // Webhook path…
+    const { body, signature } = signed('checkout.session.completed', { id: 'cs_1', object: 'checkout.session' });
+    expect(await gateway.parseEvent(body, signature)).toMatchObject({ ...expected, eventId: 'evt_1' });
+    expect(retrieveSub).toHaveBeenCalledWith('sub_1', { expand: ['latest_invoice'] });
+    // …and the return-from-checkout path give the same result.
+    expect(await gateway.checkoutCompletion('cs_1')).toMatchObject({ ...expected, eventId: 'checkout-return:cs_1' });
+  });
+
+  it('does not confirm a checkout that is not paid yet', async () => {
+    const { client, gateway } = setup();
+    vi.spyOn(client.checkout.sessions, 'retrieve').mockResolvedValue({ id: 'cs_2', mode: 'subscription', status: 'open', payment_status: 'unpaid' } as never);
+    expect(await gateway.checkoutCompletion('cs_2')).toBeNull();
+  });
+
   it('creates the portal configuration once, then updates it and uses it for portal sessions', async () => {
     const { client, gateway } = setup();
     vi.spyOn(client.prices, 'retrieve').mockImplementation(
