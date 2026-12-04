@@ -100,7 +100,8 @@ gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member="service
 # V4 signed URLs without a key file: the runtime account signs blobs as itself.
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --member="serviceAccount:${RUNTIME_SA}" --role=roles/iam.serviceAccountTokenCreator >/dev/null
 # Deploys also read the database/Redis/project details and attach services to the VPC.
-for role in roles/run.admin roles/artifactregistry.writer roles/cloudsql.viewer roles/redis.viewer roles/browser roles/compute.networkUser; do
+# secretmanager.viewer: deploy.sh checks which optional secrets exist (Stripe) — metadata only, never values.
+for role in roles/run.admin roles/artifactregistry.writer roles/cloudsql.viewer roles/redis.viewer roles/browser roles/compute.networkUser roles/secretmanager.viewer; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${DEPLOYER_SA}" --role="$role" --condition=None >/dev/null
 done
 for sa in "$RUNTIME_SA" "$WEB_SA"; do
