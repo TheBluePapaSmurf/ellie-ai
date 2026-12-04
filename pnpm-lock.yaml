@@ -423,9 +423,15 @@ importers:
       '@ellie/mod-models':
         specifier: workspace:*
         version: link:../../modules/models
+      '@ellie/mod-prompt-engine':
+        specifier: workspace:*
+        version: link:../../modules/prompt-engine
       '@ellie/mod-prompt-library':
         specifier: workspace:*
         version: link:../../modules/prompt-library
+      '@ellie/mod-templates':
+        specifier: workspace:*
+        version: link:../../modules/templates
       '@ellie/observability':
         specifier: workspace:*
         version: link:../../packages/observability

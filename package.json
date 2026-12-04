@@ -23,7 +23,9 @@
     "db:seed": "pnpm --filter @ellie/worker seed",
     "test:int": "node scripts/test-int.mjs",
     "billing:sync": "pnpm --filter @ellie/worker billing:sync",
-    "presets:previews": "pnpm --filter @ellie/worker presets:previews"
+    "presets:previews": "pnpm --filter @ellie/worker presets:previews",
+    "quality:eval": "pnpm --filter @ellie/worker quality:eval",
+    "quality:compare": "pnpm --filter @ellie/worker quality:compare"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -68,14 +68,35 @@ describe('PromptEngine behaviour', () => {
   });
 
   it('uses template defaults for the first image and varies later ones, never user choices', () => {
-    const first = engine.build(base({ variation: { index: 0, seed: 's' } }), presets);
-    expect(first.scene).toMatchObject(productOnly.defaults);
+    const first = engine.build(base({ template: person, variation: { index: 0, seed: 's' } }), presets);
+    expect(first.scene).toMatchObject(person.defaults);
 
     const scenes = Array.from({ length: 12 }, (_, i) =>
-      engine.build(base({ overrides: { lighting: 'dramatic' }, variation: { index: i + 1, seed: 's' } }), presets).scene,
+      engine.build(base({ template: person, overrides: { lighting: 'dramatic' }, variation: { index: i + 1, seed: 's' } }), presets).scene,
     );
-    expect(new Set(scenes.map((s) => `${s.camera}|${s.composition}|${s.environments}`)).size).toBeGreaterThan(1);
+    expect(new Set(scenes.map((s) => s.poses)).size).toBeGreaterThan(1);
     expect(scenes.every((s) => s.lighting === 'dramatic')).toBe(true);
+  });
+
+  it('leaves open scene choices to the model (automatic), and only those', () => {
+    const auto = engine.build(base(), presets);
+    expect(auto.autoScene).toEqual(['lighting', 'camera', 'lenses', 'composition', 'environments']);
+    expect(auto.scene).toEqual({ styles: 'ugc' });
+    expect(auto.layerTrace).toContain('art-direction');
+    expect(auto.positive).toContain('Choose the camera angle and distance, lens and framing');
+    expect(auto.positive).toContain('Choose a real, specific setting');
+
+    const chosen = engine.build(base({ overrides: { camera: 'top-down', lenses: '35mm', composition: 'centered', environments: 'kitchen', lighting: 'natural' } }), presets);
+    expect(chosen.autoScene).toBeUndefined();
+    expect(chosen.layerTrace).not.toContain('art-direction');
+
+    const lightOnly = engine.build(base({ overrides: { lighting: 'natural' } }), presets);
+    expect(lightOnly.positive).not.toContain('Choose natural, believable light');
+
+    // Later images of a set get a different shot idea; the same seed and index give the same one.
+    const ideas = Array.from({ length: 8 }, (_, i) => engine.build(base({ variation: { index: i + 1, seed: 's' } }), presets).positive);
+    expect(new Set(ideas).size).toBeGreaterThan(1);
+    expect(engine.build(base({ variation: { index: 3, seed: 's' } }), presets).positive).toBe(ideas[2]);
   });
 
   it('ignores overrides for categories the template does not allow', () => {
@@ -139,8 +160,8 @@ describe('PromptEngine behaviour', () => {
     const spec = engine.build(base(), presets);
     expect(spec.engineVersion).toMatch(/^\d+\.\d+\.\d+$/);
     expect(spec.templateVersion).toBe(productOnly.version);
-    expect(spec.presetVersions['lighting/softbox']).toBe(1);
-    expect(spec.presetVersions['safe-areas/tiktok-9-16']).toBe(1);
+    expect(spec.presetVersions['styles/ugc']).toBe(2);
+    expect(spec.presetVersions['safe-areas/tiktok-9-16']).toBe(2);
   });
 
   it('builds an avatar identity portrait without product, safe area or references', () => {

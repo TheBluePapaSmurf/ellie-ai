@@ -31,6 +31,10 @@ export const QualityOption = z.object({
 });
 export type QualityOption = z.infer<typeof QualityOption>;
 
+/** A highlight label shown next to the model in the Studio (translated in the UI). */
+export const ModelBadge = z.enum(['best-results']);
+export type ModelBadge = z.infer<typeof ModelBadge>;
+
 /** Full model specification (server-side: generation, prompt engine, admin). */
 export const ModelSpec = z.object({
   key: z.string().regex(/^[a-z0-9-]+$/),
@@ -51,6 +55,8 @@ export const ModelSpec = z.object({
   params: z.record(z.string(), z.unknown()),
   enabled: z.boolean(),
   sortOrder: z.number().int(),
+  /** Optional highlight in the Studio model picker; null = none. */
+  badge: ModelBadge.nullable().default(null),
 });
 export type ModelSpec = z.infer<typeof ModelSpec>;
 
@@ -65,6 +71,7 @@ export interface AiModelDto {
   maxReferenceImages: number;
   referenceRoles: ReferenceRole[];
   qualityOptions: QualityOption[];
+  badge: ModelBadge | null;
 }
 
 export const ListModelsQuery = z.object({ capability: ModelCapability.optional() });
@@ -83,6 +90,7 @@ export function toAiModelDto(spec: ModelSpec): AiModelDto {
     maxReferenceImages: spec.maxReferenceImages,
     referenceRoles: spec.referenceRoles,
     qualityOptions: spec.qualityOptions,
+    badge: spec.badge,
   };
 }
 
@@ -146,6 +154,7 @@ export const UpdateModelInput = z
     maxConcurrency: z.number().int().min(1).max(500),
     timeoutMs: z.number().int().min(5_000).max(600_000),
     costPerImageUsd: z.number().min(0).max(10).nullable(),
+    badge: ModelBadge.nullable(),
   })
   .partial();
 export type UpdateModelInput = z.infer<typeof UpdateModelInput>;

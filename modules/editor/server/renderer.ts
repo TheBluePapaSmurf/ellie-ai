@@ -1,5 +1,5 @@
-import { GlobalFonts, createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
-import { FONT_FAMILIES, TEXT_LAYOUT, type EditDocument, type TextLayer } from '../contracts';
+import { GlobalFonts, Path2D, createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
+import { FONT_FAMILIES, ICON_PATHS, TEXT_LAYOUT, type EditDocument, type IconName, type StickerLayer, type TextLayer } from '../contracts';
 import { wrapText } from '../domain/default-layers';
 
 const FONT_FILES: [family: string, file: string][] = [
@@ -22,7 +22,7 @@ function ensureFonts(): void {
 }
 
 /**
- * Renders text layers on top of the original image. Layout rules (fractions of the image, em-based
+ * Renders stickers and text layers on top of the original image. Layout rules (fractions of the image, em-based
  * padding, line height) are the shared TEXT_LAYOUT constants used by the browser editor too.
  */
 export async function renderEdit(
@@ -35,22 +35,34 @@ export async function renderEdit(
   const canvas = createCanvas(image.width, image.height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0);
+  // Stickers first, so text always stays on top and readable.
+  for (const sticker of document.stickers ?? []) drawSticker(ctx, sticker, image.width, image.height);
   for (const layer of document.layers) drawLayer(ctx, layer, image.width, image.height);
   const data = output === 'image/jpeg' ? await canvas.encode('jpeg', 92) : await canvas.encode('png');
   return { data, mimeType: output };
 }
+
+const SHADOW = 'rgba(0,0,0,0.35)';
+
+/** Stands in for the icon while wrapping: glued to the first (before) or last (after) word, as in the browser. */
+const ICON_MARK = '';
 
 function drawLayer(ctx: SKRSContext2D, layer: TextLayer, width: number, height: number): void {
   const fontSize = layer.size * height;
   const lineHeight = fontSize * TEXT_LAYOUT.lineHeight;
   const padX = layer.background ? fontSize * TEXT_LAYOUT.padX : 0;
   const padY = layer.background ? fontSize * TEXT_LAYOUT.padY : 0;
+  const iconSize = layer.icon ? fontSize * TEXT_LAYOUT.icon : 0;
+  const iconSpace = layer.icon ? iconSize + fontSize * TEXT_LAYOUT.iconGap : 0;
+  const outline = layer.outline ? fontSize * (layer.outlineWidth ?? TEXT_LAYOUT.outline) : 0;
   ctx.font = `${layer.weight} ${fontSize}px "${FONT_FAMILIES[layer.font]}"`;
   ctx.textBaseline = 'middle';
 
-  const maxText = layer.width * width - padX * 2;
-  const lines = wrapText(layer.text, maxText, (s) => ctx.measureText(s).width);
-  const textWidth = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const text = layer.icon?.position === 'before' ? ICON_MARK + layer.text : layer.icon?.position === 'after' ? layer.text + ICON_MARK : layer.text;
+  const measure = (s: string) => ctx.measureText(s.replace(ICON_MARK, '')).width + (s.includes(ICON_MARK) ? iconSpace : 0);
+  const lines = wrapText(text, layer.width * width - padX * 2, measure);
+  const widths = lines.map(measure);
+  const textWidth = Math.max(...widths);
   const boxW = textWidth + padX * 2;
   const boxH = lines.length * lineHeight + padY * 2;
   const cx = layer.x * width;
@@ -63,26 +75,88 @@ function drawLayer(ctx: SKRSContext2D, layer: TextLayer, width: number, height: 
     ctx.beginPath();
     ctx.roundRect(left, top, boxW, boxH, Math.min(fontSize * TEXT_LAYOUT.radius, boxH / 2));
     ctx.fill();
-  } else {
-    // Readability on busy photos without a box: a soft shadow.
-    ctx.shadowColor = 'rgba(0,0,0,0.35)';
-    ctx.shadowBlur = fontSize * 0.25;
-    ctx.shadowOffsetY = fontSize * 0.04;
   }
+  // Readability on busy photos: a soft shadow (by default only when there is no box).
+  if (layer.shadow ?? !layer.background) setShadow(ctx, fontSize * 0.25, fontSize * 0.04);
 
-  ctx.fillStyle = layer.color;
-  ctx.textAlign = layer.align;
-  const x = layer.align === 'left' ? left + padX : layer.align === 'right' ? left + boxW - padX : cx;
-  lines.forEach((line, i) => {
+  ctx.textAlign = 'left';
+  ctx.lineJoin = 'round';
+  lines.forEach((raw, i) => {
     const y = top + padY + lineHeight * (i + 0.5);
-    ctx.fillText(line, x, y);
+    const lineWidth = widths[i]!;
+    const start = layer.align === 'left' ? left + padX : layer.align === 'right' ? left + padX + textWidth - lineWidth : cx - lineWidth / 2;
+    const hasIcon = raw.includes(ICON_MARK);
+    const line = raw.replace(ICON_MARK, '');
+    const textX = hasIcon && layer.icon?.position === 'before' ? start + iconSpace : start;
+    if (outline) {
+      // Stroke first and fill on top: the visible outline is half the stroke (as CSS paint-order: stroke).
+      ctx.strokeStyle = layer.outline!;
+      ctx.lineWidth = outline;
+      ctx.strokeText(line, textX, y);
+    }
+    ctx.fillStyle = layer.color;
+    ctx.fillText(line, textX, y);
+    const w = ctx.measureText(line).width;
     if (layer.strike) {
       // Same thickness as the browser editor's text-decoration (STRIKE_EM).
-      const w = ctx.measureText(line).width;
-      const start = layer.align === 'left' ? x : layer.align === 'right' ? x - w : x - w / 2;
-      ctx.fillRect(start, y - (fontSize * TEXT_LAYOUT.strike) / 2, w, fontSize * TEXT_LAYOUT.strike);
+      ctx.fillRect(textX, y - (fontSize * TEXT_LAYOUT.strike) / 2, w, fontSize * TEXT_LAYOUT.strike);
+    }
+    if (hasIcon && layer.icon) {
+      const iconLeft = layer.icon.position === 'before' ? start : textX + w + fontSize * TEXT_LAYOUT.iconGap;
+      drawIcon(ctx, layer.icon.name, { x: iconLeft + iconSize / 2, y, size: iconSize, rotation: 0 }, layer.color, false, layer.outline ?? null, outline);
     }
   });
+  clearShadow(ctx);
+}
+
+function drawSticker(ctx: SKRSContext2D, sticker: StickerLayer, width: number, height: number): void {
+  const size = sticker.size * height;
+  if (sticker.shadow) setShadow(ctx, size * 0.08, size * 0.015);
+  drawIcon(ctx, sticker.shape, { x: sticker.x * width, y: sticker.y * height, size, rotation: sticker.rotation }, sticker.color, Boolean(sticker.filled), null, 0);
+  clearShadow(ctx);
+}
+
+/** A Lucide shape (24-unit box) centred on (x, y): the same path the browser draws as SVG. */
+function drawIcon(
+  ctx: SKRSContext2D,
+  name: IconName,
+  at: { x: number; y: number; size: number; rotation: number },
+  color: string,
+  filled: boolean,
+  outlineColor: string | null,
+  outlinePx: number,
+): void {
+  const unit = at.size / 24;
+  const path = new Path2D(ICON_PATHS[name]);
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.rotate((at.rotation * Math.PI) / 180);
+  ctx.scale(unit, unit);
+  ctx.translate(-12, -12);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (outlineColor && outlinePx > 0) {
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = TEXT_LAYOUT.iconStroke + outlinePx / unit;
+    ctx.stroke(path);
+  }
+  if (filled) {
+    ctx.fillStyle = color;
+    ctx.fill(path);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = TEXT_LAYOUT.iconStroke;
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+function setShadow(ctx: SKRSContext2D, blur: number, offsetY: number): void {
+  ctx.shadowColor = SHADOW;
+  ctx.shadowBlur = blur;
+  ctx.shadowOffsetY = offsetY;
+}
+
+function clearShadow(ctx: SKRSContext2D): void {
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;

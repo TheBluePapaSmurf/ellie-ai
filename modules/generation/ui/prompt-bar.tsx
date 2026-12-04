@@ -164,7 +164,8 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
             <BarSelect label={t('model')} value={s.model?.key ?? ''} onChange={s.setModelKey}>
               {s.models.map((m) => (
                 <option key={m.key} value={m.key}>
-                  {m.displayName} · {t('perImage', { count: m.qualityOptions[0]!.creditCost })}
+                  {m.displayName}
+                  {m.badge === 'best-results' ? ` · ★ ${t('badgeBestResults')}` : ''} · {t('perImage', { count: m.qualityOptions[0]!.creditCost })}
                 </option>
               ))}
             </BarSelect>

@@ -3,7 +3,7 @@ import type { DbClient } from '@ellie/db';
 import type { MediaAssetReader, MediaAssetWriter } from '@ellie/mod-media/contracts';
 import { SafeAreaData, TypographyData, type PresetSource } from '@ellie/mod-prompt-library/contracts';
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
-import { EditDocument, type EditDto, type OverlayApplier } from '../contracts';
+import { EditDocument, hasContent, type EditDto, type OverlayApplier } from '../contracts';
 import { defaultLayers, type TypographyStyle } from '../domain/default-layers';
 import { renderEdit } from './renderer';
 
@@ -30,7 +30,7 @@ export class EditorService implements OverlayApplier {
       height: asset.height,
       baseImageUrl: await this.deps.urls.urlFor(asset.variants['1024']),
       document,
-      edited: Boolean(edit && document.layers.length > 0),
+      edited: Boolean(edit && hasContent(document)),
     };
   }
 
@@ -41,7 +41,7 @@ export class EditorService implements OverlayApplier {
     const document = parsed.data;
     const asset = await this.requireAsset(userId, assetId);
 
-    if (document.layers.length === 0) {
+    if (!hasContent(document)) {
       await this.deps.media.setDisplayVersion(userId, assetId, null);
     } else {
       const original = await this.deps.storage.getObject(asset.storageKey);

@@ -4,15 +4,18 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.7.0';
+export const ENGINE_VERSION = '1.8.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
 
+/** Character limits of the Studio text fields (room for a problem-question headline and a full CTA). */
+export const TEXT_LIMITS = { headline: 60, cta: 40 } as const;
+
 export const TextContent = z.object({
-  headline: z.string().trim().max(40).optional(),
+  headline: z.string().trim().max(TEXT_LIMITS.headline).optional(),
   price: z.string().trim().max(12).optional(),
-  cta: z.string().trim().max(24).optional(),
+  cta: z.string().trim().max(TEXT_LIMITS.cta).optional(),
 });
 export type TextContent = z.infer<typeof TextContent>;
 
@@ -270,6 +273,8 @@ export interface PromptSpec {
   templateVersion: string;
   /** Scene presets actually used (after defaults, overrides and variation). */
   scene: ScenePresetKeys;
+  /** Scene categories left to the model ("Automatic" with no template default). */
+  autoScene?: string[];
   /** `category/key` → version of every preset that contributed. */
   presetVersions: Record<string, number>;
   /** Names of the layers that contributed, in order. */
@@ -361,3 +366,19 @@ export interface CarouselPlanner {
 }
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
+
+// ---- Headline suggestions ----
+
+export interface HeadlineInput {
+  product: Pick<ProductSnapshot, 'name' | 'brand' | 'description'>;
+  language: CarouselLanguage;
+}
+
+/** Port: asks a text model for problem-question headlines and validates the answer (server-side only). */
+export interface HeadlineWriter {
+  request(input: HeadlineInput): PlannerRequest;
+  /** Keeps the usable suggestions (trimmed, within TEXT_LIMITS.headline); throws when none are left. */
+  parse(output: unknown): string[];
+}
+
+export const HEADLINE_WRITER = Symbol('HEADLINE_WRITER');

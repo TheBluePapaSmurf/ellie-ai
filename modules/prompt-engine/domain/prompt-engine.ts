@@ -7,13 +7,13 @@ import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer } from './layers/carousel-slide.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
-import { CompositionLayer, SceneLayer } from './layers/scene.layers';
+import { ArtDirectionLayer, CompositionLayer, SceneLayer } from './layers/scene.layers';
 import { SubjectLayer } from './layers/subject.layer';
 import { TextLayer } from './layers/text.layer';
 import { NegativePromptLayer, VariationLayer } from './layers/variation-negative.layers';
 import { PresetIndex } from './preset-index';
 import { PromptDraft, type LayerContext, type PromptLayer } from './prompt-draft';
-import { resolveScene } from './scene';
+import { autoCategories, resolveScene } from './scene';
 import { resolveOffer, resolveTextContent } from './text-content';
 
 export const DEFAULT_LAYERS: readonly PromptLayer[] = [
@@ -23,6 +23,7 @@ export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new AvatarConsistencyLayer(),
   new CompositionLayer(),
   new SceneLayer(),
+  new ArtDirectionLayer(),
   new BriefLayer(),
   new SafeAreaLayer(),
   new TextLayer(),
@@ -72,6 +73,7 @@ export class PromptEngine {
         : {}
       : resolveTextContent(text.data, price);
     const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
+    const auto = autoCategories(input.template, scene);
     const context: LayerContext = {
       input: { ...input, text: text.data },
       template: input.template,
@@ -80,6 +82,7 @@ export class PromptEngine {
       presets: new PresetIndex(presets),
       scene,
       varied,
+      auto,
       texts,
     };
 
@@ -96,6 +99,7 @@ export class PromptEngine {
       templateId: input.template.id,
       templateVersion: input.template.version,
       scene,
+      ...(auto.length > 0 ? { autoScene: auto } : {}),
       presetVersions: draft.presetVersions,
       layerTrace: [...draft.trace, `format:${formatter.provider}`],
       ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
