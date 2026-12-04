@@ -23,6 +23,7 @@
     "db:seed": "pnpm --filter @ellie/worker seed",
     "test:int": "node scripts/test-int.mjs",
     "billing:sync": "pnpm --filter @ellie/worker billing:sync",
+    "stripe:listen": "docker compose -f docker/docker-compose.yml --env-file .env --profile stripe up stripe",
     "presets:previews": "pnpm --filter @ellie/worker presets:previews",
     "quality:eval": "pnpm --filter @ellie/worker quality:eval",
     "quality:compare": "pnpm --filter @ellie/worker quality:compare"

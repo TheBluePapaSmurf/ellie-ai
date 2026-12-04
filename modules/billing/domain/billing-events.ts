@@ -18,15 +18,32 @@ export type BillingEvent = { eventId: string; type: string } & (
   | { kind: 'ignored' }
 );
 
+/** The webhook isn't signed by the provider (or the payload was altered). Other errors mean "retry later". */
+export class InvalidWebhookSignatureError extends Error {
+  constructor(reason: string) {
+    super(`Invalid webhook signature: ${reason}`);
+    this.name = 'InvalidWebhookSignatureError';
+  }
+}
+
 /** Port to the payment provider. */
 export interface BillingGateway {
   ensureCustomer(user: { id: string; email: string; name: string }, existingCustomerId: string | null): Promise<string>;
   createCheckout(input: { customerId: string; priceId: string; userId: string; planKey: string; successUrl: string; cancelUrl: string }): Promise<string>;
   createPortal(input: { customerId: string; returnUrl: string }): Promise<string>;
-  /** Verifies the signature and normalises the event. Throws on an invalid signature. */
-  parseEvent(rawBody: Buffer, signature: string): BillingEvent;
+  /**
+   * Verifies the signature and normalises the event. Throws on an invalid signature. Webhooks can
+   * arrive out of order, so subscription/invoice state is read fresh from the provider, not from the payload.
+   */
+  parseEvent(rawBody: Buffer, signature: string): Promise<BillingEvent>;
   /** Creates (or finds) a recurring monthly price per plan; returns plan key → price id. */
   syncPrices(plans: { key: string; name: string; description: string; priceCents: number; currency: string }[]): Promise<Record<string, string>>;
+  /**
+   * Creates or updates the self-service portal (plan switching between these prices, cancel at period
+   * end, payment method, invoices). Upgrades start a new period at once (new credits); downgrades wait
+   * for the period end.
+   */
+  configurePortal(priceIds: string[]): Promise<void>;
 }
 
 /** Invoices that start a (new) credit period. Other reasons (manual, threshold) don't grant credits. */

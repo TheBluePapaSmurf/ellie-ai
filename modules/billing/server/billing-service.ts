@@ -4,7 +4,8 @@ import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { Logger } from '@ellie/observability';
 import type { AdminPlanDto, BillingOverviewDto, PlanDto, SubscriptionDto, SubscriptionStatus, UpdatePlanInput } from '../contracts';
 import type { TxClient } from '@ellie/db';
-import { CREDIT_GRANTING_REASONS, normaliseStatus, type BillingEvent, type BillingGateway } from '../domain/billing-events';
+import { configurePortal } from './plans';
+import { CREDIT_GRANTING_REASONS, InvalidWebhookSignatureError, normaliseStatus, type BillingEvent, type BillingGateway } from '../domain/billing-events';
 
 export interface BillingServiceDeps {
   db: DbClient;
@@ -72,14 +73,18 @@ export class BillingService {
     return gateway.createPortal({ customerId: subscription.stripeCustomerId, returnUrl: `${this.deps.appUrl}/account` });
   }
 
-  /** Verifies and applies a webhook. Each Stripe event id is applied exactly once. */
+  /**
+   * Verifies and applies a webhook. Each Stripe event id is applied exactly once. A bad signature is a
+   * 400; anything else (e.g. Stripe unreachable while reading the fresh state) is a 5xx so Stripe retries.
+   */
   async handleWebhook(rawBody: Buffer, signature: string): Promise<void> {
     const gateway = this.requireGateway();
     let event: BillingEvent;
     try {
-      event = gateway.parseEvent(rawBody, signature);
+      event = await gateway.parseEvent(rawBody, signature);
     } catch (error) {
-      throw new ValidationError('Invalid webhook signature', { reason: error instanceof Error ? error.message : String(error) });
+      if (error instanceof InvalidWebhookSignatureError) throw new ValidationError('Invalid webhook signature', { reason: error.message });
+      throw error;
     }
     await this.apply(event);
   }
@@ -173,9 +178,14 @@ export class BillingService {
           : {}),
       },
     });
-    if (priceChanged && this.deps.gateway) {
-      const prices = await this.deps.gateway.syncPrices([updated]);
-      await this.deps.db.billingPlan.update({ where: { key }, data: { stripePriceId: prices[key] } });
+    const portalChanged = priceChanged || (input.enabled !== undefined && input.enabled !== plan.enabled);
+    if (this.deps.gateway && portalChanged) {
+      if (priceChanged) {
+        const prices = await this.deps.gateway.syncPrices([updated]);
+        await this.deps.db.billingPlan.update({ where: { key }, data: { stripePriceId: prices[key] } });
+      }
+      // Customers can only switch to current prices of enabled plans.
+      await configurePortal(this.deps.db, this.deps.gateway);
     }
     return (await this.adminPlans()).find((p) => p.key === key)!;
   }
