@@ -5,7 +5,15 @@ import type { Logger } from '@ellie/observability';
 import type { AdminPlanDto, BillingOverviewDto, PlanDto, SubscriptionDto, SubscriptionStatus, UpdatePlanInput } from '../contracts';
 import type { TxClient } from '@ellie/db';
 import { configurePortal } from './plans';
-import { CREDIT_GRANTING_REASONS, InvalidWebhookSignatureError, normaliseStatus, type BillingEvent, type BillingGateway } from '../domain/billing-events';
+import {
+  CREDIT_GRANTING_REASONS,
+  InvalidWebhookSignatureError,
+  normaliseStatus,
+  type BillingEvent,
+  type BillingGateway,
+  type PaidInvoice,
+  type SubscriptionState,
+} from '../domain/billing-events';
 
 export interface BillingServiceDeps {
   db: DbClient;
@@ -61,7 +69,8 @@ export class BillingService {
       priceId: plan.stripePriceId,
       userId: user.id,
       planKey: plan.key,
-      successUrl: `${this.deps.appUrl}/account?checkout=success`,
+      // Stripe fills in {CHECKOUT_SESSION_ID}: the account page confirms the checkout right away.
+      successUrl: `${this.deps.appUrl}/account?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${this.deps.appUrl}/account?checkout=cancelled`,
     });
   }
@@ -89,12 +98,25 @@ export class BillingService {
     await this.apply(event);
   }
 
+  /**
+   * The customer is back from Stripe Checkout: read the session and apply it now, so the plan and its
+   * credits show at once instead of waiting for webhooks (which stay the source of truth and are idempotent).
+   */
+  async confirmCheckout(userId: string, sessionId: string): Promise<BillingOverviewDto> {
+    const gateway = this.requireGateway();
+    const event = await gateway.checkoutCompletion(sessionId);
+    if (event && event.userId !== userId) throw new NotFoundError('Checkout session', sessionId);
+    if (event) await this.apply(event);
+    return this.overview(userId);
+  }
+
   /** Applies a normalised event (public for tests and replays). */
   async apply(event: BillingEvent): Promise<void> {
     if (event.kind === 'ignored') return;
     await this.deps.db.$transaction(async (tx) => {
       const fresh = await tx.stripeEvent.createMany({ data: [{ id: event.eventId, type: event.type }], skipDuplicates: true });
       if (fresh.count === 0) return; // already processed (Stripe retry)
+      this.deps.logger.info({ eventId: event.eventId, type: event.type, kind: event.kind }, 'billing event');
 
       switch (event.kind) {
         case 'checkout_completed':
@@ -103,23 +125,13 @@ export class BillingService {
             create: { userId: event.userId, stripeCustomerId: event.customerId, stripeSubscriptionId: event.subscriptionId },
             update: { stripeCustomerId: event.customerId, ...(event.subscriptionId ? { stripeSubscriptionId: event.subscriptionId } : {}) },
           });
+          if (event.subscription) await this.applySubscription(tx, event.subscription);
+          if (event.invoice) await this.grantForInvoice(tx, event.invoice);
           return;
 
-        case 'subscription_changed': {
-          const plan = event.priceId ? await findPlanByPrice(tx, event.priceId) : null;
-          const updated = await tx.billingSubscription.updateMany({
-            where: { stripeCustomerId: event.customerId },
-            data: {
-              stripeSubscriptionId: event.subscriptionId,
-              planKey: plan?.key ?? null,
-              status: normaliseStatus(event.status),
-              currentPeriodEnd: event.currentPeriodEnd,
-              cancelAtPeriodEnd: event.cancelAtPeriodEnd,
-            },
-          });
-          if (updated.count === 0) this.deps.logger.warn({ customerId: event.customerId }, 'subscription event for unknown customer');
+        case 'subscription_changed':
+          await this.applySubscription(tx, event);
           return;
-        }
 
         case 'subscription_deleted':
           await tx.billingSubscription.updateMany({
@@ -128,28 +140,47 @@ export class BillingService {
           });
           return;
 
-        case 'invoice_paid': {
-          if (!event.billingReason || !CREDIT_GRANTING_REASONS.has(event.billingReason)) return;
-          const [subscription, plan] = await Promise.all([
-            tx.billingSubscription.findUnique({ where: { stripeCustomerId: event.customerId } }),
-            event.priceId ? findPlanByPrice(tx, event.priceId) : null,
-          ]);
-          if (!subscription || !plan) {
-            this.deps.logger.error({ invoiceId: event.invoiceId, customerId: event.customerId, priceId: event.priceId }, 'paid invoice without known customer or plan');
-            return;
-          }
-          await this.deps.ledger.renewSubscription(
-            tx,
-            subscription.userId,
-            plan.monthlyCredits,
-            `invoice:${event.invoiceId}`,
-            `${plan.name} plan: ${plan.monthlyCredits} credits`,
-          );
-          this.deps.logger.info({ userId: subscription.userId, plan: plan.key, credits: plan.monthlyCredits }, 'subscription credits granted');
+        case 'invoice_paid':
+          await this.grantForInvoice(tx, event);
           return;
-        }
       }
     });
+  }
+
+  private async applySubscription(tx: TxClient, state: SubscriptionState): Promise<void> {
+    const plan = state.priceId ? await findPlanByPrice(tx, state.priceId) : null;
+    const updated = await tx.billingSubscription.updateMany({
+      where: { stripeCustomerId: state.customerId },
+      data: {
+        stripeSubscriptionId: state.subscriptionId,
+        planKey: plan?.key ?? null,
+        status: normaliseStatus(state.status),
+        currentPeriodEnd: state.currentPeriodEnd,
+        cancelAtPeriodEnd: state.cancelAtPeriodEnd,
+      },
+    });
+    if (updated.count === 0) this.deps.logger.warn({ customerId: state.customerId }, 'subscription event for unknown customer');
+  }
+
+  /** Grants the plan's credits for a paid period invoice — once per invoice, whichever path sees it first. */
+  private async grantForInvoice(tx: TxClient, invoice: PaidInvoice): Promise<void> {
+    if (!invoice.billingReason || !CREDIT_GRANTING_REASONS.has(invoice.billingReason)) return;
+    const [subscription, plan] = await Promise.all([
+      tx.billingSubscription.findUnique({ where: { stripeCustomerId: invoice.customerId } }),
+      invoice.priceId ? findPlanByPrice(tx, invoice.priceId) : null,
+    ]);
+    if (!subscription || !plan) {
+      this.deps.logger.error({ invoiceId: invoice.invoiceId, customerId: invoice.customerId, priceId: invoice.priceId }, 'paid invoice without known customer or plan');
+      return;
+    }
+    const granted = await this.deps.ledger.renewSubscription(
+      tx,
+      subscription.userId,
+      plan.monthlyCredits,
+      `invoice:${invoice.invoiceId}`,
+      `${plan.name} plan: ${plan.monthlyCredits} credits`,
+    );
+    if (granted) this.deps.logger.info({ userId: subscription.userId, plan: plan.key, credits: plan.monthlyCredits }, 'subscription credits granted');
   }
 
   // ---- Admin ----

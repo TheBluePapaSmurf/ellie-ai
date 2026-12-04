@@ -69,6 +69,9 @@ Billing stays off (plans visible, checkout/portal answer 503) until both Stripe 
    - URL: `${APP_URL}/api/billing/webhooks/stripe` (through the public web app; the API itself is internal).
    - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
      `customer.subscription.deleted`, `invoice.paid`.
+     Exactly these: `invoice.paid` is what grants credits at every monthly renewal (look-alikes such as
+     `invoice_payment.paid` don't). The first period's credits are granted on return from Checkout
+     (`POST /api/billing/checkout/confirm`) and by `checkout.session.completed`, whichever comes first.
    - API version: any; the gateway re-reads subscriptions and invoices through the SDK.
    - Copy its signing secret (`whsec_…`).
 3. **Secrets**, entered by you in a terminal, never in `.env`, a file or chat. Use a restricted live key
