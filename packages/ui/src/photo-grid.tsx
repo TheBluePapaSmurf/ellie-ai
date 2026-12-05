@@ -47,6 +47,8 @@ export function usePhotoUploads(initial: readonly InitialPhoto[] | undefined, co
   const objectUrls = useRef<string[]>([]);
   const configRef = useRef(config);
   configRef.current = config;
+  const slotsRef = useRef(slots);
+  slotsRef.current = slots;
 
   useEffect(() => {
     if (initial) setSlots(initial.map((photo) => ({ key: photo.id, kind: 'existing', ...photo })));
@@ -97,6 +99,16 @@ export function usePhotoUploads(initial: readonly InitialPhoto[] | undefined, co
     [update],
   );
 
+  /** Adds a photo the server already stored as the user's upload (e.g. read from a shop link). False when full or already added. */
+  const addUploaded = useCallback((photo: { uploadKey: string; previewUrl: string; width?: number; height?: number }): boolean => {
+    const current = slotsRef.current;
+    if (current.length >= configRef.current.max || current.some((s) => s.kind === 'upload' && s.uploadKey === photo.uploadKey)) return false;
+    const slot: PhotoSlot = { key: crypto.randomUUID(), kind: 'upload', status: 'ready', ...photo };
+    slotsRef.current = [...current, slot];
+    setSlots((latest) => [...latest, slot]);
+    return true;
+  }, []);
+
   const remove = useCallback((key: string) => setSlots((current) => current.filter((s) => s.key !== key)), []);
 
   const makeCover = useCallback(
@@ -118,7 +130,7 @@ export function usePhotoUploads(initial: readonly InitialPhoto[] | undefined, co
       return slot.status === 'ready' && slot.uploadKey ? [{ uploadKey: slot.uploadKey }] : [];
     });
 
-  return { slots, max: config.max, accept: config.allowedTypes.join(','), freeSlots: config.max - slots.length, addFiles, remove, makeCover, isUploading, hasFailed, toRefs };
+  return { slots, max: config.max, accept: config.allowedTypes.join(','), freeSlots: config.max - slots.length, addFiles, addUploaded, remove, makeCover, isUploading, hasFailed, toRefs };
 }
 
 export type PhotoUploads = ReturnType<typeof usePhotoUploads>;

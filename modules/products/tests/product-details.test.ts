@@ -1,4 +1,4 @@
-/** Reading a shop page (pasted text / screenshots) with a fake text model; no database needed. */
+/** Reading a shop page (TikTok link / pasted text / screenshots) with fakes; no database or network needed. */
 import { describe, expect, it, vi } from 'vitest';
 import { FakeTextAdapter, TextModelRegistry, solidPng, type TextGenerationRequest } from '@ellie/ai-providers';
 import { AppError, ValidationError } from '@ellie/core';
@@ -6,25 +6,40 @@ import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { ProductDetailsReaderV1 } from '@ellie/mod-prompt-engine/server';
 import { createLogger } from '@ellie/observability';
-import { InMemoryStorage } from '@ellie/storage';
+import { InMemoryStorage, type CachedUrlSigner } from '@ellie/storage';
 import { ProductDetailsService } from '../api/product-details.service';
 import { ReadProductDetailsInput, onlyLinks } from '../contracts';
+import type { ShopLinkReader, ShopLinkResult } from '../domain/ports';
 
 const textModel = loadSeedModels().find((m) => m.capabilities.includes('text'))! as ModelSpec;
 const user = 'user-1';
 const answer = { name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', price: 24.95, currency: 'EUR' };
 
-function setup(respond: (request: TextGenerationRequest) => unknown = () => answer, models: ModelSpec[] = [textModel]) {
+const product = (photo = true): ShopLinkResult => ({
+  kind: 'product',
+  title: 'LUMI Glow Serum 30ml – Vitamine C, Cadeautip',
+  photo: photo ? { data: solidPng(800, 800, [230, 200, 120]), contentType: 'image/png' } : null,
+});
+
+function setup(
+  respond: (request: TextGenerationRequest) => unknown = () => answer,
+  options: { models?: ModelSpec[]; link?: ShopLinkResult } = {},
+) {
+  const models = options.models ?? [textModel];
   const storage = new InMemoryStorage();
   const spy = vi.fn(respond);
+  const links = { read: vi.fn(async () => options.link ?? product()) } satisfies ShopLinkReader;
+  const signer = { urlFor: async (key: string) => `signed://${key}` } as unknown as CachedUrlSigner;
   const service = new ProductDetailsService(
     storage,
+    signer,
     { get: async () => models[0] ?? null, list: async () => models } as unknown as ModelSource,
     new TextModelRegistry([], new FakeTextAdapter(spy)),
     new ProductDetailsReaderV1(),
+    links,
     createLogger({ service: 'test', level: 'silent' }),
   );
-  return { storage, spy, service };
+  return { storage, spy, service, links };
 }
 
 const input = (value: unknown) => ReadProductDetailsInput.parse(value);
@@ -35,10 +50,11 @@ describe('ReadProductDetailsInput', () => {
     expect(ReadProductDetailsInput.safeParse({ screenshots: ['uploads/u/1'] }).success).toBe(true);
   });
 
-  it('explains that a link alone can’t be read', () => {
-    const result = ReadProductDetailsInput.safeParse({ text: 'https://vt.tiktok.com/ZSabc123/' });
+  it('accepts a TikTok link alone, but not another shop’s link', () => {
+    expect(ReadProductDetailsInput.safeParse({ text: 'https://vt.tiktok.com/ZSabc123/' }).success).toBe(true);
+    const result = ReadProductDetailsInput.safeParse({ text: 'https://www.bol.com/nl/p/serum/123/' });
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toMatch(/link alone/);
+    expect(result.error?.issues[0]?.message).toMatch(/Only TikTok Shop links/);
     expect(onlyLinks('https://shop.tiktok.com/x www.example.com')).toBe(true);
     expect(onlyLinks('Glow Serum https://shop.tiktok.com/x')).toBe(false);
     expect(onlyLinks('')).toBe(false);
@@ -49,7 +65,7 @@ describe('ProductDetailsService', () => {
   it('reads pasted text into form fields', async () => {
     const { service, spy } = setup();
     const draft = await service.read(user, input({ text: 'Lumi Skin Glow Serum 30 ml €24,95' }));
-    expect(draft).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495 });
+    expect(draft).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495, photo: null, fromLink: false });
     expect(spy.mock.calls[0]![0].prompt).toContain('Lumi Skin Glow Serum 30 ml €24,95');
     expect(spy.mock.calls[0]![0].images).toEqual([]);
   });
@@ -88,7 +104,46 @@ describe('ProductDetailsService', () => {
   });
 
   it('says so when no text model is set up', async () => {
-    const { service } = setup(undefined, []);
+    const { service } = setup(undefined, { models: [] });
     await expect(service.read(user, input({ text: 'Glow Serum' }))).rejects.toThrow(AppError);
+  });
+
+  it('reads a TikTok Shop link: listing title and photo go to the model, the photo becomes an upload', async () => {
+    const { service, spy, links, storage } = setup(() => ({ ...answer, price: 0, currency: '' }));
+    const draft = await service.read(user, input({ text: 'https://vm.tiktok.com/ZGabc123/' }));
+    expect(links.read).toHaveBeenCalledWith('https://vm.tiktok.com/ZGabc123/');
+    const request = spy.mock.calls[0]![0];
+    expect(request.prompt).toContain('Listing title from the shop link:\n"""\nLUMI Glow Serum 30ml – Vitamine C, Cadeautip');
+    expect(request.prompt).not.toContain('vm.tiktok.com');
+    expect(request.images).toHaveLength(1);
+    expect(draft).toMatchObject({ name: 'Glow Serum 30 ml', priceCents: null, fromLink: true, photo: { width: 800, height: 800 } });
+    expect(draft.photo!.uploadKey).toMatch(/^uploads\/user-1\//);
+    expect(draft.photo!.url).toBe(`signed://${draft.photo!.uploadKey}`);
+    expect((await storage.getObject(draft.photo!.uploadKey)).length).toBeGreaterThan(0);
+  });
+
+  it('combines a link with pasted price text', async () => {
+    const { service, spy } = setup();
+    await service.read(user, input({ text: 'https://vm.tiktok.com/ZGabc123/\n€24,95' }));
+    expect(spy.mock.calls[0]![0].prompt).toContain('Page text copied by the seller:\n"""\n€24,95');
+  });
+
+  it('explains links that aren’t products or that TikTok won’t preview', async () => {
+    const video = setup(undefined, { link: { kind: 'not-a-product' } });
+    await expect(video.service.read(user, input({ text: 'https://vm.tiktok.com/ZGabc123/' }))).rejects.toThrow(/doesn’t point to a TikTok Shop product/);
+
+    const blocked = setup(undefined, { link: { kind: 'unreadable' } });
+    await expect(blocked.service.read(user, input({ text: 'https://vm.tiktok.com/ZGabc123/' }))).rejects.toThrow(/didn’t share the details/);
+    expect(blocked.spy).not.toHaveBeenCalled();
+    // With other input it carries on without the listing.
+    const draft = await blocked.service.read(user, input({ text: 'https://vm.tiktok.com/ZGabc123/ Glow Serum €24,95' }));
+    expect(draft.fromLink).toBe(false);
+  });
+
+  it('continues without a photo the link didn’t give', async () => {
+    const { service, spy } = setup(undefined, { link: product(false) });
+    const draft = await service.read(user, input({ text: 'https://vm.tiktok.com/ZGabc123/' }));
+    expect(draft.photo).toBeNull();
+    expect(spy.mock.calls[0]![0].images).toEqual([]);
   });
 });

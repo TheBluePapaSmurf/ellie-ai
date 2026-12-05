@@ -69,4 +69,8 @@ TikTok Newsroom "TikTok introduceert TikTok Shop in Nederland" (28 mei 2026).
 - Optie 3 (fallback) is gebouwd: paneel "Fill in from a shop page" in de producteditor (zie CLAUDE.md).
   Getest met echte Gemini: geplakte TikTok Shop-tekst met korting → reguliere prijs €24,95, hashtags/reviews weggelaten;
   screenshot → naam, merk, beschrijving en reguliere prijs €39,99.
-- Optie 1 (officiële API) wacht op een Partner Center-account.
+- Update 5 dec: een **deellink** (`vm.tiktok.com/…`, via Delen → Link kopiëren) geeft zonder captcha TikToks eigen
+  link-preview: de redirect bevat `og_info` (titel + productfoto) en de productpagina heeft og-tags. De foto is via de
+  TikTok-CDN in 1200px op te vragen. Prijs en volledige beschrijving zitten er niet in. Gebouwd als `TikTokLinkReader`
+  (alleen TikTok-hosts, eerlijke user-agent, stopt bij een bot-check). Werkt zolang TikTok die preview blijft geven.
+- Optie 1 (officiële API) blijft nodig voor prijs en alle foto's; wacht op een Partner Center-account.
