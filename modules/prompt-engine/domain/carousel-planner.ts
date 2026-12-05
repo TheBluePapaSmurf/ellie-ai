@@ -75,7 +75,7 @@ const RESPONSE_SCHEMA_V2 = z.toJSONSchema(PlanOutputV2, { target: 'draft-7', unr
  * answered) and reasoned through a hidden strategy first. `review` feeds one rewrite.
  */
 export class CarouselPlannerV2 implements CarouselPlanner {
-  readonly version = 'carousel-planner-2.0.0';
+  readonly version = 'carousel-planner-2.1.0';
 
   request(input: CarouselPlanInput, feedback?: readonly string[]): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];

@@ -53,7 +53,7 @@ export class HeadlineWriterV1 implements HeadlineWriter {
  * feeds one rewrite.
  */
 export class HeadlineWriterV2 implements HeadlineWriter {
-  readonly version = 'headline-writer-2.0.0';
+  readonly version = 'headline-writer-2.1.0';
 
   request(input: HeadlineInput, feedback?: readonly string[]): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];

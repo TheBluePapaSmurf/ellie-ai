@@ -60,6 +60,21 @@ describe('carousel slides', () => {
     expect(cta.positive).toContain(`"${plan.conversion.cta}" with a shopping-cart icon`);
   });
 
+  it('names the exact texts of each slide and keeps the close-up free of text', () => {
+    const solution = engine.build(slide('solution'), presets).positive;
+    expect(solution).toContain('The inset is a photo only: no text');
+    expect(solution).toContain(`These 3 texts are the ONLY words on the slide, each shown once: "${plan.solution.headline}"`);
+    expect(solution).toContain('text printed on the product itself stays exactly as it is');
+    const conversion = engine.build(slide('conversion'), presets).positive;
+    expect(conversion).toContain(`These ${plan.conversion.benefits.length + 3} texts are the ONLY words`);
+  });
+
+  it('asks for crisp text without glow or smudges', () => {
+    const spec = engine.build(slide('conversion'), presets);
+    expect(spec.positive).toContain('Render all text and graphics crisply');
+    expect(spec.negative).toContain('glowing text, text halo');
+  });
+
   it('uses the plan persona, or the saved avatar, and slide 1 as identity reference when chained', () => {
     expect(engine.build(slide('solution'), presets).positive).toContain(plan.persona);
     const slideOne = { name: 'slide 1', attributes: {}, referenceImageId: 'slide-1' };

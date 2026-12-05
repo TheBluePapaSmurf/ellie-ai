@@ -1,6 +1,6 @@
 import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
-import { brandLook } from '../brand-look';
+import { CRISP_TEXT, CRISP_TEXT_NEGATIVE, brandLook } from '../brand-look';
 import { addAppealFor } from './appeal';
 import { describePerson } from './person';
 
@@ -45,8 +45,9 @@ export class CarouselSlideLayer implements PromptLayer {
     const who = `The person: ${capitalise(person.trim().replace(/[.\s]+$/, ''))}.`;
     draft.add('subject', this.name, `${intro} ${subjectFor(role, plan, product)} ${who}`);
     addAppealFor(draft, this.name, input.avatar);
-    draft.add('text', this.name, `${textFor(role, plan, context.texts)} ${brandLook(input.product.brandStyle)} ${TEXT_RULES}`);
+    draft.add('text', this.name, `${textFor(role, plan, context.texts)} ${onlyText(slideTexts(role, plan, context.texts))} ${brandLook(input.product.brandStyle)} ${CRISP_TEXT} ${TEXT_RULES}`);
     draft.addNegative('misspelled text, extra words, duplicated text, garbled letters, random logos');
+    draft.addNegative(CRISP_TEXT_NEGATIVE);
     if (role === 'problem') draft.addNegative(`${product}, product packaging`);
   }
 }
@@ -83,7 +84,7 @@ function textFor(role: CarouselRole, plan: CarouselPlan, offer: OfferText): stri
       return (
         `Design the copy into the image: a headline label reading "${plan.solution.headline}", ` +
         `then large text lines reading ${plan.solution.lines.map((l) => `"${l}"`).join(' and ')}. ` +
-        `Add a circular close-up inset that shows: ${plan.solution.detail}, linked to the product with a small arrow.`
+        `Add a circular close-up inset that shows: ${plan.solution.detail}, linked to the product with a small arrow. The inset is a photo only: no text, label or caption in it or beside it.`
       );
     case 'conversion': {
       const pills = plan.conversion.benefits.map((b) => `a ${ICON_WORDS[b.icon]} icon with "${b.label}"`).join('; ');
@@ -96,6 +97,32 @@ function textFor(role: CarouselRole, plan: CarouselPlan, offer: OfferText): stri
       );
     }
   }
+}
+
+/** Every piece of copy a slide carries, in reading order (the offer only on the conversion slide). */
+function slideTexts(role: CarouselRole, plan: CarouselPlan, offer: OfferText): string[] {
+  switch (role) {
+    case 'problem':
+      return [plan.problem.headline, ...plan.problem.captions];
+    case 'solution':
+      return [plan.solution.headline, ...plan.solution.lines];
+    case 'conversion':
+      return [
+        plan.conversion.title,
+        ...plan.conversion.benefits.map((b) => b.label),
+        plan.conversion.claim,
+        ...[offer.deal, offer.bundle, offer.wasPrice, offer.price, offer.shipping].filter((t): t is string => Boolean(t)),
+        plan.conversion.cta,
+      ];
+  }
+}
+
+/**
+ * Image models like to "help" with extra captions (a label on the close-up, a repeated benefit).
+ * Naming the exact set of texts keeps the slide to the approved copy.
+ */
+function onlyText(texts: readonly string[]): string {
+  return `These ${texts.length} texts are the ONLY words on the slide, each shown once: ${texts.map((t) => `"${t}"`).join(', ')}. Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is).`;
 }
 
 /** The offer on the last slide: deal badge and price block, right above the call to action (empty without an offer). */

@@ -40,7 +40,7 @@ export function reviewCarouselPlan(plan: CarouselPlan, product: CopySource): str
   // ("battery at 3%"), never a product claim: only slides 2 and 3 are checked for invented numbers.
   const productCopy = all.filter((text) => !problemCopy.includes(text));
   notes.push(...inventedNumbers(productCopy, product));
-  if (knownNumbers(product.description ?? '').size > 0 && all.every((text) => numbersIn(text).size === 0)) {
+  if (knownNumbers(product.description ?? '').size > 0 && all.every((text) => copyNumbers(text).size === 0)) {
     notes.push('The product information has concrete figures, but the copy uses none. Use one where it makes the solution or a benefit specific.');
   }
   notes.push(...emojis(all));
@@ -77,7 +77,7 @@ function inventedNumbers(texts: readonly string[], product: CopySource): string[
   const known = knownNumbers(`${product.name} ${product.brand} ${product.description ?? ''}`);
   const notes: string[] = [];
   for (const text of texts) {
-    const unknown = [...numbersIn(text)].filter((n) => !known.has(n));
+    const unknown = [...copyNumbers(text)].filter((n) => !known.has(n));
     if (unknown.length) notes.push(`"${text}" uses ${unknown.join(', ')}, which the product information doesn't mention. Only use numbers from the product information.`);
   }
   return notes;
@@ -104,16 +104,31 @@ const NUMBER_WORDS: Record<string, string> = Object.fromEntries(
     ['', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'],
   ].flatMap((words) => words.map((word, i) => [word, String(i + 1)] as const).filter(([word]) => word)),
 );
-Object.assign(NUMBER_WORDS, { thirty: '30', fifty: '50', hundred: '100', dertig: '30', vijftig: '50', honderd: '100', dreißig: '30', fünfzig: '50', hundert: '100', trente: '30', cinquante: '50', cent: '100' });
+Object.assign(NUMBER_WORDS, { één: '1', thirty: '30', fifty: '50', hundred: '100', dertig: '30', vijftig: '50', honderd: '100', dreißig: '30', fünfzig: '50', hundert: '100', trente: '30', cinquante: '50', cent: '100' });
 
 /** Numbers the product information contains, as digits or written out. */
 function knownNumbers(text: string): Set<string> {
-  const known = numbersIn(text);
+  return withNumberWords(numbersIn(text), text, new Set());
+}
+
+/**
+ * Words that are a number but often mean something else in copy ("the one you love", nl "vier de zomer",
+ * nl "onze" = our, fr "neuf" = new, nl/de "acht" = attention): they
+ * count as known in the product information, but never flag copy.
+ */
+const NOT_A_CLAIM = new Set(['one', 'elf', 'cent', 'vier', 'onze', 'neuf', 'acht']);
+
+/** Numbers in copy, as digits or written out ("met één druk" is a claim about one press). */
+function copyNumbers(text: string): Set<string> {
+  return withNumberWords(numbersIn(text), text, NOT_A_CLAIM);
+}
+
+function withNumberWords(numbers: Set<string>, text: string, skip: ReadonlySet<string>): Set<string> {
   for (const word of text.toLowerCase().split(/[^\p{L}-]+/u)) {
     const value = NUMBER_WORDS[word];
-    if (value) known.add(value);
+    if (value && !skip.has(word)) numbers.add(value);
   }
-  return known;
+  return numbers;
 }
 
 function mentions(text: string, product: CopySource): boolean {

@@ -73,6 +73,20 @@ describe('reviewCarouselPlan', () => {
     expect(notes[0]).toContain('"1 klik" uses 1');
   });
 
+  it('flags written-out numbers in the copy that the product information lacks', () => {
+    const blender = { name: 'Portable Mini Blender', brand: 'Zipp', description: 'Six stainless steel blades crush ice.' };
+    const plan = structuredClone(good);
+    plan.solution.headline = 'Overal vers blenden met één druk';
+    plan.solution.lines = ['Zes stalen messen malen ijs fijn.'];
+    plan.conversion.benefits = [
+      { label: 'Vier de zomer', icon: 'sun' },
+      { label: 'Onze snelste blender', icon: 'bolt' },
+      { label: 'Fleece aan de binnenkant', icon: 'leaf' },
+    ];
+    const notes = reviewCarouselPlan(plan, blender);
+    expect(notes).toEqual([expect.stringContaining('"Overal vers blenden met één druk" uses 1')]);
+  });
+
   it('flags long lines and emojis, and caps the number of notes', () => {
     const plan = structuredClone(good);
     plan.problem.captions = ['Je wilt zo graag elke dag een leuk rokje aan naar je werk en daarna uit'];
