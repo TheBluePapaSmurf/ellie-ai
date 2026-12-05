@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { isProviderError, type ProviderId, type TextModelRegistry } from '@ellie/ai-providers';
-import { AppError, NotFoundError, ValidationError } from '@ellie/core';
+import type { TextModelRegistry } from '@ellie/ai-providers';
+import { NotFoundError } from '@ellie/core';
 import { createThumbnail, extractPalette } from '@ellie/imaging';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { BRAND_STYLE_ANALYST, type BrandStyle, type BrandStyleAnalyst } from '@ellie/mod-prompt-engine/contracts';
@@ -10,6 +10,7 @@ import type { StoragePort } from '@ellie/storage';
 import type { BrandStyleProvider } from '../contracts';
 import { combinePalettes, readBrandStyle } from '../domain/brand-style';
 import { PRODUCT_REPOSITORY, type ProductRecord, type ProductRepository } from '../domain/ports';
+import { askTextModel } from '../server/text-model-call';
 
 const PHOTOS = 3;
 
@@ -57,31 +58,19 @@ export class BrandStyleService implements BrandStyleProvider {
   }
 
   private async analyse(product: ProductRecord): Promise<BrandStyle> {
-    const [model] = await this.models.list({ capability: 'text' });
-    if (!model) throw new AppError('UNAVAILABLE', 'House style detection isn’t set up yet. Ask an admin to enable a text model.');
-
     const originals = await Promise.all(product.images.slice(0, PHOTOS).map((image) => this.storage.getObject(image.storageKey)));
     const [palettes, photos] = await Promise.all([
       Promise.all(originals.map((data) => extractPalette(data))),
       // Smaller copies are plenty for reading a label, and cheaper to send.
       Promise.all(originals.map((data) => createThumbnail(data, 512))),
     ]);
-    const request = this.analyst.request({ product, measuredColors: combinePalettes(palettes) });
-    const adapter = this.textModels.get(model.provider as ProviderId);
-    const images = photos.map((data) => ({ mimeType: 'image/webp', data }));
-
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const answer = await adapter.generateJson(
-          { providerModelId: model.providerModelId, ...request, images, temperature: 0.3 },
-          { signal: AbortSignal.timeout(model.timeoutMs) },
-        );
-        return this.analyst.parse(answer.json);
-      } catch (error) {
-        const retryable = (isProviderError(error) && error.retryable) || error instanceof ValidationError;
-        if (attempt < 2 && retryable) continue;
-        throw new AppError('UNAVAILABLE', 'The house style couldn’t be detected right now. Try again in a moment.');
-      }
-    }
+    return askTextModel(this.models, this.textModels, {
+      request: this.analyst.request({ product, measuredColors: combinePalettes(palettes) }),
+      images: photos.map((data) => ({ mimeType: 'image/webp', data })),
+      temperature: 0.3,
+      parse: (json) => this.analyst.parse(json),
+      notSetUp: 'House style detection isn’t set up yet. Ask an admin to enable a text model.',
+      unavailable: 'The house style couldn’t be detected right now. Try again in a moment.',
+    });
   }
 }

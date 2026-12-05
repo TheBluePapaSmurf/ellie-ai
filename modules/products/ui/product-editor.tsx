@@ -4,10 +4,19 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError, Button, FormError, PhotoGrid, TextAreaField, TextField, usePhotoUploads, type PhotoUploadConfig } from '@ellie/ui';
-import { ALLOWED_IMAGE_TYPES, CreateProductInput, MAX_IMAGE_BYTES, MAX_PRODUCT_IMAGES, parsePriceInput, priceInputValue } from '../contracts';
+import {
+  ALLOWED_IMAGE_TYPES,
+  CreateProductInput,
+  MAX_IMAGE_BYTES,
+  MAX_PRODUCT_IMAGES,
+  parsePriceInput,
+  priceInputValue,
+  type ProductDetailsDraftDto,
+} from '../contracts';
 import { HouseStyle } from './house-style';
+import { ShopPageImport } from './shop-page-import';
 import { requestUploadTicket, useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
 
 const PHOTO_UPLOADS: PhotoUploadConfig = {
@@ -36,6 +45,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   if (productId && product.isError) {
     return <NotFound message={t('notFound')} back={t('back')} />;
@@ -77,6 +87,24 @@ export function ProductEditor({ productId }: { productId?: string }) {
     }
   }
 
+  /** Pre-fills the (uncontrolled) fields with what was read from a shop page; unknown fields stay as they are. */
+  function fillFromShopPage(draft: ProductDetailsDraftDto) {
+    const form = formRef.current;
+    if (!form) return;
+    const values: Record<string, string | null> = {
+      name: draft.name,
+      brand: draft.brand,
+      description: draft.description,
+      price: draft.priceCents === null ? null : priceInputValue(draft.priceCents),
+    };
+    for (const [field, value] of Object.entries(values)) {
+      const element = form.elements.namedItem(field);
+      if (value !== null && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) element.value = value;
+    }
+    setErrors({});
+    setSavedAt(null);
+  }
+
   const detail = product.data;
   return (
     <div className="flex max-w-3xl flex-col gap-8">
@@ -88,7 +116,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
         {detail ? detail.name : t('newTitle')}
       </h1>
 
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-8">
+      <ShopPageImport defaultOpen={!productId} onRead={fillFromShopPage} />
+
+      <form ref={formRef} noValidate onSubmit={onSubmit} className="flex flex-col gap-8">
         <FormError message={formError} />
         <PhotoGrid photos={photos} t={tp} />
         {errors.images ? <p className="-mt-6 text-sm text-danger">{errors.images}</p> : null}

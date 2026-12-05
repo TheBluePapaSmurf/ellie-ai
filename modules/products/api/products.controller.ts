@@ -6,12 +6,15 @@ import {
   CreateUploadInput,
   DetectBrandStyleInput,
   ListProductsQuery,
+  ReadProductDetailsInput,
   UpdateProductInput,
   type ProductDetailDto,
+  type ProductDetailsDraftDto,
   type ProductPageDto,
   type UploadTicket,
 } from '../contracts';
 import { BrandStyleService } from './brand-style.service';
+import { ProductDetailsService } from './product-details.service';
 import { ProductsService } from './products.service';
 
 const ProductId = z.uuid();
@@ -22,6 +25,7 @@ export class ProductsController {
   constructor(
     private readonly products: ProductsService,
     private readonly brandStyles: BrandStyleService,
+    private readonly details: ProductDetailsService,
   ) {}
 
   /** Detects the product's house style from its photos (a text-model call; limited per user). */
@@ -35,6 +39,17 @@ export class ProductsController {
   ): Promise<ProductDetailDto> {
     await this.brandStyles.detect(user.id, id, input);
     return this.products.get(user.id, id);
+  }
+
+  /** Reads name, brand, description and price from pasted shop-page text and/or screenshots (nothing stored). */
+  @Post('read-details')
+  @HttpCode(200)
+  @RateLimit({ name: 'products:read-details', limit: 10, windowSeconds: 60 })
+  readDetails(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(ReadProductDetailsInput)) input: ReadProductDetailsInput,
+  ): Promise<ProductDetailsDraftDto> {
+    return this.details.read(user.id, input);
   }
 
   @Get()
