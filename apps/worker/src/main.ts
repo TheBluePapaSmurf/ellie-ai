@@ -1,15 +1,16 @@
 import 'reflect-metadata';
 import { Redis } from 'ioredis';
-import { createProviderRegistry } from '@ellie/ai-providers';
+import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener } from '@ellie/mod-avatars/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
-import { GenerationEventPublisher, GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
+import { GenerationEventPublisher, GenerationProcessor, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
 import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
 import { MediaExportProcessor, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
+import { FocusFinderV1, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
 import {
@@ -51,6 +52,11 @@ async function main() {
     openaiProject: env.OPENAI_PROJECT_ID,
     googleApiKey: env.GOOGLE_AI_API_KEY,
   });
+  // Text models (vision): measure where a carousel photo's focus is, so the copy goes around it.
+  const textModels =
+    env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY
+      ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
+      : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY })]);
   logger.info({ fakeProviders: env.AI_FAKE_PROVIDERS }, 'AI providers configured');
 
   // --- module services ---
@@ -72,6 +78,7 @@ async function main() {
     ledger: new PrismaCreditLedger(db),
     media: mediaWriter,
     overlay: editor,
+    focus: new TextModelFocusLocator({ models, textModels, finder: new FocusFinderV1(), logger: logger.child({ component: 'focus' }) }),
     limiter: new RedisLimiter(redis),
     listeners: [new AvatarPortraitListener(db)],
     perUserConcurrency: env.GENERATION_PER_USER_CONCURRENCY,

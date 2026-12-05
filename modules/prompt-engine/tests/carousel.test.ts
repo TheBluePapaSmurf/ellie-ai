@@ -89,6 +89,39 @@ describe('carousel slides', () => {
     expect(engine.build(slide('problem', { avatar }), presets).positive).not.toContain(plan.persona);
   });
 
+  it('overlay mode: a text-free photo with calm space, and the copy for the editor in the spec', () => {
+    const overlay = (role: (typeof CAROUSEL_ROLES)[number], offer?: NonNullable<PromptInput['slide']>['offer']) =>
+      engine.build(slide(role, { slide: { role, plan, textMode: 'overlay', ...(offer ? { offer } : {}) } }), presets);
+    for (const role of CAROUSEL_ROLES) expect(overlay(role)).toMatchSnapshot(`overlay ${role}`);
+
+    const problem = overlay('problem');
+    expect(problem.positive).toContain('NO text, letters, numbers');
+    expect(problem.positive).not.toContain(plan.problem.headline);
+    expect(problem.positive).not.toContain('Render all text and graphics crisply');
+    expect(problem.negative).toContain('captions');
+    expect(problem.slideOverlay).toMatchObject({ role: 'problem', headline: plan.problem.headline, captions: plan.problem.captions });
+
+    const solution = overlay('solution');
+    expect(solution.positive).toContain(`inset in the lower-left corner that shows: ${plan.solution.detail.replace(/[.\s]+$/, '')}, as a photo only`);
+    expect(solution.positive).not.toContain('room for text');
+    expect(solution.slideOverlay).toMatchObject({ role: 'solution', headline: plan.solution.headline, lines: plan.solution.lines });
+
+    const conversion = overlay('conversion', { price: { kind: 'percent', percent: 20 }, freeShipping: true });
+    expect(conversion.positive).not.toContain(plan.conversion.cta);
+    expect(conversion.slideOverlay).toMatchObject({ role: 'conversion', title: plan.conversion.title, cta: plan.conversion.cta, offer: { deal: '-20%' } });
+    expect((conversion.slideOverlay as { offer: { shipping?: string } }).offer.shipping).toBeTruthy();
+    // In-model slides carry no editor copy.
+    expect(engine.build(slide('conversion'), presets).slideOverlay).toBeUndefined();
+  });
+
+  it('overlay mode keeps the focus inside the safe area, in the job’s own shape', () => {
+    const spec = engine.build(slide('problem', { slide: { role: 'problem', plan, textMode: 'overlay' } }), presets);
+    expect(spec.positive).toContain('stays inside the central safe area');
+    expect(spec.layerTrace).toContain('safe-area');
+    expect(spec.params.aspectRatio).toBe('3:4');
+    expect(engine.build(slide('conversion', { slide: { role: 'conversion', plan, textMode: 'overlay' } }), presets).positive).toContain('right half of the frame');
+  });
+
   it('requires the carousel template and a plan together', () => {
     expect(() => engine.build(slide('problem', { template: findTemplate('product-only')! }), presets)).toThrow(/carousel/);
     expect(() => engine.build(slide('problem', { slide: undefined }), presets)).toThrow(/carousel/);
@@ -145,6 +178,16 @@ describe('carousel planner v2', () => {
     expect(parsed).not.toHaveProperty('strategy');
     expect(v2.review(parsed, { product, language: 'nl' }).length).toBeGreaterThan(0);
     expect(planner.review()).toEqual([]);
+  });
+
+  it('never asks for urgency around a deal: nobody knows when it ends', () => {
+    const offer = { price: '€23,99', wasPrice: '€29,99', deal: '-20%' };
+    const request = v2.request({ product, language: 'nl', offer });
+    expect(request.system).toContain('Never invent urgency or scarcity');
+    expect(request.prompt).toContain('never with a time limit or scarcity');
+    expect(request.prompt).not.toContain('Only while the deal lasts');
+    // V1 keeps its old wording as the A/B baseline.
+    expect(planner.request({ product, language: 'nl', offer }).prompt).toContain('Only while the deal lasts');
   });
 
   it('leaves the V1 prompt unchanged (A/B baseline)', () => {

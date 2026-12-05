@@ -25,6 +25,20 @@ const good = CarouselPlan.parse({
 });
 
 describe('reviewCarouselPlan', () => {
+  it('flags invented deadlines and scarcity, unless the seller named a deadline', () => {
+    for (const claim of ['Alleen zolang de deal loopt', 'Op = op!', 'Laatste kans', 'Bijna uitverkocht', 'Only while stocks last', 'Solange der Vorrat reicht', 'Dans la limite des stocks']) {
+      const plan = structuredClone(good);
+      plan.conversion.claim = claim;
+      expect(reviewCarouselPlan(plan, product).some((n) => n.includes(`"${claim}" claims a time limit or scarcity`)), claim).toBe(true);
+      expect(reviewCarouselPlan(plan, product, 'Black Friday actie t/m zondag')).toEqual([]);
+    }
+    // Urging without a deadline or a stock claim is fine.
+    const plan = structuredClone(good);
+    plan.conversion.claim = 'Nu extra voordelig';
+    plan.conversion.cta = 'Bestel via het winkelmandje';
+    expect(reviewCarouselPlan(plan, product)).toEqual([]);
+  });
+
   it('has no notes for copy that follows the principles', () => {
     expect(reviewCarouselPlan(good, product)).toEqual([]);
   });

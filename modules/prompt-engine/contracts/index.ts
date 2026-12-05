@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.11.0';
+export const ENGINE_VERSION = '1.12.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -248,9 +248,12 @@ export interface PromptInput {
   brief?: string;
   /** Scene choices the user made explicitly; these are never varied. */
   overrides?: ScenePresetKeys;
-  /** Carousel slides: which slide this is and the (user-approved) plan it belongs to. */
-  /** Carousel slides: which slide this is, the (user-approved) plan, and an optional price offer (shown on the last slide). */
-  slide?: { role: CarouselRole; plan: CarouselPlan; offer?: Offer };
+  /**
+   * Carousel slides: which slide this is, the (user-approved) plan, an optional price offer (shown
+   * on the last slide) and who sets the copy: the image model ("in-model", default) or Ellie's
+   * editor afterwards ("overlay": the image keeps calm space and gets no text).
+   */
+  slide?: { role: CarouselRole; plan: CarouselPlan; offer?: Offer; textMode?: SlideTextMode };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -283,10 +286,23 @@ export interface PromptSpec {
   brandPalette?: BrandStyle['palette'];
   /** "overlay" text mode: the exact texts Ellie's editor places on the image (offer already resolved). */
   overlayText?: OverlayText;
+  /** Carousel slide in "overlay" text mode: the slide's copy, laid out by Ellie's editor after generation. */
+  slideOverlay?: SlideOverlay;
 }
 
 /** Texts per overlay role (headline, price, crossed-out old price, discount and bundle badges, free shipping, call to action). */
 export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'deal' | 'bundle' | 'shipping' | 'cta', string>>;
+
+/** Who sets a carousel slide's copy: the image model, or Ellie's editor on top of a text-free image. */
+export const SlideTextMode = z.enum(['in-model', 'overlay']);
+export type SlideTextMode = z.infer<typeof SlideTextMode>;
+
+/** A slide's copy for the editor (structure per role; the offer is already resolved, conversion slide only). */
+export type SlideOverlay = (
+  | { role: 'problem'; headline: string; captions: string[] }
+  | { role: 'solution'; headline: string; lines: string[] }
+  | { role: 'conversion'; title: string; benefits: { label: string; icon: BenefitIcon }[]; claim: string; cta: string; offer: OverlayText }
+);
 
 export type { PresetCategory };
 
@@ -401,3 +417,20 @@ export interface HeadlineWriter {
 }
 
 export const HEADLINE_WRITER = Symbol('HEADLINE_WRITER');
+
+/** A part of an image that overlay text must not cover, as fractions (0–1) of the image. */
+export interface FocusArea {
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Port: asks a vision text model where the important parts of a generated photo are (server-side only). */
+export interface FocusFinder {
+  readonly version: string;
+  request(): PlannerRequest;
+  /** The parts as fractions of the image; null when the answer is unusable (the caller falls back). */
+  parse(output: unknown): FocusArea[] | null;
+}

@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { GalleryHorizontalEnd, Loader2, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
-import { CarouselLanguage, CarouselPlan } from '@ellie/mod-prompt-engine/contracts';
+import { CarouselLanguage, CarouselPlan, type SlideTextMode } from '@ellie/mod-prompt-engine/contracts';
 import { PRODUCT_CAROUSEL_TEMPLATE_ID, findTemplate } from '@ellie/mod-templates/contracts';
 import { Button, PickerField, apiFetch } from '@ellie/ui';
 import { CAROUSELS_API } from '../contracts';
@@ -37,6 +37,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
   const create = useCreateCarousel();
   const [productId, setProductId] = useState<string | null>(null);
   const [language, setLanguage] = useState<CarouselLanguage>('nl');
+  const [textMode, setTextMode] = useState<SlideTextMode>('overlay');
   const [styles, setStyles] = useState('');
   const [lighting, setLighting] = useState('');
   const [plan, setPlan] = useState<CarouselPlan | null>(null);
@@ -105,6 +106,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
         ...(Object.keys(overrides).length ? { overrides } : {}),
         ...(offer ? { offer } : {}),
         delivery: settings.delivery,
+        textMode,
       });
       setJobId(job.id);
     } catch (e) {
@@ -185,6 +187,16 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
             onChange={(v) => setLanguage(v as CarouselLanguage)}
             hint={t('languageHint')}
             options={CarouselLanguage.options.map((lang) => ({ value: lang, title: t(`languages.${lang}`) }))}
+          />
+          <PickerField
+            label={t('textMode')}
+            closeLabel={ts('close')}
+            value={textMode}
+            onChange={(v) => setTextMode(v as SlideTextMode)}
+            options={[
+              { value: 'overlay', title: t('textOverlay'), description: t('textOverlayHint') },
+              { value: 'in-model', title: t('textInModel'), description: t('textInModelHint') },
+            ]}
           />
           <OfferFields state={settings.offer} price={price} hideLanguage note={t('offerOnLastSlide')} />
           <ScenePresetField category="styles" fallbackKey={TEMPLATE.defaults.styles} value={styles} onChange={setStyles} />

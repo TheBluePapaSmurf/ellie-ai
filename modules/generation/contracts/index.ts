@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Delivery } from '@ellie/mod-models/contracts';
-import { CarouselLanguage, CarouselPlan, MAX_REVISION_INSTRUCTION, Offer, TextSettings } from '@ellie/mod-prompt-engine/contracts';
+import { CarouselLanguage, CarouselPlan, MAX_REVISION_INSTRUCTION, Offer, SlideTextMode, TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
@@ -96,6 +96,8 @@ export const CreateCarouselInput = z.object({
   selfConsent: z.literal(true).optional(),
   /** batch = half price, can take up to 24 hours. */
   delivery: Delivery.default('direct'),
+  /** overlay = Ellie's editor sets the copy on a text-free image (crisp, editable); in-model = the image model paints it. */
+  textMode: SlideTextMode.default('overlay'),
 });
 export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 

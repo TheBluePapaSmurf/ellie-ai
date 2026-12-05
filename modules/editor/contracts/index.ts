@@ -71,7 +71,7 @@ export type StickerLayer = z.infer<typeof StickerLayer>;
 
 export const EditDocument = z.object({
   version: z.literal(1),
-  layers: z.array(TextLayer).max(8, 'Use at most 8 text layers'),
+  layers: z.array(TextLayer).max(16, 'Use at most 16 text layers'),
   stickers: z.array(StickerLayer).max(12, 'Use at most 12 stickers').optional(),
 });
 export type EditDocument = z.infer<typeof EditDocument>;
@@ -136,6 +136,39 @@ export interface OverlayApplier {
     /** The product's house-style colours; without them the typography presets decide. */
     palette?: BrandPalette;
   }): Promise<void>;
+  /** A carousel slide's copy (overlay mode), laid out per slide role (domain/carousel-layers.ts). */
+  applySlideOverlay(input: {
+    userId: string;
+    assetId: string;
+    aspectRatio: string;
+    content: SlideOverlayContent;
+    palette?: BrandPalette;
+  }): Promise<void>;
+}
+
+/**
+ * A carousel slide's copy, per slide role (same shape as prompt-engine `SlideOverlay`; the offer
+ * texts are already resolved). Benefit icons are prompt-engine icon names, mapped by the editor.
+ */
+export type SlideOverlayContent = (
+  | { role: 'problem'; headline: string; captions: string[] }
+  | { role: 'solution'; headline: string; lines: string[] }
+  | { role: 'conversion'; title: string; benefits: { label: string; icon: string }[]; claim: string; cta: string; offer: OverlayContent }
+) & {
+  /**
+   * The parts of the photo text must not cover (head, product, close-up inset), measured after
+   * generation, as fractions of the image. The copy goes around them. Absent = fixed zones.
+   */
+  focus?: FocusBox[];
+};
+
+/** A rectangle on the image, as fractions (0–1) of its width and height. */
+export interface FocusBox {
+  label?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export const OVERLAY_APPLIER = Symbol('OVERLAY_APPLIER');

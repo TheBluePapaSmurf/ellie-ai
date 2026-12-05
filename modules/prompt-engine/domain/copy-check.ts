@@ -23,7 +23,20 @@ const EMPTY_PRAISE = [
 const BARE_PROBLEM_LABEL = /^(the problem|het probleem|das problem|le probl[eè]me)[\s:.!…-]*$/i;
 const EMOJI_OR_HASHTAG = /#\p{L}|\p{Extended_Pictographic}/u;
 
-export function reviewCarouselPlan(plan: CarouselPlan, product: CopySource): string[] {
+/**
+ * Time limits and scarcity (en/nl/de/fr). Ellie never knows when a deal ends or how much stock is
+ * left, so copy that claims either is invented, unless the seller's direction says so.
+ */
+const URGENCY = [
+  /\b(only|just) today\b|\btoday only\b|\bwhile (the )?(deal|offer|sale|stocks?|supplies) lasts?\b|\blimited[- ]time\b|\blast chance\b|\b(ends|ending) (soon|today|tonight)\b|\balmost (gone|sold out)\b|\bselling fast\b|\bonly \d+ left\b|\blimited stock\b/i,
+  /\b(alleen|slechts|enkel) (vandaag|deze week|dit weekend)\b|\bzolang (de |het )?(deal|actie|aanbieding|voorraad|korting)\w* (loopt|strekt|duurt|geldt)\b|\bop\s*=\s*op\b|\blaatste kans\b|\b(bijna|snel) uitverkocht\b|\bbeperkte (tijd|voorraad|oplage)\b|\bnog maar \d+\b|\bwees er snel bij\b|\bnu of nooit\b/i,
+  /\bnur (heute|diese woche)\b|\bsolange (der )?vorrat reicht\b|\bsolange (die )?aktion läuft|\bletzte chance\b|\bfast ausverkauft\b|\bbegrenzte? (zeit|stückzahl)\b|\bnur noch \d+\b/i,
+  /\baujourd'hui seulement\b|\bdans la limite des stocks\b|\btant que l'offre dure\b|\bderni[eè]re chance\b|\bpresque [ée]puis[ée]|\bdur[ée]e limit[ée]e|\bstocks? limit[ée]s?/i,
+];
+/** A seller direction that names a deadline or an event with an end (then urgency is theirs to claim). */
+const TIME_BOUND = /black friday|cyber monday|singles'? day|11\.11|deadline|\buntil\b|\bt\/m\b|tot en met|\bbis\b|jusqu|\d{1,2}[./-]\d{1,2}|vandaag|today|heute|aujourd'hui/i;
+
+export function reviewCarouselPlan(plan: CarouselPlan, product: CopySource, direction?: string): string[] {
   const notes: string[] = [];
   const problemCopy = [plan.problem.headline, ...plan.problem.captions];
   const lines = [...plan.problem.captions, ...plan.solution.lines];
@@ -43,11 +56,12 @@ export function reviewCarouselPlan(plan: CarouselPlan, product: CopySource): str
   if (knownNumbers(product.description ?? '').size > 0 && all.every((text) => copyNumbers(text).size === 0)) {
     notes.push('The product information has concrete figures, but the copy uses none. Use one where it makes the solution or a benefit specific.');
   }
+  notes.push(...inventedUrgency(all, direction));
   notes.push(...emojis(all));
   return notes.slice(0, MAX_NOTES);
 }
 
-export function reviewHeadlines(headlines: readonly string[], product: CopySource): string[] {
+export function reviewHeadlines(headlines: readonly string[], product: CopySource, direction?: string): string[] {
   const notes: string[] = [];
   const branded = headlines.find((h) => product.brand.trim().length >= 3 && includesWord(h, product.brand));
   if (branded) notes.push(`"${branded}" uses the brand name. Leave the brand out.`);
@@ -56,8 +70,17 @@ export function reviewHeadlines(headlines: readonly string[], product: CopySourc
   notes.push(...emptyPraise(headlines));
   notes.push(...tooLong(headlines, MAX_HEADLINE_WORDS));
   notes.push(...inventedNumbers(headlines, product));
+  notes.push(...inventedUrgency(headlines, direction));
   notes.push(...emojis(headlines));
   return notes.slice(0, MAX_NOTES);
+}
+
+/** Deadlines and scarcity nobody told us about ("Alleen zolang de deal loopt"). */
+function inventedUrgency(texts: readonly string[], direction: string | undefined): string[] {
+  if (direction && (TIME_BOUND.test(direction) || URGENCY.some((re) => re.test(direction)))) return [];
+  return texts
+    .filter((text) => URGENCY.some((re) => re.test(text)))
+    .map((text) => `"${text}" claims a time limit or scarcity that nobody stated. We don't know when the deal ends or how much stock there is: say why it is worth buying now (the benefit, the value) without a deadline or stock claim.`);
 }
 
 function emptyPraise(texts: readonly string[]): string[] {

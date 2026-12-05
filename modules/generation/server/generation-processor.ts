@@ -22,6 +22,7 @@ import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationIte
 import { resolveSlideOne } from '../domain/carousel';
 import { decideFailure, isTerminal, type FailureKind } from '../domain/lifecycle';
 import type { GenerationEventPublisher } from './events';
+import type { FocusLocator } from './focus-locator';
 import { refreshJobStatus, type JobViews } from './job-views';
 
 /** Batch polling: often at first (fast batches finish in minutes), then every few minutes. */
@@ -92,6 +93,8 @@ export interface GenerationProcessorDeps {
   logger: Logger;
   /** Applies editable text after "overlay" generations (editor module). */
   overlay?: OverlayApplier;
+  /** Measures where a carousel photo's focus is, so the slide copy goes around it. */
+  focus?: FocusLocator;
   /** Shared limits across all workers (Redis in production). */
   limiter: Limiter;
   /** Max items of ONE user generating at the same time, so big batches can't starve others. */
@@ -277,7 +280,8 @@ export class GenerationProcessor {
       image,
     });
 
-    if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
+    if (spec.slideOverlay) await this.applySlideOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
+    else if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
 
     await db.$transaction(async (tx) => {
       const done = await tx.generationItem.updateMany({
@@ -497,6 +501,26 @@ export class GenerationProcessor {
       await this.deps.overlay.applyTextOverlay({ userId, assetId, aspectRatio: job.aspectRatio, content, ...(palette ? { palette } : {}) });
     } catch (error) {
       this.deps.logger.warn({ err: error, assetId }, 'text overlay failed; original image kept');
+    }
+  }
+
+  /** Carousel slide in overlay mode: the editor lays out the slide's copy. Never fails the item either. */
+  private async applySlideOverlay(
+    userId: string,
+    assetId: string,
+    aspectRatio: string,
+    spec: Pick<PromptSpec, 'brandPalette' | 'slideOverlay'>,
+    image: BinaryImage,
+  ): Promise<void> {
+    if (!this.deps.overlay || !spec.slideOverlay) return;
+    const palette = spec.brandPalette;
+    try {
+      // Text goes around the measured focus (head, product, inset); unknown = the editor's fixed zones.
+      const focus = await this.deps.focus?.locate(image);
+      const content = { ...spec.slideOverlay, ...(focus?.length ? { focus } : {}) };
+      await this.deps.overlay.applySlideOverlay({ userId, assetId, aspectRatio, content, ...(palette ? { palette } : {}) });
+    } catch (error) {
+      this.deps.logger.warn({ err: error, assetId }, 'slide overlay failed; original image kept');
     }
   }
 

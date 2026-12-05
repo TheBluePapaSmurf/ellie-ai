@@ -4,7 +4,7 @@ import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { ENGINE_VERSION, TextSettings, type PromptBuilder, type PromptInput, type PromptSpec, type RevisionInput } from '../contracts';
 import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
-import { CarouselSlideLayer } from './layers/carousel-slide.layer';
+import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
 import { ArtDirectionLayer, CompositionLayer, SceneLayer } from './layers/scene.layers';
@@ -105,6 +105,7 @@ export class PromptEngine implements PromptBuilder {
       layerTrace: [...draft.trace, `format:${formatter.provider}`],
       ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
       ...(text.data.mode === 'overlay' && Object.keys(texts).length > 0 ? { overlayText: texts } : {}),
+      ...(input.slide?.textMode === 'overlay' ? { slideOverlay: slideOverlay(input.slide.role, input.slide.plan, texts) } : {}),
     };
   }
 
