@@ -42,7 +42,7 @@ export class TextLayer implements PromptLayer {
 
   apply(context: LayerContext, draft: PromptDraft): void {
     const { input, presets, provider } = context;
-    if (input.slide) return; // carousel slides lay out their own copy (CarouselSlideLayer)
+    if (input.slide || input.chat) return; // carousel slides and chats lay out their own copy (CarouselSlideLayer, ChatScreenLayer)
     const noText = presets.find('negative-prompts', 'no-text');
 
     if (input.text.mode === 'none') {

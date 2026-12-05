@@ -7,8 +7,11 @@ import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/
  * Engine turns them into prompts. Adding a template = adding a config object here.
  */
 
-/** `carousel-slide`: one slide of a planned carousel; the slide role and plan come with the request. */
-export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide']);
+/**
+ * `carousel-slide`: one slide of a planned carousel; the slide role and plan come with the request.
+ * `chat-screenshot`: a WhatsApp-style chat screenshot; the conversation comes with the request.
+ */
+export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide', 'chat-screenshot']);
 export type SubjectMode = z.infer<typeof SubjectMode>;
 
 const sceneShape = Object.fromEntries(SCENE_CATEGORIES.map((c) => [c, z.string().optional()])) as Record<
@@ -139,14 +142,36 @@ const productCarousel: TemplateConfig = {
   listed: false,
 };
 
+/**
+ * A WhatsApp-style chat screenshot in which a friend learns about the deal (its own Studio tool).
+ * The conversation describes everything, so no scene presets apply: the product card's photo
+ * comes from the conversation's card scene.
+ */
+const whatsappChat: TemplateConfig = {
+  id: 'whatsapp-chat',
+  version: '1.0.0',
+  name: 'WhatsApp chat',
+  description: 'A chat between two friends: one is jealous, the other shares the deal and points to the cart.',
+  subject: 'chat-screenshot',
+  acceptsAvatar: false,
+  defaults: {},
+  overridable: [],
+  negativePresets: ['general'],
+  variation: {},
+  recommendedAspectRatio: '9:16',
+  sortOrder: 120,
+  listed: false,
+};
+
 /** All templates, ordered for display. */
-export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, avatarPortrait, productCarousel];
+export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, avatarPortrait, productCarousel, whatsappChat];
 
 /** Templates users can pick in the Studio. */
 export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) => t.listed);
 
 export const AVATAR_PORTRAIT_TEMPLATE_ID = avatarPortrait.id;
 export const PRODUCT_CAROUSEL_TEMPLATE_ID = productCarousel.id;
+export const WHATSAPP_CHAT_TEMPLATE_ID = whatsappChat.id;
 
 export function findTemplate(id: string): TemplateConfig | undefined {
   return TEMPLATES.find((t) => t.id === id);

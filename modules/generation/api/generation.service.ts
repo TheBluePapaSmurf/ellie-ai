@@ -4,10 +4,10 @@ import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import { MEDIA_ASSET_READER, type MediaAssetReader } from '@ellie/mod-media/contracts';
 import { MODEL_SOURCE, assertModelSupports, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
-import { PROMPT_BUILDER, formatOffer, type AvatarSnapshot, type CarouselPlan, type Offer, type PromptBuilder, type PromptSpec, type SlideTextMode } from '@ellie/mod-prompt-engine/contracts';
+import { PROMPT_BUILDER, formatOffer, type AvatarSnapshot, type CarouselPlan, type ChatScript, type Offer, type PromptBuilder, type PromptSpec, type SlideTextMode } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PRODUCT_READER, type ProductForGeneration, type ProductReader } from '@ellie/mod-products/contracts';
-import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
+import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, WHATSAPP_CHAT_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
 import { DB } from '@ellie/nest-kit';
 import { writeOutbox } from '@ellie/queue';
 import {
@@ -19,6 +19,7 @@ import {
   type AvatarSource,
   type CreateBulkGenerationInput,
   type CreateCarouselInput,
+  type CreateChatInput,
   type CreateGenerationInput,
   type CreateRevisionInput,
   type GenerationJobDto,
@@ -45,7 +46,7 @@ interface JobLine {
 interface JobSpec {
   /** Pre-assigned id (avatar portraits); generated otherwise. */
   id?: string;
-  type: 'single' | 'bulk' | 'carousel';
+  type: 'single' | 'bulk' | 'carousel' | 'chat';
   purpose: 'content' | 'avatar';
   subjectId: string | null;
   settings: GenerationSettings;
@@ -56,6 +57,8 @@ interface JobSpec {
   avatar: AvatarForGeneration | null;
   /** Carousels: the approved plan; slide = item index. */
   carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
+  /** WhatsApp chats: the approved conversation; every item draws the same chat. */
+  chat?: { script: ChatScript; offer?: Offer };
 }
 
 @Injectable()
@@ -114,6 +117,29 @@ export class GenerationService implements GenerationRequester {
     });
   }
 
+  /** A WhatsApp-style chat screenshot of an approved conversation; `count` versions of it. */
+  async createChat(userId: string, input: CreateChatInput): Promise<GenerationJobDto> {
+    const model = await this.models.get(input.modelKey).catch(() => {
+      throw new ValidationError('Choose an available model');
+    });
+    return this.createJob(userId, {
+      type: 'chat',
+      purpose: 'content',
+      subjectId: null,
+      settings: {
+        templateId: WHATSAPP_CHAT_TEMPLATE_ID,
+        modelKey: input.modelKey,
+        quality: model.qualityOptions[0]?.key ?? 'standard',
+        aspectRatio: input.aspectRatio,
+        // The image model draws the chat's words itself (no editor overlay).
+        text: { mode: 'none' },
+      },
+      lines: [{ productId: input.productId, count: input.count }],
+      avatar: null,
+      chat: { script: input.script, ...(input.offer ? { offer: input.offer } : {}) },
+    });
+  }
+
   /** Avatar Studio: one identity portrait, through the regular pipeline (credits, outbox, recovery). */
   async requestAvatarPortrait(request: AvatarPortraitRequest): Promise<{ jobId: string; creditCost: number }> {
     const job = await this.createJob(request.userId, {
@@ -143,7 +169,7 @@ export class GenerationService implements GenerationRequester {
     const { settings, lines } = job;
     const template = findTemplate(settings.templateId);
     if (!template) throw new ValidationError('Choose a template');
-    if (job.purpose === 'content' && !template.listed && !job.carousel) throw new ValidationError('Choose a template');
+    if (job.purpose === 'content' && !template.listed && !job.carousel && !job.chat) throw new ValidationError('Choose a template');
     const model = await this.models.get(settings.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
     });
@@ -176,7 +202,7 @@ export class GenerationService implements GenerationRequester {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings, template, model, presets, carousel: job.carousel }, {
+        this.planItem({ product, avatar: job.avatar, settings, template, model, presets, carousel: job.carousel, chat: job.chat }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
@@ -206,7 +232,7 @@ export class GenerationService implements GenerationRequester {
           aspectRatio: settings.aspectRatio,
           quality: settings.quality,
           textMode: settings.text.mode,
-          settings: { ...settings, lines, delivery, ...(job.carousel ? { carousel: job.carousel } : {}) } as object,
+          settings: { ...settings, lines, delivery, ...(job.carousel ? { carousel: job.carousel } : {}), ...(job.chat ? { chat: job.chat } : {}) } as object,
           itemCount: items.length,
           creditCost: costPerImage * items.length,
         },
@@ -246,10 +272,11 @@ export class GenerationService implements GenerationRequester {
       model: ModelSpec;
       presets: PromptPreset[];
       carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
+      chat?: { script: ChatScript; offer?: Offer };
     },
     position: { index: number; variation: { index: number; seed: string } },
   ) {
-    const { product, avatar, settings, carousel } = ctx;
+    const { product, avatar, settings, carousel, chat } = ctx;
     const blocked = carousel ? startsBlocked(position.index, carousel.chained) : false;
     const avatarSnapshot: AvatarSnapshot | null = avatar
       ? {
@@ -284,6 +311,7 @@ export class GenerationService implements GenerationRequester {
         overrides: settings.overrides,
         brief: settings.prompt || undefined,
         ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, textMode: carousel.textMode, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
+        ...(chat ? { chat } : {}),
         variation: position.variation,
       },
       ctx.presets,
