@@ -88,9 +88,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
   }
 
   /** Pre-fills the (uncontrolled) fields with what was read from a shop page; unknown fields stay as they are. */
-  function fillFromShopPage(draft: ProductDetailsDraftDto): boolean {
+  /** Answers how many link photos were added to the photos. */
+  function fillFromShopPage(draft: ProductDetailsDraftDto): number {
     const form = formRef.current;
-    if (!form) return false;
+    if (!form) return 0;
     const values: Record<string, string | null> = {
       name: draft.name,
       brand: draft.brand,
@@ -103,8 +104,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
     }
     setErrors({});
     setSavedAt(null);
-    const photo = draft.photo;
-    return photo ? photos.addUploaded({ uploadKey: photo.uploadKey, previewUrl: photo.url, width: photo.width, height: photo.height }) : false;
+    return draft.photos.filter((photo) =>
+      photos.addUploaded({ uploadKey: photo.uploadKey, previewUrl: photo.url, width: photo.width, height: photo.height }),
+    ).length;
   }
 
   const detail = product.data;

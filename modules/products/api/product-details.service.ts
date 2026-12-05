@@ -4,10 +4,18 @@ import { ValidationError, newId } from '@ellie/core';
 import { createThumbnail, inspectImage } from '@ellie/imaging';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRODUCT_DETAILS_READER, type ProductDetailsReader } from '@ellie/mod-prompt-engine/contracts';
+import { SHOP_CATALOG, type ShopCatalog } from '@ellie/mod-shop-connections/contracts';
 import { LOGGER, STORAGE, TEXT_MODELS, URL_SIGNER } from '@ellie/nest-kit';
 import type { Logger } from '@ellie/observability';
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
-import { MAX_IMAGE_BYTES, type LinkPhotoDto, type ProductDetailsDraftDto, type ReadProductDetailsInput } from '../contracts';
+import {
+  MAX_IMAGE_BYTES,
+  MAX_PRODUCT_IMAGES,
+  type LinkPhotoDto,
+  type ProductDetailsDraftDto,
+  type ReadProductDetailsInput,
+  type ShopNotice,
+} from '../contracts';
 import { assertOwnUpload, uploadPrefix } from '../domain/image-plan';
 import { SHOP_LINK_READER, type ShopLinkReader } from '../domain/ports';
 import { firstUrl, isTikTokUrl } from '../domain/tiktok-link';
@@ -17,16 +25,28 @@ import { askTextModel } from '../server/text-model-call';
 const SCREENSHOT_SIZE = 1280;
 const LISTING_PHOTO_SIZE = 768;
 
+interface StoredPhoto {
+  data: Buffer;
+  dto: LinkPhotoDto;
+}
+
 interface Listing {
-  title: string;
-  photo: { data: Buffer; dto: LinkPhotoDto } | null;
+  title: string | null;
+  description: string | null;
+  brand: string | null;
+  /** Exact regular price from the seller's shop; never guessed by the model. */
+  priceCents: number | null;
+  photos: StoredPhoto[];
+  source: 'shop' | 'link';
+  shopNotice: ShopNotice | null;
 }
 
 /**
- * Pre-fills the product form from a shop page. A TikTok Shop link gives TikTok's link preview
- * (title + product photo; never the price); pasted page text and screenshots add the rest.
- * Nothing is stored: screenshots are removed after reading, the listing photo becomes a normal
- * upload the form can attach (the bucket's uploads/ lifecycle rule drops it if it isn't saved).
+ * Pre-fills the product form from a shop page. A TikTok Shop link is looked up in the seller's
+ * connected TikTok Shop first (exact regular price, all photos, full description); otherwise
+ * TikTok's link preview gives the title and one photo. Pasted page text and screenshots add the
+ * rest. Nothing is stored: screenshots are removed after reading; link photos become normal
+ * uploads the form can attach (the bucket's uploads/ lifecycle rule drops them if not saved).
  */
 @Injectable()
 export class ProductDetailsService {
@@ -37,6 +57,7 @@ export class ProductDetailsService {
     @Inject(TEXT_MODELS) private readonly textModels: TextModelRegistry,
     @Inject(PRODUCT_DETAILS_READER) private readonly reader: ProductDetailsReader,
     @Inject(SHOP_LINK_READER) private readonly links: ShopLinkReader,
+    @Inject(SHOP_CATALOG) private readonly catalog: ShopCatalog,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -51,18 +72,31 @@ export class ProductDetailsService {
       const listing = tiktok ? await this.listing(userId, tiktok, text !== '' || input.screenshots.length > 0) : null;
 
       const screenshots = await Promise.all(input.screenshots.map((key) => this.screenshot(key)));
-      const listingImages: BinaryImage[] = listing?.photo
-        ? [{ mimeType: 'image/webp', data: await createThumbnail(listing.photo.data, LISTING_PHOTO_SIZE) }]
-        : [];
+      // One photo is enough for the model to see colour and material.
+      const cover = listing?.photos[0];
+      const listingImages: BinaryImage[] = cover ? [{ mimeType: 'image/webp', data: await createThumbnail(cover.data, LISTING_PHOTO_SIZE) }] : [];
       const draft = await askTextModel(this.models, this.textModels, {
-        request: this.reader.request({ text, screenshots: screenshots.length, listingTitle: listing?.title, listingPhotos: listingImages.length }),
+        request: this.reader.request({
+          text,
+          screenshots: screenshots.length,
+          listingTitle: listing?.title,
+          listingBrand: listing?.brand,
+          listingDescription: listing?.description,
+          listingPhotos: listingImages.length,
+        }),
         images: [...screenshots, ...listingImages],
         temperature: 0.2,
         parse: (json) => this.reader.parse(json),
         notSetUp: 'Reading product pages isn’t set up yet. Ask an admin to enable a text model.',
         unavailable: 'The product details couldn’t be read right now. Try again in a moment, or fill them in yourself.',
       });
-      return { ...draft, photo: listing?.photo?.dto ?? null, fromLink: listing !== null };
+      return {
+        ...draft,
+        priceCents: listing?.priceCents ?? draft.priceCents,
+        photos: listing?.photos.map((p) => p.dto) ?? [],
+        source: listing?.source ?? 'page',
+        shopNotice: listing?.shopNotice ?? null,
+      };
     } finally {
       // Temporary uploads; the bucket's uploads/ lifecycle rule is the safety net.
       for (const key of input.screenshots) {
@@ -71,22 +105,45 @@ export class ProductDetailsService {
     }
   }
 
-  /** Reads the link; without a usable answer the request continues on the pasted text, or fails when there is none. */
+  /**
+   * The seller's own shop first (exact data), else TikTok's link preview. Without a usable answer
+   * the request continues on the pasted text, or fails when there is none.
+   */
   private async listing(userId: string, link: string, hasOtherInput: boolean): Promise<Listing | null> {
     const result = await this.links.read(link);
     if (result.kind === 'not-a-product') {
       throw new ValidationError('This TikTok link doesn’t point to a TikTok Shop product. Share the link from the product page itself.');
     }
-    if (result.kind === 'unreadable') {
+    const unreadable = () => {
       this.logger.info({ link: new URL(link).hostname }, 'TikTok link preview unavailable');
       if (hasOtherInput) return null;
       throw new ValidationError('TikTok didn’t share the details of this link right now. Copy the text from the product page, or add screenshots of it.');
+    };
+    if (result.kind === 'unreadable') return unreadable();
+
+    const lookup = await this.catalog.findProduct(userId, result.productId, { maxImages: MAX_PRODUCT_IMAGES });
+    if (lookup.kind === 'found') {
+      const { product } = lookup;
+      const photos = await Promise.all(product.images.map((image) => this.storePhoto(userId, Buffer.from(image.data))));
+      return {
+        title: product.title,
+        description: product.description,
+        brand: product.brand,
+        priceCents: product.regularPriceCents,
+        photos: photos.filter((p): p is StoredPhoto => p !== null),
+        source: 'shop',
+        shopNotice: null,
+      };
     }
-    return { title: result.title, photo: result.photo ? await this.storePhoto(userId, result.photo.data) : null };
+
+    const shopNotice: ShopNotice = lookup.kind === 'not-connected' ? 'connect' : lookup.kind;
+    if (!result.title) return unreadable();
+    const photo = result.photo ? await this.storePhoto(userId, result.photo.data) : null;
+    return { title: result.title, description: null, brand: null, priceCents: null, photos: photo ? [photo] : [], source: 'link', shopNotice };
   }
 
   /** Stores the listing photo as the user's own upload, so saving the form ingests it like any picked photo. */
-  private async storePhoto(userId: string, data: Buffer): Promise<Listing['photo']> {
+  private async storePhoto(userId: string, data: Buffer): Promise<StoredPhoto | null> {
     try {
       const info = await inspectImage(data);
       if (data.length > MAX_IMAGE_BYTES) return null;

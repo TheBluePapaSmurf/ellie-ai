@@ -68,7 +68,8 @@ export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');
 
 /** What a shop link gives away without a browser: TikTok's own link preview (title + photo). */
 export type ShopLinkResult =
-  | { kind: 'product'; title: string; photo: { data: Buffer; contentType: string } | null }
+  /** `title`/`photo` null when TikTok gave no preview but the link did name the product. */
+  | { kind: 'product'; productId: string; title: string | null; photo: { data: Buffer; contentType: string } | null }
   /** A TikTok link, but not to a product (a video, profile, …). */
   | { kind: 'not-a-product' }
   /** TikTok answered with a bot check or nothing usable. */

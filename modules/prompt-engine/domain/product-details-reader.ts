@@ -26,7 +26,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Output, { target: 'draft-7', unrepresenta
  * their own shop). The page text is untrusted: the instructions treat it as data only.
  */
 export class ProductDetailsReaderV1 implements ProductDetailsReader {
-  readonly version = 'product-details-reader-1.1.0';
+  readonly version = 'product-details-reader-1.2.0';
 
   request(input: ProductDetailsInput): PlannerRequest {
     const system = [
@@ -43,6 +43,8 @@ export class ProductDetailsReaderV1 implements ProductDetailsReader {
     const photos = input.listingPhotos ?? 0;
     const parts = [
       input.listingTitle?.trim() ? `Listing title from the shop link:\n"""\n${input.listingTitle.trim()}\n"""` : null,
+      input.listingBrand?.trim() ? `Brand listed in the seller's shop: ${input.listingBrand.trim()}` : null,
+      input.listingDescription?.trim() ? `Listing description from the seller's shop:\n"""\n${input.listingDescription.trim()}\n"""` : null,
       input.text.trim() ? `Page text copied by the seller:\n"""\n${input.text.trim()}\n"""` : null,
       input.screenshots > 0 ? `${input.screenshots === 1 ? 'One screenshot' : `${input.screenshots} screenshots`} of the product page are attached.` : null,
       photos > 0

@@ -65,7 +65,7 @@ describe('TikTokLinkReader', () => {
       throw new Error(`unexpected ${String(url)}`);
     });
     const result = await new TikTokLinkReader(fetchFn as typeof fetch).read(SHARE);
-    expect(result).toMatchObject({ kind: 'product', title: 'BRAND Sneaker Triple White – Mesh, Gift Idea, AB123', photo: { contentType: 'image/webp' } });
+    expect(result).toMatchObject({ kind: 'product', productId: expect.stringMatching(/^\d+$/), title: 'BRAND Sneaker Triple White – Mesh, Gift Idea, AB123', photo: { contentType: 'image/webp' } });
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(fetchFn.mock.calls[0]![1]).toMatchObject({ redirect: 'manual', headers: { 'user-agent': expect.stringContaining('EllieLinkPreview') } });
   });
@@ -78,7 +78,7 @@ describe('TikTokLinkReader', () => {
       return respond(404);
     });
     const result = await new TikTokLinkReader(fetchFn as typeof fetch).read(SHARE);
-    expect(result).toEqual({ kind: 'product', title: 'BRAND Sneaker & Co', photo: null });
+    expect(result).toEqual({ kind: 'product', productId: '1730012640608099168', title: 'BRAND Sneaker & Co', photo: null });
   });
 
   it('never follows a redirect off TikTok', async () => {
@@ -96,7 +96,8 @@ describe('TikTokLinkReader', () => {
     const check = vi.fn(async (url: string | URL | Request) =>
       String(url) === SHARE ? respond(301, { location: page }) : respond(200, { body: '<title>Security Check</title>' }),
     );
-    expect(await new TikTokLinkReader(check as typeof fetch).read(SHARE)).toEqual({ kind: 'unreadable' });
+    // The product id still counts: a connected shop can answer without TikTok's preview.
+    expect(await new TikTokLinkReader(check as typeof fetch).read(SHARE)).toEqual({ kind: 'product', productId: '1730012640608099168', title: null, photo: null });
   });
 
   it('treats network failures as unreadable', async () => {

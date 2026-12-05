@@ -1,0 +1,26 @@
+// Owned by modules/shop-connections. userId references auth's users table by id only.
+
+/// A seller's connection to their own shop (one per user and provider). Tokens are encrypted at
+/// rest (AES-256-GCM, key derived from AUTH_SECRET); disconnecting deletes the row.
+model ShopConnection {
+  id                    String   @id @db.Uuid
+  userId                String   @map("user_id")
+  /// 'tiktok-shop'
+  provider              String
+  /// The provider's id for the authorizing seller (TikTok: open_id).
+  sellerId              String   @map("seller_id")
+  shopId                String   @map("shop_id")
+  shopName              String   @map("shop_name")
+  /// TikTok: shop_cipher, needed on every shop-level call.
+  shopCipher            String   @map("shop_cipher")
+  region                String
+  accessTokenEnc        String   @map("access_token_enc")
+  accessTokenExpiresAt  DateTime @map("access_token_expires_at")
+  refreshTokenEnc       String   @map("refresh_token_enc")
+  refreshTokenExpiresAt DateTime @map("refresh_token_expires_at")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, provider])
+  @@map("shop_connections")
+}

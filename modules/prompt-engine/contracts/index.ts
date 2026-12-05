@@ -232,6 +232,10 @@ export interface ProductDetailsInput {
   listingTitle?: string | null;
   /** Number of product photos from that listing attached after the screenshots (0 or 1). */
   listingPhotos?: number;
+  /** The listing's description from the seller's connected shop (plain text, untrusted). */
+  listingDescription?: string | null;
+  /** The brand the seller's shop lists for the product. */
+  listingBrand?: string | null;
 }
 
 /** Port: writes the "read this shop page" request for a text model and cleans its answer (server-side only). */
