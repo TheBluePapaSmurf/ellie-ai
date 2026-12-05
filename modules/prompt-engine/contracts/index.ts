@@ -360,9 +360,13 @@ export interface PlannerRequest {
 
 /** Port: writes the planner request and turns the model's answer into a valid plan (server-side only). */
 export interface CarouselPlanner {
-  request(input: CarouselPlanInput): PlannerRequest;
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: CarouselPlanInput, feedback?: readonly string[]): PlannerRequest;
   /** Repairs harmless overflows (too long, too many) and validates; throws on anything else. */
   parse(output: unknown, language: CarouselLanguage): CarouselPlan;
+  /** Copy-quality notes on a valid plan (empty = fine). They drive one rewrite and never block a plan. */
+  review(plan: CarouselPlan, input: CarouselPlanInput): string[];
 }
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
@@ -376,9 +380,13 @@ export interface HeadlineInput {
 
 /** Port: asks a text model for problem-question headlines and validates the answer (server-side only). */
 export interface HeadlineWriter {
-  request(input: HeadlineInput): PlannerRequest;
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: HeadlineInput, feedback?: readonly string[]): PlannerRequest;
   /** Keeps the usable suggestions (trimmed, within TEXT_LIMITS.headline); throws when none are left. */
   parse(output: unknown): string[];
+  /** Copy-quality notes on usable suggestions (empty = fine). They drive one rewrite and never block. */
+  review(headlines: readonly string[], input: HeadlineInput): string[];
 }
 
 export const HEADLINE_WRITER = Symbol('HEADLINE_WRITER');

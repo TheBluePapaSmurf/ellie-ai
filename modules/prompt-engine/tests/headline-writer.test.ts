@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '@ellie/core';
 import { TEXT_LIMITS } from '../contracts';
-import { HeadlineWriterV1, sampleHeadlines } from '../domain/headline-writer';
+import { COPY_PRINCIPLES } from '../domain/copy-principles';
+import { HeadlineWriterV1, HeadlineWriterV2, sampleHeadlines } from '../domain/headline-writer';
 
 const writer = new HeadlineWriterV1();
 const product = { name: 'Teeth Whitening Strips', brand: 'Brite', description: 'Whiter teeth in 20 minutes, enamel-safe.' };
@@ -28,5 +29,25 @@ describe('HeadlineWriterV1', () => {
 
   it('has offline samples that pass its own parser', () => {
     expect(writer.parse({ headlines: sampleHeadlines('nl') })).toHaveLength(3);
+  });
+});
+
+describe('HeadlineWriterV2', () => {
+  const v2 = new HeadlineWriterV2();
+
+  it('writes from the copy principles instead of fixed example headlines', () => {
+    const request = v2.request({ product, language: 'nl' });
+    expect(request.system).toContain(COPY_PRINCIPLES[0]);
+    expect(request.system).toContain('in Dutch');
+    expect(request.system).toContain(`${TEXT_LIMITS.headline} characters`);
+    expect(request.system).not.toContain('Examples of the style');
+    expect(request.prompt).toContain('Whiter teeth in 20 minutes');
+  });
+
+  it('adds review notes for a rewrite and reviews the answer', () => {
+    expect(v2.request({ product, language: 'en' }, ['"x" is not a question.']).prompt).toContain('- "x" is not a question.');
+    expect(v2.review(['Whiter teeth in 5 minutes?'], { product, language: 'en' })).toHaveLength(1);
+    expect(v2.review(['Coffee stains ruining your smile?'], { product, language: 'en' })).toEqual([]);
+    expect(writer.review()).toEqual([]);
   });
 });

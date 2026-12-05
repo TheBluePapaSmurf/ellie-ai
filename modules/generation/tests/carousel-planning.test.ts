@@ -4,21 +4,22 @@ import { AppError } from '@ellie/core';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { fakeCarouselPlanAnswer } from '@ellie/mod-prompt-engine/api';
-import { CarouselPlannerV1 } from '@ellie/mod-prompt-engine/server';
+import type { CarouselPlanner } from '@ellie/mod-prompt-engine/contracts';
+import { CarouselPlannerV1, CarouselPlannerV2, sampleCarouselPlan } from '@ellie/mod-prompt-engine/server';
 import { InMemoryStorage } from '@ellie/storage';
 import { CarouselPlanningService } from '../api/carousel-planning.service';
 
 const textModel = loadSeedModels().find((m) => m.capabilities.includes('text'))! as ModelSpec;
 const product = { id: 'p1', name: 'Matcha Whisk Set', brand: 'Kiyomi Tea', description: null, priceCents: null, brandStyle: null, images: [{ id: 'i1', storageKey: 'p/1.png', contentType: 'image/png' }] };
 
-function service(adapter: TextModelAdapter, models: ModelSpec[] = [textModel]) {
+function service(adapter: TextModelAdapter, models: ModelSpec[] = [textModel], planner: CarouselPlanner = new CarouselPlannerV1()) {
   const storage = new InMemoryStorage();
   void storage.putObject('p/1.png', Buffer.from('png'), { contentType: 'image/png' });
   const modelSource: ModelSource = { get: async () => textModel, list: async () => models };
   return new CarouselPlanningService(
     { getForGeneration: async () => product },
     modelSource,
-    new CarouselPlannerV1(),
+    planner,
     new TextModelRegistry([], adapter),
     storage,
     { all: async () => [] },
@@ -54,5 +55,48 @@ describe('CarouselPlanningService', () => {
     const down: TextModelAdapter = { provider: 'google', generateJson: async () => { throw new ProviderError('google', 'unavailable', 'down'); } };
     await expect(service(down).plan('u1', { productId: 'p1', language: 'en' })).rejects.toBeInstanceOf(AppError);
     await expect(service(new FakeTextAdapter(fakeCarouselPlanAnswer), []).plan('u1', { productId: 'p1', language: 'en' })).rejects.toThrow(/text model/);
+  });
+});
+
+describe('CarouselPlanningService copy review', () => {
+  /** A sample plan with a real hook and no empty praise: passes the V2 review. */
+  const clean = () => {
+    const { language: _language, ...plan } = sampleCarouselPlan({ product: { name: 'Matcha Whisk Set', brand: 'Kiyomi Tea', description: null }, language: 'en' });
+    plan.problem.headline = 'Lumpy matcha again?';
+    plan.conversion.benefits = [
+      { label: 'Bamboo whisk', icon: 'leaf' },
+      { label: 'Smooth foam', icon: 'sparkle' },
+      { label: 'Ceramic bowl', icon: 'heart' },
+    ];
+    return plan;
+  };
+
+  it('asks for one rewrite with the review notes when the first plan has copy problems', async () => {
+    const answers = [fakeCarouselPlanAnswer({ prompt: 'Product: Matcha Whisk Set' }), clean()];
+    const respond = vi.fn((_req: TextGenerationRequest) => answers.shift());
+    const plan = await service(new FakeTextAdapter(respond), [textModel], new CarouselPlannerV2()).plan('u1', { productId: 'p1', language: 'en' });
+    expect(respond).toHaveBeenCalledTimes(2);
+    expect(respond.mock.calls[1]![0].prompt).toContain('is a label, not a hook');
+    expect(plan.problem.headline).toBe('Lumpy matcha again?');
+  });
+
+  it('makes one call when the first plan is clean', async () => {
+    const respond = vi.fn((_req: TextGenerationRequest) => clean());
+    await service(new FakeTextAdapter(respond), [textModel], new CarouselPlannerV2()).plan('u1', { productId: 'p1', language: 'en' });
+    expect(respond).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the first plan when the rewrite fails', async () => {
+    let calls = 0;
+    const adapter: TextModelAdapter = {
+      provider: 'google',
+      generateJson: async (req) => {
+        if (++calls === 2) throw new ProviderError('google', 'unavailable', 'deadline');
+        return { json: fakeCarouselPlanAnswer(req) };
+      },
+    };
+    const plan = await service(adapter, [textModel], new CarouselPlannerV2()).plan('u1', { productId: 'p1', language: 'en' });
+    expect(calls).toBe(2);
+    expect(plan.problem.headline).toBe('The problem:');
   });
 });

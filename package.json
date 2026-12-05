@@ -25,6 +25,8 @@
     "billing:sync": "pnpm --filter @ellie/worker billing:sync",
     "presets:previews": "pnpm --filter @ellie/worker presets:previews",
     "quality:eval": "pnpm --filter @ellie/worker quality:eval",
+    "copy:eval": "pnpm --filter @ellie/worker copy:eval",
+    "copy:compare": "pnpm --filter @ellie/worker copy:compare",
     "quality:compare": "pnpm --filter @ellie/worker quality:compare"
   },
   "devDependencies": {

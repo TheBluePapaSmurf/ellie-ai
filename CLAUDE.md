@@ -110,6 +110,12 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - `blocked` is a real item status: cancel and the active-items limit include it; never write it for anything but chained slides.
 - Fake mode: the API's text model answers with `fakeCarouselPlanAnswer` (prompt-engine api), so the whole flow works offline.
 
+## Copy principles (carousels, headlines)
+- Text-model copy is written from ONE shared block: `COPY_PRINCIPLES` (prompt-engine `domain/copy-principles.ts`, our own wording: one buyer, every line/slide earns the next, concrete details only from the product information, answer the buyer's doubt, no empty praise). Change the principles there, not per writer.
+- `CarouselPlannerV2` makes the model fill a hidden `strategy` (buyer, moment, open question, doubt, details) before the slides; parsing drops it, the Studio only sees `CarouselPlan`. `HeadlineWriterV2` has no fixed example headlines. V1 classes stay as the A/B baseline (their `review` returns nothing).
+- `review` (deterministic checks in `domain/copy-check.ts`: bare-label hook, product on slide 1, empty praise, numbers not in the product information, long lines, emojis) drives ONE rewrite via `draftWithReview` (generation `server/text-draft.ts`); never a hard failure. The first usable draft is kept if the rewrite fails or is worse. Max two text-model calls per request.
+- Judge a principles/writer change with `pnpm copy:eval` + `pnpm copy:compare` (eval/README.md: copy-set.json, `--writer=v1|v2`) before shipping. The fake text-model answers live in prompt-engine `domain/fake-answers.ts` (re-exported by api and server).
+
 ## Brand house style
 - `BrandStyle` (prompt-engine contracts; palette roles primary/secondary/accent/text/background, typography, graphicStyle, mood, source detected|edited) is saved per product (`products.brand_style`). Products depends on prompt-engine contracts, never the reverse.
 - Detection (`BrandStyleService`, products api; `POST /api/products/:id/brand-style/detect`): exact colours from the photos via `extractPalette` (@ellie/imaging), then a text model (BrandStyleAnalyst, prompt-engine domain) assigns roles and describes type/graphics/mood; `ensureReadable` enforces WCAG ≥ 4.5 text/background. An `edited` style is never replaced without `force`.
