@@ -7,7 +7,7 @@ import { StripeGateway, syncPlansWithStripe } from '@ellie/mod-billing/server';
  * `pnpm billing:sync` — creates (or finds) a monthly Stripe price for every enabled plan and stores
  * the price ids. Safe to run repeatedly; run it once per environment and after changing a price.
  */
-const env = loadEnv(baseEnv.extend(databaseEnv.shape).extend({ STRIPE_SECRET_KEY: z.string().startsWith('sk_', 'Set STRIPE_SECRET_KEY (sk_test_…) in .env first') }));
+const env = loadEnv(baseEnv.extend(databaseEnv.shape).extend({ STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_/, 'Set STRIPE_SECRET_KEY (sk_test_… or a restricted rk_… key) in .env first')}));
 
 async function main() {
   const db = createPrismaClient(env.DATABASE_URL, { poolSize: 1 });

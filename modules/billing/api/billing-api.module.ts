@@ -5,7 +5,7 @@ import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import type { Logger } from '@ellie/observability';
 import { CurrentUser, DB, LOGGER, Public, RateLimit, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { BILLING_STATS, CheckoutInput, UpdatePlanInput, type AdminPlanDto, type BillingOverviewDto, type RedirectDto } from '../contracts';
+import { BILLING_STATS, CheckoutInput, ConfirmCheckoutInput, UpdatePlanInput, type AdminPlanDto, type BillingOverviewDto, type RedirectDto } from '../contracts';
 import { PrismaBillingStats } from '../server/billing-stats';
 import { BillingService } from '../server/billing-service';
 import { StripeGateway } from '../server/stripe-gateway';
@@ -31,6 +31,14 @@ class BillingController {
   @RateLimit({ name: 'billing:checkout', limit: 10, windowSeconds: 60 })
   async checkout(@CurrentUser() user: RequestUser, @Body(new ZodPipe(CheckoutInput)) input: CheckoutInput): Promise<RedirectDto> {
     return { url: await this.billing.checkout(user, input.planKey) };
+  }
+
+  /** Back from Stripe Checkout: credits and plan show at once, without waiting for the webhook. */
+  @Post('checkout/confirm')
+  @HttpCode(200)
+  @RateLimit({ name: 'billing:confirm', limit: 20, windowSeconds: 60 })
+  confirm(@CurrentUser() user: RequestUser, @Body(new ZodPipe(ConfirmCheckoutInput)) input: ConfirmCheckoutInput): Promise<BillingOverviewDto> {
+    return this.billing.confirmCheckout(user.id, input.sessionId);
   }
 
   @Post('portal')

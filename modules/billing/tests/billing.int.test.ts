@@ -2,7 +2,7 @@
  * Integration tests (PostgreSQL, `pnpm test:int`). Webhooks are signed locally with Stripe's own
  * test helper and go through the real SDK verification — no network, no Stripe account needed.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Stripe from 'stripe';
 import { ValidationError, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
@@ -10,6 +10,7 @@ import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { createLogger } from '@ellie/observability';
 import { BillingService } from '../server/billing-service';
 import { StripeGateway } from '../server/stripe-gateway';
+import type { BillingGateway } from '../domain/billing-events';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 const WEBHOOK_SECRET = 'whsec_test_ellie';
@@ -25,7 +26,14 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
   const planKey = `test-pro-${newId().slice(0, 6)}`;
   const subscription = `sub_${newId().slice(0, 8)}`;
 
+  // The gateway reads subscriptions/invoices fresh from Stripe: serve the last state we "sent".
+  const current = new Map<string, Record<string, unknown>>();
+  const readCurrent = ((objectId: string) => Promise.resolve(current.get(objectId))) as never;
+  vi.spyOn(stripe.subscriptions, 'retrieve').mockImplementation(readCurrent);
+  vi.spyOn(stripe.invoices, 'retrieve').mockImplementation(readCurrent);
+
   const send = (type: string, object: Record<string, unknown>, eventId = `evt_${newId()}`) => {
+    current.set(object.id as string, object);
     const payload = JSON.stringify({ id: eventId, object: 'event', type, data: { object }, api_version: '2026-11-18', created: 0, livemode: false, pending_webhooks: 0, request: null });
     const header = stripe.webhooks.generateTestHeaderString({ payload, secret: WEBHOOK_SECRET });
     return billing.handleWebhook(Buffer.from(payload), header);
@@ -47,7 +55,7 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
     billing = new BillingService({
       db,
       ledger,
-      gateway: new StripeGateway('sk_test_unused', WEBHOOK_SECRET),
+      gateway: new StripeGateway('sk_test_unused', WEBHOOK_SECRET, stripe),
       appUrl: 'http://localhost:3000',
       logger: createLogger({ service: 'test', level: 'silent' }),
     });
@@ -141,5 +149,69 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
     const before = await grants();
     await invoicePaid('subscription_cycle');
     expect(await grants()).toBe(before + 1);
+  });
+
+  it('re-syncs the price and the portal plan list when a plan price changes', async () => {
+    const gateway = {
+      syncPrices: vi.fn(async () => ({ [planKey]: `price_new_${planKey}` })),
+      configurePortal: vi.fn(async () => undefined),
+    } as unknown as BillingGateway;
+    const admin = new BillingService({ db, ledger, gateway, appUrl: 'http://localhost:3000', logger: createLogger({ service: 'test', level: 'silent' }) });
+    await db.billingPlan.update({ where: { key: planKey }, data: { enabled: true } });
+    try {
+      await admin.updatePlan(planKey, { priceCents: 6900 });
+      expect((await db.billingPlan.findUniqueOrThrow({ where: { key: planKey } })).stripePriceId).toBe(`price_new_${planKey}`);
+      expect(gateway.configurePortal).toHaveBeenCalledWith(expect.arrayContaining([`price_new_${planKey}`]));
+    } finally {
+      await db.billingPlan.update({ where: { key: planKey }, data: { enabled: false } });
+    }
+  });
+
+  it('grants credits as soon as the customer returns from checkout, and only once', async () => {
+    const buyer = `test-${newId()}`;
+    const buyerCustomer = `cus_${newId()}`;
+    const sub = `sub_${newId()}`;
+    const session = `cs_${newId().replaceAll('-', '')}`;
+    const invoice = {
+      id: `in_${newId()}`,
+      object: 'invoice',
+      status: 'paid',
+      customer: buyerCustomer,
+      billing_reason: 'subscription_create',
+      parent: { type: 'subscription_details', subscription_details: { subscription: sub } },
+      lines: { object: 'list', data: [{ id: 'il_1', pricing: { type: 'price_details', price_details: { price: priceId } } }] },
+    };
+    current.set(sub, {
+      id: sub,
+      object: 'subscription',
+      customer: buyerCustomer,
+      status: 'active',
+      cancel_at_period_end: false,
+      items: { object: 'list', data: [{ id: 'si_1', price: { id: priceId }, current_period_end: 1_900_000_000 }] },
+      latest_invoice: invoice,
+    });
+    const sessionObject = { id: session, object: 'checkout.session', mode: 'subscription', status: 'complete', payment_status: 'paid', client_reference_id: buyer, customer: buyerCustomer, subscription: sub };
+    vi.spyOn(stripe.checkout.sessions, 'retrieve').mockResolvedValue(sessionObject as never);
+    await db.billingSubscription.create({ data: { userId: buyer, stripeCustomerId: buyerCustomer } });
+    try {
+      // Someone else can't claim this checkout.
+      await expect(billing.confirmCheckout(`other-${newId()}`, session)).rejects.toThrow();
+
+      const overview = await billing.confirmCheckout(buyer, session);
+      expect(overview.subscription).toMatchObject({ planKey, status: 'active' });
+      expect((await ledger.balance(buyer)).fromSubscription).toBe(600);
+
+      // The webhooks arrive afterwards: nothing is granted twice.
+      await send('checkout.session.completed', sessionObject);
+      await send('invoice.paid', invoice);
+      await billing.confirmCheckout(buyer, session);
+      expect(await db.creditTransaction.count({ where: { userId: buyer, type: 'GRANT', idempotencyKey: `invoice:${invoice.id}` } })).toBe(1);
+      expect((await ledger.balance(buyer)).fromSubscription).toBe(600);
+    } finally {
+      await db.billingSubscription.deleteMany({ where: { userId: buyer } });
+      await db.creditTransaction.deleteMany({ where: { userId: buyer } });
+      await db.creditReservation.deleteMany({ where: { userId: buyer } });
+      await db.creditAccount.deleteMany({ where: { userId: buyer } });
+    }
   });
 });

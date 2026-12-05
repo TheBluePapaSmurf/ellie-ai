@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ExternalLink } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
 import { ApiError, Button, FormError, apiFetch, cn } from '@ellie/ui';
 import { ACTIVE_STATUSES, BILLING_API, type BillingOverviewDto, type PlanDto, type RedirectDto } from '../contracts';
@@ -29,6 +29,25 @@ export function BillingPage() {
     refetchInterval: returnedFromCheckout === 'success' ? 3000 : false,
   });
   const [error, setError] = useState<string | null>(null);
+
+  // Back from Stripe Checkout: confirm the session now, so plan and credits show at once (the webhook
+  // remains the fallback, e.g. when the tab was closed before the redirect).
+  const sessionId = returnedFromCheckout === 'success' ? params.get('session_id') : null;
+  const confirm = useMutation({
+    mutationFn: (id: string) => apiFetch<BillingOverviewDto>(`${BILLING_API}/checkout/confirm`, { method: 'POST', json: { sessionId: id } }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['billing'], data);
+      void queryClient.invalidateQueries({ queryKey: CREDITS_QUERY_KEY });
+    },
+  });
+  const confirmedSession = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sessionId || confirmedSession.current === sessionId) return;
+    confirmedSession.current = sessionId;
+    confirm.mutate(sessionId);
+  }, [sessionId, confirm]);
+  const active = Boolean(overview.data && ACTIVE_STATUSES.includes(overview.data.subscription.status));
+  const successMessage = active ? t('checkoutSuccess') : confirm.isPending ? t('checkoutConfirming') : t('checkoutPending');
 
   useEffect(() => {
     if (overview.data && ACTIVE_STATUSES.includes(overview.data.subscription.status)) {
@@ -56,7 +75,7 @@ export function BillingPage() {
         <p className="text-ink-muted">{t('intro')}</p>
       </header>
 
-      {returnedFromCheckout === 'success' ? <Banner tone="success">{t('checkoutSuccess')}</Banner> : null}
+      {returnedFromCheckout === 'success' ? <Banner tone="success">{successMessage}</Banner> : null}
       {returnedFromCheckout === 'cancelled' ? <Banner tone="neutral">{t('checkoutCancelled')}</Banner> : null}
       {data && !data.configured ? <Banner tone="neutral">{t('notConfigured')}</Banner> : null}
       {sub?.status === 'past_due' ? <Banner tone="warning">{t('current.pastDue')}</Banner> : null}

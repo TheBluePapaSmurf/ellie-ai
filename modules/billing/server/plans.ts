@@ -23,12 +23,19 @@ export async function seedPlans(db: DbClient): Promise<{ created: number }> {
   return { created: count };
 }
 
-/** Creates/links Stripe prices for every enabled plan (idempotent). */
+/** Creates/links Stripe prices for every enabled plan and configures the Customer Portal (idempotent). */
 export async function syncPlansWithStripe(db: DbClient, gateway: BillingGateway): Promise<Record<string, string>> {
   const plans = await db.billingPlan.findMany({ where: { enabled: true }, orderBy: { sortOrder: 'asc' } });
   const prices = await gateway.syncPrices(plans);
   for (const [key, priceId] of Object.entries(prices)) {
     await db.billingPlan.update({ where: { key }, data: { stripePriceId: priceId } });
   }
+  await configurePortal(db, gateway);
   return prices;
+}
+
+/** Portal plan switching offers the current price of every enabled plan, in plan order. */
+export async function configurePortal(db: DbClient, gateway: BillingGateway): Promise<void> {
+  const plans = await db.billingPlan.findMany({ where: { enabled: true, stripePriceId: { not: null } }, orderBy: { sortOrder: 'asc' }, select: { stripePriceId: true } });
+  if (plans.length > 0) await gateway.configurePortal(plans.map((p) => p.stripePriceId!));
 }
