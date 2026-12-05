@@ -208,6 +208,38 @@ export interface BrandStyleAnalyst {
 
 export const BRAND_STYLE_ANALYST = Symbol('BRAND_STYLE_ANALYST');
 
+// ---- Product details from a shop page (pasted text / screenshots) ----
+
+/**
+ * Product fields read from a shop page the seller pasted or screenshotted (e.g. TikTok Shop).
+ * Every field may be missing; the seller checks them in the product form before saving.
+ */
+export const ProductDetailsDraft = z.object({
+  name: z.string().nullable(),
+  brand: z.string().nullable(),
+  description: z.string().nullable(),
+  /** Regular selling price in euro cents; null when unknown or not in euros. */
+  priceCents: z.number().int().nullable(),
+});
+export type ProductDetailsDraft = z.infer<typeof ProductDetailsDraft>;
+
+export interface ProductDetailsInput {
+  /** What the seller pasted (untrusted page text); empty when they only sent screenshots. */
+  text: string;
+  /** Number of screenshots attached to the request. */
+  screenshots: number;
+}
+
+/** Port: writes the "read this shop page" request for a text model and cleans its answer (server-side only). */
+export interface ProductDetailsReader {
+  readonly version: string;
+  request(input: ProductDetailsInput): PlannerRequest;
+  /** Trims overlong fields and drops unusable values; throws only on a malformed answer. */
+  parse(output: unknown): ProductDetailsDraft;
+}
+
+export const PRODUCT_DETAILS_READER = Symbol('PRODUCT_DETAILS_READER');
+
 export interface ProductSnapshot {
   name: string;
   brand: string;

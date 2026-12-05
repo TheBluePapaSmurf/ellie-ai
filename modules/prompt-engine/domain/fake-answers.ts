@@ -1,6 +1,7 @@
 import { sampleCarouselPlan } from './carousel-planner';
 import { fakeFocusAnswer } from './focus-finder';
 import { sampleHeadlines } from './headline-writer';
+import { fakeProductDetailsAnswer } from './product-details-reader';
 
 /**
  * Answer for a fake text model (AI_FAKE_PROVIDERS): a valid sample plan for the product named in
@@ -26,6 +27,7 @@ export function fakeBrandStyleAnswer(): unknown {
 export function fakeTextModelAnswer(request: { system?: string; prompt: string; responseSchema: Record<string, unknown> }): unknown {
   const properties = (request.responseSchema.properties ?? {}) as Record<string, unknown>;
   if ('boxes' in properties) return fakeFocusAnswer();
+  if ('currency' in properties) return fakeProductDetailsAnswer(request);
   if ('headlines' in properties) return { headlines: sampleHeadlines(/in Dutch/.test(request.system ?? '') ? 'nl' : 'en') };
   return 'palette' in properties ? fakeBrandStyleAnswer() : fakeCarouselPlanAnswer(request);
 }

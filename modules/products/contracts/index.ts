@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BrandStyle } from '@ellie/mod-prompt-engine/contracts';
+import { BrandStyle, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
 
 export { BrandStyle };
 
@@ -168,6 +168,36 @@ export interface BrandStyleProvider {
 }
 
 export const BRAND_STYLE_PROVIDER = Symbol('BRAND_STYLE_PROVIDER');
+
+// ---- Fill in from a shop page (TikTok Shop and other shops) ----
+
+export const MAX_PAGE_TEXT = 10_000;
+export const MAX_PAGE_SCREENSHOTS = 4;
+
+/** True when the text holds nothing but links: shop pages (TikTok Shop) can't be fetched from a link. */
+export function onlyLinks(text: string): boolean {
+  const withoutLinks = text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim();
+  return withoutLinks === '' && withoutLinks !== text.trim();
+}
+
+/**
+ * Product details read from a shop page: text the seller copied and/or screenshots, uploaded
+ * through the normal upload tickets. Nothing is stored; the answer pre-fills the product form.
+ */
+export const ReadProductDetailsInput = z
+  .object({
+    text: z.string().trim().max(MAX_PAGE_TEXT, 'Paste at most 10.000 characters').default(''),
+    screenshots: z.array(z.string().min(1).max(300)).max(MAX_PAGE_SCREENSHOTS, `Add at most ${MAX_PAGE_SCREENSHOTS} screenshots`).default([]),
+  })
+  .refine((v) => v.text !== '' || v.screenshots.length > 0, { message: 'Paste the product text or add a screenshot', path: ['text'] })
+  .refine((v) => v.screenshots.length > 0 || !onlyLinks(v.text), {
+    message: 'A link alone can’t be read. Copy the text from the product page, or add screenshots of it.',
+    path: ['text'],
+  });
+export type ReadProductDetailsInput = z.infer<typeof ReadProductDetailsInput>;
+
+/** Read fields; null = not found on the page (the form keeps what the seller typed). */
+export type ProductDetailsDraftDto = ProductDetailsDraft;
 
 export const DetectBrandStyleInput = z.object({
   /** Replace a style the user edited (the UI asks first). */

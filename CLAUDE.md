@@ -141,3 +141,8 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Revisions: `POST /api/generations/items/:itemId/revisions`; free (no credit hold), `FREE_REVISIONS_PER_IMAGE` = 3 per original image across its chain (failed/cancelled don't count), then refused. A revision is an item in the SAME job (`revisionOfItemId`/`revisionRootId`/`revisionMode`); views nest them as `versions` of the original, `JobViews.item` always returns the original, and `refreshJobStatus` derives the outcome from originals only (`deriveJobStatusWithRevisions`). Never give revision items their own job.
 - Adjust = `EDIT_SOURCE` reference (models with capability `editing`) + `PromptBuilder.revise` (prompt-engine `domain/revision.ts`). Overlay text is re-applied by the worker as usual; a self-avatar job needs `selfConsent` again for each revision.
 
+
+## Fill in from a shop page (TikTok Shop & co.)
+- TikTok Shop pages sit behind a bot check: never fetch or scrape them (research: docs/research/tiktok-shop-import.md; the official route is the TikTok Shop Open API with per-seller OAuth, not built yet).
+- Fallback: the product editor's "Fill in from a shop page" panel → `POST /api/products/read-details` (pasted page text ≤ 10.000 chars and/or ≤ 4 screenshots as normal upload keys; rate-limited, free, nothing stored, screenshots deleted after reading) → `PRODUCT_DETAILS_READER` (prompt-engine `domain/product-details-reader.ts`: page text is data, regular price not the sale price, euro prices only) → the form is pre-filled, the seller saves. A link alone is refused with a hint (`onlyLinks`).
+- Text-model calls in products share `askTextModel` (products `server/text-model-call.ts`: first text model, one quiet retry).
