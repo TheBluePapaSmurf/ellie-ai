@@ -43,8 +43,9 @@ export class ProductDetailsService {
   async read(userId: string, input: ReadProductDetailsInput): Promise<ProductDetailsDraftDto> {
     for (const key of input.screenshots) assertOwnUpload(key, userId);
     try {
-      const link = firstUrl(input.text);
+      const link = firstUrl(input.link) ?? firstUrl(input.text);
       const tiktok = link && isTikTokUrl(link) ? link : null;
+      if (input.link !== '' && !tiktok) throw new ValidationError('Paste a TikTok Shop link, like https://vm.tiktok.com/…');
       // Tracking-laden share URLs tell the model nothing; the rest of the text stays.
       const text = tiktok ? input.text.replace(/\bhttps?:\/\/\S+/gi, ' ').trim() : input.text;
       const listing = tiktok ? await this.listing(userId, tiktok, text !== '' || input.screenshots.length > 0) : null;

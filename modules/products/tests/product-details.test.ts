@@ -50,6 +50,12 @@ describe('ReadProductDetailsInput', () => {
     expect(ReadProductDetailsInput.safeParse({ screenshots: ['uploads/u/1'] }).success).toBe(true);
   });
 
+  it('takes a TikTok link in its own field, and refuses anything else there', () => {
+    expect(ReadProductDetailsInput.safeParse({ link: 'https://vm.tiktok.com/ZSabc123/' }).success).toBe(true);
+    const wrong = ReadProductDetailsInput.safeParse({ link: 'https://www.bol.com/nl/p/serum/123/' });
+    expect(wrong.error?.issues[0]?.message).toMatch(/Paste a TikTok Shop link/);
+  });
+
   it('accepts a TikTok link alone, but not another shop’s link', () => {
     expect(ReadProductDetailsInput.safeParse({ text: 'https://vt.tiktok.com/ZSabc123/' }).success).toBe(true);
     const result = ReadProductDetailsInput.safeParse({ text: 'https://www.bol.com/nl/p/serum/123/' });
@@ -120,6 +126,13 @@ describe('ProductDetailsService', () => {
     expect(draft.photo!.uploadKey).toMatch(/^uploads\/user-1\//);
     expect(draft.photo!.url).toBe(`signed://${draft.photo!.uploadKey}`);
     expect((await storage.getObject(draft.photo!.uploadKey)).length).toBeGreaterThan(0);
+  });
+
+  it('reads the link field', async () => {
+    const { service, links } = setup();
+    const draft = await service.read(user, input({ link: 'https://vm.tiktok.com/ZGabc123/', text: '€24,95' }));
+    expect(links.read).toHaveBeenCalledWith('https://vm.tiktok.com/ZGabc123/');
+    expect(draft.fromLink).toBe(true);
   });
 
   it('combines a link with pasted price text', async () => {

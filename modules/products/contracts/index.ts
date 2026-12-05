@@ -191,10 +191,17 @@ export function hasTikTokLink(text: string): boolean {
  */
 export const ReadProductDetailsInput = z
   .object({
+    /** The TikTok Shop link field; a link inside `text` works too. */
+    link: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => v === '' || hasTikTokLink(v), 'Paste a TikTok Shop link, like https://vm.tiktok.com/…')
+      .default(''),
     text: z.string().trim().max(MAX_PAGE_TEXT, 'Paste at most 10.000 characters').default(''),
     screenshots: z.array(z.string().min(1).max(300)).max(MAX_PAGE_SCREENSHOTS, `Add at most ${MAX_PAGE_SCREENSHOTS} screenshots`).default([]),
   })
-  .refine((v) => v.text !== '' || v.screenshots.length > 0, { message: 'Paste a TikTok Shop link, the product text or a screenshot', path: ['text'] })
+  .refine((v) => v.link !== '' || v.text !== '' || v.screenshots.length > 0, { message: 'Paste a TikTok Shop link, the product text or a screenshot', path: ['link'] })
   .refine((v) => v.screenshots.length > 0 || hasTikTokLink(v.text) || !onlyLinks(v.text), {
     message: 'Only TikTok Shop links can be read. For other shops, copy the text from the product page or add screenshots.',
     path: ['text'],

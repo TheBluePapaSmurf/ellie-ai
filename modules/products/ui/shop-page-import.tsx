@@ -1,9 +1,9 @@
 'use client';
 
-import { ChevronDown, ImagePlus, Loader2, Sparkles, X } from 'lucide-react';
+import { ChevronDown, ImagePlus, Link2, Loader2, Sparkles, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ApiError, Button, FormError, TextAreaField, apiFetch, cn, uploadToSignedUrl } from '@ellie/ui';
+import { ApiError, Button, FormError, TextAreaField, TextField, apiFetch, cn, uploadToSignedUrl } from '@ellie/ui';
 import {
   ALLOWED_IMAGE_TYPES,
   MAX_IMAGE_BYTES,
@@ -24,9 +24,9 @@ interface Shot {
 }
 
 /**
- * "Fill in from a shop page": the seller pastes the text of a product page (TikTok Shop, Bol,
- * their own shop) and/or adds screenshots; a text model reads name, brand, description and price
- * and the form is pre-filled. Screenshots are only read, never saved as product photos.
+ * "Fill in from TikTok Shop": the seller pastes a TikTok Shop link (name, brand, description and
+ * photo; never the price) and/or, for any shop, the page text or screenshots. A text model reads
+ * them and the form is pre-filled. Screenshots are only read, never saved as product photos.
  */
 export function ShopPageImport({
   defaultOpen,
@@ -40,6 +40,8 @@ export function ShopPageImport({
   const panelId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(defaultOpen);
+  const [link, setLink] = useState('');
+  const [showPage, setShowPage] = useState(false);
   const [text, setText] = useState('');
   const [shots, setShots] = useState<Shot[]>([]);
   const [busy, setBusy] = useState(false);
@@ -81,7 +83,7 @@ export function ShopPageImport({
   const read = async () => {
     setError(null);
     setFilled(null);
-    const check = ReadProductDetailsInput.safeParse({ text, screenshots: shots.map((s) => s.id) });
+    const check = ReadProductDetailsInput.safeParse({ link, text, screenshots: shots.map((s) => s.id) });
     if (!check.success) return setError(check.error.issues[0]?.message ?? t('failed'));
     setBusy(true);
     try {
@@ -94,7 +96,7 @@ export function ShopPageImport({
       );
       const draft = await apiFetch<ProductDetailsDraftDto>(`${PRODUCTS_API}/read-details`, {
         method: 'POST',
-        json: { text, screenshots },
+        json: { link, text, screenshots },
       });
       const found = (['name', 'brand', 'description', 'priceCents'] as const).filter((key) => draft[key] !== null);
       if (found.length === 0 && !draft.photo) return setError(t('nothingFound'));
@@ -111,6 +113,8 @@ export function ShopPageImport({
   };
 
   const linkOnly = shots.length === 0 && onlyLinks(text) && !hasTikTokLink(text);
+  const badLink = link.trim() !== '' && !hasTikTokLink(link);
+  const empty = link.trim() === '' && text.trim() === '' && shots.length === 0;
 
   return (
     <section className="rounded-[var(--radius-card,1rem)] bg-surface ring-1 ring-line">
@@ -121,7 +125,7 @@ export function ShopPageImport({
         onClick={() => setOpen(!open)}
         className="flex w-full items-center gap-3 px-5 py-4 text-left"
       >
-        <Sparkles aria-hidden className="size-5 shrink-0 text-cyc" />
+        <Link2 aria-hidden className="size-5 shrink-0 text-cyc" />
         <span className="flex flex-1 flex-col">
           <span className="font-medium">{t('title')}</span>
           <span className="text-sm text-ink-muted">{t('subtitle')}</span>
@@ -131,64 +135,95 @@ export function ShopPageImport({
 
       {open ? (
         <div id={panelId} className="flex flex-col gap-4 border-t border-line px-5 pt-4 pb-5">
-          <TextAreaField
-            label={t('textLabel')}
-            labelNote={t('optional')}
-            hint={linkOnly ? undefined : t('textHint')}
-            error={linkOnly ? t('linkOnly') : undefined}
-            placeholder={t('textPlaceholder')}
-            maxLength={MAX_PAGE_TEXT}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+          <TextField
+            label={t('linkLabel')}
+            type="url"
+            inputMode="url"
+            placeholder={t('linkPlaceholder')}
+            hint={badLink ? undefined : t('linkHint')}
+            error={badLink ? t('badLink') : undefined}
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!busy && !empty) void read();
+              }
+            }}
           />
 
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">
-              {t('screenshotsLabel')}
-              <span className="ml-2 font-normal text-ink-muted">{t('optional')}</span>
-            </span>
-            <div className="flex flex-wrap gap-3">
-              {shots.map((shot) => (
-                <div key={shot.id} className="relative h-28 w-20 overflow-hidden rounded-lg bg-backdrop ring-1 ring-line">
-                  <img src={shot.previewUrl} alt={shot.file.name} className="size-full object-cover object-top" />
-                  <button
-                    type="button"
-                    onClick={() => removeShot(shot.id)}
-                    aria-label={t('removeScreenshot', { name: shot.file.name })}
-                    className="absolute top-1 right-1 rounded-full bg-ink/70 p-1 text-white hover:bg-ink"
-                  >
-                    <X aria-hidden className="size-3" />
-                  </button>
+          <button
+            type="button"
+            aria-expanded={showPage}
+            onClick={() => setShowPage(!showPage)}
+            className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-ink-muted hover:text-ink"
+          >
+            <ChevronDown aria-hidden className={cn('size-4 transition-transform', showPage && 'rotate-180')} />
+            {t('pageToggle')}
+          </button>
+
+          {showPage ? (
+            <div className="flex flex-col gap-4 border-l-2 border-line pl-4">
+              <TextAreaField
+                label={t('textLabel')}
+                labelNote={t('optional')}
+                hint={linkOnly ? undefined : t('textHint')}
+                error={linkOnly ? t('linkOnly') : undefined}
+                placeholder={t('textPlaceholder')}
+                maxLength={MAX_PAGE_TEXT}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium">
+                  {t('screenshotsLabel')}
+                  <span className="ml-2 font-normal text-ink-muted">{t('optional')}</span>
+                </span>
+                <div className="flex flex-wrap gap-3">
+                  {shots.map((shot) => (
+                    <div key={shot.id} className="relative h-28 w-20 overflow-hidden rounded-lg bg-backdrop ring-1 ring-line">
+                      <img src={shot.previewUrl} alt={shot.file.name} className="size-full object-cover object-top" />
+                      <button
+                        type="button"
+                        onClick={() => removeShot(shot.id)}
+                        aria-label={t('removeScreenshot', { name: shot.file.name })}
+                        className="absolute top-1 right-1 rounded-full bg-ink/70 p-1 text-white hover:bg-ink"
+                      >
+                        <X aria-hidden className="size-3" />
+                      </button>
+                    </div>
+                  ))}
+                  {shots.length < MAX_PAGE_SCREENSHOTS ? (
+                    <button
+                      type="button"
+                      onClick={() => fileInput.current?.click()}
+                      className="flex h-28 w-20 flex-col items-center justify-center gap-1 rounded-lg text-xs text-ink-muted ring-1 ring-line ring-dashed hover:bg-backdrop hover:text-ink"
+                    >
+                      <ImagePlus aria-hidden className="size-5" />
+                      {t('addScreenshot')}
+                    </button>
+                  ) : null}
                 </div>
-              ))}
-              {shots.length < MAX_PAGE_SCREENSHOTS ? (
-                <button
-                  type="button"
-                  onClick={() => fileInput.current?.click()}
-                  className="flex h-28 w-20 flex-col items-center justify-center gap-1 rounded-lg text-xs text-ink-muted ring-1 ring-line ring-dashed hover:bg-backdrop hover:text-ink"
-                >
-                  <ImagePlus aria-hidden className="size-5" />
-                  {t('addScreenshot')}
-                </button>
-              ) : null}
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={ALLOWED_IMAGE_TYPES.join(',')}
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    addFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <p className="text-sm text-ink-muted">{t('screenshotsHint')}</p>
+              </div>
             </div>
-            <input
-              ref={fileInput}
-              type="file"
-              accept={ALLOWED_IMAGE_TYPES.join(',')}
-              multiple
-              hidden
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <p className="text-sm text-ink-muted">{t('screenshotsHint')}</p>
-          </div>
+          ) : null}
 
           <FormError message={error} />
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="secondary" onClick={read} disabled={busy || (text.trim() === '' && shots.length === 0)}>
+            <Button type="button" onClick={read} disabled={busy || empty || badLink}>
               {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Sparkles aria-hidden className="size-4" />}
               {busy ? t('reading') : t('read')}
             </Button>
