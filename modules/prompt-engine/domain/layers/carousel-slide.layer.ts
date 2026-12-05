@@ -1,4 +1,4 @@
-import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText } from '../../contracts';
+import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText, SlideOverlay } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { CRISP_TEXT, CRISP_TEXT_NEGATIVE, brandLook } from '../brand-look';
 import { addAppealFor } from './appeal';
@@ -45,10 +45,58 @@ export class CarouselSlideLayer implements PromptLayer {
     const who = `The person: ${capitalise(person.trim().replace(/[.\s]+$/, ''))}.`;
     draft.add('subject', this.name, `${intro} ${subjectFor(role, plan, product)} ${who}`);
     addAppealFor(draft, this.name, input.avatar);
+    if (input.slide.textMode === 'overlay') {
+      // Ellie's editor sets the copy afterwards (slideOverlay): a clean photo with calm space where it goes.
+      draft.add('text', this.name, `${overlaySpace(role, plan)} ${NO_TEXT}`);
+      draft.addNegative('text, letters, captions, labels, watermark, logos, badges, buttons, graphic panels, icons');
+      if (role === 'problem') draft.addNegative(`${product}, product packaging`);
+      return;
+    }
     draft.add('text', this.name, `${textFor(role, plan, context.texts)} ${onlyText(slideTexts(role, plan, context.texts))} ${brandLook(input.product.brandStyle)} ${CRISP_TEXT} ${TEXT_RULES}`);
     draft.addNegative('misspelled text, extra words, duplicated text, garbled letters, random logos');
     draft.addNegative(CRISP_TEXT_NEGATIVE);
     if (role === 'problem') draft.addNegative(`${product}, product packaging`);
+  }
+}
+
+/**
+ * Overlay mode: the focus stays inside the safe area with calm background around it. After
+ * generation the worker measures where the focus is and the editor puts the copy around it
+ * (carouselLayers); its fixed zones are only the fallback when the focus can't be measured.
+ */
+const OVERLAY_SPACE: Record<CarouselRole, string> = {
+  problem:
+    'Text is added to this photo later, around its focus. The focus (the person, head to toe as far as shown) stays inside the central safe area, with a little calm background around it (wall, sky, street, soft blur).',
+  solution:
+    'Text is added to this photo later, around its focus. The focus (the person and the product) stays inside the central safe area, with a little calm background around it (wall, sky, street, soft blur). ' +
+    'Add a circular close-up inset in the lower-left corner that shows: {detail}, as a photo only.',
+  conversion:
+    'Text is added to this photo later, around its focus. The focus (the person with the product) stands in the right half of the frame, inside the safe area; the left part of the frame is calm background (wall, room, street, soft blur).',
+};
+
+function overlaySpace(role: CarouselRole, plan: CarouselPlan): string {
+  return OVERLAY_SPACE[role].replace('{detail}', plan.solution.detail.trim().replace(/[.\s]+$/, ''));
+}
+
+const NO_TEXT =
+  'The image is a clean photograph with NO text, letters, numbers, labels, logos, badges, buttons, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is).';
+
+/** The slide's copy for the editor (overlay mode), with the offer resolved on the conversion slide. */
+export function slideOverlay(role: CarouselRole, plan: CarouselPlan, offer: OfferText): SlideOverlay {
+  switch (role) {
+    case 'problem':
+      return { role, headline: plan.problem.headline, captions: [...plan.problem.captions] };
+    case 'solution':
+      return { role, headline: plan.solution.headline, lines: [...plan.solution.lines] };
+    case 'conversion':
+      return {
+        role,
+        title: plan.conversion.title,
+        benefits: plan.conversion.benefits.map((b) => ({ label: b.label, icon: b.icon })),
+        claim: plan.conversion.claim,
+        cta: plan.conversion.cta,
+        offer: { ...offer },
+      };
   }
 }
 

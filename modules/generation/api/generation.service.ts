@@ -4,7 +4,7 @@ import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import { MEDIA_ASSET_READER, type MediaAssetReader } from '@ellie/mod-media/contracts';
 import { MODEL_SOURCE, assertModelSupports, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
-import { PROMPT_BUILDER, formatOffer, type AvatarSnapshot, type CarouselPlan, type Offer, type PromptBuilder, type PromptSpec } from '@ellie/mod-prompt-engine/contracts';
+import { PROMPT_BUILDER, formatOffer, type AvatarSnapshot, type CarouselPlan, type Offer, type PromptBuilder, type PromptSpec, type SlideTextMode } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PRODUCT_READER, type ProductForGeneration, type ProductReader } from '@ellie/mod-products/contracts';
 import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
@@ -55,7 +55,7 @@ interface JobSpec {
   /** Avatar used in the prompt (person templates, portraits). */
   avatar: AvatarForGeneration | null;
   /** Carousels: the approved plan; slide = item index. */
-  carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer };
+  carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
 }
 
 @Injectable()
@@ -110,7 +110,7 @@ export class GenerationService implements GenerationRequester {
       lines: [{ productId: input.productId, count: CAROUSEL_SLIDES }],
       avatar,
       delivery: input.delivery,
-      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)), ...(input.offer ? { offer: input.offer } : {}) },
+      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)), textMode: input.textMode, ...(input.offer ? { offer: input.offer } : {}) },
     });
   }
 
@@ -245,7 +245,7 @@ export class GenerationService implements GenerationRequester {
       template: TemplateConfig;
       model: ModelSpec;
       presets: PromptPreset[];
-      carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer };
+      carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
     },
     position: { index: number; variation: { index: number; seed: string } },
   ) {
@@ -283,7 +283,7 @@ export class GenerationService implements GenerationRequester {
         text: settings.text,
         overrides: settings.overrides,
         brief: settings.prompt || undefined,
-        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
+        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, textMode: carousel.textMode, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
         variation: position.variation,
       },
       ctx.presets,

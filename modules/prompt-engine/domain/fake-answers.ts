@@ -1,4 +1,5 @@
 import { sampleCarouselPlan } from './carousel-planner';
+import { fakeFocusAnswer } from './focus-finder';
 import { sampleHeadlines } from './headline-writer';
 
 /**
@@ -24,6 +25,7 @@ export function fakeBrandStyleAnswer(): unknown {
 /** One fake text model for every request type: answers by what the request's schema asks for. */
 export function fakeTextModelAnswer(request: { system?: string; prompt: string; responseSchema: Record<string, unknown> }): unknown {
   const properties = (request.responseSchema.properties ?? {}) as Record<string, unknown>;
+  if ('boxes' in properties) return fakeFocusAnswer();
   if ('headlines' in properties) return { headlines: sampleHeadlines(/in Dutch/.test(request.system ?? '') ? 'nl' : 'en') };
   return 'palette' in properties ? fakeBrandStyleAnswer() : fakeCarouselPlanAnswer(request);
 }

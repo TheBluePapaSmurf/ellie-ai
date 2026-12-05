@@ -94,6 +94,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       ledger,
       media: mediaWriter,
       overlay,
+      // Measured focus (fake): the head in the upper middle, the product below it.
+      focus: { locate: async () => [{ label: 'head', x: 0.4, y: 0.22, w: 0.2, h: 0.14 }, { label: 'product', x: 0.36, y: 0.45, w: 0.28, h: 0.45 }] },
       limiter,
       models,
       providers: registry,
@@ -299,9 +301,46 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       modelKey: model.key,
       aspectRatio: '3:4',
       delivery: 'direct',
+      textMode: 'in-model',
     });
     const slide = (await item(carousel.items[2]!.id)).promptSpec as { positive: string };
     expect(slide.positive).toContain('thin gold outlines');
+  });
+
+  it('overlay carousel: text-free slides, and the editor lays out each slide’s copy in the house colours', async () => {
+    const user = newUser();
+    const { service, processor } = setup(new FakeImageAdapter());
+    const plan = sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' });
+    const carousel = await service.createCarousel(user, {
+      productId: brandedProductId,
+      plan,
+      modelKey: model.key,
+      aspectRatio: '3:4',
+      offer: { price: { kind: 'percent', percent: 20 }, freeShipping: true },
+      delivery: 'direct',
+      textMode: 'overlay',
+    });
+    const first = (await item(carousel.items[0]!.id)).promptSpec as { positive: string; slideOverlay?: { role: string } };
+    expect(first.positive).toContain('NO text, letters, numbers');
+    expect(first.positive).not.toContain(plan.problem.headline);
+    expect(first.slideOverlay?.role).toBe('problem');
+
+    await processor.process(carousel.items[0]!.id);
+    const done = await item(carousel.items[0]!.id);
+    expect(done.status).toBe('succeeded');
+    const edit = await db.mediaEdit.findUniqueOrThrow({ where: { assetId: done.mediaAssetId! } });
+    const document = edit.document as { frame?: unknown; layers: { id: string; text: string; y: number; background: string | null }[] };
+    // Full-bleed photo in the job's own shape; the copy goes around the measured focus.
+    expect(document.frame).toBeUndefined();
+    expect((await item(carousel.items[0]!.id)).promptSpec).toMatchObject({ params: { aspectRatio: '3:4' } });
+    const layers = document.layers;
+    expect(layers.map((l) => l.text)).toEqual([plan.problem.headline, ...plan.problem.captions]);
+    expect(layers[0]!.y).toBeLessThan(0.22);
+    expect(layers[0]!.background).toBe('#F3EEE3');
+
+    const last = (await item(carousel.items[2]!.id)).promptSpec as { slideOverlay?: { role: string; offer: { deal?: string; shipping?: string } } };
+    expect(last.slideOverlay).toMatchObject({ role: 'conversion', offer: { deal: '-20%' } });
+    expect(last.slideOverlay?.offer.shipping).toBeTruthy();
   });
 
   it('carousel with a price offer: the deal and prices appear on the last slide only', async () => {
@@ -314,6 +353,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       aspectRatio: '3:4',
       offer: { price: { kind: 'sale', salePriceCents: 1000 }, freeShipping: true },
       delivery: 'direct',
+      textMode: 'in-model',
     });
     const specs = await Promise.all(carousel.items.map(async (i) => ((await item(i.id)).promptSpec as { positive: string }).positive));
     expect(specs[2]).toMatch(/old price "€20" small and crossed out .* new price "€10"/);
@@ -560,6 +600,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       plan: sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' }),
       modelKey: model.key,
       aspectRatio: '3:4',
+      textMode: 'in-model',
       delivery: 'direct',
     });
     const items = (jobId: string) => db.generationItem.findMany({ where: { jobId }, orderBy: { index: 'asc' } });

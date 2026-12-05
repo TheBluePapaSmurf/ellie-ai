@@ -167,7 +167,7 @@ export function TextOverlayEditor({ assetId }: { assetId: string }) {
             <h2 className="font-display text-lg font-semibold">{t('layers')}</h2>
             <div className="flex flex-wrap gap-2">
               {(['headline', 'price', 'cta', 'custom'] as const).map((role) => (
-                <Button key={role} variant="secondary" size="sm" onClick={() => addLayer(role)} disabled={layers.length >= 8}>
+                <Button key={role} variant="secondary" size="sm" onClick={() => addLayer(role)} disabled={layers.length >= 16}>
                   + {t(`add.${role}`)}
                 </Button>
               ))}

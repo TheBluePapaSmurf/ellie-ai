@@ -10,3 +10,4 @@ export { HeadlineWriterV1, HeadlineWriterV2, sampleHeadlines } from '../domain/h
 export { BrandStyleAnalystV1, ensureReadable } from '../domain/brand-style-analyst';
 export { brandLook } from '../domain/brand-look';
 export { fakeTextModelAnswer } from '../domain/fake-answers';
+export { FocusFinderV1 } from '../domain/focus-finder';

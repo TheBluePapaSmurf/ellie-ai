@@ -21,6 +21,15 @@ function ensureFonts(): void {
   fontsReady = true;
 }
 
+let measurer: SKRSContext2D | null = null;
+/** Text width in em (at font size 1) with the renderer's own fonts, so layouts wrap exactly like the render. */
+export function measureEm(text: string, font: TextLayer['font'], weight: TextLayer['weight']): number {
+  ensureFonts();
+  measurer ??= createCanvas(8, 8).getContext('2d');
+  measurer.font = `${weight} 100px "${FONT_FAMILIES[font]}"`;
+  return measurer.measureText(text).width / 100;
+}
+
 /**
  * Renders stickers and text layers on top of the original image. Layout rules (fractions of the image, em-based
  * padding, line height) are the shared TEXT_LAYOUT constants used by the browser editor too.
@@ -32,12 +41,13 @@ export async function renderEdit(
 ): Promise<{ data: Buffer; mimeType: string }> {
   ensureFonts();
   const image = await loadImage(base);
-  const canvas = createCanvas(image.width, image.height);
+  const { width, height } = image;
+  const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0);
   // Stickers first, so text always stays on top and readable.
-  for (const sticker of document.stickers ?? []) drawSticker(ctx, sticker, image.width, image.height);
-  for (const layer of document.layers) drawLayer(ctx, layer, image.width, image.height);
+  for (const sticker of document.stickers ?? []) drawSticker(ctx, sticker, width, height);
+  for (const layer of document.layers) drawLayer(ctx, layer, width, height);
   const data = output === 'image/jpeg' ? await canvas.encode('jpeg', 92) : await canvas.encode('png');
   return { data, mimeType: output };
 }
