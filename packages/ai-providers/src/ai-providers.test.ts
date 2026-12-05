@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FakeImageAdapter, ProviderAdapterRegistry, ProviderError } from './index';
+import { FakeImageAdapter, ProviderAdapterRegistry, ProviderError, supportsBatch } from './index';
+import { parseBatchLine } from './openai/openai-image-adapter';
 
 const request = {
   providerModelId: 'fake-image-1',
@@ -36,5 +37,28 @@ describe('ProviderAdapterRegistry', () => {
     expect(registry.get('fake').provider).toBe('fake');
     expect(() => registry.register(new FakeImageAdapter())).toThrow(/already registered/);
     expect(() => registry.get('openai')).toThrow(/No adapter/);
+  });
+});
+
+describe('batch requests', () => {
+  it('fake batches stay pending until ready, then return the image', async () => {
+    const fake = new FakeImageAdapter({ batchLatencyMs: 60_000 });
+    const request = { providerModelId: 'm', prompt: 'p', referenceImages: [], aspectRatio: '1:1' };
+    const { batchId } = await fake.submitBatch(request);
+    expect(await fake.pollBatch(batchId)).toEqual({ state: 'pending' });
+    const instant = new FakeImageAdapter();
+    const done = await instant.pollBatch((await instant.submitBatch(request)).batchId);
+    expect(done.state).toBe('succeeded');
+    expect(supportsBatch(instant)).toBe(true);
+  });
+
+  it('reads OpenAI batch output lines into a result or a classified failure', () => {
+    const ok = parseBatchLine(JSON.stringify({ response: { status_code: 200, body: { data: [{ b64_json: Buffer.from('png').toString('base64') }], usage: { input_tokens: 10, output_tokens: 20 } } } }));
+    expect(ok.state).toBe('succeeded');
+    if (ok.state === 'succeeded') expect(ok.result.usage).toEqual({ inputTokens: 10, outputTokens: 20 });
+    const blocked = parseBatchLine(JSON.stringify({ response: { status_code: 400, body: { error: { code: 'moderation_blocked', message: 'blocked' } } } }));
+    expect(blocked.state === 'failed' && blocked.error.kind).toBe('content_policy');
+    const busy = parseBatchLine(JSON.stringify({ response: { status_code: 500, body: { error: { message: 'oops' } } } }));
+    expect(busy.state === 'failed' && busy.error.kind).toBe('unavailable');
   });
 });

@@ -31,7 +31,7 @@ export interface CarouselStudioProps {
 export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: CarouselStudioProps) {
   const t = useTranslations('generation.carousel');
   const ts = useTranslations('generation.studio');
-  const settings = useGenerationSettings({ avatarWithoutTemplate: true });
+  const settings = useGenerationSettings({ avatarWithoutTemplate: true, batch: true });
   const available = useAvailableCredits();
   const toMessage = useSubmitErrorMessage();
   const create = useCreateCarousel();
@@ -104,6 +104,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
         aspectRatio: settings.aspectRatio,
         ...(Object.keys(overrides).length ? { overrides } : {}),
         ...(offer ? { offer } : {}),
+        delivery: settings.delivery,
       });
       setJobId(job.id);
     } catch (e) {

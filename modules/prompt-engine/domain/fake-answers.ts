@@ -1,0 +1,29 @@
+import { sampleCarouselPlan } from './carousel-planner';
+import { sampleHeadlines } from './headline-writer';
+
+/**
+ * Answer for a fake text model (AI_FAKE_PROVIDERS): a valid sample plan for the product named in
+ * the planner request, without the language (the planner adds it). No network, no cost.
+ */
+export function fakeCarouselPlanAnswer(request: { prompt: string }): unknown {
+  const name = /^Product: (.+)$/m.exec(request.prompt)?.[1] ?? 'Your product';
+  const { language: _language, ...plan } = sampleCarouselPlan({ product: { name, brand: '', description: null }, language: 'en' });
+  return plan;
+}
+
+/** Answer for a fake text model asked for a house style: a neutral, valid style. */
+export function fakeBrandStyleAnswer(): unknown {
+  return {
+    palette: { primary: '#1F4E79', secondary: '#7FA7C9', accent: '#E07A2E', text: '#1A1A1A', background: '#F4F1EA' },
+    typography: { headline: 'bold geometric sans-serif', body: 'clean regular sans-serif' },
+    graphicStyle: 'rounded rectangles, flat colour fills, simple line icons, generous white space',
+    mood: 'friendly, clean, trustworthy',
+  };
+}
+
+/** One fake text model for every request type: answers by what the request's schema asks for. */
+export function fakeTextModelAnswer(request: { system?: string; prompt: string; responseSchema: Record<string, unknown> }): unknown {
+  const properties = (request.responseSchema.properties ?? {}) as Record<string, unknown>;
+  if ('headlines' in properties) return { headlines: sampleHeadlines(/in Dutch/.test(request.system ?? '') ? 'nl' : 'en') };
+  return 'palette' in properties ? fakeBrandStyleAnswer() : fakeCarouselPlanAnswer(request);
+}

@@ -1,6 +1,6 @@
 import { TypographyData, type TextRole } from '@ellie/mod-prompt-library/contracts';
 import { promptFragment } from '../preset-index';
-import { brandLook } from '../brand-look';
+import { CRISP_TEXT, CRISP_TEXT_NEGATIVE, brandLook } from '../brand-look';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 
 const ROLE_WORDS = { headline: 'headline', price: 'price badge', cta: 'call-to-action button' } as const;
@@ -101,8 +101,10 @@ export class TextLayer implements PromptLayer {
       'text',
       this.name,
       `Add this text to the image, spelled exactly as written and fully legible: ${lines.join('; ')}. All text stays inside the safe area. Add no other text.` +
-        (brand ? ` ${brandLook(brand)}` : ''),
+        (brand ? ` ${brandLook(brand)}` : '') +
+        ` ${CRISP_TEXT}`,
     );
     draft.addNegative('misspelled text, extra words, duplicated text');
+    draft.addNegative(CRISP_TEXT_NEGATIVE);
   }
 }

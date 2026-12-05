@@ -55,6 +55,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
       { all: async () => presets },
       new PromptEngine(),
       new JobViews(db, reader, urls),
+      reader,
       new PrismaAvatarSource(db, reader),
     );
     avatars = new AvatarsService({ db, generation, presets: { all: async () => presets }, assets: reader, urls, storage, models });

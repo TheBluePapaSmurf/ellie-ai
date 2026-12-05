@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type {
+  BatchPoll,
   GenerationCallContext,
   ImageGenerationRequest,
   ImageGenerationResult,
@@ -12,6 +13,8 @@ export interface FakeImageAdapterOptions {
   latencyMs?: number;
   /** Fail the next N calls with this kind — for testing retries and credit handling. */
   failNext?: { count: number; kind: ProviderErrorKind };
+  /** How long a fake batch stays pending (default: one poll). */
+  batchLatencyMs?: number;
 }
 
 const SIZE_BY_RATIO: Record<string, [number, number]> = {
@@ -30,8 +33,10 @@ export class FakeImageAdapter implements ProviderAdapter {
   readonly provider = 'fake' as const;
   readonly supportsRetrieval = true;
   private readonly results = new Map<string, ImageGenerationResult>();
+  private readonly batches = new Map<string, { readyAt: number; result?: ImageGenerationResult; error?: ProviderError }>();
   private failuresLeft: number;
   calls = 0;
+  batchSubmits = 0;
 
   constructor(private readonly options: FakeImageAdapterOptions = {}) {
     this.failuresLeft = options.failNext?.count ?? 0;
@@ -42,24 +47,46 @@ export class FakeImageAdapter implements ProviderAdapter {
     context?: GenerationCallContext,
   ): Promise<ImageGenerationResult> {
     this.calls++;
-    if (this.failuresLeft > 0 && this.options.failNext) {
-      this.failuresLeft--;
-      throw new ProviderError('fake', this.options.failNext.kind, `Simulated ${this.options.failNext.kind}`);
-    }
+    this.failIfScheduled();
 
     const requestId = `fake_${randomUUID()}`;
     await context?.onDispatched?.(requestId);
     if (this.options.latencyMs) await delay(this.options.latencyMs, context?.signal);
 
-    const digest = createHash('sha256').update(request.prompt).digest();
-    const [width, height] = SIZE_BY_RATIO[request.aspectRatio] ?? [512, 512];
-    const result: ImageGenerationResult = {
-      images: [{ mimeType: 'image/png', data: solidPng(width, height, [digest[0]!, digest[1]!, digest[2]!]) }],
-      providerRequestId: requestId,
-      usage: { estimatedCostUsd: 0 },
-    };
+    const result = render(request, requestId);
     this.results.set(requestId, result);
     return result;
+  }
+
+  /** A scheduled failure hits the batch's result (like a provider rejecting it), not the submit. */
+  async submitBatch(request: ImageGenerationRequest): Promise<{ batchId: string }> {
+    this.batchSubmits++;
+    const batchId = `fake_batch_${randomUUID()}`;
+    let error: ProviderError | undefined;
+    try {
+      this.failIfScheduled();
+    } catch (e) {
+      error = e as ProviderError;
+    }
+    this.batches.set(batchId, {
+      readyAt: Date.now() + (this.options.batchLatencyMs ?? 0),
+      ...(error ? { error } : { result: render(request, batchId) }),
+    });
+    return { batchId };
+  }
+
+  async pollBatch(batchId: string): Promise<BatchPoll> {
+    const batch = this.batches.get(batchId);
+    if (!batch) return { state: 'failed', error: new ProviderError('fake', 'unavailable', `Unknown batch ${batchId}`) };
+    if (Date.now() < batch.readyAt) return { state: 'pending' };
+    return batch.error ? { state: 'failed', error: batch.error } : { state: 'succeeded', result: batch.result! };
+  }
+
+  private failIfScheduled(): void {
+    if (this.failuresLeft > 0 && this.options.failNext) {
+      this.failuresLeft--;
+      throw new ProviderError('fake', this.options.failNext.kind, `Simulated ${this.options.failNext.kind}`);
+    }
   }
 
   async retrieve(providerRequestId: string): Promise<ImageGenerationResult> {
@@ -67,6 +94,17 @@ export class FakeImageAdapter implements ProviderAdapter {
     if (!result) throw new ProviderError('fake', 'invalid_request', `Unknown request ${providerRequestId}`);
     return result;
   }
+}
+
+/** Colour from the prompt hash, so different prompts look different. */
+function render(request: ImageGenerationRequest, requestId: string): ImageGenerationResult {
+  const digest = createHash('sha256').update(request.prompt).digest();
+  const [width, height] = SIZE_BY_RATIO[request.aspectRatio] ?? [512, 512];
+  return {
+    images: [{ mimeType: 'image/png', data: solidPng(width, height, [digest[0]!, digest[1]!, digest[2]!]) }],
+    providerRequestId: requestId,
+    usage: { estimatedCostUsd: 0 },
+  };
 }
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {

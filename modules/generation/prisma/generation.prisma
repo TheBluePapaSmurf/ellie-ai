@@ -4,8 +4,10 @@
 model GenerationJob {
   id              String           @id @db.Uuid
   userId          String           @map("user_id")
-  /// single | bulk
+  /// single | bulk | carousel
   type            String
+  /// direct | batch (provider batch API: half price, up to 24 h). Revisions are always direct.
+  delivery        String           @default("direct")
   /// content (posts) | avatar (identity portrait for a saved avatar)
   purpose         String           @default("content")
   /// What the job is for, e.g. the avatar id of a portrait job.
@@ -49,6 +51,18 @@ model GenerationItem {
   /// Ordered references: [{ role, imageId, storageKey, contentType }]
   references        Json
   creditCost        Int                 @map("credit_cost")
+  /// direct | batch. Batch items wait in provider_pending until a poll finds their result.
+  delivery          String              @default("direct")
+  /// When the provider batch was submitted (batch items; bounds how long we keep polling).
+  batchSubmittedAt  DateTime?           @map("batch_submitted_at")
+  /// "Adjust"/"Regenerate": the image this item revises (null for originals).
+  revisionOfItemId  String?             @map("revision_of_item_id") @db.Uuid
+  /// The original item of the revision chain; free revisions are counted per root.
+  revisionRootId    String?             @map("revision_root_id") @db.Uuid
+  /// regenerate | adjust
+  revisionMode      String?             @map("revision_mode")
+  /// The user's instruction for an adjustment (typed or spoken).
+  revisionNote      String?             @map("revision_note")
   attempts          Int                 @default(0)
   /// Retries after an "uncertain" outcome (possibly billed). Capped at 1.
   uncertainRetries  Int                 @default(0) @map("uncertain_retries")
@@ -64,6 +78,7 @@ model GenerationItem {
 
   @@index([jobId, index])
   @@index([status, updatedAt])
+  @@index([revisionRootId])
   @@map("generation_items")
 }
 

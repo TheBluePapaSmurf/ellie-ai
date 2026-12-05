@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { CarouselLanguage, CarouselPlan, Offer, TextSettings } from '@ellie/mod-prompt-engine/contracts';
+import { Delivery } from '@ellie/mod-models/contracts';
+import { CarouselLanguage, CarouselPlan, MAX_REVISION_INSTRUCTION, Offer, TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
@@ -93,6 +94,8 @@ export const CreateCarouselInput = z.object({
   offer: Offer.optional(),
   /** Required when the avatar is the user's own: "this avatar is me". */
   selfConsent: z.literal(true).optional(),
+  /** batch = half price, can take up to 24 hours. */
+  delivery: Delivery.default('direct'),
 });
 export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 
@@ -121,8 +124,32 @@ export const CreateBulkGenerationInput = GenerationSettings.extend({
     .max(MAX_BULK_PRODUCTS, `Choose at most ${MAX_BULK_PRODUCTS} products`)
     .refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, 'Each product can be listed once')
     .refine((lines) => lines.reduce((sum, l) => sum + l.count, 0) <= MAX_BULK_TOTAL, `A batch can have at most ${MAX_BULK_TOTAL} images`),
+  /** batch = half price, can take up to 24 hours. */
+  delivery: Delivery.default('direct'),
 });
 export type CreateBulkGenerationInput = z.infer<typeof CreateBulkGenerationInput>;
+
+export { Delivery };
+
+// ---- Revisions ("Adjust" a finished image) ----
+
+/** Free adjustments/regenerations per original image (its whole chain of versions). After that: none. */
+export const FREE_REVISIONS_PER_IMAGE = 3;
+
+export const CreateRevisionInput = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('regenerate'), selfConsent: z.literal(true).optional() }),
+  z.object({
+    mode: z.literal('adjust'),
+    instruction: z
+      .string()
+      .trim()
+      .min(1, 'Describe what should change')
+      .max(MAX_REVISION_INSTRUCTION, `Keep the change under ${MAX_REVISION_INSTRUCTION} characters`),
+    selfConsent: z.literal(true).optional(),
+  }),
+]);
+export type CreateRevisionInput = z.infer<typeof CreateRevisionInput>;
+export type RevisionMode = CreateRevisionInput['mode'];
 
 export interface GeneratedImageDto {
   assetId: string;
@@ -133,6 +160,17 @@ export interface GeneratedImageDto {
   url: string;
 }
 
+/** One adjusted/regenerated version of an image (oldest first). */
+export interface GenerationVersionDto {
+  id: string;
+  mode: RevisionMode;
+  /** The user's instruction (adjust). */
+  note: string | null;
+  status: ItemStatus;
+  error: { code: string; message: string } | null;
+  image: GeneratedImageDto | null;
+}
+
 export interface GenerationItemDto {
   id: string;
   index: number;
@@ -140,12 +178,19 @@ export interface GenerationItemDto {
   status: ItemStatus;
   error: { code: string; message: string } | null;
   image: GeneratedImageDto | null;
+  /** Adjusted/regenerated versions of this image, oldest first. */
+  versions: GenerationVersionDto[];
+  /** Free revisions still available for this image (0 = none left). */
+  revisionsLeft: number;
 }
 
 export interface GenerationJobDto {
   id: string;
   type: 'single' | 'bulk' | 'carousel';
   status: JobStatus;
+  delivery: Delivery;
+  /** The job used the user's own avatar: adjusting it needs "This avatar is me" again. */
+  needsSelfConsent: boolean;
   templateId: string;
   modelKey: string;
   productId: string | null;

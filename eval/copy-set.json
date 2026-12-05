@@ -1,0 +1,56 @@
+{
+  "description": "Fixed evaluation set for on-image COPY (carousel plans and headline suggestions). Same products and languages on every run, so two runs differ only in the writer version or prompt change. Descriptions are written like a seller would (selling points, some figures, one product without a description). Fictional brands. Product photos are optional: eval/products/<id>/ (cover first), shared with quality-set.json.",
+  "languages": ["nl", "en"],
+  "kinds": ["carousel", "headlines"],
+  "products": [
+    {
+      "id": "thermo-tights",
+      "brand": "WarmLegs",
+      "name": "Thermo panty met fleece",
+      "description": "Panty met zachte fleece aan de binnenkant. Houdt je warm tot -5 °C, 200 denier en niet doorschijnend. Maten S tot XL."
+    },
+    {
+      "id": "whitening-strips",
+      "brand": "Brite",
+      "name": "Teeth Whitening Strips",
+      "description": "Peroxide-free whitening strips. Wear them 20 minutes a day; visible results after 14 days. Enamel-safe. 28 strips per box."
+    },
+    {
+      "id": "mini-blender",
+      "brand": "Zipp",
+      "name": "Portable Mini Blender",
+      "description": "Cordless blender bottle, 400 ml, charges over USB-C and makes about 15 smoothies per charge. Six stainless steel blades crush ice."
+    },
+    {
+      "id": "power-bank",
+      "brand": "Voltix",
+      "name": "Magnetic Power Bank 5000 mAh",
+      "description": "Snaps magnetically onto the back of your phone and charges it wirelessly. 1 cm thin, LED battery indicator."
+    },
+    {
+      "id": "leggings",
+      "brand": "Sculpt",
+      "name": "High-Waist Seamless Leggings",
+      "description": "Squat-proof and seamless. The high waistband stays in place during workouts; sweat-wicking fabric."
+    },
+    {
+      "id": "matcha",
+      "brand": "Kumo",
+      "name": "Ceremonial Matcha Powder 50 g",
+      "description": "Stone-ground ceremonial grade matcha from Japan. About 25 cups per tin.",
+      "direction": "Mother's Day gift"
+    },
+    {
+      "id": "hair-brush",
+      "brand": "Aria",
+      "name": "Hot Air Styling Brush",
+      "description": "Dries and styles in one step. 3 heat settings and ionic technology against frizz."
+    },
+    {
+      "id": "bike-holder",
+      "brand": "Ridr",
+      "name": "Bike Phone Holder",
+      "description": null
+    }
+  ]
+}

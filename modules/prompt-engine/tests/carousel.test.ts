@@ -4,7 +4,8 @@ import { loadSeedModels } from '@ellie/mod-models/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { findTemplate } from '@ellie/mod-templates/contracts';
 import { CAROUSEL_ROLES, CarouselPlan, type PromptInput } from '../contracts';
-import { CarouselPlannerV1, sampleCarouselPlan } from '../domain/carousel-planner';
+import { CarouselPlannerV1, CarouselPlannerV2, sampleCarouselPlan } from '../domain/carousel-planner';
+import { COPY_PRINCIPLES } from '../domain/copy-principles';
 import { PromptEngine } from '../domain/prompt-engine';
 
 const presets = loadSeedPresets();
@@ -59,6 +60,21 @@ describe('carousel slides', () => {
     expect(cta.positive).toContain(`"${plan.conversion.cta}" with a shopping-cart icon`);
   });
 
+  it('names the exact texts of each slide and keeps the close-up free of text', () => {
+    const solution = engine.build(slide('solution'), presets).positive;
+    expect(solution).toContain('The inset is a photo only: no text');
+    expect(solution).toContain(`These 3 texts are the ONLY words on the slide, each shown once: "${plan.solution.headline}"`);
+    expect(solution).toContain('text printed on the product itself stays exactly as it is');
+    const conversion = engine.build(slide('conversion'), presets).positive;
+    expect(conversion).toContain(`These ${plan.conversion.benefits.length + 3} texts are the ONLY words`);
+  });
+
+  it('asks for crisp text without glow or smudges', () => {
+    const spec = engine.build(slide('conversion'), presets);
+    expect(spec.positive).toContain('Render all text and graphics crisply');
+    expect(spec.negative).toContain('glowing text, text halo');
+  });
+
   it('uses the plan persona, or the saved avatar, and slide 1 as identity reference when chained', () => {
     expect(engine.build(slide('solution'), presets).positive).toContain(plan.persona);
     const slideOne = { name: 'slide 1', attributes: {}, referenceImageId: 'slide-1' };
@@ -98,5 +114,40 @@ describe('carousel planner', () => {
     expect(parsed.problem.captions).toHaveLength(2);
     expect(parsed.language).toBe('nl');
     expect(() => planner.parse({ persona: 'x' }, 'nl')).toThrow(/incomplete/);
+  });
+});
+
+describe('carousel planner v2', () => {
+  const v2 = new CarouselPlannerV2();
+
+  it('writes from the copy principles and reasons through a hidden strategy first', () => {
+    const request = v2.request({ product, language: 'nl', direction: 'Black Friday', avatar: null });
+    expect(request.system).toContain(COPY_PRINCIPLES[0]);
+    expect(request.system).toContain('in Dutch');
+    expect(request.system).toContain('never a bare label');
+    expect(request.prompt).toContain('Extra direction from the seller: Black Friday');
+    const schema = request.responseSchema as { properties: Record<string, unknown>; required: string[] };
+    expect(Object.keys(schema.properties)[0]).toBe('strategy');
+    expect(schema.required).toContain('strategy');
+    expect(JSON.stringify(schema)).not.toContain('"language"');
+  });
+
+  it('adds review notes to the prompt for a rewrite', () => {
+    expect(v2.request({ product, language: 'nl' }).prompt).not.toContain('previous answer');
+    const rewrite = v2.request({ product, language: 'nl' }, ['The slide 1 headline is a label.']);
+    expect(rewrite.prompt).toContain('previous answer had these problems');
+    expect(rewrite.prompt).toContain('- The slide 1 headline is a label.');
+  });
+
+  it('drops the strategy when parsing, and reviews the copy', () => {
+    const output = { strategy: { buyer: 'b', moment: 'm', openQuestion: 'q', doubt: 'd', details: ['fleece'] }, ...sampleCarouselPlan({ product, language: 'nl' }), language: undefined };
+    const parsed = v2.parse(output, 'nl');
+    expect(parsed).not.toHaveProperty('strategy');
+    expect(v2.review(parsed, { product, language: 'nl' }).length).toBeGreaterThan(0);
+    expect(planner.review()).toEqual([]);
+  });
+
+  it('leaves the V1 prompt unchanged (A/B baseline)', () => {
+    expect(planner.request({ product, language: 'nl' }).system).not.toContain(COPY_PRINCIPLES[0]);
   });
 });

@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.8.0';
+export const ENGINE_VERSION = '1.11.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -290,9 +290,20 @@ export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'de
 
 export type { PresetCategory };
 
+// ---- Revisions ("Adjust" a finished image) ----
+
+export const MAX_REVISION_INSTRUCTION = 500;
+
+/** regenerate = the same prompt again; adjust = edit the finished image with an instruction. */
+export type RevisionInput =
+  | { mode: 'regenerate' }
+  | { mode: 'adjust'; instruction: string; /** Reference id of the image being adjusted. */ sourceImageId: string };
+
 /** Port: builds a provider-ready prompt. Implemented by the Prompt Engine (server-side only). */
 export interface PromptBuilder {
   build(input: PromptInput, presets: readonly PromptPreset[]): PromptSpec;
+  /** A new spec for adjusting or regenerating the image that `source` made. */
+  revise(source: PromptSpec, revision: RevisionInput, model: Pick<ModelSpec, 'displayName' | 'capabilities' | 'referenceRoles' | 'maxReferenceImages'>): PromptSpec;
 }
 
 export const PROMPT_BUILDER = Symbol('PROMPT_BUILDER');
@@ -360,9 +371,13 @@ export interface PlannerRequest {
 
 /** Port: writes the planner request and turns the model's answer into a valid plan (server-side only). */
 export interface CarouselPlanner {
-  request(input: CarouselPlanInput): PlannerRequest;
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: CarouselPlanInput, feedback?: readonly string[]): PlannerRequest;
   /** Repairs harmless overflows (too long, too many) and validates; throws on anything else. */
   parse(output: unknown, language: CarouselLanguage): CarouselPlan;
+  /** Copy-quality notes on a valid plan (empty = fine). They drive one rewrite and never block a plan. */
+  review(plan: CarouselPlan, input: CarouselPlanInput): string[];
 }
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
@@ -376,9 +391,13 @@ export interface HeadlineInput {
 
 /** Port: asks a text model for problem-question headlines and validates the answer (server-side only). */
 export interface HeadlineWriter {
-  request(input: HeadlineInput): PlannerRequest;
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: HeadlineInput, feedback?: readonly string[]): PlannerRequest;
   /** Keeps the usable suggestions (trimmed, within TEXT_LIMITS.headline); throws when none are left. */
   parse(output: unknown): string[];
+  /** Copy-quality notes on usable suggestions (empty = fine). They drive one rewrite and never block. */
+  review(headlines: readonly string[], input: HeadlineInput): string[];
 }
 
 export const HEADLINE_WRITER = Symbol('HEADLINE_WRITER');

@@ -18,8 +18,17 @@ export const ReferenceRole = z.enum([
   'PRODUCT_REFERENCE',
   'AVATAR_IDENTITY_REFERENCE',
   'COMPOSITION_REFERENCE',
+  /** The image being adjusted ("Adjust" a result). Only for models with the `editing` capability. */
+  'EDIT_SOURCE',
 ]);
 export type ReferenceRole = z.infer<typeof ReferenceRole>;
+
+/**
+ * How an image is produced. `direct` = synchronous call (seconds). `batch` = the provider's batch
+ * API: half the provider price, but it can take up to 24 hours. Bulk and carousels offer both.
+ */
+export const Delivery = z.enum(['direct', 'batch']);
+export type Delivery = z.infer<typeof Delivery>;
 
 export const AspectRatio = z.enum(['9:16', '1:1', '3:4', '4:5', '16:9']);
 export type AspectRatio = z.infer<typeof AspectRatio>;
@@ -110,11 +119,19 @@ export interface GenerationRequestShape {
   referenceRoles?: readonly ReferenceRole[];
 }
 
-/** Credit cost of one image at the given quality. Single source for pricing checks. */
-export function creditCostFor(model: ModelSpec, quality: string): number {
+/**
+ * Credit cost of one image at the given quality. Single source for pricing checks (API and Studio).
+ * Batch delivery costs the provider half, and the user pays half too (rounded up).
+ */
+export function creditCostFor(model: Pick<ModelSpec, 'displayName' | 'qualityOptions'>, quality: string, delivery: Delivery = 'direct'): number {
   const option = model.qualityOptions.find((q) => q.key === quality);
   if (!option) throw new ValidationError(`${model.displayName} has no '${quality}' quality`);
-  return option.creditCost;
+  return delivery === 'batch' ? batchCreditCost(option.creditCost) : option.creditCost;
+}
+
+/** Half of the direct price, rounded up (20 → 10, 75 → 38). */
+export function batchCreditCost(directCost: number): number {
+  return Math.ceil(directCost / 2);
 }
 
 /** Rejects requests a model cannot fulfil, before any credits are reserved or calls are made. */
@@ -129,8 +146,9 @@ export function assertModelSupports(model: ModelSpec, request: GenerationRequest
   creditCostFor(model, request.quality);
 }
 
-/** PRODUCT_REFERENCE is universal; other roles only when validated for the model. */
-export function supportsReferenceRole(model: ModelSpec, role: ReferenceRole): boolean {
+/** PRODUCT_REFERENCE is universal; EDIT_SOURCE follows the `editing` capability; other roles only when validated for the model. */
+export function supportsReferenceRole(model: Pick<ModelSpec, 'referenceRoles' | 'capabilities'>, role: ReferenceRole): boolean {
+  if (role === 'EDIT_SOURCE') return model.capabilities.includes('editing');
   return role === 'PRODUCT_REFERENCE' || model.referenceRoles.includes(role);
 }
 
