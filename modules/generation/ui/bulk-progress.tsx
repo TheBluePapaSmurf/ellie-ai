@@ -1,11 +1,13 @@
 'use client';
 
-import { AlertCircle, Layers, Loader2 } from 'lucide-react';
+import { AlertCircle, Layers, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, cn } from '@ellie/ui';
-import type { GenerationItemDto } from '../contracts';
+import type { GenerationItemDto, GenerationJobDto } from '../contracts';
+import { newestVersion } from './adjust-panel';
+import { StageItem } from './generation-results';
 import { useCancelGeneration, useLiveGeneration } from './use-generation';
 
 const DONE = new Set(['succeeded', 'failed', 'cancelled']);
@@ -15,6 +17,7 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
   const t = useTranslations('generation.bulk.progress');
   const { job, connection } = useLiveGeneration(jobId);
   const cancel = useCancelGeneration();
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     const c = { succeeded: 0, failed: 0, cancelled: 0, running: 0, waiting: 0 };
@@ -74,6 +77,7 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
           {counts.cancelled > 0 ? ` · ${t('cancelled', { count: counts.cancelled })}` : ''}
         </p>
         {connection === 'reconnecting' ? <p className="text-xs text-ink-muted">{t('reconnecting')}</p> : null}
+        {job.delivery === 'batch' && finished < total ? <p className="text-xs text-ink-muted">{t('batchNote')}</p> : null}
         {reasons.length > 0 ? (
           <ul className="flex flex-col gap-1 text-sm text-danger">
             {reasons.map((reason) => (
@@ -89,10 +93,12 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
       <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-5 xl:grid-cols-7">
         {job.items.map((item) => (
           <li key={item.id}>
-            <Thumb item={item} />
+            <Thumb item={item} onOpen={() => setOpenId(item.id)} label={t('openImage', { index: item.index + 1 })} />
           </li>
         ))}
       </ul>
+
+      <ImageDialog job={job} item={job.items.find((i) => i.id === openId) ?? null} onClose={() => setOpenId(null)} />
 
       {finished === total && counts.succeeded > 0 ? (
         <Button asChild variant="secondary" className="self-start">
@@ -103,9 +109,43 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
   );
 }
 
-function Thumb({ item }: { item: GenerationItemDto }) {
+/** One image large, with its versions and "Adjust" (native modal dialog: focus trap and Esc for free). */
+function ImageDialog({ job, item, onClose }: { job: GenerationJobDto; item: GenerationItemDto | null; onClose: () => void }) {
+  const t = useTranslations('generation.bulk.progress');
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (item && !dialog.open) dialog.showModal();
+    if (!item && dialog.open) dialog.close();
+  }, [item]);
   return (
-    <div className={cn('relative grid aspect-[9/16] place-items-center overflow-hidden rounded-md bg-surface ring-1 ring-line')}>
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-label={item ? t('openImage', { index: item.index + 1 }) : undefined}
+      className="m-auto h-[min(90vh,52rem)] w-[min(94vw,36rem)] rounded-[var(--radius-panel)] bg-backdrop p-4 text-ink shadow-xl backdrop:bg-black/50"
+    >
+      {item ? (
+        <div className="flex h-full flex-col gap-3">
+          <div className="flex justify-end">
+            <button type="button" onClick={() => ref.current?.close()} aria-label={t('closeImage')} className="grid size-9 place-items-center rounded-full ring-1 ring-line hover:bg-surface">
+              <X aria-hidden className="size-4" />
+            </button>
+          </div>
+          <StageItem job={job} item={item} ratio={RATIO[job.aspectRatio] ?? 9 / 16} />
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
+
+const RATIO: Record<string, number> = { '9:16': 9 / 16, '3:4': 3 / 4, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };
+
+function Thumb({ item: original, onOpen, label }: { item: GenerationItemDto; onOpen: () => void; label: string }) {
+  const item = newestVersion(original);
+  const content = (
+    <>
       {item.image ? (
         <img src={item.image.thumbUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
       ) : item.status === 'failed' ? (
@@ -115,6 +155,19 @@ function Thumb({ item }: { item: GenerationItemDto }) {
       ) : (
         <Loader2 aria-label="Generating" className="size-4 animate-spin text-cyc" />
       )}
-    </div>
+      {original.versions.length > 0 ? (
+        <span className="absolute top-1 right-1 rounded-full bg-surface/90 px-1.5 text-[0.65rem] font-semibold tabular-nums ring-1 ring-line">
+          v{original.versions.length + 1}
+        </span>
+      ) : null}
+    </>
+  );
+  const className = cn('relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-md bg-surface ring-1 ring-line');
+  return original.image ? (
+    <button type="button" onClick={onOpen} aria-label={label} className={cn(className, 'hover:ring-2 hover:ring-cyc focus-visible:ring-2 focus-visible:ring-cyc focus-visible:outline-none')}>
+      {content}
+    </button>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }

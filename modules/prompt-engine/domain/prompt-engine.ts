@@ -1,7 +1,7 @@
 import { ValidationError } from '@ellie/core';
 import { providerParams, type ModelProvider } from '@ellie/mod-models/contracts';
 import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
-import { ENGINE_VERSION, TextSettings, type PromptInput, type PromptSpec } from '../contracts';
+import { ENGINE_VERSION, TextSettings, type PromptBuilder, type PromptInput, type PromptSpec, type RevisionInput } from '../contracts';
 import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer } from './layers/carousel-slide.layer';
@@ -13,6 +13,7 @@ import { TextLayer } from './layers/text.layer';
 import { NegativePromptLayer, VariationLayer } from './layers/variation-negative.layers';
 import { PresetIndex } from './preset-index';
 import { PromptDraft, type LayerContext, type PromptLayer } from './prompt-draft';
+import { revisePromptSpec } from './revision';
 import { autoCategories, resolveScene } from './scene';
 import { resolveOffer, resolveTextContent } from './text-content';
 
@@ -37,7 +38,7 @@ export const DEFAULT_FORMATTERS: readonly PromptFormatter[] = [new OpenAIPromptF
  * The Prompt Engine. Pure and deterministic: same input + same presets ⇒ same PromptSpec.
  * New behaviour = a new layer; new provider = a new formatter. Templates stay declarative.
  */
-export class PromptEngine {
+export class PromptEngine implements PromptBuilder {
   private readonly formatters: Map<ModelProvider, PromptFormatter>;
 
   constructor(
@@ -105,5 +106,9 @@ export class PromptEngine {
       ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
       ...(text.data.mode === 'overlay' && Object.keys(texts).length > 0 ? { overlayText: texts } : {}),
     };
+  }
+
+  revise(source: PromptSpec, revision: RevisionInput, model: Parameters<PromptBuilder['revise']>[2]): PromptSpec {
+    return revisePromptSpec(source, revision, model);
   }
 }

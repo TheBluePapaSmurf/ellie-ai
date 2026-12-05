@@ -18,7 +18,7 @@ export interface ProviderConfig {
  */
 export function createProviderRegistry(config: ProviderConfig): ProviderAdapterRegistry {
   if (config.fake) {
-    const fake = new FakeImageAdapter({ latencyMs: 1500 });
+    const fake = new FakeImageAdapter({ latencyMs: 1500, batchLatencyMs: 8000 });
     return new FakeRoutingRegistry(fake);
   }
   const registry = new ProviderAdapterRegistry();

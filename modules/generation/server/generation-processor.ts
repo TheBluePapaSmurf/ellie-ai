@@ -2,14 +2,18 @@ import { newId } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
 import {
   isProviderError,
+  supportsBatch,
+  type BatchPoll,
   type BinaryImage,
+  type ImageGenerationRequest,
+  type ImageGenerationResult,
   type ProviderAdapterRegistry,
   type ProviderId,
 } from '@ellie/ai-providers';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { OverlayApplier } from '@ellie/mod-editor/contracts';
 import type { MediaAssetWriter } from '@ellie/mod-media/contracts';
-import { providerParams, type ModelSource } from '@ellie/mod-models/contracts';
+import { providerParams, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { writeOutbox, type Limiter } from '@ellie/queue';
@@ -19,6 +23,55 @@ import { resolveSlideOne } from '../domain/carousel';
 import { decideFailure, isTerminal, type FailureKind } from '../domain/lifecycle';
 import type { GenerationEventPublisher } from './events';
 import { refreshJobStatus, type JobViews } from './job-views';
+
+/** Batch polling: often at first (fast batches finish in minutes), then every few minutes. */
+export const BATCH_FIRST_POLL_MS = 15_000;
+/** Providers finish or expire a batch within 24 h; after this we stop waiting and generate directly. */
+export const BATCH_MAX_WAIT_MS = 25 * 60 * 60_000;
+
+export function nextBatchPollMs(elapsedMs: number): number {
+  if (elapsedMs < 2 * 60_000) return BATCH_FIRST_POLL_MS;
+  if (elapsedMs < 30 * 60_000) return 60_000;
+  return 5 * 60_000;
+}
+
+const RUN_SELECT = {
+  id: true,
+  userId: true,
+  jobId: true,
+  index: true,
+  attempts: true,
+  uncertainRetries: true,
+  productId: true,
+  promptSpec: true,
+  references: true,
+  delivery: true,
+  providerRequestId: true,
+  batchSubmittedAt: true,
+  updatedAt: true,
+  status: true,
+  revisionRootId: true,
+  job: { select: { type: true, modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true, purpose: true, subjectId: true } },
+} as const;
+
+type RunItem = {
+  id: string;
+  userId: string;
+  jobId: string;
+  index: number;
+  attempts: number;
+  uncertainRetries: number;
+  productId: string | null;
+  promptSpec: unknown;
+  references: unknown;
+  delivery: string;
+  providerRequestId: string | null;
+  batchSubmittedAt: Date | null;
+  updatedAt: Date;
+  status: string;
+  revisionRootId: string | null;
+  job: { type: string; modelKey: string; productId: string | null; templateId: string; textMode: string; aspectRatio: string; settings: unknown; purpose: string; subjectId: string | null };
+};
 
 export interface StoredReference {
   role: string;
@@ -57,6 +110,9 @@ export class GenerationProcessor {
   constructor(private readonly deps: GenerationProcessorDeps) {}
 
   async process(itemId: string): Promise<void> {
+    // A submitted batch request: this message is a poll, not a new attempt (no capacity needed).
+    const state = await this.deps.db.generationItem.findUnique({ where: { id: itemId }, select: { status: true, delivery: true } });
+    if (state?.status === 'provider_pending' && state.delivery === 'batch') return this.pollBatch(itemId);
     const leases = await this.acquireCapacity(itemId);
     if (!leases) return; // deferred or not processable
     try {
@@ -116,21 +172,7 @@ export class GenerationProcessor {
       return;
     }
 
-    const item = await db.generationItem.findUniqueOrThrow({
-      where: { id: itemId },
-      select: {
-        id: true,
-        userId: true,
-        jobId: true,
-        index: true,
-        attempts: true,
-        uncertainRetries: true,
-        productId: true,
-        promptSpec: true,
-        references: true,
-        job: { select: { type: true, modelKey: true, productId: true, templateId: true, textMode: true, aspectRatio: true, settings: true, purpose: true, subjectId: true } },
-      },
-    });
+    const item: RunItem = await db.generationItem.findUniqueOrThrow({ where: { id: itemId }, select: RUN_SELECT });
     await db.generationJob.updateMany({ where: { id: item.jobId, status: 'queued' }, data: { status: 'running' } });
     await this.notify(item.userId, itemId);
 
@@ -156,30 +198,65 @@ export class GenerationProcessor {
         references.map(async (ref) => ({ mimeType: ref.contentType, data: await this.deps.storage.getObject(ref.storageKey) })),
       );
       const adapter = this.deps.providers.get(model.provider as ProviderId);
-      const result = await adapter.generateImage(
-        {
-          providerModelId: model.providerModelId,
-          prompt: spec.positive,
-          negativePrompt: spec.negative,
-          referenceImages,
-          aspectRatio: spec.params.aspectRatio,
-          quality: spec.params.quality,
-          params: providerParams(model.params),
+      const request: ImageGenerationRequest = {
+        providerModelId: model.providerModelId,
+        prompt: spec.positive,
+        negativePrompt: spec.negative,
+        referenceImages,
+        aspectRatio: spec.params.aspectRatio,
+        quality: spec.params.quality,
+        params: providerParams(model.params),
+      };
+
+      if (item.delivery === 'batch' && supportsBatch(adapter)) {
+        // Batch: hand the request to the provider and come back for the result (pollBatch).
+        const { batchId } = await adapter.submitBatch(request, { signal: AbortSignal.timeout(60_000) });
+        await db.$transaction(async (tx) => {
+          await tx.generationItem.updateMany({
+            where: { id: itemId, status: 'dispatching' },
+            data: { status: 'provider_pending', providerRequestId: batchId, batchSubmittedAt: new Date() },
+          });
+          await tx.generationAttempt.update({ where: { id: attemptId }, data: { providerRequestId: batchId } });
+          await schedulePoll(tx, itemId, BATCH_FIRST_POLL_MS);
+        });
+        logger.info({ itemId, model: model.key, batchId }, 'generation item submitted as batch');
+        return;
+      }
+      if (item.delivery === 'batch') logger.warn({ itemId, provider: model.provider }, 'provider has no batch API; generating directly');
+
+      const result = await adapter.generateImage(request, {
+        signal: AbortSignal.timeout(model.timeoutMs),
+        onDispatched: async (providerRequestId) => {
+          await db.generationItem.update({ where: { id: itemId }, data: { status: 'provider_pending', providerRequestId } });
         },
-        {
-          signal: AbortSignal.timeout(model.timeoutMs),
-          onDispatched: async (providerRequestId) => {
-            await db.generationItem.update({ where: { id: itemId }, data: { status: 'provider_pending', providerRequestId } });
-          },
-        },
-      );
-      const image = result.images[0]!;
+      });
       await this.setStatus(itemId, 'storing');
+      await this.complete(item, model, spec, attemptId, startedAt, result);
+    } catch (error) {
+      const kind: FailureKind = isProviderError(error) ? error.kind : 'internal';
+      const retryAfterMs = isProviderError(error) ? error.retryAfterMs : undefined;
+      const message = error instanceof Error ? error.message : String(error);
+      await this.finishAttempt(attemptId, kind, message, startedAt);
+      await this.handleFailure(item, kind, message, retryAfterMs);
+    } finally {
+      await this.notify(item.userId, itemId, item.jobId);
+    }
+  }
+
+  /**
+   * The provider produced the image (directly or through a batch): store it, apply overlay text,
+   * then mark it succeeded and capture its credits in one transaction. Item status is 'storing'.
+   */
+  private async complete(item: RunItem, model: ModelSpec, spec: PromptSpec, attemptId: string | null, startedAt: number, result: ImageGenerationResult): Promise<void> {
+    const { db, logger } = this.deps;
+    const itemId = item.id;
+    const image = result.images[0]!;
+    if (attemptId) {
       await db.generationAttempt.update({
         where: { id: attemptId },
         data: {
           outcome: 'succeeded',
-          providerRequestId: result.providerRequestId,
+          providerRequestId: result.providerRequestId ?? item.providerRequestId,
           durationMs: Date.now() - startedAt,
           inputTokens: result.usage?.inputTokens,
           outputTokens: result.usage?.outputTokens,
@@ -187,52 +264,114 @@ export class GenerationProcessor {
           finishedAt: new Date(),
         },
       });
+    }
 
-      const asset = await this.deps.media.saveGeneratedImage({
-        userId: item.userId,
-        generationItemId: itemId,
-        generationJobId: item.jobId,
-        productId: item.productId ?? item.job.productId,
-        templateId: item.job.templateId,
-        modelKey: model.key,
-        kind: item.job.purpose === 'avatar' ? 'avatar' : 'content',
-        image,
+    const asset = await this.deps.media.saveGeneratedImage({
+      userId: item.userId,
+      generationItemId: itemId,
+      generationJobId: item.jobId,
+      productId: item.productId ?? item.job.productId,
+      templateId: item.job.templateId,
+      modelKey: model.key,
+      kind: item.job.purpose === 'avatar' ? 'avatar' : 'content',
+      image,
+    });
+
+    if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
+
+    await db.$transaction(async (tx) => {
+      const done = await tx.generationItem.updateMany({
+        where: { id: itemId, status: 'storing' },
+        data: { status: 'succeeded', mediaAssetId: asset.id, finishedAt: new Date(), errorCode: null, errorMessage: null },
       });
+      if (done.count > 0) await this.deps.ledger.capture(tx, itemId);
+      // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
+      if (done.count > 0 && item.job.type === 'carousel' && item.index === 0 && !item.revisionRootId) {
+        await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });
+      }
+      await refreshJobStatus(tx, item.jobId);
+    });
+    logger.info({ itemId, model: model.key, delivery: item.delivery, durationMs: Date.now() - startedAt }, 'generation item succeeded');
+    await this.announce({ userId: item.userId, jobId: item.jobId, itemId, purpose: item.job.purpose as GenerationItemFinished['purpose'], subjectId: item.job.subjectId, status: 'succeeded', assetId: asset.id });
+  }
 
-      if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
+  /**
+   * One poll of a submitted batch request. Pending → poll again later (through the outbox).
+   * Finished → store it like a direct result. Failed or expired → the normal failure policy; a
+   * batch that didn't run (expired, unavailable) is retried as a DIRECT call, so the user still
+   * gets the image (we pay the difference).
+   */
+  private async pollBatch(itemId: string): Promise<void> {
+    const { db, logger } = this.deps;
+    const item: RunItem | null = await db.generationItem.findUnique({ where: { id: itemId }, select: RUN_SELECT });
+    if (!item || item.status !== 'provider_pending' || item.delivery !== 'batch' || !item.providerRequestId) return;
+    const model = await this.deps.models.get(item.job.modelKey);
+    const adapter = this.deps.providers.get(model.provider as ProviderId);
+    const submittedAt = (item.batchSubmittedAt ?? item.updatedAt).getTime();
+    const elapsed = Date.now() - submittedAt;
+    const attempt = await db.generationAttempt.findFirst({ where: { itemId, outcome: 'started' }, orderBy: { attemptNo: 'desc' }, select: { id: true } });
 
-      await db.$transaction(async (tx) => {
-        const done = await tx.generationItem.updateMany({
-          where: { id: itemId, status: 'storing' },
-          data: { status: 'succeeded', mediaAssetId: asset.id, finishedAt: new Date(), errorCode: null, errorMessage: null },
-        });
-        if (done.count > 0) await this.deps.ledger.capture(tx, itemId);
-        // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
-        if (done.count > 0 && item.job.type === 'carousel' && item.index === 0) {
-          await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });
-        }
-        await refreshJobStatus(tx, item.jobId);
-      });
-      logger.info({ itemId, model: model.key, durationMs: Date.now() - startedAt }, 'generation item succeeded');
-      await this.announce({ userId: item.userId, jobId: item.jobId, itemId, purpose: item.job.purpose as GenerationItemFinished['purpose'], subjectId: item.job.subjectId, status: 'succeeded', assetId: asset.id });
+    if (!supportsBatch(adapter)) {
+      await this.batchFailed(item, attempt?.id ?? null, 'unavailable', 'The provider can no longer be asked for this batch', submittedAt);
+      return;
+    }
+
+    let poll: BatchPoll;
+    try {
+      poll = await adapter.pollBatch(item.providerRequestId, { signal: AbortSignal.timeout(60_000) });
     } catch (error) {
-      const kind: FailureKind = isProviderError(error) ? error.kind : 'internal';
-      const retryAfterMs = isProviderError(error) ? error.retryAfterMs : undefined;
+      logger.warn({ err: error, itemId }, 'batch poll failed; polling again later');
+      await db.$transaction((tx) => schedulePoll(tx, itemId, nextBatchPollMs(elapsed)));
+      return;
+    }
+
+    if (poll.state === 'pending') {
+      if (elapsed > BATCH_MAX_WAIT_MS) {
+        await this.batchFailed(item, attempt?.id ?? null, 'unavailable', 'The batch took longer than 24 hours', submittedAt);
+      } else {
+        await db.$transaction((tx) => schedulePoll(tx, itemId, nextBatchPollMs(elapsed)));
+      }
+      return;
+    }
+    if (poll.state === 'failed') {
+      await this.batchFailed(item, attempt?.id ?? null, poll.error.kind, poll.error.message, submittedAt);
+      return;
+    }
+
+    // Only one poll may store the result.
+    const claimed = await db.generationItem.updateMany({ where: { id: itemId, status: 'provider_pending' }, data: { status: 'storing' } });
+    if (claimed.count === 0) return;
+    try {
+      await this.complete(item, model, item.promptSpec as unknown as PromptSpec, attempt?.id ?? null, submittedAt, poll.result);
+    } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await db.generationAttempt.update({
-        where: { id: attemptId },
-        data: {
-          outcome: kind === 'uncertain' ? 'uncertain' : 'failed',
-          errorKind: kind,
-          errorMessage: message.slice(0, 1000),
-          durationMs: Date.now() - startedAt,
-          finishedAt: new Date(),
-        },
-      });
-      await this.handleFailure(item, kind, message, retryAfterMs);
+      // The provider ran (and billed) the batch: retrying would generate it again.
+      await this.handleFailure(item, 'uncertain', message);
     } finally {
       await this.notify(item.userId, itemId, item.jobId);
     }
+  }
+
+  private async batchFailed(item: RunItem, attemptId: string | null, kind: FailureKind, message: string, submittedAt: number): Promise<void> {
+    if (attemptId) await this.finishAttempt(attemptId, kind, message, submittedAt);
+    if (kind === 'unavailable' || kind === 'rate_limited') {
+      await this.deps.db.generationItem.updateMany({ where: { id: item.id, status: 'provider_pending' }, data: { delivery: 'direct' } });
+    }
+    await this.handleFailure(item, kind, message);
+    await this.notify(item.userId, item.id, item.jobId);
+  }
+
+  private async finishAttempt(attemptId: string, kind: FailureKind, message: string, startedAt: number): Promise<void> {
+    await this.deps.db.generationAttempt.update({
+      where: { id: attemptId },
+      data: {
+        outcome: kind === 'uncertain' ? 'uncertain' : 'failed',
+        errorKind: kind,
+        errorMessage: message.slice(0, 1000),
+        durationMs: Date.now() - startedAt,
+        finishedAt: new Date(),
+      },
+    });
   }
 
   private async handleFailure(
@@ -301,9 +440,10 @@ export class GenerationProcessor {
   private async recoverIfAbandoned(itemId: string): Promise<void> {
     const item = await this.deps.db.generationItem.findUnique({
       where: { id: itemId },
-      select: { id: true, jobId: true, userId: true, status: true, attempts: true, uncertainRetries: true, updatedAt: true, job: { select: { modelKey: true } } },
+      select: { id: true, jobId: true, userId: true, status: true, delivery: true, attempts: true, uncertainRetries: true, updatedAt: true, job: { select: { modelKey: true } } },
     });
     if (!item || !['dispatching', 'provider_pending', 'storing'].includes(item.status)) return;
+    if (item.status === 'provider_pending' && item.delivery === 'batch') return; // waiting for its batch: polls own it
     const model = await this.deps.models.get(item.job.modelKey);
     if (Date.now() - item.updatedAt.getTime() < model.timeoutMs + 60_000) return; // still owned by a live worker
     this.deps.logger.warn({ itemId, status: item.status }, 'recovering abandoned generation item');
@@ -317,15 +457,29 @@ export class GenerationProcessor {
    */
   async reconcileStuckItems(staleMs = 5 * 60_000): Promise<number> {
     const stuck = await this.deps.db.generationItem.findMany({
-      where: { status: { in: ['dispatching', 'provider_pending', 'storing'] }, updatedAt: { lt: new Date(Date.now() - staleMs) } },
+      where: {
+        status: { in: ['dispatching', 'provider_pending', 'storing'] },
+        updatedAt: { lt: new Date(Date.now() - staleMs) },
+        // Batch requests wait for hours on purpose; their polls own them.
+        NOT: { status: 'provider_pending', delivery: 'batch' },
+      },
       select: { id: true, jobId: true, userId: true, status: true, attempts: true, uncertainRetries: true },
       take: 100,
     });
+    // Safety net for batches whose poll chain was lost: past the provider's 24 h, generate directly.
+    const overdue = await this.deps.db.generationItem.findMany({
+      where: { status: 'provider_pending', delivery: 'batch', batchSubmittedAt: { lt: new Date(Date.now() - BATCH_MAX_WAIT_MS - 60 * 60_000) } },
+      select: RUN_SELECT,
+      take: 100,
+    });
+    for (const item of overdue) {
+      await this.batchFailed(item, null, 'unavailable', 'Recovered overdue batch', (item.batchSubmittedAt ?? item.updatedAt).getTime());
+    }
     for (const item of stuck) {
       // 'storing' = provider succeeded but we lost the result: retrying re-generates (uncertain cost).
       await this.handleFailure(item, item.status === 'dispatching' ? 'unavailable' : 'uncertain', 'Recovered stuck item');
     }
-    return stuck.length;
+    return stuck.length + overdue.length;
   }
 
   /** The image is already safe; a failing overlay must not fail (or re-bill) the item. */
@@ -375,6 +529,18 @@ async function releaseBlockedSlides(tx: TxClient, jobId: string, slideOne: { sto
     await tx.generationItem.updateMany({ where: { id: slide.id, status: 'blocked' }, data: { status: 'queued', references: references as object } });
   }
   await writeOutbox(tx, blocked.map((slide) => ({ topic: GENERATION_TOPIC, dedupeKey: slide.id, payload: { itemId: slide.id } })));
+}
+
+/** Next look at a submitted batch request. Unique key per poll. */
+async function schedulePoll(tx: TxClient, itemId: string, delayMs: number): Promise<void> {
+  await writeOutbox(tx, [
+    {
+      topic: GENERATION_TOPIC,
+      dedupeKey: `${itemId}-p${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+      payload: { itemId },
+      availableAt: new Date(Date.now() + delayMs),
+    },
+  ]);
 }
 
 /** Re-schedules a queued item for later (capacity full). Unique key per deferral. */

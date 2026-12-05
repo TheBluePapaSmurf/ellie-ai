@@ -1,11 +1,12 @@
 import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError, toFile } from 'openai';
 import type {
+  BatchPoll,
   GenerationCallContext,
   ImageGenerationRequest,
   ImageGenerationResult,
   ProviderAdapter,
 } from '../provider-adapter';
-import { ProviderError } from '../provider-error';
+import { ProviderError, type ProviderErrorKind } from '../provider-error';
 
 /** Default output sizes per aspect ratio; a registry entry can override via params.sizes. */
 const DEFAULT_SIZES: Record<string, string> = {
@@ -28,6 +29,9 @@ export interface OpenAIImageAdapterOptions {
  * OpenAI Images API. With reference images it uses `images.edit` (product photos as inputs);
  * without, `images.generate`. Calls are synchronous, so results cannot be fetched again later:
  * a lost connection after dispatch is reported as `uncertain`.
+ *
+ * Batch: one request per batch through the Batch API (`/v1/images/edits` accepts JSON with the
+ * images as data URLs there), half price, finished within 24 h.
  */
 export class OpenAIImageAdapter implements ProviderAdapter {
   readonly provider = 'openai' as const;
@@ -45,10 +49,7 @@ export class OpenAIImageAdapter implements ProviderAdapter {
   }
 
   async generateImage(request: ImageGenerationRequest, context?: GenerationCallContext): Promise<ImageGenerationResult> {
-    const sizes = { ...DEFAULT_SIZES, ...((request.params?.sizes as Record<string, string> | undefined) ?? {}) };
-    const size = sizes[request.aspectRatio] ?? 'auto';
-    const quality = QUALITY[request.quality ?? 'standard'] ?? 'medium';
-    const common = { model: request.providerModelId, prompt: request.prompt, size, quality, n: 1 } as const;
+    const common = commonParams(request);
 
     let dispatched = false;
     try {
@@ -87,6 +88,109 @@ export class OpenAIImageAdapter implements ProviderAdapter {
       throw toProviderError(error, dispatched);
     }
   }
+
+  async submitBatch(request: ImageGenerationRequest, context?: Pick<GenerationCallContext, 'signal'>): Promise<{ batchId: string }> {
+    const edit = request.referenceImages.length > 0;
+    const endpoint = edit ? '/v1/images/edits' : '/v1/images/generations';
+    const body = {
+      ...commonParams(request),
+      ...(edit
+        ? {
+            images: request.referenceImages.map((img) => ({ image_url: `data:${img.mimeType};base64,${img.data.toString('base64')}` })),
+            ...(request.params?.inputFidelity ? { input_fidelity: request.params.inputFidelity } : {}),
+          }
+        : {}),
+    };
+    const line = JSON.stringify({ custom_id: 'image', method: 'POST', url: endpoint, body });
+    let created = false;
+    try {
+      const file = await this.client.files.create(
+        { file: await toFile(Buffer.from(`${line}\n`), 'request.jsonl', { type: 'application/jsonl' }), purpose: 'batch' },
+        { signal: context?.signal },
+      );
+      created = true;
+      const batch = await this.client.batches.create(
+        { input_file_id: file.id, endpoint, completion_window: '24h' },
+        { signal: context?.signal },
+      );
+      return { batchId: batch.id };
+    } catch (error) {
+      // Lost while creating the batch: it may exist and run (billed) without us knowing its id.
+      throw toProviderError(error, created);
+    }
+  }
+
+  async pollBatch(batchId: string, context?: Pick<GenerationCallContext, 'signal'>): Promise<BatchPoll> {
+    try {
+      const batch = await this.client.batches.retrieve(batchId, { signal: context?.signal });
+      switch (batch.status) {
+        case 'completed': {
+          const fileId = batch.output_file_id ?? batch.error_file_id;
+          if (!fileId) return failed('unavailable', 'OpenAI batch finished without output');
+          const text = await (await this.client.files.content(fileId, { signal: context?.signal })).text();
+          void this.cleanUp([batch.input_file_id, batch.output_file_id, batch.error_file_id]);
+          return parseBatchLine(text);
+        }
+        case 'failed':
+          return failed('invalid_request', batch.errors?.data?.[0]?.message ?? 'OpenAI rejected the batch');
+        case 'expired':
+          return failed('unavailable', 'OpenAI did not finish the batch within 24 hours');
+        case 'cancelled':
+          return failed('unavailable', 'The OpenAI batch was cancelled');
+        default:
+          return { state: 'pending' };
+      }
+    } catch (error) {
+      // Polling failed (network, 5xx): the batch itself is unaffected, the caller polls again.
+      throw toProviderError(error, false);
+    }
+  }
+
+  /** Batch files are only needed until the result is read; failures here don't matter. */
+  private async cleanUp(fileIds: (string | null | undefined)[]): Promise<void> {
+    await Promise.all(fileIds.filter((id): id is string => Boolean(id)).map((id) => this.client.files.delete(id).catch(() => undefined)));
+  }
+}
+
+function commonParams(request: ImageGenerationRequest) {
+  const sizes = { ...DEFAULT_SIZES, ...((request.params?.sizes as Record<string, string> | undefined) ?? {}) };
+  const size = sizes[request.aspectRatio] ?? 'auto';
+  const quality = QUALITY[request.quality ?? 'standard'] ?? 'medium';
+  return { model: request.providerModelId, prompt: request.prompt, size, quality, n: 1 } as const;
+}
+
+function failed(kind: ProviderErrorKind, message: string): BatchPoll {
+  return { state: 'failed', error: new ProviderError('openai', kind, message) };
+}
+
+interface BatchLine {
+  response?: { status_code?: number; body?: { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { code?: string; message?: string } } };
+  error?: { code?: string; message?: string } | null;
+}
+
+/** One request per batch: the first JSONL line is our result. */
+export function parseBatchLine(text: string): BatchPoll {
+  const first = text.split('\n').find((l) => l.trim());
+  if (!first) return failed('unavailable', 'OpenAI batch output was empty');
+  const line = JSON.parse(first) as BatchLine;
+  const status = line.response?.status_code ?? 0;
+  const body = line.response?.body;
+  if (status === 200 && body?.data?.[0]?.b64_json) {
+    return {
+      state: 'succeeded',
+      result: {
+        images: body.data.flatMap((d) => (d.b64_json ? [{ mimeType: 'image/png', data: Buffer.from(d.b64_json, 'base64') }] : [])),
+        usage: { inputTokens: body.usage?.input_tokens, outputTokens: body.usage?.output_tokens },
+      },
+    };
+  }
+  const error = body?.error ?? line.error ?? undefined;
+  const message = error?.message ?? `OpenAI batch request failed (${status || 'no status'})`;
+  const code = String(error?.code ?? '');
+  if (/moderation|content_policy|safety/i.test(code) || /safety system/i.test(message)) return failed('content_policy', message);
+  if (status === 429 || status >= 500) return failed('unavailable', message);
+  if (status === 401 || status === 403) return failed('auth', message);
+  return failed('invalid_request', message);
 }
 
 function extension(mimeType: string): string {

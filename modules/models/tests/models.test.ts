@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ValidationError } from '@ellie/core';
 import { providerParams, type ModelSpec } from '../contracts';
-import { assertModelSupports, creditCostFor, supportsReferenceRole } from '../domain/model-rules';
+import { assertModelSupports, batchCreditCost, creditCostFor, supportsReferenceRole } from '../domain/model-rules';
 import { ModelRegistry } from '../server/model-registry';
 import { SeedModels } from '../server/seed-models';
 import seed from '../seed/models.json';
@@ -26,6 +26,18 @@ describe('seed data', () => {
 });
 
 describe('model rules', () => {
+  it('charges half (rounded up) for batch delivery', () => {
+    expect(creditCostFor(flash, 'standard', 'batch')).toBe(20);
+    expect(creditCostFor(flash, 'standard', 'direct')).toBe(40);
+    expect(batchCreditCost(75)).toBe(38);
+    expect(batchCreditCost(20)).toBe(10);
+  });
+
+  it('allows adjusting (EDIT_SOURCE) only for models with the editing capability', () => {
+    expect(supportsReferenceRole(flash, 'EDIT_SOURCE')).toBe(true);
+    expect(supportsReferenceRole({ ...flash, capabilities: ['image'] }, 'EDIT_SOURCE')).toBe(false);
+  });
+
   it('prices per quality and rejects unknown qualities', () => {
     expect(creditCostFor(flash, 'standard')).toBe(40);
     expect(() => creditCostFor(flash, 'ultra')).toThrow(ValidationError);

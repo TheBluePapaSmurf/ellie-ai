@@ -11,6 +11,7 @@ import {
   type CreateBulkGenerationInput,
   type CreateCarouselInput,
   type CreateGenerationInput,
+  type CreateRevisionInput,
   type GenerationEvent,
   type GenerationJobDto,
 } from '../contracts';
@@ -75,6 +76,18 @@ export function useCancelGeneration() {
     onSuccess: (job) => {
       queryClient.setQueryData(generationKeys.job(job.id), job);
       void queryClient.invalidateQueries({ queryKey: ['credits'] });
+    },
+  });
+}
+
+/** "Adjust" / "Regenerate" one image. The job comes back running; useLiveGeneration reconnects to it. */
+export function useReviseItem(jobId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, input }: { itemId: string; input: CreateRevisionInput }) =>
+      apiFetch<GenerationJobDto>(`${GENERATIONS_API}/items/${itemId}/revisions`, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(jobId), job);
     },
   });
 }

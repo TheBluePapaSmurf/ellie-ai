@@ -1,11 +1,12 @@
 'use client';
 
-import { AlertCircle, Download, Hourglass, ImageIcon, Loader2, Maximize2, PenLine } from 'lucide-react';
+import { AlertCircle, Download, Hourglass, ImageIcon, Loader2, Maximize2, PenLine, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, cn } from '@ellie/ui';
 import type { GenerationItemDto, GenerationJobDto } from '../contracts';
+import { AdjustPanel, VersionSwitcher, findShown, newestVersion } from './adjust-panel';
 import { useCancelGeneration, useLiveGeneration, useRecentGenerations } from './use-generation';
 
 const RATIO: Record<string, number> = { '9:16': 9 / 16, '3:4': 3 / 4, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };
@@ -63,9 +64,7 @@ export function GenerationResults({ jobId, fallbackType = 'single', empty }: { j
             {job.type === 'carousel' ? (
               <span className="text-center text-xs font-semibold tracking-wide text-ink-muted uppercase">{t(`slides.${item.index}`)}</span>
             ) : null}
-            <div className="min-h-0 flex-1 [container-type:size]">
-              <StageImage item={item} ratio={ratio} />
-            </div>
+            <StageItem job={job} item={item} ratio={ratio} />
           </li>
         ))}
       </ul>
@@ -73,16 +72,36 @@ export function GenerationResults({ jobId, fallbackType = 'single', empty }: { j
   );
 }
 
+/** One result with its versions and the "Adjust" panel. */
+export function StageItem({ job, item, ratio }: { job: GenerationJobDto; item: GenerationItemDto; ratio: number }) {
+  const [shownId, setShownId] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
+  // A new version (just requested) is shown at once.
+  const newest = newestVersion(item).id;
+  useEffect(() => setShownId(null), [newest]);
+  const shown = findShown(item, shownId);
+  return (
+    <>
+      <div className="min-h-0 flex-1 [container-type:size]">
+        <StageImage item={shown} index={item.index} ratio={ratio} delivery={job.delivery} onAdjust={item.revisionsLeft > 0 || item.versions.length > 0 ? () => setAdjusting((open) => !open) : undefined} />
+      </div>
+      <VersionSwitcher item={item} shownId={shown.id} onShow={setShownId} />
+      {adjusting ? <AdjustPanel job={job} item={item} source={shown} onClose={() => setAdjusting(false)} /> : null}
+    </>
+  );
+}
+
 /** One result, sized to fit its cell while keeping the image's aspect ratio. */
-function StageImage({ item, ratio }: { item: GenerationItemDto; ratio: number }) {
+function StageImage({ item, index, ratio, delivery, onAdjust }: { item: Pick<GenerationItemDto, 'status' | 'error' | 'image'>; index: number; ratio: number; delivery: GenerationJobDto['delivery']; onAdjust?: () => void }) {
   const t = useTranslations('generation.results');
+  const ta = useTranslations('generation.adjust');
   const busy = !['succeeded', 'failed', 'cancelled'].includes(item.status);
   const size: CSSProperties = { width: `min(100cqw, calc(100cqh * ${ratio}))`, aspectRatio: String(ratio) };
   return (
     <figure className="flex h-full flex-col items-center justify-center">
-      <div style={size} className="group relative overflow-hidden rounded-[var(--radius-panel)] bg-surface ring-1 ring-line">
+      <div style={size} className="group @container relative overflow-hidden rounded-[var(--radius-panel)] bg-surface ring-1 ring-line">
         {item.image ? (
-          <img src={item.image.previewUrl} alt={t('imageAlt', { index: item.index + 1 })} className="size-full object-cover" />
+          <img src={item.image.previewUrl} alt={t('imageAlt', { index: index + 1 })} className="size-full object-cover" />
         ) : (
           <div role="status" className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-ink-muted">
             {item.status === 'blocked' ? (
@@ -92,12 +111,30 @@ function StageImage({ item, ratio }: { item: GenerationItemDto; ratio: number })
             ) : (
               <AlertCircle aria-hidden className="size-6 text-danger" />
             )}
-            <span className={cn(item.status === 'failed' && 'text-danger')}>{t(`status.${item.status}`)}</span>
+            <span className={cn(item.status === 'failed' && 'text-danger')}>
+              {delivery === 'batch' && item.status === 'provider_pending' ? t('status.batchPending') : t(`status.${item.status}`)}
+            </span>
+            {delivery === 'batch' && item.status === 'provider_pending' ? <span className="max-w-60 text-xs leading-snug">{t('batchPendingHint')}</span> : null}
             {item.error ? <span className="max-w-60 text-xs leading-snug">{item.error.message}</span> : null}
           </div>
         )}
         {item.image ? (
           <figcaption className="absolute inset-x-2 bottom-2 flex justify-end gap-1.5 opacity-100 transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+            {onAdjust ? (
+              <button
+                type="button"
+                onClick={onAdjust}
+                aria-label={ta('button')}
+                title={ta('button')}
+                className="mr-auto flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full bg-surface/95 px-2.5 text-sm font-semibold text-ink shadow ring-1 ring-line hover:bg-surface"
+              >
+                <Wand2 aria-hidden className="size-4" />
+                {/* The label only when the image is wide enough for it next to the other actions. */}
+                <span aria-hidden className="hidden @min-[15rem]:inline">
+                  {ta('button')}
+                </span>
+              </button>
+            ) : null}
             <StageAction href={item.image.url} label={t('open')} external>
               <Maximize2 aria-hidden className="size-4" />
             </StageAction>

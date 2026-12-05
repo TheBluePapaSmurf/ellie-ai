@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
-import type { AiModelDto } from '@ellie/mod-models/contracts';
+import { batchCreditCost, type AiModelDto, type Delivery } from '@ellie/mod-models/contracts';
 import { TEXT_LIMITS } from '@ellie/mod-prompt-engine/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
@@ -20,8 +20,9 @@ type TextMode = GenerationSettings['text']['mode'];
  * Settings shared by the single and bulk Studio: template, model, format, text, scene and the
  * prompt. One hook, so both screens behave identically. Quality isn't offered in the Studio:
  * every request uses the model's first (standard) quality.
+ * `batch`: bulk and carousels offer Economy (provider batch API, half price, up to 24 h) — the default there.
  */
-export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean } = {}) {
+export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean; batch?: boolean } = {}) {
   const models = useModels();
   const templates = useTemplates();
   const [templateId, setTemplateId] = useState('product-only');
@@ -33,6 +34,7 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
   const [overrides, setOverrides] = useState<Partial<Record<SceneCategory, string>>>({});
   const [avatar, setAvatar] = useState<{ id: string; isSelf: boolean } | null>(null);
   const [prompt, setPrompt] = useState('');
+  const [delivery, setDelivery] = useState<Delivery>(options.batch ? 'batch' : 'direct');
 
   const template = templates.data?.find((tpl) => tpl.id === templateId);
   // Carousels have no template: the avatar always applies there.
@@ -50,7 +52,12 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
   }, [model, aspectRatio]);
   useEffect(() => setOverrides({}), [templateId]);
 
-  const costPerImage = model?.qualityOptions[0]?.creditCost ?? 0;
+  /** Price per image of a model at the chosen speed (same rule as the API's creditCostFor). */
+  const costFor = (m: AiModelDto | undefined) => {
+    const direct = m?.qualityOptions[0]?.creditCost ?? 0;
+    return delivery === 'batch' ? batchCreditCost(direct) : direct;
+  };
+  const costPerImage = costFor(model);
 
   /** The request body part shared by both endpoints. */
   const toSettings = (): GenerationSettings | null => {
@@ -94,6 +101,11 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     prompt,
     setPrompt,
     costPerImage,
+    costFor,
+    /** Only bulk and carousels can choose Economy (batch). */
+    allowsBatch: Boolean(options.batch),
+    delivery,
+    setDelivery,
     toSettings,
   };
 }

@@ -18,6 +18,7 @@ const ROLE_TEXT: Record<ReferenceRole, string> = {
   PRODUCT_REFERENCE: 'the product (reproduce it exactly)',
   AVATAR_IDENTITY_REFERENCE: "the person's identity (same face and features)",
   COMPOSITION_REFERENCE: 'the desired composition and framing only',
+  EDIT_SOURCE: 'the image to edit',
 };
 
 /** "Images 1–2 show …; image 3 shows …" — references are passed to the model in this order. */

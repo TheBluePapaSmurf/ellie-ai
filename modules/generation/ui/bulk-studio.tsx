@@ -33,7 +33,7 @@ export interface BulkStudioProps {
 export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStudioProps) {
   const t = useTranslations('generation.bulk');
   const ts = useTranslations('generation.studio');
-  const settings = useGenerationSettings();
+  const settings = useGenerationSettings({ batch: true });
   const available = useAvailableCredits();
   const toMessage = useSubmitErrorMessage();
   const create = useCreateBulkGeneration();
@@ -59,7 +59,7 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
     const base = settings.toSettings();
     if (!base) return;
     try {
-      setJobId((await create.mutateAsync({ ...base, products: lines })).id);
+      setJobId((await create.mutateAsync({ ...base, products: lines, delivery: settings.delivery })).id);
     } catch (e) {
       setError(toMessage(e));
     }

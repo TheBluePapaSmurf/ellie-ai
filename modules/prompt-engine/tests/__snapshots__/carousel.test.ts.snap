@@ -2,7 +2,7 @@
 
 exports[`carousel slides > conversion / google 1`] = `
 {
-  "engineVersion": "1.10.0",
+  "engineVersion": "1.11.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -66,7 +66,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > conversion / openai 1`] = `
 {
-  "engineVersion": "1.10.0",
+  "engineVersion": "1.11.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -136,7 +136,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / google 1`] = `
 {
-  "engineVersion": "1.10.0",
+  "engineVersion": "1.11.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -188,7 +188,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > problem / openai 1`] = `
 {
-  "engineVersion": "1.10.0",
+  "engineVersion": "1.11.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -246,7 +246,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / google 1`] = `
 {
-  "engineVersion": "1.10.0",
+  "engineVersion": "1.11.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -310,7 +310,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > solution / openai 1`] = `
 {
-  "engineVersion": "1.10.0",
+  "engineVersion": "1.11.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",

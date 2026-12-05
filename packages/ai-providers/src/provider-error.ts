@@ -1,4 +1,4 @@
-import type { ProviderId } from './provider-adapter';
+import type { ProviderId } from './provider-id';
 
 /**
  * Normalised provider failure. `kind` drives the retry policy and credit handling:

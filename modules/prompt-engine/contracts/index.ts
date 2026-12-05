@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.10.0';
+export const ENGINE_VERSION = '1.11.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -290,9 +290,20 @@ export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'de
 
 export type { PresetCategory };
 
+// ---- Revisions ("Adjust" a finished image) ----
+
+export const MAX_REVISION_INSTRUCTION = 500;
+
+/** regenerate = the same prompt again; adjust = edit the finished image with an instruction. */
+export type RevisionInput =
+  | { mode: 'regenerate' }
+  | { mode: 'adjust'; instruction: string; /** Reference id of the image being adjusted. */ sourceImageId: string };
+
 /** Port: builds a provider-ready prompt. Implemented by the Prompt Engine (server-side only). */
 export interface PromptBuilder {
   build(input: PromptInput, presets: readonly PromptPreset[]): PromptSpec;
+  /** A new spec for adjusting or regenerating the image that `source` made. */
+  revise(source: PromptSpec, revision: RevisionInput, model: Pick<ModelSpec, 'displayName' | 'capabilities' | 'referenceRoles' | 'maxReferenceImages'>): PromptSpec;
 }
 
 export const PROMPT_BUILDER = Symbol('PROMPT_BUILDER');
