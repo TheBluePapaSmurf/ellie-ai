@@ -180,6 +180,16 @@ describe('carousel planner v2', () => {
     expect(planner.review()).toEqual([]);
   });
 
+  it('never asks for urgency around a deal: nobody knows when it ends', () => {
+    const offer = { price: '€23,99', wasPrice: '€29,99', deal: '-20%' };
+    const request = v2.request({ product, language: 'nl', offer });
+    expect(request.system).toContain('Never invent urgency or scarcity');
+    expect(request.prompt).toContain('never with a time limit or scarcity');
+    expect(request.prompt).not.toContain('Only while the deal lasts');
+    // V1 keeps its old wording as the A/B baseline.
+    expect(planner.request({ product, language: 'nl', offer }).prompt).toContain('Only while the deal lasts');
+  });
+
   it('leaves the V1 prompt unchanged (A/B baseline)', () => {
     expect(planner.request({ product, language: 'nl' }).system).not.toContain(COPY_PRINCIPLES[0]);
   });

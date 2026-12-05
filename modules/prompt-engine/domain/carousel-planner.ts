@@ -34,6 +34,7 @@ export class CarouselPlannerV1 implements CarouselPlanner {
       'Slide 2 (solution): the same person, now happy, using or wearing the product so the problem is solved. Headline plus one or two short lines on what it is and why it works, and one close-up detail that proves it (material, texture, mechanism).',
       'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 short benefits each with one fitting icon, a short claim (e.g. affordable, flattering, best value), and a call to action that tells viewers to shop via the cart on TikTok Shop.',
       'Rules: every claim must follow from the product name and description; never invent medical, health or legal claims, prices, discounts or certifications. Keep copy short enough to read on a phone. No emojis or hashtags. Use the brand and product name exactly as given.',
+      'Never invent urgency or scarcity: no deadlines, "only today", "while the deal lasts", "while stocks last", "last chance" or "almost sold out", unless the seller’s direction states a deadline. Nobody knows when a deal ends or how much stock is left.',
       'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the target audience — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
       `Write all on-image copy (headlines, captions, lines, title, benefits, claim, call to action) in ${language}. Write the persona and scenes in English.`,
@@ -75,7 +76,7 @@ const RESPONSE_SCHEMA_V2 = z.toJSONSchema(PlanOutputV2, { target: 'draft-7', unr
  * answered) and reasoned through a hidden strategy first. `review` feeds one rewrite.
  */
 export class CarouselPlannerV2 implements CarouselPlanner {
-  readonly version = 'carousel-planner-2.1.0';
+  readonly version = 'carousel-planner-2.2.0';
 
   request(input: CarouselPlanInput, feedback?: readonly string[]): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -89,12 +90,13 @@ export class CarouselPlannerV2 implements CarouselPlanner {
       'Slide 2 (solution) answers slide 1: the same person, now happy, using or wearing the product so the problem is solved. Headline plus one or two short lines on what it is and why it works, built on a concrete detail from the product information; answer the buyer’s doubt here. One close-up detail that proves it (material, texture, mechanism).',
       'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 benefits that are specific to THIS product (each with one fitting icon), a short claim (e.g. affordable, flattering, best value), and a call to action that tells viewers to shop via the cart on TikTok Shop.',
       'Rules: every claim must follow from the product name and description; never invent medical, health or legal claims, prices, discounts, certifications or numbers (only use numbers that appear in the product information). Keep copy short enough to read on a phone. No emojis or hashtags. Use the brand and product name exactly as given.',
+      'Never invent urgency or scarcity: no deadlines, "only today", "while the deal lasts", "while stocks last", "last chance" or "almost sold out", unless the seller’s direction states a deadline. Nobody knows when a deal ends or how much stock is left.',
       'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the buyer — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
       `Write all on-image copy (headlines, captions, lines, title, benefits, claim, call to action) in ${language}. Write the strategy, persona and scenes in English.`,
     ].join('\n\n');
 
-    const prompt = [productLines(input), feedbackBlock(feedback), 'The attached photo (if any) shows the product. Plan the carousel.'].filter(Boolean).join('\n');
+    const prompt = [productLines(input, 'v2'), feedbackBlock(feedback), 'The attached photo (if any) shows the product. Plan the carousel.'].filter(Boolean).join('\n');
     return { system, prompt, responseSchema: RESPONSE_SCHEMA_V2 };
   }
 
@@ -103,12 +105,12 @@ export class CarouselPlannerV2 implements CarouselPlanner {
   }
 
   review(plan: CarouselPlan, input: CarouselPlanInput): string[] {
-    return reviewCarouselPlan(plan, input.product);
+    return reviewCarouselPlan(plan, input.product, input.direction);
   }
 }
 
 /** The product, brand feel, avatar, offer and seller direction, one per line (shared by V1 and V2). */
-function productLines(input: CarouselPlanInput): string {
+function productLines(input: CarouselPlanInput, offerWording: 'v1' | 'v2' = 'v1'): string {
   return [
     `Product: ${input.product.name}`,
     `Brand: ${input.product.brand}`,
@@ -117,7 +119,7 @@ function productLines(input: CarouselPlanInput): string {
       ? `Brand feel: ${input.product.brandStyle.mood}. Match the tone of the copy to it (e.g. premium = calm and refined, sporty = punchy).`
       : null,
     input.avatar ? `The person must be: ${input.avatar}. Base the persona on this person.` : null,
-    input.offer ? offerLine(input.offer) : null,
+    input.offer ? offerLine(input.offer, offerWording) : null,
     input.direction?.trim() ? `Extra direction from the seller: ${input.direction.trim()}` : null,
   ]
     .filter(Boolean)
@@ -132,7 +134,7 @@ function parsePlan(output: unknown, language: CarouselLanguage): CarouselPlan {
 }
 
 /** The deal is drawn on slide 3 separately: the copy may build on it, but never repeats or invents numbers. */
-function offerLine(offer: OfferText): string {
+function offerLine(offer: OfferText, wording: 'v1' | 'v2'): string {
   const what = [
     offer.deal ? `deal "${offer.deal}"` : null,
     offer.bundle ? `bundle deal "${offer.bundle}"` : null,
@@ -142,7 +144,10 @@ function offerLine(offer: OfferText): string {
   ]
     .filter(Boolean)
     .join(', ');
-  return `There is a price offer (${what}). Slide 3 shows it separately as a price block, so do not put prices, percentages, the deals or free shipping in any copy. Let the claim and call to action create urgency around the deal instead (e.g. "Only while the deal lasts").`;
+  const shown = `There is a price offer (${what}). Slide 3 shows it separately as a price block, so do not put prices, percentages, the deals or free shipping in any copy.`;
+  if (wording === 'v1') return `${shown} Let the claim and call to action create urgency around the deal instead (e.g. "Only while the deal lasts").`;
+  // We don't know when the deal ends or how much stock there is: point at the value, never a deadline.
+  return `${shown} The claim may lean on the deal in your own words, tied to what this product does for the buyer, but never with a time limit or scarcity: nobody knows when it ends.`;
 }
 
 /** Shortens over-long strings (at a word) and trims over-long lists, so a near miss isn't a failure. */
