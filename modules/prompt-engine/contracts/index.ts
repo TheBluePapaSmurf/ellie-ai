@@ -224,10 +224,14 @@ export const ProductDetailsDraft = z.object({
 export type ProductDetailsDraft = z.infer<typeof ProductDetailsDraft>;
 
 export interface ProductDetailsInput {
-  /** What the seller pasted (untrusted page text); empty when they only sent screenshots. */
+  /** What the seller pasted (untrusted page text); empty when they only sent screenshots or a link. */
   text: string;
-  /** Number of screenshots attached to the request. */
+  /** Number of screenshots attached to the request (sent first). */
   screenshots: number;
+  /** Listing title from a shop link's preview (untrusted), when the seller pasted a link. */
+  listingTitle?: string | null;
+  /** Number of product photos from that listing attached after the screenshots (0 or 1). */
+  listingPhotos?: number;
 }
 
 /** Port: writes the "read this shop page" request for a text model and cleans its answer (server-side only). */

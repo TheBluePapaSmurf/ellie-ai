@@ -65,3 +65,18 @@ export interface ProductRepository {
 }
 
 export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');
+
+/** What a shop link gives away without a browser: TikTok's own link preview (title + photo). */
+export type ShopLinkResult =
+  | { kind: 'product'; title: string; photo: { data: Buffer; contentType: string } | null }
+  /** A TikTok link, but not to a product (a video, profile, …). */
+  | { kind: 'not-a-product' }
+  /** TikTok answered with a bot check or nothing usable. */
+  | { kind: 'unreadable' };
+
+/** Port: reads a pasted TikTok Shop link. Infrastructure (HTTP) lives in server/. */
+export interface ShopLinkReader {
+  read(url: string): Promise<ShopLinkResult>;
+}
+
+export const SHOP_LINK_READER = Symbol('SHOP_LINK_READER');

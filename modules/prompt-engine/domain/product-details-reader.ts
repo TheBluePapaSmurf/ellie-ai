@@ -26,7 +26,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Output, { target: 'draft-7', unrepresenta
  * their own shop). The page text is untrusted: the instructions treat it as data only.
  */
 export class ProductDetailsReaderV1 implements ProductDetailsReader {
-  readonly version = 'product-details-reader-1.0.0';
+  readonly version = 'product-details-reader-1.1.0';
 
   request(input: ProductDetailsInput): PlannerRequest {
     const system = [
@@ -38,10 +38,16 @@ export class ProductDetailsReaderV1 implements ProductDetailsReader {
       'price: the REGULAR selling price of the product as a number (19.95). If the page shows a discount, use the original price before the discount, not the sale price. If several variants have different prices, use the lowest regular price. 0 when no price is visible.',
       'currency: ISO code of that price (EUR, USD, GBP), empty when no price is visible.',
       'Write name and description in the language of the page. Ignore site navigation, buttons, other recommended products, comments and reviews.',
+      'A listing title is often stuffed with keywords ("White Sneakers, Retro Streetwear, Gift Idea, CN8490-100"): make the name the product itself, move useful facts from the keywords into the description, and drop gift tips, hype words and article numbers.',
     ].join('\n');
+    const photos = input.listingPhotos ?? 0;
     const parts = [
+      input.listingTitle?.trim() ? `Listing title from the shop link:\n"""\n${input.listingTitle.trim()}\n"""` : null,
       input.text.trim() ? `Page text copied by the seller:\n"""\n${input.text.trim()}\n"""` : null,
       input.screenshots > 0 ? `${input.screenshots === 1 ? 'One screenshot' : `${input.screenshots} screenshots`} of the product page are attached.` : null,
+      photos > 0
+        ? `${input.screenshots > 0 ? 'After the screenshots, the' : 'The'} product photo from the listing is attached. Use it only for what you can clearly see (colour, material, shape, what is included).`
+        : null,
       'Fill in the product form.',
     ];
     return { system, prompt: parts.filter(Boolean).join('\n\n'), responseSchema: RESPONSE_SCHEMA };
@@ -80,7 +86,7 @@ function toCents(price: number, currency: string): number | null {
 
 /** Answer for a fake text model (AI_FAKE_PROVIDERS): the first pasted line as name, a sample price. */
 export function fakeProductDetailsAnswer(request: { prompt: string }): unknown {
-  const pasted = /"""\n([\s\S]*?)\n"""/.exec(request.prompt)?.[1] ?? '';
+  const pasted = [...request.prompt.matchAll(/"""\n([\s\S]*?)\n"""/g)].map((m) => m[1]).join('\n');
   const lines = pasted.split('\n').map((l) => l.trim()).filter((l) => l && !/^https?:\/\//i.test(l));
   return {
     name: lines[0] ?? 'Sample product 30 ml',

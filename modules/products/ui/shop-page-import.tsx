@@ -11,6 +11,7 @@ import {
   MAX_PAGE_TEXT,
   PRODUCTS_API,
   ReadProductDetailsInput,
+  hasTikTokLink,
   onlyLinks,
   type ProductDetailsDraftDto,
 } from '../contracts';
@@ -27,7 +28,14 @@ interface Shot {
  * their own shop) and/or adds screenshots; a text model reads name, brand, description and price
  * and the form is pre-filled. Screenshots are only read, never saved as product photos.
  */
-export function ShopPageImport({ defaultOpen, onRead }: { defaultOpen: boolean; onRead: (draft: ProductDetailsDraftDto) => void }) {
+export function ShopPageImport({
+  defaultOpen,
+  onRead,
+}: {
+  defaultOpen: boolean;
+  /** Fills the form; answers whether the listing photo was added to the photos. */
+  onRead: (draft: ProductDetailsDraftDto) => boolean;
+}) {
   const t = useTranslations('products.import');
   const panelId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -36,7 +44,7 @@ export function ShopPageImport({ defaultOpen, onRead }: { defaultOpen: boolean; 
   const [shots, setShots] = useState<Shot[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filled, setFilled] = useState<string[] | null>(null);
+  const [filled, setFilled] = useState<{ fields: string[]; noPrice: boolean } | null>(null);
 
   // Free the preview URLs when screenshots go away.
   const shotsRef = useRef(shots);
@@ -89,9 +97,12 @@ export function ShopPageImport({ defaultOpen, onRead }: { defaultOpen: boolean; 
         json: { text, screenshots },
       });
       const found = (['name', 'brand', 'description', 'priceCents'] as const).filter((key) => draft[key] !== null);
-      if (found.length === 0) return setError(t('nothingFound'));
-      onRead(draft);
-      setFilled(found.map((key) => t(`fields.${key}`)));
+      if (found.length === 0 && !draft.photo) return setError(t('nothingFound'));
+      const photoAdded = onRead(draft);
+      setFilled({
+        fields: [...found, ...(photoAdded ? (['photo'] as const) : [])].map((key) => t(`fields.${key}`)),
+        noPrice: draft.fromLink && draft.priceCents === null,
+      });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('failed'));
     } finally {
@@ -99,7 +110,7 @@ export function ShopPageImport({ defaultOpen, onRead }: { defaultOpen: boolean; 
     }
   };
 
-  const linkOnly = shots.length === 0 && onlyLinks(text);
+  const linkOnly = shots.length === 0 && onlyLinks(text) && !hasTikTokLink(text);
 
   return (
     <section className="rounded-[var(--radius-card,1rem)] bg-surface ring-1 ring-line">
@@ -183,7 +194,8 @@ export function ShopPageImport({ defaultOpen, onRead }: { defaultOpen: boolean; 
             </Button>
             {filled ? (
               <p role="status" className="text-sm text-cyc">
-                {t('filled', { fields: filled.join(', ') })}
+                {t('filled', { fields: filled.fields.join(', ') })}
+                {filled.noPrice ? <span className="block text-ink-muted">{t('noPrice')}</span> : null}
               </p>
             ) : null}
           </div>

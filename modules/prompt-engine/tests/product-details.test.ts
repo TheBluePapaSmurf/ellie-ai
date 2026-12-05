@@ -21,6 +21,15 @@ describe('ProductDetailsReader', () => {
     expect(request.prompt).toContain('One screenshot');
   });
 
+  it('wraps a listing title from a shop link as data and mentions its photo', () => {
+    const request = reader.request({ text: '', screenshots: 0, listingTitle: 'NIKE Air Max 90 – Cadeautip, CN8490-100', listingPhotos: 1 });
+    expect(request.prompt).toContain('Listing title from the shop link:\n"""\nNIKE Air Max 90 – Cadeautip, CN8490-100\n"""');
+    expect(request.prompt).toContain('The product photo from the listing is attached');
+    expect(request.system).toMatch(/stuffed with keywords/);
+    const both = reader.request({ text: '', screenshots: 2, listingTitle: 'X', listingPhotos: 1 });
+    expect(both.prompt).toContain('After the screenshots, the product photo');
+  });
+
   it('turns a euro price into cents', () => {
     expect(reader.parse(answer)).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495 });
     expect(reader.parse({ ...answer, price: 19.9, currency: 'eur' }).priceCents).toBe(1990);
