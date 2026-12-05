@@ -48,6 +48,13 @@ export const stripeEnv = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
 });
 
+/** TikTok Shop Partner Center app (shop connections). All three or none; none = demo in development, off in production. */
+export const tiktokShopEnv = z.object({
+  TIKTOK_SHOP_APP_KEY: z.string().optional(),
+  TIKTOK_SHOP_APP_SECRET: z.string().optional(),
+  TIKTOK_SHOP_SERVICE_ID: z.string().optional(),
+});
+
 export const httpEnv = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
 });

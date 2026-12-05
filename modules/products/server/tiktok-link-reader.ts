@@ -20,34 +20,42 @@ export class TikTokLinkReader implements ShopLinkReader {
   constructor(private readonly fetchFn: Fetch = fetch) {}
 
   async read(link: string): Promise<ShopLinkResult> {
-    const preview = await this.preview(link);
-    if (preview === 'not-a-product' || preview === 'unreadable') return { kind: preview };
-    return { kind: 'product', title: preview.title, photo: preview.imageUrl ? await this.photo(preview.imageUrl) : null };
+    const found = await this.preview(link);
+    if (found === 'not-a-product' || found === 'unreadable') return { kind: found };
+    const { productId, preview } = found;
+    return {
+      kind: 'product',
+      productId,
+      title: preview?.title ?? null,
+      photo: preview?.imageUrl ? await this.photo(preview.imageUrl) : null,
+    };
   }
 
-  private async preview(link: string): Promise<LinkPreview | 'not-a-product' | 'unreadable'> {
+  /** Follows the link to the product page; the preview is null when TikTok didn't give one (bot check). */
+  private async preview(link: string): Promise<{ productId: string; preview: LinkPreview | null } | 'not-a-product' | 'unreadable'> {
     let url = link;
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
       if (!isTikTokUrl(url)) return 'unreadable';
+      const productId = productIdOf(url);
       // A share redirect already carries the preview: no need to load the page.
-      const fromUrl = productIdOf(url) ? previewFromUrl(url) : null;
-      if (fromUrl) return fromUrl;
+      const fromUrl = productId ? previewFromUrl(url) : null;
+      if (productId && fromUrl) return { productId, preview: fromUrl };
 
       const response = await this.get(url);
-      if (!response) return 'unreadable';
+      if (!response) return productId ? { productId, preview: null } : 'unreadable';
       const location = response.headers.get('location');
       if (response.status >= 300 && response.status < 400 && location) {
         await response.body?.cancel();
         url = new URL(location, url).toString();
         continue;
       }
-      if (!productIdOf(url)) {
+      if (!productId) {
         await response.body?.cancel();
         return 'not-a-product';
       }
-      if (!response.ok) return 'unreadable';
+      if (!response.ok) return { productId, preview: null };
       const html = await readLimited(response, MAX_HTML_BYTES);
-      return (html && previewFromHtml(html.toString('utf8'))) || 'unreadable';
+      return { productId, preview: html ? previewFromHtml(html.toString('utf8')) : null };
     }
     return 'unreadable';
   }

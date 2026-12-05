@@ -12,7 +12,7 @@ Production runs on Google Cloud project **`ellie-app-production`** (region `euro
 | Redis | Memorystore `ellie-redis` (1 GB, private IP) |
 | Files | bucket `ellie-app-production-media` (uploads/ and .zip removed after 1 day) |
 | Images | Artifact Registry `europe-west4-docker.pkg.dev/ellie-app-production/ellie` |
-| Secrets | Secret Manager: DATABASE_URL, AUTH_SECRET, OPENAI_API_KEY, GOOGLE_AI_API_KEY (+ STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET once payments go live) |
+| Secrets | Secret Manager: DATABASE_URL, AUTH_SECRET, OPENAI_API_KEY, GOOGLE_AI_API_KEY (+ STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET once payments go live; + TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET, TIKTOK_SHOP_SERVICE_ID once the TikTok Shop connection goes live) |
 | Budget alert | €150/month (50%, 90%, 100%) |
 
 ## Deploying
@@ -94,9 +94,36 @@ updates the portal (existing subscribers stay on their old price).
 
 Rotating a Stripe key or webhook secret: `gcloud secrets versions add …` and redeploy.
 
+## TikTok Shop
+
+"Connect TikTok Shop" (a seller links their own shop, so a product link fills in the exact standard price
+and all photos) stays hidden in production until all three secrets exist. Locally, without keys, a demo
+shop answers instead. To go live:
+
+1. **Partner Center** (partner.tiktokshop.com) account as *App developer*, with a business e-mail address
+   that was never linked to a shop. Create a custom app for the EU/NL market.
+2. **App settings**: scopes `seller.product.basic` and `seller.authorization.info`; redirect URL
+   `${APP_URL}/api/shop-connections/tiktok-shop/callback` (through the public web app). Note the
+   **service id**, **app key** and **app secret**.
+3. **Test with a development shop** (your own NL seller account) BEFORE going live: connect it, paste a
+   share link of one of its products and check that the product is found (the share link's product id
+   must equal the API's `product_id`), the price is the regular price and all photos arrive. The places to
+   verify are marked VERIFY in `modules/shop-connections/server/tiktok-shop-gateway.ts`.
+4. **Secrets**, entered by you in a terminal, never in `.env`, a file or chat:
+   ```
+   printf '%s' "…" | gcloud secrets create TIKTOK_SHOP_APP_KEY --data-file=- --replication-policy=automatic --project=ellie-app-production
+   printf '%s' "…" | gcloud secrets create TIKTOK_SHOP_APP_SECRET --data-file=- --replication-policy=automatic --project=ellie-app-production
+   printf '%s' "…" | gcloud secrets create TIKTOK_SHOP_SERVICE_ID --data-file=- --replication-policy=automatic --project=ellie-app-production
+   ```
+5. **Deploy.** `deploy.sh` mounts them on API, worker and release job once all three exist.
+
+Seller tokens are stored encrypted with a key derived from `AUTH_SECRET`: rotating `AUTH_SECRET` means
+every seller connects again.
+
 ## Not yet set up
 
 - Own domain (Cloud Run domain mapping or a load balancer; update `APP_URL` + bucket CORS, and the
   Stripe webhook URL).
 - Stripe live mode (see "Payments (Stripe)") — the billing page says "not set up" until then.
 - E-mail sending (password reset).
+- TikTok Shop connection (see "TikTok Shop") — hidden until the Partner Center secrets exist.

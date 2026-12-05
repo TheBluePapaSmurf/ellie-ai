@@ -11,6 +11,7 @@ import { ModelsApiModule } from '@ellie/mod-models/api';
 import { ProductsApiModule } from '@ellie/mod-products/api';
 import { PromptEngineApiModule } from '@ellie/mod-prompt-engine/api';
 import { PromptLibraryApiModule } from '@ellie/mod-prompt-library/api';
+import { ShopConnectionsApiModule } from '@ellie/mod-shop-connections/api';
 import { TemplatesApiModule } from '@ellie/mod-templates/api';
 import type { Logger } from '@ellie/observability';
 import { InfrastructureModule } from '@ellie/nest-kit';
@@ -42,6 +43,15 @@ export class AppModule {
           secret: env.AUTH_SECRET,
           appUrl: env.APP_URL,
           production: env.NODE_ENV === 'production',
+        }),
+        ShopConnectionsApiModule.forRoot({
+          appUrl: env.APP_URL,
+          authSecret: env.AUTH_SECRET,
+          production: env.NODE_ENV === 'production',
+          tiktokShop:
+            env.TIKTOK_SHOP_APP_KEY && env.TIKTOK_SHOP_APP_SECRET && env.TIKTOK_SHOP_SERVICE_ID
+              ? { appKey: env.TIKTOK_SHOP_APP_KEY, appSecret: env.TIKTOK_SHOP_APP_SECRET, serviceId: env.TIKTOK_SHOP_SERVICE_ID }
+              : undefined,
         }),
         ProductsApiModule,
         ModelsApiModule,

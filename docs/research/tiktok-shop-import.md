@@ -74,3 +74,8 @@ TikTok Newsroom "TikTok introduceert TikTok Shop in Nederland" (28 mei 2026).
   TikTok-CDN in 1200px op te vragen. Prijs en volledige beschrijving zitten er niet in. Gebouwd als `TikTokLinkReader`
   (alleen TikTok-hosts, eerlijke user-agent, stopt bij een bot-check). Werkt zolang TikTok die preview blijft geven.
 - Optie 1 (officiële API) blijft nodig voor prijs en alle foto's; wacht op een Partner Center-account.
+- Update 5 dec (later): optie 1 is **voorbereid** als module `modules/shop-connections/` (OAuth, versleutelde tokens,
+  refresh, `ShopCatalog`-port) met een `DemoShopGateway` voor ontwikkeling. De echte `TikTokShopGateway` volgt
+  TikToks eigen voorbeeldserver (signing, token-endpoints, `GET /product/202309/products/{id}`; `sale_price` = de
+  reguliere prijs vóór promoties). Nog te verifiëren met een test-shop: dat het product-id uit de deellink gelijk is
+  aan het API-`product_id`, en de foutcodes. Aanzetten: docs/DEPLOY.md → "TikTok Shop".

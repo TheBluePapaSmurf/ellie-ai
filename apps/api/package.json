@@ -24,6 +24,7 @@
     "@ellie/mod-products": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
+    "@ellie/mod-shop-connections": "workspace:*",
     "@ellie/mod-templates": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",

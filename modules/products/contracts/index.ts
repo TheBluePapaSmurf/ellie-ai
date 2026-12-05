@@ -217,12 +217,16 @@ export interface LinkPhotoDto {
   height: number;
 }
 
+/** Why a TikTok link gave no price: no shop connected, someone else's product, connect again, or TikTok didn't answer. */
+export type ShopNotice = 'connect' | 'not-in-shop' | 'reconnect' | 'unavailable';
+
 /** Read fields; null = not found (the form keeps what the seller typed). */
 export interface ProductDetailsDraftDto extends ProductDetailsDraft {
-  /** Product photo from a TikTok Shop link, or null. */
-  photo: LinkPhotoDto | null;
-  /** A TikTok Shop link was read (it never carries the price). */
-  fromLink: boolean;
+  /** Product photos from the link, in the shop's order (all of them from a connected shop, else one). */
+  photos: LinkPhotoDto[];
+  /** shop = the seller's connected TikTok Shop (exact price, all photos); link = TikTok's link preview; page = text/screenshots only. */
+  source: 'shop' | 'link' | 'page';
+  shopNotice: ShopNotice | null;
 }
 
 export const DetectBrandStyleInput = z.object({

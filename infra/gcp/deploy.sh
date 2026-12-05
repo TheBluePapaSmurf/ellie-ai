@@ -42,6 +42,10 @@ SECRETS="DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,OPENAI_
 if gcloud secrets describe STRIPE_SECRET_KEY --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe STRIPE_WEBHOOK_SECRET --project="$PROJECT_ID" >/dev/null 2>&1; then
   SECRETS+=",STRIPE_SECRET_KEY=STRIPE_SECRET_KEY:latest,STRIPE_WEBHOOK_SECRET=STRIPE_WEBHOOK_SECRET:latest"
 fi
+# "Connect TikTok Shop" switches on once all three Partner Center secrets exist (docs/DEPLOY.md → "TikTok Shop").
+if gcloud secrets describe TIKTOK_SHOP_APP_KEY --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe TIKTOK_SHOP_APP_SECRET --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe TIKTOK_SHOP_SERVICE_ID --project="$PROJECT_ID" >/dev/null 2>&1; then
+  SECRETS+=",TIKTOK_SHOP_APP_KEY=TIKTOK_SHOP_APP_KEY:latest,TIKTOK_SHOP_APP_SECRET=TIKTOK_SHOP_APP_SECRET:latest,TIKTOK_SHOP_SERVICE_ID=TIKTOK_SHOP_SERVICE_ID:latest"
+fi
 NETWORK=(--network=default --subnet=default --vpc-egress=private-ranges-only)
 COMMON=(--project="$PROJECT_ID" --region="$REGION" --service-account="$RUNTIME_SA" --set-secrets="$SECRETS" "${NETWORK[@]}")
 
