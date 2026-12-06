@@ -1,11 +1,12 @@
 import { AppError, NotFoundError, ValidationError } from '@ellie/core';
-import { isProviderError, type ProviderId, type TextModelRegistry } from '@ellie/ai-providers';
+import type { ProviderId, TextModelRegistry } from '@ellie/ai-providers';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import { OFFER_ERRORS, formatOffer, type CarouselLanguage, type CarouselPlan, type CarouselPlanner, type Offer, type OfferText } from '@ellie/mod-prompt-engine/contracts';
 import { avatarOptionKeys, type PresetSource } from '@ellie/mod-prompt-library/contracts';
 import type { BrandStyleProvider, ProductReader } from '@ellie/mod-products/contracts';
 import type { StoragePort } from '@ellie/storage';
 import type { AvatarSource, PlanCarouselInput } from '../contracts';
+import { draftWithReview } from './text-draft';
 
 /**
  * Step 1 of a carousel: a text model studies the product (name, brand, description and cover
@@ -32,29 +33,28 @@ export class CarouselPlanning {
 
     // First plan for a product: detect its house style now, so the copy and slides match the brand.
     const brandStyle = product.brandStyle ?? (await this.brandStyles?.ensure(userId, product.id)) ?? null;
-    const request = this.planner.request({
+    const planInput = {
       product: { ...product, brandStyle },
       language: input.language,
       direction: input.direction,
       avatar: input.avatarId ? await this.describeAvatar(userId, input.avatarId) : null,
       offer: input.offer ? offerText(input.offer, product.priceCents, input.language) : null,
-    });
+    };
     const cover = product.images[0];
     const images = cover ? [{ mimeType: cover.contentType, data: await this.storage.getObject(cover.storageKey) }] : [];
     const adapter = this.textModels.get(model.provider as ProviderId);
 
-    // One quiet retry: text models occasionally time out under load.
-    for (let attempt = 1; ; attempt++) {
-      try {
+    // At most two calls: a quiet retry (timeouts under load, unusable answers) or one rewrite with review notes.
+    return draftWithReview({
+      ask: async (feedback) => {
+        const request = this.planner.request(planInput, feedback);
         const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs) });
-        return this.planner.parse(answer.json, input.language);
-      } catch (error) {
-        const retryable = (isProviderError(error) && error.retryable) || error instanceof ValidationError;
-        if (attempt < 2 && retryable) continue;
-        if (error instanceof ValidationError) throw error;
-        throw new AppError('UNAVAILABLE', 'The carousel couldn’t be planned right now. Try again in a moment.');
-      }
-    }
+        return answer.json;
+      },
+      parse: (json) => this.planner.parse(json, input.language),
+      review: (plan) => this.planner.review(plan, planInput),
+      unavailable: 'The carousel couldn’t be planned right now. Try again in a moment.',
+    });
   }
 
   /** "Mia: Female, 25–34, long wavy hair…" from the avatar's preset labels. */

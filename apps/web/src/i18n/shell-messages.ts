@@ -18,6 +18,7 @@ export const shellMessages = {
     studio: {
       image: { title: 'Single image', body: 'One product, one template, one image.' },
       carousel: { title: 'Carousel', body: 'Problem, solution, buy now: a 3-slide story planned by Ellie.' },
+      chat: { title: 'WhatsApp chat', body: 'A jealous friend, your deal and the cart: a chat screenshot written by Ellie.' },
       bulk: { title: 'Bulk generation', body: 'Hundreds of images in one run.' },
       avatar: { title: 'Avatar Studio', body: 'Design the person who presents your product.' },
       video: { title: 'Video', body: 'Product videos.' },

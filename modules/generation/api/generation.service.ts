@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
+import { MEDIA_ASSET_READER, type MediaAssetReader } from '@ellie/mod-media/contracts';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PROMPT_BUILDER, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource } from '@ellie/mod-prompt-library/contracts';
@@ -23,9 +24,10 @@ export class GenerationService extends JobCreator {
     @Inject(PRESET_SOURCE) presets: PresetSource,
     @Inject(PROMPT_BUILDER) prompts: PromptBuilder,
     @Inject(JOB_VIEWS) views: JobViews,
+    @Inject(MEDIA_ASSET_READER) assets: MediaAssetReader,
     @Optional() @Inject(AVATAR_SOURCE) avatars?: AvatarSource,
     @Optional() carouselPlanner?: CarouselPlanningService,
   ) {
-    super({ db, ledger, models, products, presets, prompts, views, avatars, carouselPlanner });
+    super({ db, ledger, models, products, presets, prompts, views, assets, avatars, carouselPlanner });
   }
 }

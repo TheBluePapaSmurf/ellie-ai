@@ -1,20 +1,24 @@
 import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
-import { assertModelSupports, creditCostFor, supportsReferenceRole, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
-import { formatOffer, type AvatarSnapshot, type CarouselPlan, type Offer, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
+import type { MediaAssetReader } from '@ellie/mod-media/contracts';
+import { assertModelSupports, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import { formatOffer, type AvatarSnapshot, type CarouselPlan, type ChatScript, type Offer, type PromptBuilder, type PromptSpec, type SlideTextMode } from '@ellie/mod-prompt-engine/contracts';
 import type { PresetSource, PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import type { ProductForGeneration, ProductReader } from '@ellie/mod-products/contracts';
-import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
+import { AVATAR_PORTRAIT_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, WHATSAPP_CHAT_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
 import { writeOutbox } from '@ellie/queue';
 import {
+  FREE_REVISIONS_PER_IMAGE,
   GENERATION_TOPIC,
   type AvatarForGeneration,
   type AvatarPortraitRequest,
   type AvatarSource,
   type CreateBulkGenerationInput,
   type CreateCarouselInput,
+  type CreateChatInput,
   type CreateGenerationInput,
+  type CreateRevisionInput,
   type DailyBatchRequest,
   type DailyCarouselRequest,
   type GenerationJobDto,
@@ -27,6 +31,7 @@ import {
 import type { CarouselPlanning } from './carousel-planning';
 import { CAROUSEL_SLIDES, CAROUSEL_SLIDE_ONE_REF, isChained, roleOfSlide, startsBlocked } from '../domain/carousel';
 import { IN_FLIGHT_STATUSES, WAITING_STATUSES } from '../domain/lifecycle';
+import { countsAsRevision } from '../domain/revisions';
 import { staggerOffsetsMs } from '../domain/schedule';
 import type { StoredReference } from './generation-processor';
 import { refreshJobStatus, type JobViews } from './job-views';
@@ -43,15 +48,19 @@ interface JobLine {
 interface JobSpec {
   /** Pre-assigned id (avatar portraits); generated otherwise. */
   id?: string;
-  type: 'single' | 'bulk' | 'carousel';
+  type: 'single' | 'bulk' | 'carousel' | 'chat';
   purpose: GenerationPurpose;
   subjectId: string | null;
   settings: GenerationSettings;
+  /** Bulk and carousels may use the provider batch API (half price); everything else is direct. */
+  delivery?: Delivery;
   lines: JobLine[];
   /** Avatar used in the prompt (person templates, portraits). */
   avatar: AvatarForGeneration | null;
   /** Carousels: the approved plan; slide = item index. */
-  carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer };
+  carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
+  /** WhatsApp chats: the approved conversation; every item draws the same chat. */
+  chat?: { script: ChatScript; offer?: Offer };
 }
 
 export interface JobCreatorDeps {
@@ -62,15 +71,16 @@ export interface JobCreatorDeps {
   presets: PresetSource;
   prompts: PromptBuilder;
   views: JobViews;
+  assets: MediaAssetReader;
   avatars?: AvatarSource;
   /** Needed for Daily Drop carousels (planned by the text model). */
   carouselPlanner?: CarouselPlanning;
 }
 
 /**
- * Every way a generation job is created (Studio single/bulk/carousel, avatar portraits, Daily
- * Drops) and read/cancelled. Framework-free, so the API (Nest) and the worker (Daily Drops) share
- * ONE creation path.
+ * Every way a generation job is created (Studio single/bulk/carousel/chat, revisions, avatar
+ * portraits, Daily Drops) and read/cancelled. Framework-free, so the API (Nest) and the worker
+ * (Daily Drops) share ONE creation path.
  */
 export class JobCreator implements GenerationRequester, GenerationJobs {
   protected readonly db: DbClient;
@@ -80,6 +90,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   protected readonly presets: PresetSource;
   protected readonly prompts: PromptBuilder;
   protected readonly views: JobViews;
+  protected readonly assets: MediaAssetReader;
   protected readonly avatars?: AvatarSource;
   protected readonly carouselPlanner?: CarouselPlanning;
 
@@ -91,6 +102,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     this.presets = deps.presets;
     this.prompts = deps.prompts;
     this.views = deps.views;
+    this.assets = deps.assets;
     this.avatars = deps.avatars;
     this.carouselPlanner = deps.carouselPlanner;
   }
@@ -102,7 +114,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
 
   async createBulk(userId: string, input: CreateBulkGenerationInput): Promise<GenerationJobDto> {
     const avatar = await this.loadAvatar(userId, input);
-    return this.createJob(userId, { type: 'bulk', purpose: 'content', subjectId: null, settings: input, lines: input.products, avatar });
+    const { delivery, ...settings } = input;
+    return this.createJob(userId, { type: 'bulk', purpose: 'content', subjectId: null, settings, lines: input.products, avatar, delivery });
   }
 
   /**
@@ -136,7 +149,31 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       settings,
       lines: [{ productId: input.productId, count: CAROUSEL_SLIDES }],
       avatar,
-      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)), ...(input.offer ? { offer: input.offer } : {}) },
+      delivery: input.delivery,
+      carousel: { plan: input.plan, chained: isChained(Boolean(avatar)), textMode: input.textMode, ...(input.offer ? { offer: input.offer } : {}) },
+    });
+  }
+
+  /** A WhatsApp-style chat screenshot of an approved conversation; `count` versions of it. */
+  async createChat(userId: string, input: CreateChatInput): Promise<GenerationJobDto> {
+    const model = await this.models.get(input.modelKey).catch(() => {
+      throw new ValidationError('Choose an available model');
+    });
+    return this.createJob(userId, {
+      type: 'chat',
+      purpose: 'content',
+      subjectId: null,
+      settings: {
+        templateId: WHATSAPP_CHAT_TEMPLATE_ID,
+        modelKey: input.modelKey,
+        quality: model.qualityOptions[0]?.key ?? 'standard',
+        aspectRatio: input.aspectRatio,
+        // The image model draws the chat's words itself (no editor overlay).
+        text: { mode: 'none' },
+      },
+      lines: [{ productId: input.productId, count: input.count }],
+      avatar: null,
+      chat: { script: input.script, ...(input.offer ? { offer: input.offer } : {}) },
     });
   }
 
@@ -214,6 +251,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         plan,
         modelKey: model.key,
         aspectRatio: aspectRatioFor(model, carouselTemplate.recommendedAspectRatio),
+        delivery: 'direct',
+        textMode: 'overlay',
         ...(avatarId ? { avatarId } : {}),
         ...(request.offer ? { offer: request.offer } : {}),
       },
@@ -239,7 +278,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const { settings, lines } = job;
     const template = findTemplate(settings.templateId);
     if (!template) throw new ValidationError('Choose a template');
-    if (job.purpose !== 'avatar' && !template.listed && !job.carousel) throw new ValidationError('Choose a template');
+    if (job.purpose !== 'avatar' && !template.listed && !job.carousel && !job.chat) throw new ValidationError('Choose a template');
     const model = await this.models.get(settings.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
     });
@@ -247,7 +286,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     if (job.avatar?.kind === 'self' && !supportsReferenceRole(model, 'AVATAR_IDENTITY_REFERENCE')) {
       throw new ValidationError(`${model.displayName} can’t keep your face. Choose a model that supports your own avatar.`);
     }
-    const costPerImage = creditCostFor(model, settings.quality);
+    const delivery: Delivery = job.delivery ?? 'direct';
+    const costPerImage = creditCostFor(model, settings.quality, delivery);
     const total = lines.reduce((sum, line) => sum + line.count, 0);
 
     const [products, presets, active] = await Promise.all([
@@ -271,14 +311,15 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings, template, model, presets, carousel: job.carousel }, {
+        this.planItem({ product, avatar: job.avatar, settings, template, model, presets, carousel: job.carousel, chat: job.chat }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
         }),
       );
     });
-    const offsets = staggerOffsetsMs(items.length, model.rateLimitRpm, model.maxConcurrency);
+    // Batch requests only take a moment to submit; the provider spreads the work itself.
+    const offsets = delivery === 'batch' ? items.map(() => 0) : staggerOffsetsMs(items.length, model.rateLimitRpm, model.maxConcurrency);
     const now = Date.now();
 
     await this.db.$transaction(async (tx) => {
@@ -288,6 +329,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
           id: jobId,
           userId,
           type: job.type,
+          delivery,
           purpose: job.purpose,
           subjectId: job.subjectId,
           avatarId: job.purpose !== 'avatar' ? (job.avatar?.id ?? null) : null,
@@ -299,7 +341,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
           aspectRatio: settings.aspectRatio,
           quality: settings.quality,
           textMode: settings.text.mode,
-          settings: { ...settings, lines, ...(job.carousel ? { carousel: job.carousel } : {}) } as object,
+          settings: { ...settings, lines, delivery, ...(job.carousel ? { carousel: job.carousel } : {}), ...(job.chat ? { chat: job.chat } : {}) } as object,
           itemCount: items.length,
           creditCost: costPerImage * items.length,
         },
@@ -315,6 +357,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
           promptSpec: item.spec as object,
           references: item.references as object,
           creditCost: costPerImage,
+          delivery,
         })),
       });
       // Blocked items get their message when they are released (carousel slide 1 succeeded).
@@ -337,11 +380,12 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       template: TemplateConfig;
       model: ModelSpec;
       presets: PromptPreset[];
-      carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer };
+      carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
+      chat?: { script: ChatScript; offer?: Offer };
     },
     position: { index: number; variation: { index: number; seed: string } },
   ) {
-    const { product, avatar, settings, carousel } = ctx;
+    const { product, avatar, settings, carousel, chat } = ctx;
     const blocked = carousel ? startsBlocked(position.index, carousel.chained) : false;
     const avatarSnapshot: AvatarSnapshot | null = avatar
       ? {
@@ -375,7 +419,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         text: settings.text,
         overrides: settings.overrides,
         brief: settings.prompt || undefined,
-        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
+        ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, textMode: carousel.textMode, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
+        ...(chat ? { chat } : {}),
         variation: position.variation,
       },
       ctx.presets,
@@ -395,6 +440,90 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       return { role: ref.role, imageId: ref.imageId, storageKey: image.storageKey, contentType: image.contentType };
     });
     return { id: newId(), index: position.index, productId: product?.id ?? null, spec, references, blocked };
+  }
+
+  /**
+   * "Adjust" or "Regenerate" a finished image: a new, FREE item in the same job (so progress
+   * events and views just work), at most FREE_REVISIONS_PER_IMAGE per original image. Always a
+   * direct call: the user is waiting for it.
+   */
+  async revise(userId: string, itemId: string, input: CreateRevisionInput): Promise<GenerationJobDto> {
+    const source = await this.db.generationItem.findFirst({
+      where: { id: itemId, userId },
+      select: {
+        id: true,
+        jobId: true,
+        productId: true,
+        status: true,
+        mediaAssetId: true,
+        revisionRootId: true,
+        promptSpec: true,
+        references: true,
+        job: { select: { purpose: true, modelKey: true, aspectRatio: true, quality: true, avatarId: true } },
+      },
+    });
+    if (!source) throw new NotFoundError('Image', itemId);
+    if (source.job.purpose !== 'content') throw new ValidationError('This image can’t be adjusted here');
+    if (source.status !== 'succeeded' || !source.mediaAssetId) throw new ValidationError('Wait until the image is ready');
+
+    const model = await this.models.get(source.job.modelKey).catch(() => {
+      throw new ValidationError('The model of this image is no longer available');
+    });
+    assertModelSupports(model, { aspectRatio: source.job.aspectRatio, quality: source.job.quality });
+    if (source.job.avatarId) {
+      const avatar = this.avatars ? await this.avatars.getForGeneration(userId, source.job.avatarId) : null;
+      if (!avatar) throw new ValidationError('The avatar in this image was deleted, so it can’t be adjusted');
+      if (avatar.kind === 'self' && input.selfConsent !== true) throw new ValidationError('Confirm that this avatar is you');
+    }
+
+    const [asset] = await this.assets.findMany(userId, [source.mediaAssetId]);
+    if (!asset) throw new ValidationError('This image was deleted');
+    const sourceSpec = source.promptSpec as unknown as PromptSpec;
+    const spec = this.prompts.revise(
+      sourceSpec,
+      input.mode === 'adjust' ? { mode: 'adjust', instruction: input.instruction, sourceImageId: asset.id } : { mode: 'regenerate' },
+      model,
+    );
+    const stored = new Map((source.references as unknown as StoredReference[]).map((ref) => [ref.imageId, ref]));
+    stored.set(asset.id, { role: 'EDIT_SOURCE', imageId: asset.id, storageKey: asset.storageKey, contentType: asset.contentType });
+    const references: StoredReference[] = spec.references.map((ref) => {
+      const image = stored.get(ref.imageId);
+      if (!image) throw new ValidationError('A reference photo is missing');
+      return { ...image, role: ref.role };
+    });
+
+    const rootId = source.revisionRootId ?? source.id;
+    const revisionId = newId();
+    await this.db.$transaction(async (tx) => {
+      // One revision at a time per image chain: the lock makes the free-allowance check exact.
+      await tx.$queryRaw`SELECT id FROM generation_items WHERE id = ${rootId}::uuid FOR UPDATE`;
+      const versions = await tx.generationItem.findMany({ where: { revisionRootId: rootId }, select: { status: true } });
+      if (versions.filter((v) => countsAsRevision(v.status as never)).length >= FREE_REVISIONS_PER_IMAGE) {
+        throw new ValidationError(`You’ve used the ${FREE_REVISIONS_PER_IMAGE} adjustments for this image`);
+      }
+      const last = await tx.generationItem.aggregate({ where: { jobId: source.jobId }, _max: { index: true } });
+      await tx.generationItem.create({
+        data: {
+          id: revisionId,
+          jobId: source.jobId,
+          userId,
+          index: (last._max.index ?? 0) + 1,
+          productId: source.productId,
+          status: 'queued',
+          promptSpec: spec as object,
+          references: references as object,
+          creditCost: 0,
+          delivery: 'direct',
+          revisionOfItemId: source.id,
+          revisionRootId: rootId,
+          revisionMode: input.mode,
+          revisionNote: input.mode === 'adjust' ? input.instruction : null,
+        },
+      });
+      await writeOutbox(tx, [{ topic: GENERATION_TOPIC, dedupeKey: revisionId, payload: { itemId: revisionId } }]);
+      await refreshJobStatus(tx, source.jobId);
+    });
+    return this.get(userId, source.jobId);
   }
 
   /** Person templates may use a saved avatar; it must have its portrait before it can be used. */

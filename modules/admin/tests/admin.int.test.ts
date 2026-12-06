@@ -54,9 +54,11 @@ describe.runIf(RUN)('admin edits (PostgreSQL)', () => {
     it('rejects duplicate quality keys without saving', async () => {
       const registry = new ModelRegistry(db);
       const admin = new ModelAdmin(db, registry, async () => {});
+      const before = (await db.aiModel.findUniqueOrThrow({ where: { key: modelKey } })).qualityOptions;
       const [first] = (await registry.get(modelKey)).qualityOptions;
       await expect(admin.update(modelKey, { qualityOptions: [first!, first!] })).rejects.toBeInstanceOf(ValidationError);
-      expect((await db.aiModel.findUniqueOrThrow({ where: { key: modelKey } })).qualityOptions).not.toHaveLength(2);
+      // Unchanged (the seed model may itself have two options, so compare instead of counting).
+      expect((await db.aiModel.findUniqueOrThrow({ where: { key: modelKey } })).qualityOptions).toEqual(before);
     });
   });
 

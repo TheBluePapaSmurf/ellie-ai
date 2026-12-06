@@ -38,6 +38,14 @@ ENV_VARS="NODE_ENV=production,LOG_LEVEL=info,APP_URL=${APP_URL},REDIS_URL=redis:
 ENV_VARS+=",GCS_BUCKET=${PROJECT_ID}-media,GCS_PROJECT_ID=${PROJECT_ID},AI_FAKE_PROVIDERS=false"
 [ -n "${OPENAI_PROJECT_ID:-}" ] && ENV_VARS+=",OPENAI_PROJECT_ID=${OPENAI_PROJECT_ID}"
 SECRETS="DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GOOGLE_AI_API_KEY=GOOGLE_AI_API_KEY:latest"
+# Payments switch on once both Stripe secrets exist (docs/DEPLOY.md → "Payments (Stripe)").
+if gcloud secrets describe STRIPE_SECRET_KEY --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe STRIPE_WEBHOOK_SECRET --project="$PROJECT_ID" >/dev/null 2>&1; then
+  SECRETS+=",STRIPE_SECRET_KEY=STRIPE_SECRET_KEY:latest,STRIPE_WEBHOOK_SECRET=STRIPE_WEBHOOK_SECRET:latest"
+fi
+# "Connect TikTok Shop" switches on once all three Partner Center secrets exist (docs/DEPLOY.md → "TikTok Shop").
+if gcloud secrets describe TIKTOK_SHOP_APP_KEY --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe TIKTOK_SHOP_APP_SECRET --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe TIKTOK_SHOP_SERVICE_ID --project="$PROJECT_ID" >/dev/null 2>&1; then
+  SECRETS+=",TIKTOK_SHOP_APP_KEY=TIKTOK_SHOP_APP_KEY:latest,TIKTOK_SHOP_APP_SECRET=TIKTOK_SHOP_APP_SECRET:latest,TIKTOK_SHOP_SERVICE_ID=TIKTOK_SHOP_SERVICE_ID:latest"
+fi
 NETWORK=(--network=default --subnet=default --vpc-egress=private-ranges-only)
 COMMON=(--project="$PROJECT_ID" --region="$REGION" --service-account="$RUNTIME_SA" --set-secrets="$SECRETS" "${NETWORK[@]}")
 

@@ -2,18 +2,25 @@
 
 exports[`offers in prompts > paints two combined deals and free shipping 1`] = `
 {
-  "engineVersion": "1.8.0",
+  "autoScene": [
+    "lighting",
+    "camera",
+    "lenses",
+    "composition",
+    "environments",
+  ],
+  "engineVersion": "1.14.0",
   "layerTrace": [
     "subject",
     "product-consistency",
-    "composition",
     "scene",
+    "art-direction",
     "safe-area",
     "text",
     "negative",
     "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -30,25 +37,20 @@ Reference images: image 1 shows the product (reproduce it exactly).
 
 The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
 
-Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
 
-On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
 
-Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
-Add this text to the image, spelled exactly as written and fully legible: "-20%" as a bold, eye-catching deal badge (a sticker or burst shape that clearly stands out); "1+1 GRATIS" as a second deal badge right next to the first, in the same bold sticker style; "€20" as the old price: smaller, in a muted colour and crossed out with one clean strike-through line, placed right next to the new price "€16"; "€16" as the price in a rounded badge with a solid colour background, clearly legible; "GRATIS VERZENDING" as a small, clean label with a delivery-truck icon, close to the price. All text stays inside the safe area. Add no other text.
+Add this text to the image, spelled exactly as written and fully legible: "-20%" as a bold, eye-catching deal badge (a sticker or burst shape that clearly stands out); "1+1 GRATIS" as a second deal badge right next to the first, in the same bold sticker style; "€20" as the old price: smaller, in a muted colour and crossed out with one clean strike-through line, placed right next to the new price "€16"; "€16" as the price in a rounded badge with a solid colour background, clearly legible; "GRATIS VERZENDING" as a small, clean label with a delivery-truck icon, close to the price. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.
 
-Avoid: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
   "presetVersions": {
-    "camera/eye-level": 1,
-    "composition/centered": 1,
-    "environments/studio": 1,
-    "lenses/50mm": 1,
-    "lighting/softbox": 1,
     "negative-prompts/general": 1,
     "negative-prompts/product-only": 1,
-    "safe-areas/tiktok-9-16": 1,
-    "styles/realistic": 1,
+    "safe-areas/tiktok-9-16": 2,
+    "styles/ugc": 2,
     "typography/price-badge": 1,
   },
   "references": [
@@ -58,14 +60,9 @@ Avoid: changed product design, different label text, different logo, misspelled 
     },
   ],
   "scene": {
-    "camera": "eye-level",
-    "composition": "centered",
-    "environments": "studio",
-    "lenses": "50mm",
-    "lighting": "softbox",
-    "styles": "realistic",
+    "styles": "ugc",
   },
   "templateId": "product-only",
-  "templateVersion": "1.0.0",
+  "templateVersion": "1.2.0",
 }
 `;

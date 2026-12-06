@@ -9,7 +9,7 @@ exports[`brand house style in prompts > gives carousel slides the brand look ins
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.8.0",
+  "engineVersion": "1.14.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -20,7 +20,7 @@ exports[`brand house style in prompts > gives carousel slides the brand look ins
     "negative",
     "format:openai",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
@@ -39,13 +39,13 @@ The product must match the product reference photos exactly: same shape, proport
 
 Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural perspective. Subject placed on a rule-of-thirds intersection for a dynamic composition.
 
-Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
 Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
 
-Design the copy into the image: a large title reading "Matcha Whisk Set" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Nu verkrijgbaar via het winkelmandje" with a shopping-cart icon. Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
+Design the copy into the image: a large title reading "Matcha Whisk Set" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Nu verkrijgbaar via het winkelmandje" with a shopping-cart icon. These 6 texts are the ONLY words on the slide, each shown once: "Matcha Whisk Set", "Easy to use", "High quality", "Lasts long", "Affordable and reliable", "Nu verkrijgbaar via het winkelmandje". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
-Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, changed product design, different label text, different logo, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "camera/eye-level": 1,
     "composition/rule-of-thirds": 1,
@@ -53,7 +53,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lighting/natural": 1,
     "negative-prompts/general": 1,
     "safe-areas/tiktok-3-4": 1,
-    "styles/realistic": 1,
+    "styles/realistic": 2,
   },
   "references": [
     {
@@ -75,6 +75,13 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`brand house style in prompts > styles in-model text in the house style; unbranded text keeps the typography presets 1`] = `
 {
+  "autoScene": [
+    "lighting",
+    "camera",
+    "lenses",
+    "composition",
+    "environments",
+  ],
   "brandPalette": {
     "accent": "#D96C2C",
     "background": "#F3EEE3",
@@ -82,18 +89,18 @@ exports[`brand house style in prompts > styles in-model text in the house style;
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.8.0",
+  "engineVersion": "1.14.0",
   "layerTrace": [
     "subject",
     "product-consistency",
-    "composition",
     "scene",
+    "art-direction",
     "safe-area",
     "text",
     "negative",
     "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -110,25 +117,20 @@ Reference images: image 1 shows the product (reproduce it exactly).
 
 The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
 
-Camera at eye level, straight-on perspective. Shot with a 50mm lens, natural perspective with gentle background blur. Subject centred in the frame with balanced space around it.
+Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
 
-On a seamless studio backdrop in a neutral tone that complements the product colours. Large diffused softbox light from the front-left, wrap-around highlights, minimal harsh shadows. Photorealistic commercial photography with true-to-life colours and materials; any people have natural, unretouched skin texture.
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
 
-Keep the product, any face and all important details inside the central safe area: leave the top tenth, the bottom fifth and the right-hand edge free of anything important, because the app overlays its interface there.
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
-Add this text to the image, spelled exactly as written and fully legible: "Perfect schuim" as the headline; "€24,99" as the price badge; "Shop nu" as the call-to-action button. All text stays inside the safe area. Add no other text. Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it.
+Add this text to the image, spelled exactly as written and fully legible: "Perfect schuim" as the headline; "€24,99" as the price badge; "Shop nu" as the call-to-action button. All text stays inside the safe area. Add no other text. Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.
 
-Avoid: changed product design, different label text, different logo, misspelled text, extra words, duplicated text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
   "presetVersions": {
-    "camera/eye-level": 1,
-    "composition/centered": 1,
-    "environments/studio": 1,
-    "lenses/50mm": 1,
-    "lighting/softbox": 1,
     "negative-prompts/general": 1,
     "negative-prompts/product-only": 1,
-    "safe-areas/tiktok-9-16": 1,
-    "styles/realistic": 1,
+    "safe-areas/tiktok-9-16": 2,
+    "styles/ugc": 2,
   },
   "references": [
     {
@@ -137,14 +139,9 @@ Avoid: changed product design, different label text, different logo, misspelled 
     },
   ],
   "scene": {
-    "camera": "eye-level",
-    "composition": "centered",
-    "environments": "studio",
-    "lenses": "50mm",
-    "lighting": "softbox",
-    "styles": "realistic",
+    "styles": "ugc",
   },
   "templateId": "product-only",
-  "templateVersion": "1.0.0",
+  "templateVersion": "1.2.0",
 }
 `;

@@ -1,28 +1,32 @@
 import { ValidationError } from '@ellie/core';
 import { providerParams, type ModelProvider } from '@ellie/mod-models/contracts';
 import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
-import { ENGINE_VERSION, TextSettings, type PromptInput, type PromptSpec } from '../contracts';
+import { ENGINE_VERSION, TextSettings, type PromptBuilder, type PromptInput, type PromptSpec, type RevisionInput } from '../contracts';
 import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
-import { CarouselSlideLayer } from './layers/carousel-slide.layer';
+import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
+import { ChatScreenLayer } from './layers/chat-screen.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
-import { CompositionLayer, SceneLayer } from './layers/scene.layers';
+import { ArtDirectionLayer, CompositionLayer, SceneLayer } from './layers/scene.layers';
 import { SubjectLayer } from './layers/subject.layer';
 import { TextLayer } from './layers/text.layer';
 import { NegativePromptLayer, VariationLayer } from './layers/variation-negative.layers';
 import { PresetIndex } from './preset-index';
 import { PromptDraft, type LayerContext, type PromptLayer } from './prompt-draft';
-import { resolveScene } from './scene';
+import { revisePromptSpec } from './revision';
+import { autoCategories, resolveScene } from './scene';
 import { resolveOffer, resolveTextContent } from './text-content';
 
 export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SubjectLayer(),
   new CarouselSlideLayer(),
+  new ChatScreenLayer(),
   new ProductConsistencyLayer(),
   new AvatarConsistencyLayer(),
   new CompositionLayer(),
   new SceneLayer(),
+  new ArtDirectionLayer(),
   new BriefLayer(),
   new SafeAreaLayer(),
   new TextLayer(),
@@ -36,7 +40,7 @@ export const DEFAULT_FORMATTERS: readonly PromptFormatter[] = [new OpenAIPromptF
  * The Prompt Engine. Pure and deterministic: same input + same presets ⇒ same PromptSpec.
  * New behaviour = a new layer; new provider = a new formatter. Templates stay declarative.
  */
-export class PromptEngine {
+export class PromptEngine implements PromptBuilder {
   private readonly formatters: Map<ModelProvider, PromptFormatter>;
 
   constructor(
@@ -57,6 +61,9 @@ export class PromptEngine {
     if ((input.template.subject === 'carousel-slide') !== Boolean(input.slide)) {
       throw new ValidationError('Carousel slides need the carousel template and a slide plan');
     }
+    if ((input.template.subject === 'chat-screenshot') !== Boolean(input.chat)) {
+      throw new ValidationError('A chat screenshot needs the chat template and a conversation');
+    }
     if (input.avatar && !input.template.acceptsAvatar) {
       throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
     }
@@ -64,14 +71,19 @@ export class PromptEngine {
     const formatter = this.formatters.get(input.model.provider);
     if (!formatter) throw new ValidationError(`No prompt formatter for provider '${input.model.provider}'`);
 
-    // Carousel slides lay out their own copy (text settings are ignored); only their price offer is resolved here.
+    // Carousel slides and chats lay out their own copy (text settings are ignored); only their price offer is resolved here.
     const price = input.product?.priceCents ?? null;
     const texts = input.slide
       ? input.slide.offer
         ? resolveOffer(input.slide.offer, price, input.slide.plan.language)
         : {}
-      : resolveTextContent(text.data, price);
+      : input.chat
+        ? input.chat.offer
+          ? resolveOffer(input.chat.offer, price, input.chat.script.language)
+          : {}
+        : resolveTextContent(text.data, price);
     const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
+    const auto = autoCategories(input.template, scene);
     const context: LayerContext = {
       input: { ...input, text: text.data },
       template: input.template,
@@ -80,6 +92,7 @@ export class PromptEngine {
       presets: new PresetIndex(presets),
       scene,
       varied,
+      auto,
       texts,
     };
 
@@ -96,10 +109,16 @@ export class PromptEngine {
       templateId: input.template.id,
       templateVersion: input.template.version,
       scene,
+      ...(auto.length > 0 ? { autoScene: auto } : {}),
       presetVersions: draft.presetVersions,
       layerTrace: [...draft.trace, `format:${formatter.provider}`],
       ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
       ...(text.data.mode === 'overlay' && Object.keys(texts).length > 0 ? { overlayText: texts } : {}),
+      ...(input.slide?.textMode === 'overlay' ? { slideOverlay: slideOverlay(input.slide.role, input.slide.plan, texts) } : {}),
     };
+  }
+
+  revise(source: PromptSpec, revision: RevisionInput, model: Parameters<PromptBuilder['revise']>[2]): PromptSpec {
+    return revisePromptSpec(source, revision, model);
   }
 }

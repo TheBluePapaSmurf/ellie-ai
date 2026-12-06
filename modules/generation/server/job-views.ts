@@ -1,8 +1,8 @@
 import type { DbClient, TxClient } from '@ellie/db';
 import type { MediaAssetReader, StoredMediaAsset } from '@ellie/mod-media/contracts';
 import type { CachedUrlSigner } from '@ellie/storage';
-import type { GenerationItemDto, GenerationJobDto, ItemStatus, JobStatus } from '../contracts';
-import { deriveJobStatus } from '../domain/lifecycle';
+import type { Delivery, GeneratedImageDto, GenerationItemDto, GenerationJobDto, GenerationVersionDto, ItemStatus, JobStatus, RevisionMode } from '../contracts';
+import { deriveJobStatusWithRevisions, revisionsLeft } from '../domain/revisions';
 
 const ITEM_SELECT = {
   id: true,
@@ -12,6 +12,9 @@ const ITEM_SELECT = {
   errorCode: true,
   errorMessage: true,
   mediaAssetId: true,
+  revisionRootId: true,
+  revisionMode: true,
+  revisionNote: true,
 } as const;
 
 type ItemRow = {
@@ -22,6 +25,9 @@ type ItemRow = {
   errorCode: string | null;
   errorMessage: string | null;
   mediaAssetId: string | null;
+  revisionRootId: string | null;
+  revisionMode: string | null;
+  revisionNote: string | null;
 };
 
 /**
@@ -61,6 +67,8 @@ export class JobViews {
         id: true,
         type: true,
         status: true,
+        delivery: true,
+        settings: true,
         templateId: true,
         modelKey: true,
         productId: true,
@@ -76,21 +84,33 @@ export class JobViews {
       id: job.id,
       type: job.type as GenerationJobDto['type'],
       status: job.status as JobStatus,
+      delivery: job.delivery as Delivery,
+      needsSelfConsent: (job.settings as { selfConsent?: boolean } | null)?.selfConsent === true,
       templateId: job.templateId,
       modelKey: job.modelKey,
       productId: job.productId,
       aspectRatio: job.aspectRatio,
       creditCost: job.creditCost,
       createdAt: job.createdAt.toISOString(),
-      items: job.items.map((i) => byId.get(i.id)!),
+      // Revisions are shown inside their original item, not as items of their own.
+      items: job.items.filter((i) => !i.revisionRootId).map((i) => byId.get(i.id)!),
     }));
   }
 
+  /** The ORIGINAL item's view (with all its versions), also when `itemId` is one of its revisions. */
   async item(userId: string, itemId: string): Promise<GenerationItemDto | null> {
-    const row = await this.db.generationItem.findFirst({ where: { id: itemId, userId }, select: ITEM_SELECT });
-    return row ? (await this.items(userId, [row]))[0]! : null;
+    const row = await this.db.generationItem.findFirst({ where: { id: itemId, userId }, select: { id: true, revisionRootId: true } });
+    if (!row) return null;
+    const rootId = row.revisionRootId ?? row.id;
+    const rows = await this.db.generationItem.findMany({
+      where: { userId, OR: [{ id: rootId }, { revisionRootId: rootId }] },
+      select: ITEM_SELECT,
+      orderBy: { index: 'asc' },
+    });
+    return (await this.items(userId, rows)).find((i) => i.id === rootId) ?? null;
   }
 
+  /** Views of the original items in `rows`; revisions in `rows` become their versions. */
   private async items(userId: string, rows: ItemRow[]): Promise<GenerationItemDto[]> {
     const assetIds = rows.flatMap((r) => (r.mediaAssetId ? [r.mediaAssetId] : []));
     const assets = new Map((await this.assets.findMany(userId, assetIds)).map((a) => [a.id, a]));
@@ -98,34 +118,64 @@ export class JobViews {
     const signed = await this.urls.urlsFor(keys);
     const urlOf = new Map(keys.map((key, i) => [key, signed[i]!]));
 
-    return rows.map((row) => {
+    const imageOf = (row: ItemRow): GeneratedImageDto | null => {
       const asset: StoredMediaAsset | undefined = row.mediaAssetId ? assets.get(row.mediaAssetId) : undefined;
-      return {
+      return asset
+        ? {
+            assetId: asset.id,
+            width: asset.width,
+            height: asset.height,
+            thumbUrl: urlOf.get(asset.variants['512'])!,
+            previewUrl: urlOf.get(asset.variants['1024'])!,
+            url: urlOf.get(asset.storageKey)!,
+          }
+        : null;
+    };
+    const errorOf = (row: ItemRow) => (row.errorCode ? { code: row.errorCode, message: row.errorMessage ?? '' } : null);
+
+    const versionsOf = new Map<string, GenerationVersionDto[]>();
+    for (const row of [...rows].sort((a, b) => a.index - b.index)) {
+      if (!row.revisionRootId) continue;
+      const list = versionsOf.get(row.revisionRootId) ?? [];
+      list.push({
         id: row.id,
-        index: row.index,
-        productId: row.productId,
+        mode: (row.revisionMode ?? 'regenerate') as RevisionMode,
+        note: row.revisionNote,
         status: row.status as ItemStatus,
-        error: row.errorCode ? { code: row.errorCode, message: row.errorMessage ?? '' } : null,
-        image: asset
-          ? {
-              assetId: asset.id,
-              width: asset.width,
-              height: asset.height,
-              thumbUrl: urlOf.get(asset.variants['512'])!,
-              previewUrl: urlOf.get(asset.variants['1024'])!,
-              url: urlOf.get(asset.storageKey)!,
-            }
-          : null,
-      };
-    });
+        error: errorOf(row),
+        image: imageOf(row),
+      });
+      versionsOf.set(row.revisionRootId, list);
+    }
+
+    return rows
+      .filter((row) => !row.revisionRootId)
+      .map((row) => {
+        const versions = versionsOf.get(row.id) ?? [];
+        return {
+          id: row.id,
+          index: row.index,
+          productId: row.productId,
+          status: row.status as ItemStatus,
+          error: errorOf(row),
+          image: imageOf(row),
+          versions,
+          revisionsLeft: revisionsLeft(versions.map((v) => v.status)),
+        };
+      });
   }
 }
 
 /** Recomputes and stores the job status from its items (one grouped query). */
 export async function refreshJobStatus(tx: TxClient | DbClient, jobId: string): Promise<JobStatus> {
-  const groups = await tx.generationItem.groupBy({ by: ['status'], where: { jobId }, _count: { _all: true } });
-  const counts = Object.fromEntries(groups.map((g) => [g.status, g._count._all])) as Partial<Record<ItemStatus, number>>;
-  const status = deriveJobStatus(counts);
+  const groups = await tx.generationItem.groupBy({ by: ['status', 'revisionMode'], where: { jobId }, _count: { _all: true } });
+  const originals: Partial<Record<ItemStatus, number>> = {};
+  const revisions: Partial<Record<ItemStatus, number>> = {};
+  for (const g of groups) {
+    const counts = g.revisionMode ? revisions : originals;
+    counts[g.status as ItemStatus] = (counts[g.status as ItemStatus] ?? 0) + g._count._all;
+  }
+  const status = deriveJobStatusWithRevisions(originals, revisions);
   const terminal = ['completed', 'partially_failed', 'failed', 'cancelled'].includes(status);
   await tx.generationJob.update({
     where: { id: jobId },

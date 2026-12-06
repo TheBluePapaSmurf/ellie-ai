@@ -1,10 +1,10 @@
 'use client';
 
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { BenefitIcon, CART_CTA, type CarouselPlan } from '@ellie/mod-prompt-engine/contracts';
-import { cn } from '@ellie/ui';
+import { Area, FoldedArea, IconButton, Line } from './plan-fields';
 
 type Errors = Record<string, string>;
 
@@ -122,22 +122,6 @@ function SlideCard({ number, title, hint, children }: { number: number; title: s
   );
 }
 
-function Line({ label, value, max, error, onChange, hideLabel }: { label: string; value: string; max: number; error?: string; onChange: (v: string) => void; hideLabel?: boolean }) {
-  return (
-    <label className={cn('flex min-w-0 flex-col gap-1', hideLabel && 'flex-1')}>
-      <span className={cn('text-xs font-semibold text-ink-muted', hideLabel && 'sr-only')}>{label}</span>
-      <input
-        value={value}
-        maxLength={max}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={Boolean(error)}
-        className={cn('h-10 rounded-[var(--radius-control)] bg-surface px-3 text-sm ring-1 ring-line ring-inset focus:ring-2 focus:ring-cyc focus:outline-none', error && 'ring-danger')}
-      />
-      {error ? <span className="text-xs text-danger">{error}</span> : null}
-    </label>
-  );
-}
-
 function Lines(props: { label: string; values: string[]; max: number; min: number; limit: number; errors: Errors; path: string; onChange: (v: string[]) => void }) {
   const t = useTranslations('generation.carousel.plan');
   return (
@@ -161,49 +145,8 @@ function Lines(props: { label: string; values: string[]; max: number; min: numbe
   );
 }
 
-function Area({ label, hint, value, max, rows, error, onChange }: { label: string; hint?: string; value: string; max: number; rows: number; error?: string; onChange: (v: string) => void }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-semibold text-ink-muted">{label}</span>
-      <textarea
-        value={value}
-        maxLength={max}
-        rows={rows}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={Boolean(error)}
-        className={cn('resize-y rounded-[var(--radius-control)] bg-surface px-3 py-2 text-sm ring-1 ring-line ring-inset focus:ring-2 focus:ring-cyc focus:outline-none', error && 'ring-danger')}
-      />
-      {error ? <span className="text-xs text-danger">{error}</span> : hint ? <span className="text-xs text-ink-muted">{hint}</span> : null}
-    </label>
-  );
-}
-
 /** The scene is for the image model; folded away so the copy stays in focus. */
 function Scene({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
   const t = useTranslations('generation.carousel.plan');
-  const [open, setOpen] = useState(Boolean(error));
-  return (
-    <div className="flex flex-col gap-2 border-t border-line pt-3">
-      <button type="button" aria-expanded={open || Boolean(error)} onClick={() => setOpen((o) => !o)} className="flex items-center justify-between text-left text-xs font-semibold text-ink-muted hover:text-ink">
-        {t('scene')}
-        <ChevronDown aria-hidden className={cn('size-4 transition-transform', (open || error) && 'rotate-180')} />
-      </button>
-      {open || error ? <Area label={t('sceneLabel')} value={value} max={500} rows={4} error={error} onChange={onChange} /> : null}
-    </div>
-  );
-}
-
-function IconButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-control)] text-ink-muted ring-1 ring-line hover:text-ink disabled:opacity-40"
-    >
-      {children}
-    </button>
-  );
+  return <FoldedArea title={t('scene')} label={t('sceneLabel')} value={value} max={500} error={error} onChange={onChange} />;
 }

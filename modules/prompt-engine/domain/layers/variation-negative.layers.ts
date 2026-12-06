@@ -1,16 +1,33 @@
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
+import { hash } from '../scene';
+
+/** Directions for later images of a set when the scene is automatic (where the model picks the rest). */
+const SHOT_IDEAS = [
+  'come in close so the details and texture fill the frame',
+  'step back and show more of the setting around it',
+  'shoot from a higher angle, looking down',
+  'shoot from a lower angle, at the product’s level',
+  'pick a different spot or room where it is used',
+  'catch the moment of use, slightly candid',
+] as const;
 
 /** Marks batch images as deliberately different; the preset choices were varied in resolveScene. */
 export class VariationLayer implements PromptLayer {
   readonly name = 'variation';
 
-  apply({ input, varied }: LayerContext, draft: PromptDraft): void {
-    if (!input.variation || input.variation.index === 0 || varied.length === 0) return;
+  apply({ input, varied, auto }: LayerContext, draft: PromptDraft): void {
+    const variation = input.variation;
+    if (!variation || variation.index === 0 || (varied.length === 0 && auto.length === 0)) return;
     draft.add(
       'variation',
       this.name,
       'This image is one of a set: make it a distinct shot from the others, while keeping the product identical.',
     );
+    // Automatic scenes have no preset pool to vary: steer each image of the set to another idea.
+    if (auto.length > 0) {
+      const idea = SHOT_IDEAS[hash(`${variation.seed}:${variation.index}:auto`) % SHOT_IDEAS.length];
+      draft.add('variation', this.name, `For this one, ${idea}.`);
+    }
   }
 }
 

@@ -19,6 +19,7 @@
     "@ellie/imaging": "workspace:*",
     "@ellie/mod-models": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
+    "@ellie/mod-shop-connections": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@ellie/storage": "workspace:*",

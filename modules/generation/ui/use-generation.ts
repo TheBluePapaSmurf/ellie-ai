@@ -10,7 +10,9 @@ import {
   GENERATIONS_API,
   type CreateBulkGenerationInput,
   type CreateCarouselInput,
+  type CreateChatInput,
   type CreateGenerationInput,
+  type CreateRevisionInput,
   type GenerationEvent,
   type GenerationJobDto,
 } from '../contracts';
@@ -68,6 +70,18 @@ export function useCreateCarousel() {
   });
 }
 
+export function useCreateChat() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateChatInput) => apiFetch<GenerationJobDto>(`${GENERATIONS_API}/chat`, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+      void queryClient.invalidateQueries({ queryKey: generationKeys.recent });
+    },
+  });
+}
+
 export function useCancelGeneration() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -75,6 +89,18 @@ export function useCancelGeneration() {
     onSuccess: (job) => {
       queryClient.setQueryData(generationKeys.job(job.id), job);
       void queryClient.invalidateQueries({ queryKey: ['credits'] });
+    },
+  });
+}
+
+/** "Adjust" / "Regenerate" one image. The job comes back running; useLiveGeneration reconnects to it. */
+export function useReviseItem(jobId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, input }: { itemId: string; input: CreateRevisionInput }) =>
+      apiFetch<GenerationJobDto>(`${GENERATIONS_API}/items/${itemId}/revisions`, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(jobId), job);
     },
   });
 }

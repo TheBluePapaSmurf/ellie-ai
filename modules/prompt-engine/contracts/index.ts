@@ -4,15 +4,18 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.8.0';
+export const ENGINE_VERSION = '1.14.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
 
+/** Character limits of the Studio text fields (room for a problem-question headline and a full CTA). */
+export const TEXT_LIMITS = { headline: 60, cta: 40 } as const;
+
 export const TextContent = z.object({
-  headline: z.string().trim().max(40).optional(),
+  headline: z.string().trim().max(TEXT_LIMITS.headline).optional(),
   price: z.string().trim().max(12).optional(),
-  cta: z.string().trim().max(24).optional(),
+  cta: z.string().trim().max(TEXT_LIMITS.cta).optional(),
 });
 export type TextContent = z.infer<typeof TextContent>;
 
@@ -227,6 +230,46 @@ export interface BrandStyleAnalyst {
 
 export const BRAND_STYLE_ANALYST = Symbol('BRAND_STYLE_ANALYST');
 
+// ---- Product details from a shop page (pasted text / screenshots) ----
+
+/**
+ * Product fields read from a shop page the seller pasted or screenshotted (e.g. TikTok Shop).
+ * Every field may be missing; the seller checks them in the product form before saving.
+ */
+export const ProductDetailsDraft = z.object({
+  name: z.string().nullable(),
+  brand: z.string().nullable(),
+  description: z.string().nullable(),
+  /** Regular selling price in euro cents; null when unknown or not in euros. */
+  priceCents: z.number().int().nullable(),
+});
+export type ProductDetailsDraft = z.infer<typeof ProductDetailsDraft>;
+
+export interface ProductDetailsInput {
+  /** What the seller pasted (untrusted page text); empty when they only sent screenshots or a link. */
+  text: string;
+  /** Number of screenshots attached to the request (sent first). */
+  screenshots: number;
+  /** Listing title from a shop link's preview (untrusted), when the seller pasted a link. */
+  listingTitle?: string | null;
+  /** Number of product photos from that listing attached after the screenshots (0 or 1). */
+  listingPhotos?: number;
+  /** The listing's description from the seller's connected shop (plain text, untrusted). */
+  listingDescription?: string | null;
+  /** The brand the seller's shop lists for the product. */
+  listingBrand?: string | null;
+}
+
+/** Port: writes the "read this shop page" request for a text model and cleans its answer (server-side only). */
+export interface ProductDetailsReader {
+  readonly version: string;
+  request(input: ProductDetailsInput): PlannerRequest;
+  /** Trims overlong fields and drops unusable values; throws only on a malformed answer. */
+  parse(output: unknown): ProductDetailsDraft;
+}
+
+export const PRODUCT_DETAILS_READER = Symbol('PRODUCT_DETAILS_READER');
+
 export interface ProductSnapshot {
   name: string;
   brand: string;
@@ -267,9 +310,17 @@ export interface PromptInput {
   brief?: string;
   /** Scene choices the user made explicitly; these are never varied. */
   overrides?: ScenePresetKeys;
-  /** Carousel slides: which slide this is and the (user-approved) plan it belongs to. */
-  /** Carousel slides: which slide this is, the (user-approved) plan, and an optional price offer (shown on the last slide). */
-  slide?: { role: CarouselRole; plan: CarouselPlan; offer?: Offer };
+  /**
+   * Carousel slides: which slide this is, the (user-approved) plan, an optional price offer (shown
+   * on the last slide) and who sets the copy: the image model ("in-model", default) or Ellie's
+   * editor afterwards ("overlay": the image keeps calm space and gets no text).
+   */
+  slide?: { role: CarouselRole; plan: CarouselPlan; offer?: Offer; textMode?: SlideTextMode };
+  /**
+   * WhatsApp-style chat screenshots: the (user-approved) conversation and an optional price offer
+   * for the product card. The image model draws the whole screen, copy included.
+   */
+  chat?: { script: ChatScript; offer?: Offer };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -292,6 +343,8 @@ export interface PromptSpec {
   templateVersion: string;
   /** Scene presets actually used (after defaults, overrides and variation). */
   scene: ScenePresetKeys;
+  /** Scene categories left to the model ("Automatic" with no template default). */
+  autoScene?: string[];
   /** `category/key` → version of every preset that contributed. */
   presetVersions: Record<string, number>;
   /** Names of the layers that contributed, in order. */
@@ -300,16 +353,40 @@ export interface PromptSpec {
   brandPalette?: BrandStyle['palette'];
   /** "overlay" text mode: the exact texts Ellie's editor places on the image (offer already resolved). */
   overlayText?: OverlayText;
+  /** Carousel slide in "overlay" text mode: the slide's copy, laid out by Ellie's editor after generation. */
+  slideOverlay?: SlideOverlay;
 }
 
 /** Texts per overlay role (headline, price, crossed-out old price, discount and bundle badges, free shipping, call to action). */
 export type OverlayText = Partial<Record<'headline' | 'price' | 'wasPrice' | 'deal' | 'bundle' | 'shipping' | 'cta', string>>;
 
+/** Who sets a carousel slide's copy: the image model, or Ellie's editor on top of a text-free image. */
+export const SlideTextMode = z.enum(['in-model', 'overlay']);
+export type SlideTextMode = z.infer<typeof SlideTextMode>;
+
+/** A slide's copy for the editor (structure per role; the offer is already resolved, conversion slide only). */
+export type SlideOverlay = (
+  | { role: 'problem'; headline: string; captions: string[] }
+  | { role: 'solution'; headline: string; lines: string[] }
+  | { role: 'conversion'; title: string; benefits: { label: string; icon: BenefitIcon }[]; claim: string; cta: string; offer: OverlayText }
+);
+
 export type { PresetCategory };
+
+// ---- Revisions ("Adjust" a finished image) ----
+
+export const MAX_REVISION_INSTRUCTION = 500;
+
+/** regenerate = the same prompt again; adjust = edit the finished image with an instruction. */
+export type RevisionInput =
+  | { mode: 'regenerate' }
+  | { mode: 'adjust'; instruction: string; /** Reference id of the image being adjusted. */ sourceImageId: string };
 
 /** Port: builds a provider-ready prompt. Implemented by the Prompt Engine (server-side only). */
 export interface PromptBuilder {
   build(input: PromptInput, presets: readonly PromptPreset[]): PromptSpec;
+  /** A new spec for adjusting or regenerating the image that `source` made. */
+  revise(source: PromptSpec, revision: RevisionInput, model: Pick<ModelSpec, 'displayName' | 'capabilities' | 'referenceRoles' | 'maxReferenceImages'>): PromptSpec;
 }
 
 export const PROMPT_BUILDER = Symbol('PROMPT_BUILDER');
@@ -378,9 +455,13 @@ export interface PlannerRequest {
 
 /** Port: writes the planner request and turns the model's answer into a valid plan (server-side only). */
 export interface CarouselPlanner {
-  request(input: CarouselPlanInput): PlannerRequest;
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: CarouselPlanInput, feedback?: readonly string[]): PlannerRequest;
   /** Repairs harmless overflows (too long, too many) and validates; throws on anything else. */
   parse(output: unknown, language: CarouselLanguage): CarouselPlan;
+  /** Copy-quality notes on a valid plan (empty = fine). They drive one rewrite and never block a plan. */
+  review(plan: CarouselPlan, input: CarouselPlanInput): string[];
 }
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
@@ -419,3 +500,109 @@ export interface PostCopywriter {
 }
 
 export const POST_COPYWRITER = Symbol('POST_COPYWRITER');
+// ---- Chat conversations (WhatsApp-style screenshots) ----
+
+/** Who sends a message: the friend (left, white bubbles) or "me", the one who found the deal (right, green). */
+export const ChatSender = z.enum(['friend', 'me']);
+export type ChatSender = z.infer<typeof ChatSender>;
+
+export const ChatMessage = z.object({
+  from: ChatSender,
+  /** Short, natural chat text; one emoji at most. */
+  text: copy(110),
+});
+export type ChatMessage = z.infer<typeof ChatMessage>;
+
+/** Words the chat app itself shows, in the conversation's language (screenshot prompt and Studio preview). */
+export const CHAT_UI_WORDS: Record<CarouselLanguage, { today: string; online: string; message: string }> = {
+  nl: { today: 'Vandaag', online: 'online', message: 'Bericht' },
+  en: { today: 'Today', online: 'online', message: 'Message' },
+  de: { today: 'Heute', online: 'online', message: 'Nachricht' },
+  fr: { today: "Aujourd'hui", online: 'en ligne', message: 'Message' },
+};
+
+/** Limits that keep the whole conversation readable on one phone screen. */
+export const CHAT_LIMITS = { before: { min: 2, max: 5 }, after: { min: 1, max: 3 } } as const;
+
+/**
+ * A chat between two friends that sells the product without sounding like an ad: the friend
+ * notices something and is jealous or curious, "me" explains the deal and sends the product
+ * card, the friend can't believe it, and "me" points to the cart. Written by the chat writer and
+ * editable before any image is made. The image model draws it as a WhatsApp-style screenshot.
+ */
+export const ChatScript = z.object({
+  language: CarouselLanguage,
+  /** The friend's first name, shown in the chat header. */
+  contactName: z.string().trim().min(1, 'Fill this in').max(20, 'Keep it under 20 characters'),
+  /** Messages before the product card. */
+  before: z.array(ChatMessage).min(CHAT_LIMITS.before.min).max(CHAT_LIMITS.before.max),
+  /** The product card "me" sends: a photo, a bold title and a short line (the price comes from the offer). */
+  card: z.object({
+    title: copy(30),
+    subtitle: copy(50),
+    /** What the card's photo shows (English, for the image model; no text in it). */
+    scene: sceneText,
+  }),
+  /** Messages after the card: the friend's reaction, and "me" pointing to the shopping cart. */
+  after: z.array(ChatMessage).min(CHAT_LIMITS.after.min).max(CHAT_LIMITS.after.max),
+});
+export type ChatScript = z.infer<typeof ChatScript>;
+
+export interface ChatScriptInput {
+  product: Pick<ProductSnapshot, 'name' | 'brand' | 'description'>;
+  language: CarouselLanguage;
+  /** Optional direction from the Studio prompt box (occasion, audience, the friend's angle…). */
+  direction?: string;
+  /** The price the product card shows (exact texts): the conversation may mention it, never other prices. */
+  offer?: OfferText | null;
+}
+
+/** Port: writes the chat writer request and turns the model's answer into a valid script (server-side only). */
+export interface ChatWriter {
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: ChatScriptInput, feedback?: readonly string[]): PlannerRequest;
+  /** Repairs harmless overflows (too long, too many) and validates; throws on anything else. */
+  parse(output: unknown, language: CarouselLanguage): ChatScript;
+  /** Copy-quality notes on a valid script (empty = fine). They drive one rewrite and never block. */
+  review(script: ChatScript, input: ChatScriptInput): string[];
+}
+
+export const CHAT_WRITER = Symbol('CHAT_WRITER');
+
+// ---- Headline suggestions ----
+
+export interface HeadlineInput {
+  product: Pick<ProductSnapshot, 'name' | 'brand' | 'description'>;
+  language: CarouselLanguage;
+}
+
+/** Port: asks a text model for problem-question headlines and validates the answer (server-side only). */
+export interface HeadlineWriter {
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: HeadlineInput, feedback?: readonly string[]): PlannerRequest;
+  /** Keeps the usable suggestions (trimmed, within TEXT_LIMITS.headline); throws when none are left. */
+  parse(output: unknown): string[];
+  /** Copy-quality notes on usable suggestions (empty = fine). They drive one rewrite and never block. */
+  review(headlines: readonly string[], input: HeadlineInput): string[];
+}
+
+export const HEADLINE_WRITER = Symbol('HEADLINE_WRITER');
+
+/** A part of an image that overlay text must not cover, as fractions (0–1) of the image. */
+export interface FocusArea {
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Port: asks a vision text model where the important parts of a generated photo are (server-side only). */
+export interface FocusFinder {
+  readonly version: string;
+  request(): PlannerRequest;
+  /** The parts as fractions of the image; null when the answer is unusable (the caller falls back). */
+  parse(output: unknown): FocusArea[] | null;
+}

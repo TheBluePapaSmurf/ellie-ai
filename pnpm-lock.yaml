@@ -278,6 +278,9 @@ importers:
       '@ellie/mod-prompt-library':
         specifier: workspace:*
         version: link:../../modules/prompt-library
+      '@ellie/mod-shop-connections':
+        specifier: workspace:*
+        version: link:../../modules/shop-connections
       '@ellie/mod-templates':
         specifier: workspace:*
         version: link:../../modules/templates
@@ -1189,6 +1192,9 @@ importers:
       '@ellie/mod-prompt-engine':
         specifier: workspace:*
         version: link:../prompt-engine
+      '@ellie/mod-shop-connections':
+        specifier: workspace:*
+        version: link:../shop-connections
       '@ellie/nest-kit':
         specifier: workspace:*
         version: link:../../packages/nest-kit
@@ -1283,6 +1289,39 @@ importers:
       '@ellie/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/platform-express':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)(supports-color@7.2.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  modules/shop-connections:
+    dependencies:
+      '@ellie/ai-providers':
+        specifier: workspace:*
+        version: link:../../packages/ai-providers
+      '@ellie/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ellie/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@ellie/imaging':
+        specifier: workspace:*
+        version: link:../../packages/imaging
+      '@ellie/nest-kit':
+        specifier: workspace:*
+        version: link:../../packages/nest-kit
+      '@ellie/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@nestjs/common':
         specifier: ^12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)

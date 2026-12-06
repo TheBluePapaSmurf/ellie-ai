@@ -50,10 +50,21 @@ function ModelCard({ model }: { model: AdminModelDto }) {
             {model.provider} · {model.providerModelId}
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} className="size-4 accent-cyc" />
-          {t('enabled')}
-        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={draft.badge === 'best-results'}
+              onChange={(e) => setDraft({ ...draft, badge: e.target.checked ? 'best-results' : null })}
+              className="size-4 accent-cyc"
+            />
+            {t('bestResults')}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} className="size-4 accent-cyc" />
+            {t('enabled')}
+          </label>
+        </div>
       </header>
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
@@ -78,6 +89,7 @@ function ModelCard({ model }: { model: AdminModelDto }) {
             save.mutate({
               displayName: draft.displayName,
               enabled: draft.enabled,
+              badge: draft.badge,
               qualityOptions: draft.qualityOptions,
               rateLimitRpm: draft.rateLimitRpm,
               maxConcurrency: draft.maxConcurrency,

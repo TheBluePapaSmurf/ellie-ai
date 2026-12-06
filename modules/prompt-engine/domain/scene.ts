@@ -1,4 +1,4 @@
-import { SCENE_CATEGORIES } from '@ellie/mod-prompt-library/contracts';
+import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /**
@@ -30,6 +30,14 @@ export function resolveScene(
     if (fallback) scene[category] = fallback;
   }
   return { scene, varied };
+}
+
+/**
+ * Automatic categories: the user may choose them, but neither they nor the template did, so the
+ * model picks what suits the product (ArtDirectionLayer says so).
+ */
+export function autoCategories(template: TemplateConfig, scene: ScenePresetKeys): SceneCategory[] {
+  return template.overridable.filter((category) => !scene[category]);
 }
 
 /** FNV-1a 32-bit: tiny, fast, stable across runtimes. Not for security. */

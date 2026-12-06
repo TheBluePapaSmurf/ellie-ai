@@ -3,3 +3,4 @@ export { generationMessages } from './messages';
 export { BulkStudio, type BulkStudioProps, type ProductLine } from './bulk-studio';
 export { CarouselStudio, type CarouselStudioProps } from './carousel-studio';
 export { DealEditor } from './offer-fields';
+export { ChatStudio, type ChatStudioProps } from './chat-studio';

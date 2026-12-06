@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ICON_PATHS } from './icons';
 
 /**
  * Public contract of the editor. An edit is a small JSON document of text layers on top of the
@@ -13,6 +14,12 @@ export const FONT_FAMILIES = {
 export type FontFamilyKey = keyof typeof FONT_FAMILIES;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #FFFFFF');
+
+/** Icons and stickers: Lucide shapes as SVG paths in a 24×24 box (see contracts/icons.ts). */
+export { ICON_PATHS };
+export type IconName = keyof typeof ICON_PATHS;
+export const ICON_NAMES = Object.keys(ICON_PATHS) as [IconName, ...IconName[]];
+export const IconName = z.enum(ICON_NAMES);
 
 export const TextLayer = z.object({
   id: z.string().min(1).max(40),
@@ -33,12 +40,39 @@ export const TextLayer = z.object({
   align: z.enum(['left', 'center', 'right']),
   /** Crossed out (old prices). */
   strike: z.boolean().optional(),
+  /** Outline around the letters (colour); null or absent = none. */
+  outline: hex.nullable().optional(),
+  /** Outline thickness in em. */
+  outlineWidth: z.number().min(0.02).max(0.3).optional(),
+  /** Soft drop shadow. Absent = the old behaviour: a shadow only when there is no background. */
+  shadow: z.boolean().optional(),
+  /** An icon before or after the text, in the text colour, 1em tall. */
+  icon: z.object({ name: IconName, position: z.enum(['before', 'after']) }).nullable().optional(),
 });
 export type TextLayer = z.infer<typeof TextLayer>;
 
+/** A free-standing shape on the image (arrow, star, circle…). */
+export const StickerLayer = z.object({
+  id: z.string().min(1).max(40),
+  shape: IconName,
+  /** Centre, as fractions of the image. */
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  /** Size as a fraction of the image height. */
+  size: z.number().min(0.03).max(0.6),
+  /** Degrees, clockwise. */
+  rotation: z.number().min(-180).max(180),
+  color: hex,
+  /** Filled shape instead of an outline drawing. */
+  filled: z.boolean().optional(),
+  shadow: z.boolean().optional(),
+});
+export type StickerLayer = z.infer<typeof StickerLayer>;
+
 export const EditDocument = z.object({
   version: z.literal(1),
-  layers: z.array(TextLayer).max(8, 'Use at most 8 text layers'),
+  layers: z.array(TextLayer).max(16, 'Use at most 16 text layers'),
+  stickers: z.array(StickerLayer).max(12, 'Use at most 12 stickers').optional(),
 });
 export type EditDocument = z.infer<typeof EditDocument>;
 
@@ -65,7 +99,17 @@ export const TEXT_LAYOUT = {
   radius: 0.5,
   /** Strike-through thickness in em. */
   strike: 0.08,
+  /** Default outline thickness in em. */
+  outline: 0.16,
+  /** Icon size and the gap between icon and text, in em. */
+  icon: 1,
+  iconGap: 0.3,
+  /** Icon/sticker line width in the 24-unit icon box. */
+  iconStroke: 2.25,
 } as const;
+
+/** Whether a document draws anything at all. */
+export const hasContent = (document: EditDocument): boolean => document.layers.length > 0 || (document.stickers?.length ?? 0) > 0;
 
 export const EDITOR_API = '/api/editor';
 
@@ -92,6 +136,39 @@ export interface OverlayApplier {
     /** The product's house-style colours; without them the typography presets decide. */
     palette?: BrandPalette;
   }): Promise<void>;
+  /** A carousel slide's copy (overlay mode), laid out per slide role (domain/carousel-layers.ts). */
+  applySlideOverlay(input: {
+    userId: string;
+    assetId: string;
+    aspectRatio: string;
+    content: SlideOverlayContent;
+    palette?: BrandPalette;
+  }): Promise<void>;
+}
+
+/**
+ * A carousel slide's copy, per slide role (same shape as prompt-engine `SlideOverlay`; the offer
+ * texts are already resolved). Benefit icons are prompt-engine icon names, mapped by the editor.
+ */
+export type SlideOverlayContent = (
+  | { role: 'problem'; headline: string; captions: string[] }
+  | { role: 'solution'; headline: string; lines: string[] }
+  | { role: 'conversion'; title: string; benefits: { label: string; icon: string }[]; claim: string; cta: string; offer: OverlayContent }
+) & {
+  /**
+   * The parts of the photo text must not cover (head, product, close-up inset), measured after
+   * generation, as fractions of the image. The copy goes around them. Absent = fixed zones.
+   */
+  focus?: FocusBox[];
+};
+
+/** A rectangle on the image, as fractions (0–1) of its width and height. */
+export interface FocusBox {
+  label?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export const OVERLAY_APPLIER = Symbol('OVERLAY_APPLIER');

@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError, NotFoundError, ValidationError } from '@ellie/core';
 import { CurrentUser, RateLimit, TRANSCRIBER, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { CreateBulkGenerationInput, CreateCarouselInput, CreateGenerationInput, MAX_VOICE_BYTES, type GenerationEvent, type GenerationJobDto, type TranscriptionDto } from '../contracts';
+import { CreateBulkGenerationInput, CreateCarouselInput, CreateChatInput, CreateGenerationInput, CreateRevisionInput, MAX_VOICE_BYTES, type GenerationEvent, type GenerationJobDto, type TranscriptionDto } from '../contracts';
 import type { GenerationEventHub } from '../server/events';
 import type { JobViews } from '../server/job-views';
 import { GenerationService } from './generation.service';
@@ -63,6 +63,16 @@ export class GenerationController {
     return this.generations.createCarousel(user.id, input);
   }
 
+  /** Step 2 of a WhatsApp chat: the (possibly edited) conversation as a screenshot. */
+  @Post('chat')
+  @RateLimit({ name: 'generation:create', limit: 20, windowSeconds: 60 })
+  createChat(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(CreateChatInput)) input: CreateChatInput,
+  ): Promise<GenerationJobDto> {
+    return this.generations.createChat(user.id, input);
+  }
+
   @Post('bulk')
   @RateLimit({ name: 'generation:bulk', limit: 5, windowSeconds: 60 })
   createBulk(
@@ -70,6 +80,17 @@ export class GenerationController {
     @Body(new ZodPipe(CreateBulkGenerationInput)) input: CreateBulkGenerationInput,
   ): Promise<GenerationJobDto> {
     return this.generations.createBulk(user.id, input);
+  }
+
+  /** "Adjust" / "Regenerate" a finished image (free, max FREE_REVISIONS_PER_IMAGE per image). */
+  @Post('items/:itemId/revisions')
+  @RateLimit({ name: 'generation:revise', limit: 15, windowSeconds: 60 })
+  revise(
+    @CurrentUser() user: RequestUser,
+    @Param('itemId', new ZodPipe(JobId)) itemId: string,
+    @Body(new ZodPipe(CreateRevisionInput)) input: CreateRevisionInput,
+  ): Promise<GenerationJobDto> {
+    return this.generations.revise(user.id, itemId, input);
   }
 
   @Get()

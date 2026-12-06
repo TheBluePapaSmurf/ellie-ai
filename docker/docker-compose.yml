@@ -43,11 +43,18 @@ services:
     image: axllent/mailpit:latest
     ports: ['1025:1025', '8025:8025']
 
-  # Forwards Stripe test-mode webhooks to the API. Start with: docker compose --profile stripe up -d
+  # Forwards Stripe test-mode webhooks to the API. Start with `pnpm stripe:listen` (reads STRIPE_SECRET_KEY
+  # from the root .env); it prints the webhook signing secret (whsec_…) for STRIPE_WEBHOOK_SECRET.
   stripe:
     image: stripe/stripe-cli:latest
     profiles: [stripe]
-    command: ['listen', '--forward-to', 'host.docker.internal:4000/api/billing/webhooks/stripe']
+    # Same events as the production webhook endpoint (docs/DEPLOY.md); newer CLIs require an explicit list.
+    command:
+      - listen
+      - --forward-to
+      - host.docker.internal:4000/api/billing/webhooks/stripe
+      - --events
+      - checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid
     environment:
       STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
     extra_hosts: ['host.docker.internal:host-gateway']

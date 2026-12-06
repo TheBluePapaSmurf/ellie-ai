@@ -75,6 +75,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       { all: async () => presets },
       new PromptEngine(),
       views,
+      new PrismaMediaAssetReader(db),
     );
     const registry = new ProviderAdapterRegistry();
     registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'google' }));
@@ -93,6 +94,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       ledger,
       media: mediaWriter,
       overlay,
+      // Measured focus (fake): the head in the upper middle, the product below it.
+      focus: { locate: async () => [{ label: 'head', x: 0.4, y: 0.22, w: 0.2, h: 0.14 }, { label: 'product', x: 0.36, y: 0.45, w: 0.28, h: 0.45 }] },
       limiter,
       models,
       providers: registry,
@@ -297,9 +300,47 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       plan: sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' }),
       modelKey: model.key,
       aspectRatio: '3:4',
+      delivery: 'direct',
+      textMode: 'in-model',
     });
     const slide = (await item(carousel.items[2]!.id)).promptSpec as { positive: string };
     expect(slide.positive).toContain('thin gold outlines');
+  });
+
+  it('overlay carousel: text-free slides, and the editor lays out each slide’s copy in the house colours', async () => {
+    const user = newUser();
+    const { service, processor } = setup(new FakeImageAdapter());
+    const plan = sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' });
+    const carousel = await service.createCarousel(user, {
+      productId: brandedProductId,
+      plan,
+      modelKey: model.key,
+      aspectRatio: '3:4',
+      offer: { price: { kind: 'percent', percent: 20 }, freeShipping: true },
+      delivery: 'direct',
+      textMode: 'overlay',
+    });
+    const first = (await item(carousel.items[0]!.id)).promptSpec as { positive: string; slideOverlay?: { role: string } };
+    expect(first.positive).toContain('NO text, letters, numbers');
+    expect(first.positive).not.toContain(plan.problem.headline);
+    expect(first.slideOverlay?.role).toBe('problem');
+
+    await processor.process(carousel.items[0]!.id);
+    const done = await item(carousel.items[0]!.id);
+    expect(done.status).toBe('succeeded');
+    const edit = await db.mediaEdit.findUniqueOrThrow({ where: { assetId: done.mediaAssetId! } });
+    const document = edit.document as { frame?: unknown; layers: { id: string; text: string; y: number; background: string | null }[] };
+    // Full-bleed photo in the job's own shape; the copy goes around the measured focus.
+    expect(document.frame).toBeUndefined();
+    expect((await item(carousel.items[0]!.id)).promptSpec).toMatchObject({ params: { aspectRatio: '3:4' } });
+    const layers = document.layers;
+    expect(layers.map((l) => l.text)).toEqual([plan.problem.headline, ...plan.problem.captions]);
+    expect(layers[0]!.y).toBeLessThan(0.22);
+    expect(layers[0]!.background).toBe('#F3EEE3');
+
+    const last = (await item(carousel.items[2]!.id)).promptSpec as { slideOverlay?: { role: string; offer: { deal?: string; shipping?: string } } };
+    expect(last.slideOverlay).toMatchObject({ role: 'conversion', offer: { deal: '-20%' } });
+    expect(last.slideOverlay?.offer.shipping).toBeTruthy();
   });
 
   it('carousel with a price offer: the deal and prices appear on the last slide only', async () => {
@@ -311,6 +352,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       modelKey: model.key,
       aspectRatio: '3:4',
       offer: { price: { kind: 'sale', salePriceCents: 1000 }, freeShipping: true },
+      delivery: 'direct',
+      textMode: 'in-model',
     });
     const specs = await Promise.all(carousel.items.map(async (i) => ((await item(i.id)).promptSpec as { positive: string }).positive));
     expect(specs[2]).toMatch(/old price "€20" small and crossed out .* new price "€10"/);
@@ -352,6 +395,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
           { productId, count: 1 },
           { productId: newId(), count: 1 },
         ],
+        delivery: 'direct',
       }),
     ).rejects.toThrow(/sale price belongs to one product/);
   });
@@ -370,6 +414,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
         { productId, count: 9 },
         { productId: otherProduct, count: 3 },
       ],
+      delivery: 'direct',
     });
     expect(job.type).toBe('bulk');
     expect(job.items).toHaveLength(12);
@@ -425,12 +470,138 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect(await db.generationJob.count({ where: { userId: user } })).toBe(0);
     expect((await ledger.balance(user)).reserved).toBe(49);
   });
+  describe('batch delivery', () => {
+    const bulk = (count: number) => ({
+      templateId: 'product-only',
+      modelKey: model.key,
+      quality: 'standard',
+      aspectRatio: '9:16',
+      text: { mode: 'none' as const },
+      products: [{ productId, count }],
+      delivery: 'batch' as const,
+    });
+
+    it('submits once, polls until the provider is done, then stores and charges once', async () => {
+      const user = newUser();
+      const { service, processor, ledger } = setup(new FakeImageAdapter({ batchLatencyMs: 300 }));
+      const job = await service.createBulk(user, bulk(1));
+      expect(job.delivery).toBe('batch');
+      const id = job.items[0]!.id;
+
+      await processor.process(id);
+      const submitted = await item(id);
+      expect(submitted.status).toBe('provider_pending');
+      expect(submitted.providerRequestId).toMatch(/^fake_batch_/);
+      expect(await db.outboxEvent.count({ where: { dedupeKey: { startsWith: `${id}-p` } } })).toBe(1);
+
+      await processor.process(id); // poll: still pending → another poll scheduled
+      expect((await item(id)).status).toBe('provider_pending');
+      expect(await db.outboxEvent.count({ where: { dedupeKey: { startsWith: `${id}-p` } } })).toBe(2);
+
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      await processor.process(id);
+      await processor.process(id); // a late duplicate poll is a no-op
+      expect((await item(id)).status).toBe('succeeded');
+      expect((await service.get(user, job.id)).status).toBe('completed');
+      const attempts = await db.generationAttempt.findMany({ where: { itemId: id } });
+      expect(attempts.map((a) => [a.outcome, a.providerRequestId?.startsWith('fake_batch_')])).toEqual([['succeeded', true]]);
+      expect(await db.creditTransaction.count({ where: { userId: user, type: 'CAPTURE' } })).toBe(1);
+      expect(await ledger.balance(user)).toMatchObject({ reserved: 0 });
+    });
+
+    it('a batch that did not run is generated directly instead (the user still pays the batch price)', async () => {
+      const user = newUser();
+      const { service, processor } = setup(failing('unavailable', 1));
+      const job = await service.createBulk(user, bulk(1));
+      const id = job.items[0]!.id;
+      await processor.process(id); // submit (the fake batch will report "unavailable")
+      await processor.process(id); // poll → failed → retry as a direct call
+      const retry = await item(id);
+      expect(retry.status).toBe('queued');
+      expect(retry.delivery).toBe('direct');
+      await processor.process(id);
+      expect((await item(id)).status).toBe('succeeded');
+      const attempts = await db.generationAttempt.findMany({ where: { itemId: id }, orderBy: { attemptNo: 'asc' } });
+      expect(attempts.map((a) => [a.outcome, a.providerRequestId?.startsWith('fake_batch_')])).toEqual([
+        ['failed', true],
+        ['succeeded', false],
+      ]);
+    });
+
+    it('the reconciler leaves waiting batch requests alone', async () => {
+      const user = newUser();
+      const { service, processor } = setup(new FakeImageAdapter({ batchLatencyMs: 60_000 }));
+      const job = await service.createBulk(user, bulk(1));
+      const id = job.items[0]!.id;
+      await processor.process(id);
+      await db.generationItem.update({ where: { id }, data: { updatedAt: new Date(Date.now() - 60 * 60_000) } });
+      await processor.reconcileStuckItems();
+      expect((await item(id)).status).toBe('provider_pending');
+    });
+  });
+
+  describe('revisions (adjust / regenerate)', () => {
+    it('adjusts a finished image for free: the image goes in as edit source, the result becomes a version', async () => {
+      const user = newUser();
+      const { service, processor, ledger } = setup(new FakeImageAdapter());
+      const job = await service.create(user, input());
+      const original = job.items[0]!.id;
+      await processor.process(original);
+      const asset = await db.mediaAsset.findUniqueOrThrow({ where: { id: (await item(original)).mediaAssetId! } });
+
+      const running = await service.revise(user, original, { mode: 'adjust', instruction: 'make the background lighter' });
+      expect(running.status).toBe('running');
+      expect(running.items).toHaveLength(1);
+      const version = running.items[0]!.versions[0]!;
+      expect(version).toMatchObject({ mode: 'adjust', note: 'make the background lighter', status: 'queued' });
+      expect(running.items[0]!.revisionsLeft).toBe(2);
+      const row = await item(version.id);
+      expect(row.creditCost).toBe(0);
+      expect((row.references as { role: string; storageKey: string }[])[0]).toMatchObject({ role: 'EDIT_SOURCE', storageKey: asset.storageKey });
+      expect((row.promptSpec as { positive: string }).positive).toContain('make the background lighter');
+
+      await processor.process(version.id);
+      const done = await service.get(user, job.id);
+      expect(done.status).toBe('completed');
+      expect(done.items[0]!.versions[0]!.image).not.toBeNull();
+      expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0 });
+    });
+
+    it('allows three revisions per image (across its versions), then stops', async () => {
+      const user = newUser();
+      const { service, processor } = setup(new FakeImageAdapter());
+      const job = await service.create(user, input());
+      let latest = job.items[0]!.id;
+      await processor.process(latest);
+      for (let n = 0; n < 3; n++) {
+        const next = await service.revise(user, latest, n === 1 ? { mode: 'adjust', instruction: 'add a plant' } : { mode: 'regenerate' });
+        latest = next.items[0]!.versions.at(-1)!.id;
+        await processor.process(latest);
+      }
+      const after = await service.get(user, job.id);
+      expect(after.items[0]!.versions).toHaveLength(3);
+      expect(after.items[0]!.revisionsLeft).toBe(0);
+      await expect(service.revise(user, latest, { mode: 'regenerate' })).rejects.toThrow(/3 adjustments/);
+      await expect(service.revise(user, job.items[0]!.id, { mode: 'regenerate' })).rejects.toThrow(/3 adjustments/);
+    });
+
+    it('refuses images that are not ready and other users’ images', async () => {
+      const user = newUser();
+      const { service } = setup(new FakeImageAdapter());
+      const job = await service.create(user, input());
+      await expect(service.revise(user, job.items[0]!.id, { mode: 'regenerate' })).rejects.toThrow(/until the image is ready/);
+      await expect(service.revise(newUser(), job.items[0]!.id, { mode: 'regenerate' })).rejects.toThrow(AppError);
+    });
+  });
+
   describe('carousels', () => {
     const carousel = (): CreateCarouselInput => ({
       productId,
       plan: sampleCarouselPlan({ product: { name: 'Glow Serum', brand: 'Lumi', description: null }, language: 'nl' }),
       modelKey: model.key,
       aspectRatio: '3:4',
+      textMode: 'in-model',
+      delivery: 'direct',
     });
     const items = (jobId: string) => db.generationItem.findMany({ where: { jobId }, orderBy: { index: 'asc' } });
 
@@ -493,7 +664,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const ledger = new PrismaCreditLedger(db, 50);
       const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
       const presets = loadSeedPresets();
-      const service = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, avatars);
+      const service = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), avatars);
       const job = await service.createCarousel(user, { ...carousel(), avatarId: newId() });
       const all = await items(job.id);
       expect(all.map((i) => i.status)).toEqual(['queued', 'queued', 'queued']);

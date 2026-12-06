@@ -93,3 +93,37 @@ describe('renderEdit', () => {
     expect([data[0], data[1], data[2]]).toEqual([0xf5, 0xb8, 0x41]);
   });
 });
+
+describe('outline, icons and stickers', () => {
+  const base = solidPng(200, 200, [255, 255, 255]);
+  const layer = { id: 't', text: 'EE', role: 'custom' as const, x: 0.5, y: 0.5, width: 0.9, font: 'sans' as const, weight: 700 as const, size: 0.1, color: '#FFFFFF', background: null, align: 'center' as const, shadow: false };
+  const count = async (png: Buffer, test: (r: number, g: number, b: number) => boolean) => {
+    const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let n = 0;
+    for (let i = 0; i < data.length; i += 3) if (test(data[i]!, data[i + 1]!, data[i + 2]!)) n++;
+    return n;
+  };
+  const red = (r: number, g: number, b: number) => r > 200 && g < 60 && b < 60;
+
+  it('draws an outline in its own colour, and none without it', async () => {
+    const none = await renderEdit(base, { version: 1, layers: [layer] }, 'image/png');
+    const outlined = await renderEdit(base, { version: 1, layers: [{ ...layer, outline: '#FF0000', outlineWidth: 0.2 }] }, 'image/png');
+    expect(await count(none.data, red)).toBe(0);
+    expect(await count(outlined.data, red)).toBeGreaterThan(50);
+  });
+
+  it('adds an icon beside the text', async () => {
+    const plain = await renderEdit(base, { version: 1, layers: [{ ...layer, color: '#FF0000' }] }, 'image/png');
+    const withIcon = await renderEdit(base, { version: 1, layers: [{ ...layer, color: '#FF0000', icon: { name: 'check', position: 'before' } }] }, 'image/png');
+    expect(await count(withIcon.data, red)).toBeGreaterThan(await count(plain.data, red));
+  });
+
+  it('draws stickers, filled or as outline, and validates them', async () => {
+    const sticker = { id: 's', shape: 'star' as const, x: 0.5, y: 0.5, size: 0.5, rotation: 15, color: '#FF0000' };
+    const line = await renderEdit(base, { version: 1, layers: [], stickers: [sticker] }, 'image/png');
+    const filled = await renderEdit(base, { version: 1, layers: [], stickers: [{ ...sticker, filled: true }] }, 'image/png');
+    expect(await count(line.data, red)).toBeGreaterThan(100);
+    expect(await count(filled.data, red)).toBeGreaterThan(await count(line.data, red));
+    expect(EditDocument.safeParse({ version: 1, layers: [], stickers: [{ ...sticker, shape: 'unicorn' }] }).success).toBe(false);
+  });
+});

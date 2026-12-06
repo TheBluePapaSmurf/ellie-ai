@@ -27,7 +27,9 @@ export const billingMessages = {
     manageHint: 'Change plan, update your card, download invoices or cancel.',
     notConfigured: 'Payments aren’t set up in this environment yet. Plans are shown for reference.',
     redirecting: 'Opening secure checkout…',
-    checkoutSuccess: 'Payment received. Your credits arrive within a minute.',
+    checkoutConfirming: 'Payment received. Adding your credits…',
+    checkoutSuccess: 'Payment received. Your plan and credits are ready.',
+    checkoutPending: 'Payment received. Your credits arrive within a minute.',
     checkoutCancelled: 'Checkout was cancelled. Nothing was charged.',
   },
 } as const;

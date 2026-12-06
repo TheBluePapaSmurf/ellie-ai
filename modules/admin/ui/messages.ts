@@ -44,6 +44,7 @@ export const adminMessages = {
     models: {
       intro: 'Changes apply immediately on every server. Disabled models disappear from the Studio.',
       enabled: 'Enabled',
+      bestResults: '“Best results” label',
       name: 'Name',
       credits: 'Credits ({quality})',
       rpm: 'Requests / min',

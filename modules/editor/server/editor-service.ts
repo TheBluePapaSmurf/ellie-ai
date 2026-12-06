@@ -3,9 +3,10 @@ import type { DbClient } from '@ellie/db';
 import type { MediaAssetReader, MediaAssetWriter } from '@ellie/mod-media/contracts';
 import { SafeAreaData, TypographyData, type PresetSource } from '@ellie/mod-prompt-library/contracts';
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
-import { EditDocument, type EditDto, type OverlayApplier } from '../contracts';
-import { defaultLayers, type TypographyStyle } from '../domain/default-layers';
-import { renderEdit } from './renderer';
+import { EditDocument, hasContent, type EditDto, type OverlayApplier } from '../contracts';
+import { carouselLayers } from '../domain/carousel-layers';
+import { FALLBACK_SAFE_AREA, defaultLayers, type TypographyStyle } from '../domain/default-layers';
+import { measureEm, renderEdit } from './renderer';
 
 export interface EditorServiceDeps {
   db: DbClient;
@@ -30,7 +31,7 @@ export class EditorService implements OverlayApplier {
       height: asset.height,
       baseImageUrl: await this.deps.urls.urlFor(asset.variants['1024']),
       document,
-      edited: Boolean(edit && document.layers.length > 0),
+      edited: Boolean(edit && hasContent(document)),
     };
   }
 
@@ -41,7 +42,7 @@ export class EditorService implements OverlayApplier {
     const document = parsed.data;
     const asset = await this.requireAsset(userId, assetId);
 
-    if (document.layers.length === 0) {
+    if (!hasContent(document)) {
       await this.deps.media.setDisplayVersion(userId, assetId, null);
     } else {
       const original = await this.deps.storage.getObject(asset.storageKey);
@@ -68,18 +69,26 @@ export class EditorService implements OverlayApplier {
         const data = TypographyData.safeParse(p.data);
         return data.success ? [{ key: p.key, data: data.data }] : [];
       });
+    const layers = defaultLayers(input.content, styles, this.safeArea(presets, input.aspectRatio), input.palette);
+    if (layers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers });
+  }
+
+  async applySlideOverlay(input: Parameters<OverlayApplier['applySlideOverlay']>[0]): Promise<void> {
+    const presets = await this.deps.presets.all();
+    const area = this.safeArea(presets, input.aspectRatio)?.safeArea ?? FALLBACK_SAFE_AREA;
+    const layers = carouselLayers(input.content, area, input.aspectRatio, input.palette, measureEm);
+    if (layers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers });
+  }
+
+  /** The TikTok safe area for this aspect ratio (any platform as a fallback). */
+  private safeArea(presets: readonly { category: string; data: unknown }[], aspectRatio: string): SafeAreaData | null {
     const safeAreas = presets
       .filter((p) => p.category === 'safe-areas')
       .flatMap((p) => {
         const data = SafeAreaData.safeParse(p.data);
         return data.success ? [data.data] : [];
       });
-    const safeArea =
-      safeAreas.find((s) => s.platform === 'tiktok' && s.aspectRatio === input.aspectRatio) ??
-      safeAreas.find((s) => s.aspectRatio === input.aspectRatio) ??
-      null;
-    const layers = defaultLayers(input.content, styles, safeArea, input.palette);
-    if (layers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers });
+    return safeAreas.find((s) => s.platform === 'tiktok' && s.aspectRatio === aspectRatio) ?? safeAreas.find((s) => s.aspectRatio === aspectRatio) ?? null;
   }
 
   private async requireAsset(userId: string, assetId: string) {

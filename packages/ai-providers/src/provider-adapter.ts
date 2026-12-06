@@ -1,10 +1,13 @@
+import type { ProviderError } from './provider-error';
+import type { ProviderId } from './provider-id';
+
+export type { ProviderId };
+
 /**
  * Provider-agnostic image generation contract. The Prompt Engine produces a PromptSpec; the
  * generation module turns it into an ImageGenerationRequest for whichever adapter the Model
  * Registry points at. Adding a model of an existing provider = registry row, no code.
  */
-export type ProviderId = 'openai' | 'google' | 'fake';
-
 export interface BinaryImage {
   readonly mimeType: string;
   readonly data: Buffer;
@@ -47,6 +50,12 @@ export interface GenerationCallContext {
   readonly onDispatched?: (providerRequestId: string) => Promise<void>;
 }
 
+/** State of a request sent through the provider's batch API (half price, up to 24 h). */
+export type BatchPoll =
+  | { readonly state: 'pending' }
+  | { readonly state: 'succeeded'; readonly result: ImageGenerationResult }
+  | { readonly state: 'failed'; readonly error: ProviderError };
+
 export interface ProviderAdapter {
   readonly provider: ProviderId;
   /** True when results can be fetched later by id (enables safe recovery after network loss). */
@@ -57,4 +66,16 @@ export interface ProviderAdapter {
   ): Promise<ImageGenerationResult>;
   /** Only when supportsRetrieval: fetch the result of an earlier dispatched request. */
   retrieve?(providerRequestId: string, context?: GenerationCallContext): Promise<ImageGenerationResult>;
+  /**
+   * Batch API: queues ONE request and returns the provider's batch id at once. The result is
+   * fetched later with `pollBatch`. Adapters without batch support leave both out.
+   */
+  submitBatch?(request: ImageGenerationRequest, context?: Pick<GenerationCallContext, 'signal'>): Promise<{ batchId: string }>;
+  /** Never throws for a finished batch: its failure comes back as `{ state: 'failed' }`. */
+  pollBatch?(batchId: string, context?: Pick<GenerationCallContext, 'signal'>): Promise<BatchPoll>;
+}
+
+/** True when the adapter can run requests through the provider's batch API. */
+export function supportsBatch(adapter: ProviderAdapter): adapter is ProviderAdapter & Required<Pick<ProviderAdapter, 'submitBatch' | 'pollBatch'>> {
+  return typeof adapter.submitBatch === 'function' && typeof adapter.pollBatch === 'function';
 }

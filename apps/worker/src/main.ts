@@ -8,12 +8,12 @@ import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
-import { CarouselPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews } from '@ellie/mod-generation/server';
+import { CarouselPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
 import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
 import { MediaExportProcessor, MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
 import { createPrismaProductPorts } from '@ellie/mod-products/server';
-import { CarouselPlannerV1, PostCopywriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
+import { CarouselPlannerV2, FocusFinderV1, PostCopywriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
 import {
@@ -55,6 +55,11 @@ async function main() {
     openaiProject: env.OPENAI_PROJECT_ID,
     googleApiKey: env.GOOGLE_AI_API_KEY,
   });
+  // Text models: carousel photo focus (vision) and Daily Drops (planning, captions).
+  const textModels =
+    env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY
+      ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
+      : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY })]);
   logger.info({ fakeProviders: env.AI_FAKE_PROVIDERS }, 'AI providers configured');
 
   // --- module services ---
@@ -78,6 +83,7 @@ async function main() {
     ledger,
     media: mediaWriter,
     overlay: editor,
+    focus: new TextModelFocusLocator({ models, textModels, finder: new FocusFinderV1(), logger: logger.child({ component: 'focus' }) }),
     limiter: new RedisLimiter(redis),
     listeners: [new AvatarPortraitListener(db)],
     perUserConcurrency: env.GENERATION_PER_USER_CONCURRENCY,
@@ -90,10 +96,6 @@ async function main() {
   });
 
   // Daily Drops: jobs are created by the same JobCreator the API uses (one creation path).
-  const textModels =
-    env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY
-      ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
-      : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY })]);
   const productPorts = createPrismaProductPorts(db);
   const avatarSource = new PrismaAvatarSource(db, mediaReader);
   const jobCreator = new JobCreator({
@@ -104,8 +106,9 @@ async function main() {
     presets,
     prompts: new PromptEngine(),
     views,
+    assets: mediaReader,
     avatars: avatarSource,
-    carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV1(), textModels, storage, presets, avatarSource),
+    carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
   });
   const dailyLogger = logger.child({ component: 'daily' });
   const dailyRunner = new DailyRunner({

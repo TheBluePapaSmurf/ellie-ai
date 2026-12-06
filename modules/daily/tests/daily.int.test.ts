@@ -69,7 +69,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const textModels = new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer));
     const views = new JobViews(db, reader, urls);
     const planner = new CarouselPlanningService(products, models, new CarouselPlannerV1(), textModels, storage, { all: async () => presets });
-    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, undefined, planner);
+    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, undefined, planner);
     const logger = createLogger({ service: 'test', level: 'silent' });
     library = new MediaLibrary(db, storage, urls);
     runner = new DailyRunner({

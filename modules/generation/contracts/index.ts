@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { CarouselLanguage, CarouselPlan, Offer, TextSettings } from '@ellie/mod-prompt-engine/contracts';
+import { Delivery } from '@ellie/mod-models/contracts';
+import { CarouselLanguage, CarouselPlan, ChatScript, MAX_REVISION_INSTRUCTION, Offer, SlideTextMode, TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
@@ -93,10 +94,53 @@ export const CreateCarouselInput = z.object({
   offer: Offer.optional(),
   /** Required when the avatar is the user's own: "this avatar is me". */
   selfConsent: z.literal(true).optional(),
+  /** batch = half price, can take up to 24 hours. */
+  delivery: Delivery.default('direct'),
+  /** overlay = Ellie's editor sets the copy on a text-free image (crisp, editable); in-model = the image model paints it. */
+  textMode: SlideTextMode.default('overlay'),
 });
 export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 
 export const CAROUSELS_API = '/api/carousels';
+
+// ---- WhatsApp chats ----
+
+/** Step 1: let the AI write the conversation (free, a few seconds; nothing is stored). */
+export const PlanChatInput = z.object({
+  productId: z.uuid('Choose a product'),
+  language: CarouselLanguage,
+  /** Optional direction from the prompt box (who the friends are, what the friend notices…). */
+  direction: z.string().trim().max(500).optional(),
+  /** Price offer the product card shows; the chat may mention it. */
+  offer: Offer.optional(),
+});
+export type PlanChatInput = z.infer<typeof PlanChatInput>;
+
+/** Step 2: draw the (possibly edited) conversation as a WhatsApp-style screenshot. */
+export const CreateChatInput = z.object({
+  productId: z.uuid('Choose a product'),
+  script: ChatScript,
+  modelKey: z.string().min(1),
+  aspectRatio: z.string().min(1),
+  /** Price offer on the product card, resolved against the product's standard price. */
+  offer: Offer.optional(),
+  /** Versions of the same chat (the image model may spell a word wrong in one of them). */
+  count: z.number().int().min(1).max(MAX_SINGLE_COUNT),
+});
+export type CreateChatInput = z.infer<typeof CreateChatInput>;
+
+export const CHATS_API = '/api/chats';
+
+/** "Write a headline for me": the AI suggests problem-question headlines from the product (free, nothing stored). */
+export const SuggestHeadlinesInput = z.object({
+  productId: z.uuid('Choose a product'),
+  language: CarouselLanguage,
+});
+export type SuggestHeadlinesInput = z.infer<typeof SuggestHeadlinesInput>;
+export interface HeadlineSuggestionsDto {
+  headlines: string[];
+}
+export const HEADLINES_API = '/api/copy/headlines';
 
 export const MAX_BULK_TOTAL = 200;
 export const MAX_BULK_PRODUCTS = 20;
@@ -110,8 +154,32 @@ export const CreateBulkGenerationInput = GenerationSettings.extend({
     .max(MAX_BULK_PRODUCTS, `Choose at most ${MAX_BULK_PRODUCTS} products`)
     .refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, 'Each product can be listed once')
     .refine((lines) => lines.reduce((sum, l) => sum + l.count, 0) <= MAX_BULK_TOTAL, `A batch can have at most ${MAX_BULK_TOTAL} images`),
+  /** batch = half price, can take up to 24 hours. */
+  delivery: Delivery.default('direct'),
 });
 export type CreateBulkGenerationInput = z.infer<typeof CreateBulkGenerationInput>;
+
+export { Delivery };
+
+// ---- Revisions ("Adjust" a finished image) ----
+
+/** Free adjustments/regenerations per original image (its whole chain of versions). After that: none. */
+export const FREE_REVISIONS_PER_IMAGE = 3;
+
+export const CreateRevisionInput = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('regenerate'), selfConsent: z.literal(true).optional() }),
+  z.object({
+    mode: z.literal('adjust'),
+    instruction: z
+      .string()
+      .trim()
+      .min(1, 'Describe what should change')
+      .max(MAX_REVISION_INSTRUCTION, `Keep the change under ${MAX_REVISION_INSTRUCTION} characters`),
+    selfConsent: z.literal(true).optional(),
+  }),
+]);
+export type CreateRevisionInput = z.infer<typeof CreateRevisionInput>;
+export type RevisionMode = CreateRevisionInput['mode'];
 
 export interface GeneratedImageDto {
   assetId: string;
@@ -122,6 +190,17 @@ export interface GeneratedImageDto {
   url: string;
 }
 
+/** One adjusted/regenerated version of an image (oldest first). */
+export interface GenerationVersionDto {
+  id: string;
+  mode: RevisionMode;
+  /** The user's instruction (adjust). */
+  note: string | null;
+  status: ItemStatus;
+  error: { code: string; message: string } | null;
+  image: GeneratedImageDto | null;
+}
+
 export interface GenerationItemDto {
   id: string;
   index: number;
@@ -129,12 +208,19 @@ export interface GenerationItemDto {
   status: ItemStatus;
   error: { code: string; message: string } | null;
   image: GeneratedImageDto | null;
+  /** Adjusted/regenerated versions of this image, oldest first. */
+  versions: GenerationVersionDto[];
+  /** Free revisions still available for this image (0 = none left). */
+  revisionsLeft: number;
 }
 
 export interface GenerationJobDto {
   id: string;
-  type: 'single' | 'bulk' | 'carousel';
+  type: 'single' | 'bulk' | 'carousel' | 'chat';
   status: JobStatus;
+  delivery: Delivery;
+  /** The job used the user's own avatar: adjusting it needs "This avatar is me" again. */
+  needsSelfConsent: boolean;
   templateId: string;
   modelKey: string;
   productId: string | null;

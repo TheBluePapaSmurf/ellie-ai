@@ -15,7 +15,8 @@ const ANCHOR: Record<TypographyData['position'], number> = {
   'lower-safe': 0.9,
 };
 
-const FALLBACK_SAFE: FrameRect = { x: 0.06, y: 0.08, w: 0.88, h: 0.8 };
+/** Used when no safe-area preset matches the aspect ratio. */
+export const FALLBACK_SAFE_AREA: FrameRect = { x: 0.06, y: 0.08, w: 0.88, h: 0.8 };
 
 /**
  * Brand colours per text role: the headline sits on a panel in the brand's background colour,
@@ -43,7 +44,7 @@ export function defaultLayers(
   safeArea: SafeAreaData | null,
   palette?: BrandPalette | null,
 ): TextLayer[] {
-  const area = safeArea?.safeArea ?? FALLBACK_SAFE;
+  const area = safeArea?.safeArea ?? FALLBACK_SAFE_AREA;
   const layers: TextLayer[] = [];
   const base = (role: TextRole) => {
     const style = styles.find((s) => s.data.role === role)?.data;

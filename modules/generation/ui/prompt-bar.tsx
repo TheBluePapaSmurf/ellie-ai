@@ -59,7 +59,7 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
   }, [s.prompt]);
 
   // Any change to what would be generated cancels a pending confirmation.
-  useEffect(() => setConfirming(false), [cost, imageCount, s.prompt, confirmSelf]);
+  useEffect(() => setConfirming(false), [cost, imageCount, s.prompt, confirmSelf, s.delivery]);
   // "This avatar is me" is asked again for every generation.
   useEffect(() => setIsMe(false), [confirming]);
 
@@ -143,6 +143,7 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
             <p className="mr-auto text-sm" role="status">
               <span className="font-semibold">{t('confirmCost', { count: imageCount, cost })}</span>
               <span className="block text-ink-muted tabular-nums">{t('confirmRemaining', { remaining })}</span>
+              {s.allowsBatch && s.delivery === 'batch' ? <span className="block text-ink-muted">{t('batchNote')}</span> : null}
             </p>
             <Button variant="secondary" onClick={() => setConfirming(false)}>
               {t('cancel')}
@@ -164,10 +165,17 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
             <BarSelect label={t('model')} value={s.model?.key ?? ''} onChange={s.setModelKey}>
               {s.models.map((m) => (
                 <option key={m.key} value={m.key}>
-                  {m.displayName} · {t('perImage', { count: m.qualityOptions[0]!.creditCost })}
+                  {m.displayName}
+                  {m.badge === 'best-results' ? ` · ★ ${t('badgeBestResults')}` : ''} · {t('perImage', { count: s.costFor(m) })}
                 </option>
               ))}
             </BarSelect>
+            {s.allowsBatch ? (
+              <BarSelect label={t('speed')} value={s.delivery} onChange={(v) => s.setDelivery(v === 'batch' ? 'batch' : 'direct')}>
+                <option value="batch">{t('speedBatch')}</option>
+                <option value="direct">{t('speedDirect')}</option>
+              </BarSelect>
+            ) : null}
             <BarSelect label={t('format')} value={s.aspectRatio} onChange={s.setAspectRatio}>
               {(s.model?.aspectRatios ?? []).map((ratio) => (
                 <option key={ratio} value={ratio}>

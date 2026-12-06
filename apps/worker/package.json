@@ -9,7 +9,11 @@
     "typecheck": "tsc -p .",
     "seed": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/seed.ts",
     "billing:sync": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/billing-sync.ts",
-    "presets:previews": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/preset-previews.ts"
+    "presets:previews": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/preset-previews.ts",
+    "quality:eval": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/quality-eval.ts",
+    "copy:eval": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/copy-eval.ts",
+    "copy:compare": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/copy-compare.ts",
+    "quality:compare": "cross-env SWC_NODE_PROJECT=../../tsconfig.runtime.json node --env-file-if-exists=../../.env -r @swc-node/register src/quality-compare.ts"
   },
   "dependencies": {
     "@ellie/ai-providers": "workspace:*",
@@ -29,6 +33,7 @@
     "@ellie/mod-products": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
+    "@ellie/mod-templates": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@ellie/queue": "workspace:*",
     "@ellie/mod-templates": "workspace:*",

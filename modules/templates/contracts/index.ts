@@ -7,8 +7,11 @@ import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/
  * Engine turns them into prompts. Adding a template = adding a config object here.
  */
 
-/** `carousel-slide`: one slide of a planned carousel; the slide role and plan come with the request. */
-export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide']);
+/**
+ * `carousel-slide`: one slide of a planned carousel; the slide role and plan come with the request.
+ * `chat-screenshot`: a WhatsApp-style chat screenshot; the conversation comes with the request.
+ */
+export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide', 'chat-screenshot']);
 export type SubjectMode = z.infer<typeof SubjectMode>;
 
 const sceneShape = Object.fromEntries(SCENE_CATEGORIES.map((c) => [c, z.string().optional()])) as Record<
@@ -28,7 +31,7 @@ export const TemplateConfig = z.object({
   /** Whether a saved avatar can be attached (person templates). */
   acceptsAvatar: z.boolean(),
   defaults: ScenePresetKeys,
-  /** Categories the user may change in the Studio. */
+  /** Categories the user may change in the Studio. One without a default is automatic: Ellie lets the model choose. */
   overridable: z.array(z.enum(SCENE_CATEGORIES)),
   negativePresets: z.array(z.string()).min(1),
   /** Pools the engine draws from for image #2, #3… in a batch (categories the user didn't fix). */
@@ -48,26 +51,21 @@ export type TemplatePreviewsDto = Record<string, string>;
 
 const productOnly: TemplateConfig = {
   id: 'product-only',
-  version: '1.0.0',
+  // 1.1.0: UGC by default (TikTok look).
+  // 1.2.0: light, camera, lens, framing and setting are automatic: Ellie lets the model choose what
+  // suits the product (no fixed eye-level/50mm/centred defaults) unless the user picks one.
+  version: '1.2.0',
   name: 'Product only',
   description: 'Your product as the hero of the shot, no people.',
   subject: 'product-only',
   acceptsAvatar: false,
+  // Overridable categories without a default are automatic (see the Prompt Engine's ArtDirectionLayer).
   defaults: {
-    styles: 'realistic',
-    lighting: 'softbox',
-    camera: 'eye-level',
-    lenses: '50mm',
-    composition: 'centered',
-    environments: 'studio',
+    styles: 'ugc',
   },
   overridable: ['styles', 'lighting', 'camera', 'lenses', 'composition', 'environments'],
   negativePresets: ['general', 'product-only'],
-  variation: {
-    camera: ['eye-level', 'low-angle', 'close-up', 'top-down'],
-    composition: ['centered', 'rule-of-thirds', 'negative-space'],
-    environments: ['studio', 'kitchen', 'bedroom', 'outdoor'],
-  },
+  variation: {},
   recommendedAspectRatio: '9:16',
   sortOrder: 10,
   listed: true,
@@ -75,26 +73,20 @@ const productOnly: TemplateConfig = {
 
 const personWithProduct: TemplateConfig = {
   id: 'person-with-product',
-  version: '1.0.0',
+  // 1.1.0: UGC by default (TikTok look). 1.2.0: automatic light, camera, lens, framing and setting.
+  version: '1.2.0',
   name: 'Person with product',
   description: 'A person holding or using your product. Pick a saved avatar to keep the same face.',
   subject: 'person-with-product',
   acceptsAvatar: true,
   defaults: {
-    styles: 'realistic',
-    lighting: 'natural',
-    camera: 'eye-level',
-    lenses: '50mm',
-    composition: 'rule-of-thirds',
-    environments: 'bedroom',
+    styles: 'ugc',
     poses: 'holding-product',
   },
   overridable: ['styles', 'lighting', 'camera', 'lenses', 'composition', 'environments', 'poses'],
   negativePresets: ['general', 'person-with-product'],
   variation: {
     poses: ['holding-product', 'presenting', 'using-product', 'sitting'],
-    camera: ['eye-level', 'close-up', 'low-angle'],
-    environments: ['bedroom', 'kitchen', 'outdoor', 'gym'],
   },
   recommendedAspectRatio: '9:16',
   sortOrder: 20,
@@ -185,8 +177,29 @@ const productCarousel: TemplateConfig = {
   listed: false,
 };
 
+/**
+ * A WhatsApp-style chat screenshot in which a friend learns about the deal (its own Studio tool).
+ * The conversation describes everything, so no scene presets apply: the product card's photo
+ * comes from the conversation's card scene.
+ */
+const whatsappChat: TemplateConfig = {
+  id: 'whatsapp-chat',
+  version: '1.0.0',
+  name: 'WhatsApp chat',
+  description: 'A chat between two friends: one is jealous, the other shares the deal and points to the cart.',
+  subject: 'chat-screenshot',
+  acceptsAvatar: false,
+  defaults: {},
+  overridable: [],
+  negativePresets: ['general'],
+  variation: {},
+  recommendedAspectRatio: '9:16',
+  sortOrder: 120,
+  listed: false,
+};
+
 /** All templates, ordered for display. */
-export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, whatsappStatus, avatarPortrait, productCarousel];
+export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, whatsappStatus, avatarPortrait, productCarousel, whatsappChat];
 
 /** Templates users can pick in the Studio. */
 export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) => t.listed);
@@ -194,6 +207,7 @@ export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) 
 export const AVATAR_PORTRAIT_TEMPLATE_ID = avatarPortrait.id;
 export const PRODUCT_CAROUSEL_TEMPLATE_ID = productCarousel.id;
 export const WHATSAPP_STATUS_TEMPLATE_ID = whatsappStatus.id;
+export const WHATSAPP_CHAT_TEMPLATE_ID = whatsappChat.id;
 
 export function findTemplate(id: string): TemplateConfig | undefined {
   return TEMPLATES.find((t) => t.id === id);

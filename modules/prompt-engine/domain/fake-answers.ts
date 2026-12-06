@@ -1,6 +1,8 @@
 import { sampleCarouselPlan } from './carousel-planner';
-
-/** Free, offline answers for AI_FAKE_PROVIDERS (API and worker). */
+import { sampleChatScript } from './chat-writer';
+import { fakeFocusAnswer } from './focus-finder';
+import { sampleHeadlines } from './headline-writer';
+import { fakeProductDetailsAnswer } from './product-details-reader';
 
 /**
  * Answer for a fake text model (AI_FAKE_PROVIDERS): a valid sample plan for the product named in
@@ -10,6 +12,15 @@ export function fakeCarouselPlanAnswer(request: { prompt: string }): unknown {
   const name = /^Product: (.+)$/m.exec(request.prompt)?.[1] ?? 'Your product';
   const { language: _language, ...plan } = sampleCarouselPlan({ product: { name, brand: '', description: null }, language: 'en' });
   return plan;
+}
+
+/** Answer for a fake text model asked for a chat: a valid sample chat for the product, without the language. */
+export function fakeChatScriptAnswer(request: { system?: string; prompt: string }): unknown {
+  const name = /^Product: (.+)$/m.exec(request.prompt)?.[1] ?? 'Your product';
+  const brand = /^Brand: (.+)$/m.exec(request.prompt)?.[1] ?? '';
+  const language = /in Dutch/.test(request.system ?? '') ? 'nl' : 'en';
+  const { language: _language, ...script } = sampleChatScript({ product: { name, brand, description: null }, language });
+  return script;
 }
 
 /** Answer for a fake text model asked for a house style: a neutral, valid style. */
@@ -35,9 +46,12 @@ export function fakePostCopyAnswer(request: { prompt: string }): unknown {
 }
 
 /** One fake text model for every request type: answers by what the request's schema asks for. */
-export function fakeTextModelAnswer(request: { prompt: string; responseSchema: Record<string, unknown> }): unknown {
+export function fakeTextModelAnswer(request: { system?: string; prompt: string; responseSchema: Record<string, unknown> }): unknown {
   const properties = (request.responseSchema.properties ?? {}) as Record<string, unknown>;
-  if ('palette' in properties) return fakeBrandStyleAnswer();
+  if ('boxes' in properties) return fakeFocusAnswer();
+  if ('currency' in properties) return fakeProductDetailsAnswer(request);
+  if ('contactName' in properties) return fakeChatScriptAnswer(request);
   if ('posts' in properties) return fakePostCopyAnswer(request);
-  return fakeCarouselPlanAnswer(request);
+  if ('headlines' in properties) return { headlines: sampleHeadlines(/in Dutch/.test(request.system ?? '') ? 'nl' : 'en') };
+  return 'palette' in properties ? fakeBrandStyleAnswer() : fakeCarouselPlanAnswer(request);
 }

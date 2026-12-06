@@ -17,3 +17,14 @@ export function brandLook(style: BrandStyle | null | undefined): string {
     `Graphic style: ${style.graphicStyle}. All text stays readable against what is behind it.`
   );
 }
+
+/**
+ * How text and graphics are RENDERED, whatever their style: image models otherwise add glows,
+ * halos, smudged paint and grainy brush textures around text, which look cheap and blur the letters.
+ */
+export const CRISP_TEXT =
+  'Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. ' +
+  'Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. ' +
+  'No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.';
+
+export const CRISP_TEXT_NEGATIVE = 'glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text';

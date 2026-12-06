@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BrandStyle } from '@ellie/mod-prompt-engine/contracts';
+import { BrandStyle, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
 
 export { BrandStyle };
 
@@ -189,6 +189,65 @@ export interface ProductCatalog {
 }
 
 export const PRODUCT_CATALOG = Symbol('PRODUCT_CATALOG');
+// ---- Fill in from a shop page (TikTok Shop and other shops) ----
+
+export const MAX_PAGE_TEXT = 10_000;
+export const MAX_PAGE_SCREENSHOTS = 4;
+
+/** True when the text holds nothing but links. */
+export function onlyLinks(text: string): boolean {
+  const withoutLinks = text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '').trim();
+  return withoutLinks === '' && withoutLinks !== text.trim();
+}
+
+/** True when the text contains a TikTok link (share link or product page); the server checks it strictly. */
+export function hasTikTokLink(text: string): boolean {
+  return /\bhttps:\/\/(?:(?:www|vm|vt|m|shop)\.)?tiktok\.com\/\S+/i.test(text);
+}
+
+/**
+ * Product details read from a shop page: a TikTok Shop link, text the seller copied and/or
+ * screenshots (normal upload tickets). Nothing is stored; the answer pre-fills the product form.
+ */
+export const ReadProductDetailsInput = z
+  .object({
+    /** The TikTok Shop link field; a link inside `text` works too. */
+    link: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => v === '' || hasTikTokLink(v), 'Paste a TikTok Shop link, like https://vm.tiktok.com/…')
+      .default(''),
+    text: z.string().trim().max(MAX_PAGE_TEXT, 'Paste at most 10.000 characters').default(''),
+    screenshots: z.array(z.string().min(1).max(300)).max(MAX_PAGE_SCREENSHOTS, `Add at most ${MAX_PAGE_SCREENSHOTS} screenshots`).default([]),
+  })
+  .refine((v) => v.link !== '' || v.text !== '' || v.screenshots.length > 0, { message: 'Paste a TikTok Shop link, the product text or a screenshot', path: ['link'] })
+  .refine((v) => v.screenshots.length > 0 || hasTikTokLink(v.text) || !onlyLinks(v.text), {
+    message: 'Only TikTok Shop links can be read. For other shops, copy the text from the product page or add screenshots.',
+    path: ['text'],
+  });
+export type ReadProductDetailsInput = z.infer<typeof ReadProductDetailsInput>;
+
+/** The listing's product photo, stored as a normal upload: the form adds it like a photo the seller picked. */
+export interface LinkPhotoDto {
+  uploadKey: string;
+  /** Short-lived signed URL for the preview. */
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** Why a TikTok link gave no price: no shop connected, someone else's product, connect again, or TikTok didn't answer. */
+export type ShopNotice = 'connect' | 'not-in-shop' | 'reconnect' | 'unavailable';
+
+/** Read fields; null = not found (the form keeps what the seller typed). */
+export interface ProductDetailsDraftDto extends ProductDetailsDraft {
+  /** Product photos from the link, in the shop's order (all of them from a connected shop, else one). */
+  photos: LinkPhotoDto[];
+  /** shop = the seller's connected TikTok Shop (exact price, all photos); link = TikTok's link preview; page = text/screenshots only. */
+  source: 'shop' | 'link' | 'page';
+  shopNotice: ShopNotice | null;
+}
 
 export const DetectBrandStyleInput = z.object({
   /** Replace a style the user edited (the UI asks first). */
