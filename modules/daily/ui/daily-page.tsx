@@ -1,0 +1,473 @@
+'use client';
+
+import { Check, Copy, Download, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ApiError, Button, FormError, cn } from '@ellie/ui';
+import type { Offer } from '@ellie/mod-prompt-engine/contracts';
+import {
+  DAILY_TEMPLATES,
+  DailyScheduleInput,
+  MAX_DAILY_PRODUCTS,
+  type DailyEntryDto,
+  type DailyPinDto,
+  type DailyRunDto,
+  type DailyScheduleDto,
+} from '../contracts';
+import {
+  downloadUrlFor,
+  useAddDailyPin,
+  useDailyPins,
+  useDailyPreview,
+  useDailySchedule,
+  useDailyToday,
+  useImageModels,
+  useProductNames,
+  useRemoveDailyPin,
+  useRunDailyNow,
+  useSaveDailySchedule,
+} from './use-daily';
+
+export interface DailyPageProps {
+  renderProductPicker: (value: string | null, onChange: (productId: string) => void) => ReactNode;
+  renderAvatarPicker: (value: string | null, onChange: (avatarId: string | null, isSelf?: boolean) => void) => ReactNode;
+}
+
+const LANGUAGES = ['nl', 'en', 'de', 'fr'] as const;
+const panel = 'flex flex-col gap-5 rounded-[var(--radius-panel)] bg-surface p-6 ring-1 ring-line';
+const selectClass = 'h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] text-ink ring-1 ring-line ring-inset';
+
+export function DailyPage({ renderProductPicker, renderAvatarPicker }: DailyPageProps) {
+  const t = useTranslations('daily');
+  return (
+    <div className="flex flex-col gap-10">
+      <header className="flex max-w-2xl flex-col gap-2">
+        <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('title')}</h1>
+        <p className="text-ink-muted">{t('intro')}</p>
+      </header>
+      <TodayFeed />
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
+        <Pins renderProductPicker={renderProductPicker} />
+      </div>
+    </div>
+  );
+}
+
+// ---------- settings ----------
+
+function ScheduleForm({ renderAvatarPicker }: Pick<DailyPageProps, 'renderAvatarPicker'>) {
+  const t = useTranslations('daily');
+  const schedule = useDailySchedule();
+  if (!schedule.data) return <section className={panel}>{schedule.isError ? <p className="text-danger">{t('error')}</p> : <p className="text-ink-muted">{t('loading')}</p>}</section>;
+  return <ScheduleFields initial={schedule.data} renderAvatarPicker={renderAvatarPicker} />;
+}
+
+function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailyScheduleDto } & Pick<DailyPageProps, 'renderAvatarPicker'>) {
+  const t = useTranslations('daily');
+  const models = useImageModels();
+  const save = useSaveDailySchedule();
+  const [form, setForm] = useState<DailyScheduleInput>(() => ({
+    enabled: initial.enabled,
+    productCount: initial.productCount,
+    runHour: initial.runHour,
+    timezone: initial.saved ? initial.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone,
+    modelKey: initial.modelKey,
+    language: initial.language,
+    avatarId: initial.avatarId,
+    templates: initial.templates,
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const set = <K extends keyof DailyScheduleInput>(key: K, value: DailyScheduleInput[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setSavedAt(null);
+  };
+
+  async function onSave() {
+    setError(null);
+    const parsed = DailyScheduleInput.safeParse(form);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? t('error'));
+    try {
+      await save.mutateAsync(parsed.data);
+      setSavedAt(Date.now());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }
+
+  const toggleTemplate = (id: (typeof DAILY_TEMPLATES)[number]) =>
+    set('templates', form.templates.includes(id) ? form.templates.filter((x) => x !== id) : DAILY_TEMPLATES.filter((x) => x === id || form.templates.includes(x)));
+
+  return (
+    <section className={panel} aria-labelledby="daily-settings">
+      <h2 id="daily-settings" className="font-display text-xl font-semibold">{t('settings.title')}</h2>
+      <FormError message={error} />
+
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 size-4 accent-[var(--color-cyc)]" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
+        <span className="flex flex-col">
+          <span className="font-medium">{t('settings.enabled')}</span>
+          <span className="text-sm text-ink-muted">{t('settings.enabledHint')}</span>
+        </span>
+      </label>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label={t('settings.productCount')} hint={t('settings.productCountHint')}>
+          <input
+            type="number"
+            min={1}
+            max={MAX_DAILY_PRODUCTS}
+            className={selectClass}
+            value={form.productCount}
+            onChange={(e) => set('productCount', Math.max(1, Math.min(MAX_DAILY_PRODUCTS, Number(e.target.value) || 1)))}
+          />
+        </Field>
+        <Field label={t('settings.runHour')}>
+          <select className={selectClass} value={form.runHour} onChange={(e) => set('runHour', Number(e.target.value))}>
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('settings.model')}>
+          <select className={selectClass} value={form.modelKey} onChange={(e) => set('modelKey', e.target.value)}>
+            {(models.data ?? []).map((m) => (
+              <option key={m.key} value={m.key}>{m.displayName}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('settings.language')}>
+          <select className={selectClass} value={form.language} onChange={(e) => set('language', e.target.value as DailyScheduleInput['language'])}>
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l}>{t(`settings.languages.${l}`)}</option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">{t('settings.templates')}</legend>
+        <div className="flex flex-wrap gap-2">
+          {DAILY_TEMPLATES.map((id) => {
+            const on = form.templates.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleTemplate(id)}
+                className={cn(
+                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 ring-inset transition-colors',
+                  on ? 'bg-cyc-soft text-cyc-strong ring-cyc/40' : 'text-ink-muted ring-line hover:text-ink',
+                )}
+              >
+                {on ? <Check aria-hidden className="size-4" /> : null}
+                {t(`templates.${id}`)}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-sm text-ink-muted">{t('settings.templatesHint')}</p>
+      </fieldset>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">{t('settings.avatar')}</span>
+        {renderAvatarPicker(form.avatarId, (id, isSelf) => {
+          if (isSelf) return setError(t('settings.selfAvatar'));
+          set('avatarId', id);
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={() => void onSave()} disabled={save.isPending}>{t('settings.save')}</Button>
+        {savedAt ? <span className="inline-flex items-center gap-1 text-sm text-cyc-strong"><Check aria-hidden className="size-4" />{t('settings.saved')}</span> : null}
+        {initial.saved ? <RunNow /> : null}
+      </div>
+    </section>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint ? <span className="text-sm text-ink-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+/** Two steps, like Generate: the first click shows what it costs, the second makes it. */
+function RunNow() {
+  const t = useTranslations('daily.run');
+  const [asking, setAsking] = useState(false);
+  const preview = useDailyPreview(asking);
+  const run = useRunDailyNow();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!asking) {
+    return (
+      <Button variant="secondary" onClick={() => { setError(null); setAsking(true); }}>
+        {t('now')}
+      </Button>
+    );
+  }
+  const p = preview.data;
+  const tooExpensive = p ? p.credits > p.available : false;
+  return (
+    <div className="flex basis-full flex-col gap-2 rounded-[var(--radius-control)] bg-backdrop p-3">
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {p && !p.canRunToday ? <p className="text-sm">{t('alreadyToday')}</p> : null}
+      {p && p.canRunToday ? <p className="text-sm">{t('preview', { products: p.products, images: p.images, credits: p.credits, available: p.available })}</p> : null}
+      {tooExpensive ? <p className="text-sm text-danger">{t('notEnough')}</p> : null}
+      <div className="flex gap-2">
+        <Button
+          disabled={!p || !p.canRunToday || tooExpensive || run.isPending}
+          onClick={async () => {
+            try {
+              await run.mutateAsync();
+              setAsking(false);
+            } catch (e) {
+              setError(e instanceof ApiError ? e.message : String(e));
+            }
+          }}
+        >
+          {t('confirm')}
+        </Button>
+        <Button variant="secondary" onClick={() => setAsking(false)}>{t('cancel')}</Button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- pins ----------
+
+type DealKind = 'none' | 'percent' | 'bundle' | 'shipping';
+
+function dealOffer(kind: DealKind, percent: number): Offer | null {
+  if (kind === 'percent') return { price: { kind: 'percent', percent } };
+  if (kind === 'bundle') return { price: { kind: 'none' }, bundle: { buy: 1, free: 1 } };
+  if (kind === 'shipping') return { price: { kind: 'none' }, freeShipping: true };
+  return null;
+}
+
+function Pins({ renderProductPicker }: Pick<DailyPageProps, 'renderProductPicker'>) {
+  const t = useTranslations('daily.pins');
+  const pins = useDailyPins();
+  const names = useProductNames();
+  const add = useAddDailyPin();
+  const remove = useRemoveDailyPin();
+  const [productId, setProductId] = useState<string | null>(null);
+  const [deal, setDeal] = useState<DealKind>('none');
+  const [percent, setPercent] = useState(20);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onAdd() {
+    if (!productId) return;
+    setError(null);
+    try {
+      await add.mutateAsync({ productId, offer: dealOffer(deal, percent) });
+      setProductId(null);
+      setDeal('none');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }
+
+  return (
+    <section className={panel} aria-labelledby="daily-pins">
+      <div className="flex flex-col gap-1">
+        <h2 id="daily-pins" className="font-display text-xl font-semibold">{t('title')}</h2>
+        <p className="text-sm text-ink-muted">{t('intro')}</p>
+      </div>
+      <FormError message={error} />
+      {renderProductPicker(productId, setProductId)}
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label={t('deal')}>
+          <select className={selectClass} value={deal} onChange={(e) => setDeal(e.target.value as DealKind)}>
+            {(['none', 'percent', 'bundle', 'shipping'] as const).map((k) => (
+              <option key={k} value={k}>{t(`deals.${k}`)}</option>
+            ))}
+          </select>
+        </Field>
+        {deal === 'percent' ? (
+          <Field label={t('percent')}>
+            <input type="number" min={5} max={90} className={cn(selectClass, 'w-24')} value={percent} onChange={(e) => setPercent(Number(e.target.value) || 5)} />
+          </Field>
+        ) : null}
+        <Button onClick={() => void onAdd()} disabled={!productId || add.isPending}>{t('add')}</Button>
+      </div>
+
+      <ul className="flex flex-col divide-y divide-line">
+        {(pins.data ?? []).length === 0 ? <li className="py-2 text-sm text-ink-muted">{t('empty')}</li> : null}
+        {(pins.data ?? []).map((pin) => (
+          <li key={pin.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="flex flex-col">
+              <span className="font-medium">{names.data?.get(pin.productId)?.name ?? '…'}</span>
+              {pin.offer ? <span className="text-sm text-ink-muted">{describeDeal(pin, t)}</span> : null}
+            </span>
+            <button
+              type="button"
+              aria-label={t('remove')}
+              title={t('remove')}
+              onClick={() => remove.mutate(pin.id)}
+              className="grid size-8 place-items-center rounded-full text-ink-muted hover:bg-backdrop hover:text-ink"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function describeDeal(pin: DailyPinDto, t: ReturnType<typeof useTranslations>): string {
+  const offer = pin.offer!;
+  return [
+    offer.price.kind === 'percent' ? t('dealLabel.percent', { percent: offer.price.percent }) : null,
+    offer.bundle ? t('dealLabel.bundle') : null,
+    offer.freeShipping ? t('dealLabel.shipping') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+// ---------- feed ----------
+
+function TodayFeed() {
+  const t = useTranslations('daily.feed');
+  const today = useDailyToday();
+  const run = today.data?.run;
+  return (
+    <section className="flex flex-col gap-5" aria-labelledby="daily-feed">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="daily-feed" className="font-display text-2xl font-semibold">{t('title')}</h2>
+        {run && run.status !== 'skipped' ? <Countdown expiresAt={run.expiresAt} /> : null}
+      </div>
+      {today.isPending ? <p className="text-ink-muted">…</p> : null}
+      {today.isSuccess && !run ? <p className="text-ink-muted">{t('none')}</p> : null}
+      {run ? <RunView run={run} /> : null}
+    </section>
+  );
+}
+
+function RunView({ run }: { run: DailyRunDto }) {
+  const t = useTranslations('daily.feed');
+  if (run.status === 'skipped') {
+    const reason = run.skipReason && ['insufficient_credits', 'no_products', 'model_unavailable'].includes(run.skipReason) ? run.skipReason : 'insufficient_credits';
+    return <p className="rounded-[var(--radius-panel)] bg-softbox/20 p-4">{t(`skipped.${reason}`)}</p>;
+  }
+  if (run.status === 'planning' && run.entries.length === 0) return <p className="text-ink-muted">{t('planning')}</p>;
+  return (
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {run.entries.map((entry) => (
+        <li key={entry.id}>
+          <EntryCard entry={entry} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Countdown({ expiresAt }: { expiresAt: string }) {
+  const t = useTranslations('daily.feed');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.max(0, new Date(expiresAt).getTime() - now);
+  const hours = Math.floor(left / 3_600_000);
+  const minutes = Math.floor((left % 3_600_000) / 60_000);
+  return <span className="rounded-full bg-softbox/25 px-3 py-1 text-sm font-medium">{t('expiresIn', { hours, minutes })}</span>;
+}
+
+function EntryCard({ entry }: { entry: DailyEntryDto }) {
+  const t = useTranslations('daily');
+  const generating = entry.status === 'pending' || (entry.status === 'queued' && entry.images.length === 0 && (entry.jobStatus === 'queued' || entry.jobStatus === 'running' || entry.jobStatus === null));
+  const failed = entry.status === 'failed' || (entry.status === 'queued' && entry.images.length === 0 && !generating);
+  return (
+    <article className="flex h-full flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-3 ring-1 ring-line">
+      <div className={cn('grid gap-1.5', entry.images.length > 1 ? 'grid-cols-3' : 'grid-cols-1')}>
+        {entry.images.length > 0 ? (
+          entry.images.map((image, i) => (
+            <div key={image.assetId} className="relative">
+              <img
+                src={image.previewUrl}
+                alt={entry.images.length > 1 ? t('feed.slide', { n: i + 1 }) : entry.productName}
+                loading="lazy"
+                decoding="async"
+                className="w-full rounded-[calc(var(--radius-panel)-4px)] bg-backdrop object-cover"
+                style={{ aspectRatio: `${image.width} / ${image.height}` }}
+              />
+              <DownloadButton assetId={image.assetId} />
+            </div>
+          ))
+        ) : (
+          <div className="grid aspect-[9/16] place-items-center rounded-[calc(var(--radius-panel)-4px)] bg-backdrop p-4 text-center text-sm text-ink-muted">
+            {entry.status === 'skipped' ? t('feed.skippedEntry') : failed ? (entry.error ?? t('feed.failed')) : t('feed.generating')}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <span className="truncate font-medium">{entry.productName}</span>
+        <span className="shrink-0 rounded-full bg-backdrop px-2.5 py-0.5 text-xs font-medium text-ink-muted">{t(`templates.${entry.templateId as (typeof DAILY_TEMPLATES)[number]}`)}</span>
+      </div>
+      {entry.status === 'queued' ? <Copywriting entry={entry} /> : null}
+    </article>
+  );
+}
+
+function Copywriting({ entry }: { entry: DailyEntryDto }) {
+  const t = useTranslations('daily.feed');
+  if (entry.caption === null) return <p className="px-1 text-sm text-ink-muted">{t('captionPending')}</p>;
+  return (
+    <div className="flex flex-col gap-2 px-1">
+      <p className="text-sm whitespace-pre-line">{entry.caption}</p>
+      {entry.hashtags.length ? <p className="text-sm text-cyc-strong">{entry.hashtags.join(' ')}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <CopyButton text={entry.caption} label={t('copyCaption')} />
+        {entry.hashtags.length ? <CopyButton text={entry.hashtags.join(' ')} label={t('copyHashtags')} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useTranslations('daily.feed');
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+      className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 ring-line ring-inset hover:bg-backdrop"
+    >
+      {done ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+      {done ? t('copied') : label}
+    </button>
+  );
+}
+
+function DownloadButton({ assetId }: { assetId: string }) {
+  const t = useTranslations('daily.feed');
+  return (
+    <button
+      type="button"
+      aria-label={t('download')}
+      title={t('download')}
+      onClick={async () => {
+        window.location.href = await downloadUrlFor(assetId);
+      }}
+      className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full bg-surface/90 shadow-sm ring-1 ring-line hover:bg-surface"
+    >
+      <Download aria-hidden className="size-4" />
+    </button>
+  );
+}

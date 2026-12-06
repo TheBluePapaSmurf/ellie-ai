@@ -4,9 +4,9 @@
 model GenerationJob {
   id              String           @id @db.Uuid
   userId          String           @map("user_id")
-  /// single | bulk
+  /// single | bulk | carousel
   type            String
-  /// content (posts) | avatar (identity portrait for a saved avatar)
+  /// content (posts) | avatar (identity portrait for a saved avatar) | daily (Daily Drop, deleted after 24h)
   purpose         String           @default("content")
   /// What the job is for, e.g. the avatar id of a portrait job.
   subjectId       String?          @map("subject_id") @db.Uuid

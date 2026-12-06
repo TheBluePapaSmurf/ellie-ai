@@ -88,6 +88,8 @@ export interface MediaPurgeListener {
 
 // ---------- Ports for other modules ----------
 
+export type MediaAssetKind = 'content' | 'avatar' | 'daily';
+
 export interface GeneratedImageInput {
   userId: string;
   generationItemId: string;
@@ -95,8 +97,8 @@ export interface GeneratedImageInput {
   productId: string | null;
   templateId: string | null;
   modelKey: string | null;
-  /** 'avatar' portraits are kept out of the media library. */
-  kind?: 'content' | 'avatar';
+  /** 'avatar' portraits and 'daily' drops (deleted after 24 hours) are kept out of the media library. */
+  kind?: MediaAssetKind;
   image: { mimeType: string; data: Buffer };
 }
 
@@ -127,3 +129,13 @@ export interface MediaAssetReader {
 }
 
 export const MEDIA_ASSET_READER = Symbol('MEDIA_ASSET_READER');
+
+/**
+ * Retention port (daily drops): deletes every image of the given generation jobs the same way the
+ * library does (hidden at once + purge job in one transaction). Idempotent.
+ */
+export interface MediaRetention {
+  removeForJobs(userId: string, jobIds: readonly string[]): Promise<{ deleted: number }>;
+}
+
+export const MEDIA_RETENTION = Symbol('MEDIA_RETENTION');

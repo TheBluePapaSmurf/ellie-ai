@@ -361,3 +361,38 @@ export interface CarouselPlanner {
 }
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
+
+// ---- Post copy (Daily Drops: caption + hashtags per post) ----
+
+export const MAX_CAPTION_LENGTH = 600;
+export const MAX_HASHTAGS = 10;
+
+export const PostCopy = z.object({
+  caption: z.string().trim().min(1).max(MAX_CAPTION_LENGTH),
+  /** Normalised: "#word", no spaces, unique. */
+  hashtags: z.array(z.string()).max(MAX_HASHTAGS),
+});
+export type PostCopy = z.infer<typeof PostCopy>;
+
+export interface PostCopyInput {
+  language: CarouselLanguage;
+  posts: {
+    /** Caller's id for the post; the answer is keyed by it. */
+    ref: string;
+    product: { name: string; brand: string; description: string | null };
+    /** Template the image was made with (decides tone and length). */
+    templateId: string;
+    /** Exact price/deal texts when the post shows an offer. */
+    offer: OfferText | null;
+  }[];
+}
+
+/** Port: writes captions and hashtags for a batch of posts (server-side only). */
+export interface PostCopywriter {
+  readonly version: string;
+  request(input: PostCopyInput): PlannerRequest;
+  /** Copy per ref; posts the model skipped or botched are left out (the caller shows no caption). */
+  parse(output: unknown, refs: readonly string[]): Map<string, PostCopy>;
+}
+
+export const POST_COPYWRITER = Symbol('POST_COPYWRITER');

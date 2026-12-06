@@ -1,10 +1,10 @@
 import { Global, Module } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { DB } from '@ellie/nest-kit';
-import { BRAND_STYLE_PROVIDER, PRODUCT_READER, type ProductReader } from '../contracts';
-import { readBrandStyle } from '../domain/brand-style';
+import { BRAND_STYLE_PROVIDER, PRODUCT_CATALOG, PRODUCT_READER, type ProductCatalog, type ProductReader } from '../contracts';
 import { PRODUCT_REPOSITORY, type ProductRepository } from '../domain/ports';
 import { PrismaProductRepository } from '../server/prisma-product.repository';
+import { createProductPorts } from '../server/product-ports';
 import { ProductsController } from './products.controller';
 import { BrandStyleService } from './brand-style.service';
 import { ProductsService } from './products.service';
@@ -19,25 +19,16 @@ import { ProductsService } from './products.service';
     { provide: BRAND_STYLE_PROVIDER, useExisting: BrandStyleService },
     { provide: PRODUCT_REPOSITORY, inject: [DB], useFactory: (db: DbClient) => new PrismaProductRepository(db) },
     {
+      provide: PRODUCT_CATALOG,
+      inject: [PRODUCT_REPOSITORY],
+      useFactory: (repo: ProductRepository): ProductCatalog => createProductPorts(repo).catalog,
+    },
+    {
       provide: PRODUCT_READER,
       inject: [PRODUCT_REPOSITORY],
-      useFactory: (repo: ProductRepository): ProductReader => ({
-        async getForGeneration(userId, productId) {
-          const product = await repo.findOwned(userId, productId);
-          if (!product) return null;
-          return {
-            id: product.id,
-            name: product.name,
-            brand: product.brand,
-            description: product.description,
-            priceCents: product.priceCents,
-            images: product.images.map((i) => ({ id: i.id, storageKey: i.storageKey, contentType: i.contentType })),
-            brandStyle: readBrandStyle(product.brandStyle),
-          };
-        },
-      }),
+      useFactory: (repo: ProductRepository): ProductReader => createProductPorts(repo).reader,
     },
   ],
-  exports: [ProductsService, PRODUCT_READER, BRAND_STYLE_PROVIDER],
+  exports: [ProductsService, PRODUCT_READER, PRODUCT_CATALOG, BRAND_STYLE_PROVIDER],
 })
 export class ProductsApiModule {}

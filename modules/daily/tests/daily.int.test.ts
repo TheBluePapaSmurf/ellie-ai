@@ -1,0 +1,187 @@
+/**
+ * Integration test (PostgreSQL, `pnpm test:int`): a Daily Drop is planned, its jobs go through
+ * the regular generation pipeline as `daily` assets (not in the library), captions are written,
+ * a second run for the same day does nothing, and after 24 hours everything is deleted.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeImageAdapter, FakeTextAdapter, ProviderAdapterRegistry, TextModelRegistry, solidPng } from '@ellie/ai-providers';
+import { InMemoryCache, newId } from '@ellie/core';
+import { createPrismaClient, type DbClient } from '@ellie/db';
+import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { CarouselPlanningService, GenerationService } from '@ellie/mod-generation/api';
+import { GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
+import { MediaLibrary, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
+import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
+import { loadSeedModels } from '@ellie/mod-models/server';
+import type { CatalogProduct, ProductCatalog, ProductReader } from '@ellie/mod-products/contracts';
+import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
+import { CarouselPlannerV1, PostCopywriterV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
+import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
+import { createLogger } from '@ellie/observability';
+import { InMemoryLimiter } from '@ellie/queue';
+import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
+import { DAILY_LIFETIME_MS } from '../contracts';
+import { DailyCopy, DailyMaintenance, DailyRunner } from '../server';
+
+const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
+
+describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
+  let db: DbClient;
+  const storage = new InMemoryStorage();
+  const user = `test-${newId()}`;
+  const poorUser = `test-${newId()}`;
+  const seeds = loadSeedModels();
+  const model = seeds.find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
+  const textModel = seeds.find((m) => m.capabilities.includes('text'))! as ModelSpec;
+  const catalog: CatalogProduct[] = Array.from({ length: 6 }, (_, i) => ({
+    id: newId(),
+    name: `Product ${i}`,
+    brand: 'Lumi',
+    description: null,
+    favorite: i === 0,
+    priceCents: i % 2 ? 1995 : null,
+  }));
+  let now = new Date('2026-12-06T08:00:00Z');
+
+  let runner: DailyRunner;
+  let maintenance: DailyMaintenance;
+  let processor: GenerationProcessor;
+  let library: MediaLibrary;
+
+  beforeAll(async () => {
+    db = createPrismaClient(process.env.DATABASE_URL!, { poolSize: 2 });
+    await storage.putObject('refs/p.png', solidPng(64, 64, [10, 20, 30]), { contentType: 'image/png' });
+    const presets = loadSeedPresets();
+    const urls = new CachedUrlSigner(storage, new InMemoryCache());
+    const reader = new PrismaMediaAssetReader(db);
+    const ledger = new PrismaCreditLedger(db, 500);
+    const models: ModelSource = {
+      get: async (key) => (key === model.key ? model : textModel),
+      list: async (o) => (o?.capability === 'text' ? [textModel] : [model]),
+    };
+    const products: ProductReader = {
+      getForGeneration: async (_u, id) => {
+        const p = catalog.find((c) => c.id === id);
+        return p ? { ...p, brandStyle: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] } : null;
+      },
+    };
+    const productCatalog: ProductCatalog = { listForDaily: async () => catalog };
+    const textModels = new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer));
+    const views = new JobViews(db, reader, urls);
+    const planner = new CarouselPlanningService(products, models, new CarouselPlannerV1(), textModels, storage, { all: async () => presets });
+    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, undefined, planner);
+    const logger = createLogger({ service: 'test', level: 'silent' });
+    library = new MediaLibrary(db, storage, urls);
+    runner = new DailyRunner({
+      db,
+      catalog: productCatalog,
+      requester: generation,
+      jobs: generation,
+      ledger,
+      models,
+      copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger }),
+      logger,
+      now: () => now,
+    });
+    maintenance = new DailyMaintenance({ db, jobs: generation, retention: library, logger, now: () => now });
+    const registry = new ProviderAdapterRegistry();
+    registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'google' }));
+    processor = new GenerationProcessor({
+      db,
+      ledger,
+      media: new PrismaMediaAssetWriter(db, storage, urls),
+      models,
+      providers: registry,
+      storage,
+      events: { publish: async () => undefined } as never,
+      views,
+      logger,
+      limiter: new InMemoryLimiter(),
+      listeners: [],
+    });
+
+    const schedule = { enabled: true, productCount: 4, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, language: 'nl', templates: ['product-only', 'whatsapp-status', 'product-carousel'] };
+    await db.dailySchedule.create({ data: { userId: user, ...schedule } });
+    await db.dailySchedule.create({ data: { userId: poorUser, ...schedule } });
+    await db.dailyPin.create({ data: { id: newId(), userId: user, productId: catalog[5]!.id, offer: { price: { kind: 'percent', percent: 20 } } } });
+  });
+
+  afterAll(async () => {
+    const users = [user, poorUser];
+    const items = await db.generationItem.findMany({ where: { userId: { in: users } }, select: { id: true } });
+    await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${items.map((i) => i.id)}) OR payload->>'userId' = ANY(${users})`;
+    await db.dailyRun.deleteMany({ where: { userId: { in: users } } });
+    await db.dailyPin.deleteMany({ where: { userId: { in: users } } });
+    await db.dailySchedule.deleteMany({ where: { userId: { in: users } } });
+    await db.mediaAsset.deleteMany({ where: { userId: { in: users } } });
+    await db.generationJob.deleteMany({ where: { userId: { in: users } } });
+    await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
+    await db.creditReservation.deleteMany({ where: { userId: { in: users } } });
+    await db.creditAccount.deleteMany({ where: { userId: { in: users } } });
+    await db.$disconnect();
+  });
+
+  it('queues a due schedule once', async () => {
+    expect(await maintenance.startDue()).toBeGreaterThanOrEqual(1);
+    const schedule = await db.dailySchedule.findUniqueOrThrow({ where: { userId: user } });
+    expect(schedule.lastRunDate).toBe('2026-12-06');
+    await maintenance.startDue();
+    expect(await db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM outbox_events WHERE payload->>'userId' = ${user} AND topic = 'daily'`).toEqual([{ n: 1n }]);
+  });
+
+  it('plans the drop, starts daily jobs and writes captions', async () => {
+    await runner.run(user, '2026-12-06');
+    const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: user, runDate: '2026-12-06' } }, include: { entries: { orderBy: { position: 'asc' } } } });
+    expect(run.status).toBe('generating');
+    expect(run.expiresAt.getTime()).toBe(now.getTime() + DAILY_LIFETIME_MS);
+    // Pin first, the favourite always in; at least the 4 asked for.
+    expect(run.entries[0]!.productId).toBe(catalog[5]!.id);
+    expect(run.entries.map((e) => e.productId)).toContain(catalog[0]!.id);
+    expect(run.entries.length).toBe(4);
+    expect(run.entries.every((e) => e.status === 'queued' && e.caption && e.hashtags.length > 0)).toBe(true);
+    expect(await db.dailyPin.count({ where: { userId: user } })).toBe(0);
+
+    const jobs = await db.generationJob.findMany({ where: { userId: user }, select: { id: true, purpose: true, templateId: true, type: true } });
+    expect(jobs.every((j) => j.purpose === 'daily')).toBe(true);
+    expect(run.creditCost).toBeGreaterThan(0);
+
+    for (const item of await db.generationItem.findMany({ where: { userId: user, status: 'queued' }, select: { id: true } })) await processor.process(item.id);
+    const assets = await db.mediaAsset.findMany({ where: { userId: user }, select: { kind: true } });
+    expect(assets.length).toBeGreaterThan(0);
+    expect(assets.every((a) => a.kind === 'daily')).toBe(true);
+    // Not in the media library.
+    expect((await library.list(user, { period: 'all' })).items).toHaveLength(0);
+  });
+
+  it('does nothing on a second run for the same day', async () => {
+    const before = await db.generationJob.count({ where: { userId: user } });
+    await runner.run(user, '2026-12-06');
+    expect(await db.generationJob.count({ where: { userId: user } })).toBe(before);
+  });
+
+  it('never gives a product the same template the next day', async () => {
+    const yesterday = new Map((await db.dailyEntry.findMany({ where: { userId: user } })).map((e) => [e.productId, e.templateId]));
+    const draft = await runner.draft(user, '2026-12-07', { productCount: 6, modelKey: model.key, templates: ['product-only', 'whatsapp-status', 'product-carousel'] });
+    for (const job of draft.jobs) for (const id of job.productIds) if (yesterday.has(id)) expect(job.templateId).not.toBe(yesterday.get(id));
+  });
+
+  it('skips the day when the credits don’t cover it', async () => {
+    const account = await db.creditAccount.upsert({ where: { userId: poorUser }, create: { userId: poorUser, balance: 1, reserved: 0 }, update: { balance: 1 } });
+    expect(account.balance).toBe(1);
+    await runner.run(poorUser, '2026-12-06');
+    const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: poorUser, runDate: '2026-12-06' } } });
+    expect([run.status, run.skipReason]).toEqual(['skipped', 'insufficient_credits']);
+    expect(await db.generationJob.count({ where: { userId: poorUser } })).toBe(0);
+  });
+
+  it('deletes the drop after 24 hours', async () => {
+    now = new Date(now.getTime() + DAILY_LIFETIME_MS + 60_000);
+    expect(await maintenance.sweepExpired()).toBeGreaterThanOrEqual(1);
+    const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: user, runDate: '2026-12-06' } }, include: { entries: true } });
+    expect(run.status).toBe('expired');
+    expect(run.entries.every((e) => e.caption === null && e.hashtags.length === 0)).toBe(true);
+    expect(await db.mediaAsset.count({ where: { userId: user, deletedAt: null } })).toBe(0);
+    const purge = await db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM outbox_events WHERE topic = 'media' AND payload->>'userId' = ${user} AND payload->>'type' = 'purge'`;
+    expect(purge[0]!.n).toBeGreaterThan(0n);
+  });
+});

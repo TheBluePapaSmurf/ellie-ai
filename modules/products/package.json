@@ -6,7 +6,8 @@
   "exports": {
     "./contracts": "./contracts/index.ts",
     "./api": "./api/index.ts",
-    "./ui": "./ui/index.ts"
+    "./ui": "./ui/index.ts",
+    "./server": "./server/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

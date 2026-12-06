@@ -89,6 +89,8 @@ export const UpdateProductInput = z.object({
   images: images.optional(),
   /** null = clear it (Ellie detects it again next time). */
   brandStyle: BrandStyleInput.nullable().optional(),
+  /** Favourites are in every Daily Drop. */
+  favorite: z.boolean().optional(),
 });
 export type UpdateProductInput = z.infer<typeof UpdateProductInput>;
 
@@ -117,6 +119,7 @@ export interface ProductSummaryDto {
   priceCents: number | null;
   /** The house style's colours (primary, secondary, accent, text, background), or null. */
   brandColors: string[] | null;
+  favorite: boolean;
   updatedAt: string;
 }
 
@@ -129,6 +132,7 @@ export interface ProductDetailDto {
   priceCents: number | null;
   images: ProductImageDto[];
   brandStyle: BrandStyle | null;
+  favorite: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -168,6 +172,23 @@ export interface BrandStyleProvider {
 }
 
 export const BRAND_STYLE_PROVIDER = Symbol('BRAND_STYLE_PROVIDER');
+
+/** A product Daily Drops can pick: live and with at least one photo. */
+export interface CatalogProduct {
+  id: string;
+  name: string;
+  brand: string;
+  description: string | null;
+  favorite: boolean;
+  priceCents: number | null;
+}
+
+/** Port for other modules (daily): the user's whole pickable catalogue, oldest first. */
+export interface ProductCatalog {
+  listForDaily(userId: string): Promise<CatalogProduct[]>;
+}
+
+export const PRODUCT_CATALOG = Symbol('PRODUCT_CATALOG');
 
 export const DetectBrandStyleInput = z.object({
   /** Replace a style the user edited (the UI asks first). */

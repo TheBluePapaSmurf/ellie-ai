@@ -195,7 +195,7 @@ export class GenerationProcessor {
         productId: item.productId ?? item.job.productId,
         templateId: item.job.templateId,
         modelKey: model.key,
-        kind: item.job.purpose === 'avatar' ? 'avatar' : 'content',
+        kind: item.job.purpose === 'avatar' ? 'avatar' : item.job.purpose === 'daily' ? 'daily' : 'content',
         image,
       });
 

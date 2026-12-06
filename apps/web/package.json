@@ -16,6 +16,7 @@
     "@ellie/mod-avatars": "workspace:*",
     "@ellie/mod-billing": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-daily": "workspace:*",
     "@ellie/mod-dashboard": "workspace:*",
     "@ellie/mod-editor": "workspace:*",
     "@ellie/mod-generation": "workspace:*",

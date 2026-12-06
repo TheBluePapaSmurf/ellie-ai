@@ -7,6 +7,7 @@ export const shellMessages = {
       dashboard: 'Dashboard',
       studio: 'Studio',
       products: 'Products',
+      daily: 'Daily Drops',
       media: 'Media',
       account: 'Account',
       admin: 'Admin',

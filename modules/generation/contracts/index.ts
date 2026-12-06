@@ -195,18 +195,63 @@ export interface AvatarPortraitRequest {
   quality: string;
 }
 
+/**
+ * Why a job exists. `content` = made in the Studio; `avatar` = an identity portrait; `daily` = a
+ * Daily Drop (its images are kept out of the library and deleted after 24 hours).
+ */
+export type GenerationPurpose = 'content' | 'avatar' | 'daily';
+
+/** Daily Drops: one image per product, the same template for all of them (one job). */
+export interface DailyBatchRequest {
+  /** Chosen by the caller so it can record the job before it can possibly finish. */
+  jobId: string;
+  userId: string;
+  templateId: string;
+  modelKey: string;
+  /** Saved (fictional) avatar for person templates. */
+  avatarId?: string;
+  /** Text on the image, incl. a price or deal (resolved per product). */
+  text: TextSettings;
+  productIds: string[];
+}
+
+/** Daily Drops: a carousel for one product, planned by the text model first. */
+export interface DailyCarouselRequest {
+  jobId: string;
+  userId: string;
+  productId: string;
+  modelKey: string;
+  language: CarouselLanguage;
+  avatarId?: string;
+  offer?: Offer;
+}
+
+/** At most this many products in one Daily Drop job (Studio bulk allows fewer). */
+export const MAX_DAILY_BATCH_PRODUCTS = 50;
+
 /** Lets other modules start generations through the regular pipeline (credits, outbox, recovery). */
 export interface GenerationRequester {
   requestAvatarPortrait(request: AvatarPortraitRequest): Promise<{ jobId: string; creditCost: number }>;
+  requestDailyBatch(request: DailyBatchRequest): Promise<{ jobId: string; creditCost: number }>;
+  requestDailyCarousel(request: DailyCarouselRequest): Promise<{ jobId: string; creditCost: number }>;
 }
 
 export const GENERATION_REQUESTER = Symbol('GENERATION_REQUESTER');
+
+/** Read/cancel port for modules that started jobs through the requester (daily drops). Owner-scoped. */
+export interface GenerationJobs {
+  jobs(userId: string, jobIds: readonly string[]): Promise<GenerationJobDto[]>;
+  /** Cancels items that haven't started and releases their credits; running items finish. */
+  cancel(userId: string, jobId: string): Promise<unknown>;
+}
+
+export const GENERATION_JOBS = Symbol('GENERATION_JOBS');
 
 export interface GenerationItemFinished {
   userId: string;
   jobId: string;
   itemId: string;
-  purpose: 'content' | 'avatar';
+  purpose: GenerationPurpose;
   subjectId: string | null;
   status: 'succeeded' | 'failed';
   assetId: string | null;

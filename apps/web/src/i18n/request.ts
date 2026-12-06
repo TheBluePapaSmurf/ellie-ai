@@ -4,6 +4,7 @@ import { avatarsMessages } from '@ellie/mod-avatars/ui';
 import { billingMessages } from '@ellie/mod-billing/ui';
 import { dashboardMessages } from '@ellie/mod-dashboard/ui';
 import { creditsMessages } from '@ellie/mod-credits/ui';
+import { dailyMessages } from '@ellie/mod-daily/ui';
 import { editorMessages } from '@ellie/mod-editor/ui';
 import { generationMessages } from '@ellie/mod-generation/ui';
 import { mediaMessages } from '@ellie/mod-media/ui';
@@ -25,6 +26,7 @@ const messages = {
   ...mediaMessages,
   ...editorMessages,
   ...avatarsMessages,
+  ...dailyMessages,
   ...billingMessages,
   ...adminMessages,
 };

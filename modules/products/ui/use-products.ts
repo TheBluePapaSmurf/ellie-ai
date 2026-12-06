@@ -65,6 +65,19 @@ export function useDetectBrandStyle(id: string) {
   });
 }
 
+/** Stars a product: favourites are in every Daily Drop. */
+export function useToggleFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, favorite }: { id: string; favorite: boolean }) =>
+      apiFetch<ProductDetailDto>(`${PRODUCTS_API}/${id}`, { method: 'PATCH', json: { favorite } }),
+    onSuccess: (product) => {
+      queryClient.setQueryData(productKeys.detail(product.id), product);
+      void queryClient.invalidateQueries({ queryKey: productKeys.list() });
+    },
+  });
+}
+
 export function useDeleteProduct() {
   const queryClient = useQueryClient();
   return useMutation({

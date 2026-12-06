@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
     '@ellie/mod-media',
     '@ellie/mod-editor',
     '@ellie/mod-avatars',
+    '@ellie/mod-daily',
     '@ellie/mod-billing',
     '@ellie/mod-admin',
   ],

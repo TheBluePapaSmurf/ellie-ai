@@ -1,15 +1,19 @@
 import 'reflect-metadata';
 import { Redis } from 'ioredis';
-import { createProviderRegistry } from '@ellie/ai-providers';
+import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
-import { AvatarPortraitListener } from '@ellie/mod-avatars/server';
+import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
+import { DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
-import { GenerationEventPublisher, GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
+import { CarouselPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews } from '@ellie/mod-generation/server';
 import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
-import { MediaExportProcessor, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
+import { MediaExportProcessor, MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
+import { createPrismaProductPorts } from '@ellie/mod-products/server';
+import { CarouselPlannerV1, PostCopywriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
 import {
@@ -67,9 +71,11 @@ async function main() {
   const editor = new EditorService({ db, assets: mediaReader, media: mediaWriter, storage, urls, presets });
   const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
   const purge = new MediaPurgeProcessor(db, storage, urls, [new EditorPurgeListener(db)], logger.child({ component: 'media-purge' }));
+  const ledger = new PrismaCreditLedger(db);
+  const views = new JobViews(db, mediaReader, urls);
   const processor = new GenerationProcessor({
     db,
-    ledger: new PrismaCreditLedger(db),
+    ledger,
     media: mediaWriter,
     overlay: editor,
     limiter: new RedisLimiter(redis),
@@ -79,9 +85,40 @@ async function main() {
     providers,
     storage,
     events: new GenerationEventPublisher(redis),
-    views: new JobViews(db, mediaReader, urls),
+    views,
     logger: logger.child({ component: 'generation' }),
   });
+
+  // Daily Drops: jobs are created by the same JobCreator the API uses (one creation path).
+  const textModels =
+    env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY
+      ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
+      : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY })]);
+  const productPorts = createPrismaProductPorts(db);
+  const avatarSource = new PrismaAvatarSource(db, mediaReader);
+  const jobCreator = new JobCreator({
+    db,
+    ledger,
+    models,
+    products: productPorts.reader,
+    presets,
+    prompts: new PromptEngine(),
+    views,
+    avatars: avatarSource,
+    carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV1(), textModels, storage, presets, avatarSource),
+  });
+  const dailyLogger = logger.child({ component: 'daily' });
+  const dailyRunner = new DailyRunner({
+    db,
+    catalog: productPorts.catalog,
+    requester: jobCreator,
+    jobs: jobCreator,
+    ledger,
+    models,
+    copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
+    logger: dailyLogger,
+  });
+  const dailyMaintenance = new DailyMaintenance({ db, jobs: jobCreator, retention: new MediaLibrary(db, storage, urls), logger: dailyLogger });
 
   const health = await startHealthServer(env.PORT, () => !shutdown.isShuttingDown);
   shutdown.register('health-server', () => new Promise((resolve) => health.close(resolve)));
@@ -110,11 +147,36 @@ async function main() {
     { connection, concurrency: 2 },
   );
 
+  const dailyQueue = createQueue(QueueName.Daily, connection);
+  shutdown.register('daily-queue', () => dailyQueue.close());
+  const dailyWorker = createWorker<DailyJob>(
+    QueueName.Daily,
+    async ({ data }) => dailyRunner.run(data.userId, data.runDate),
+    // Planning + captions take a while (text models): a few drops at a time, with a longer lock.
+    { connection, concurrency: 2, lockDuration: 5 * 60_000 },
+  );
+  dailyWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'daily drop failed'));
+
+  // Every 15 minutes: start due drops and delete drops older than 24 hours (both idempotent).
+  const maintenanceQueue = createQueue(QueueName.Maintenance, connection);
+  shutdown.register('maintenance-queue', () => maintenanceQueue.close());
+  await maintenanceQueue.upsertJobScheduler('daily-tick', { every: 15 * 60_000 }, { name: 'daily-tick' });
+  const maintenanceWorker = createWorker(
+    QueueName.Maintenance,
+    async () => {
+      await dailyMaintenance.startDue();
+      await dailyMaintenance.sweepExpired();
+    },
+    { connection, concurrency: 1 },
+  );
+  maintenanceWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'maintenance tick failed'));
+
   const relay = new OutboxRelay(
     db,
     new Map([
       [GENERATION_TOPIC, generationQueue],
       [MEDIA_TOPIC, mediaQueue],
+      [DAILY_TOPIC, dailyQueue],
     ]),
     logger.child({ component: 'outbox' }),
   );
@@ -131,6 +193,8 @@ async function main() {
   shutdown.register('reconciler', async () => clearInterval(reconciler));
   shutdown.register('outbox-relay', () => relay.stop());
   shutdown.register('media-worker', () => mediaWorker.close());
+  shutdown.register('maintenance-worker', () => maintenanceWorker.close());
+  shutdown.register('daily-worker', () => dailyWorker.close());
   shutdown.register('generation-worker', () => generationWorker.close());
 
   shutdown.listen();

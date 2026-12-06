@@ -46,7 +46,13 @@ export class JobViews {
     return this.jobs(userId, { purpose: 'content' }, limit);
   }
 
-  private async jobs(userId: string, where: { id?: string; purpose?: 'content' | 'avatar' }, take: number): Promise<GenerationJobDto[]> {
+  /** These jobs (owner-scoped), newest first; unknown ids are left out. */
+  async jobsByIds(userId: string, jobIds: readonly string[]): Promise<GenerationJobDto[]> {
+    if (jobIds.length === 0) return [];
+    return this.jobs(userId, { id: { in: [...jobIds] } }, jobIds.length);
+  }
+
+  private async jobs(userId: string, where: { id?: string | { in: string[] }; purpose?: 'content' | 'avatar' }, take: number): Promise<GenerationJobDto[]> {
     const jobs = await this.db.generationJob.findMany({
       where: { userId, ...where },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

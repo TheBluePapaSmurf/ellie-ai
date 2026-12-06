@@ -166,9 +166,10 @@ De UI kent geen "OpenAI" of "Gemini". Ze haalt `GET /models?capability=image` op
 | **media** | Virtueel grid, filters (product/template/datum), download (los of als zip via een worker-job), open in editor. |
 | **editor** | Canvas (Konva) met tekstlagen, safe-area-overlay (toggle), presets. Lagen worden als JSON opgeslagen; de server rendert de eindafbeelding met sharp. Dezelfde renderer verzorgt de tekstmodus `overlay`. |
 | **billing** | Stripe Checkout, Customer Portal, webhooks (idempotent op `event.id`) → `credits` via een contract-event `SubscriptionRenewed`. |
+| **daily** | **Daily Drops**: elke dag (opt-in, credits van de gebruiker) kiest Ellie tot 50 producten (eerst extra toegevoegde producten, dan favorieten, daarna de rest op volgorde van wie het langst niet aan de beurt was). Elk product krijgt een template uit de gekozen mix (product only, person with product, WhatsApp Status, carousel), nooit hetzelfde als de vorige keer. Ellie schrijft per post een caption en hashtags. Na 24 uur wordt alles gewist. |
 | **admin** | Model Registry beheren (enabled, kosten, limieten), prompt-library beheren, overzicht van kosten per provider/model/dag, foutpercentages en generatieduur. Alleen voor de rol `admin`. |
 
-**Navigatie (topbar):** Dashboard · Studio (Image / Bulk / Avatar / Video *coming soon*) · Products · Media · Account/Billing · (Admin).
+**Navigatie (topbar):** Dashboard · Studio (Image / Bulk / Avatar / Video *coming soon*) · Products · Daily Drops · Media · Account/Billing · (Admin).
 
 ---
 

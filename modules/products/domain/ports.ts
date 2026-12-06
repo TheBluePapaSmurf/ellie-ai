@@ -21,6 +21,7 @@ export interface ProductRecord {
   priceCents: number | null;
   /** Raw JSON; validated as BrandStyle where it's read. */
   brandStyle: unknown;
+  favorite: boolean;
   createdAt: Date;
   updatedAt: Date;
   images: ProductImageRecord[];
@@ -36,6 +37,7 @@ export interface ProductSummaryRecord {
   coverThumbKey: string | null;
   priceCents: number | null;
   brandStyle: unknown;
+  favorite: boolean;
 }
 
 export interface ProductFieldChanges {
@@ -46,6 +48,7 @@ export interface ProductFieldChanges {
   priceCents?: number | null;
   /** null clears it. */
   brandStyle?: object | null;
+  favorite?: boolean;
 }
 
 export interface ProductImageChanges {
@@ -59,9 +62,20 @@ export interface ProductRepository {
   /** Returns up to `limit + 1` rows (the extra row signals a next page). Newest first. */
   listByUser(userId: string, page: { limit: number; after: CursorPosition | null }): Promise<ProductSummaryRecord[]>;
   findOwned(userId: string, productId: string): Promise<ProductRecord | null>;
-  create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt'>): Promise<ProductRecord>;
+  create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite'>): Promise<ProductRecord>;
   update(productId: string, fields: ProductFieldChanges, images?: ProductImageChanges): Promise<ProductRecord>;
   softDelete(userId: string, productId: string): Promise<boolean>;
+  /** Every live product of the user that has at least one photo (Daily Drops picks from these). */
+  listCatalog(userId: string): Promise<ProductCatalogEntry[]>;
+}
+
+export interface ProductCatalogEntry {
+  id: string;
+  name: string;
+  brand: string;
+  description: string | null;
+  favorite: boolean;
+  priceCents: number | null;
 }
 
 export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');

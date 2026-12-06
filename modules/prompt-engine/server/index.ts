@@ -7,4 +7,6 @@ export type { PromptLayer, LayerContext } from '../domain/prompt-draft';
 export type { PromptFormatter } from '../domain/formatters';
 export { CarouselPlannerV1, sampleCarouselPlan } from '../domain/carousel-planner';
 export { BrandStyleAnalystV1, ensureReadable } from '../domain/brand-style-analyst';
+export { PostCopywriterV1 } from '../domain/post-copywriter';
 export { brandLook } from '../domain/brand-look';
+export { fakeTextModelAnswer } from '../domain/fake-text-model';

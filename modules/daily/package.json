@@ -1,0 +1,44 @@
+{
+  "name": "@ellie/mod-daily",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Daily Drops: every day Ellie picks products, rotates templates, generates posts with captions + hashtags, and deletes them after 24 hours.",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts",
+    "./ui": "./ui/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/ai-providers": "workspace:*",
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-generation": "workspace:*",
+    "@ellie/mod-media": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
+    "@ellie/mod-products": "workspace:*",
+    "@ellie/mod-prompt-engine": "workspace:*",
+    "@ellie/mod-templates": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@ellie/observability": "workspace:*",
+    "@ellie/queue": "workspace:*",
+    "@ellie/ui": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@tanstack/react-query": "^5.108.4",
+    "lucide-react": "^1.84.0",
+    "next": "^16.4.6",
+    "next-intl": "^4.16.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ellie/mod-prompt-library": "workspace:*",
+    "@ellie/storage": "workspace:*",
+    "@types/react": "^19.3.3"
+  }
+}

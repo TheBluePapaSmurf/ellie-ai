@@ -8,7 +8,7 @@ import { GenerationEventHub } from '../server/events';
 import { JobViews } from '../server/job-views';
 import { GenerationController } from './generation.controller';
 import { GenerationService } from './generation.service';
-import { GENERATION_REQUESTER, GENERATION_STATS } from '../contracts';
+import { GENERATION_JOBS, GENERATION_REQUESTER, GENERATION_STATS } from '../contracts';
 import { PrismaGenerationStats } from '../server/generation-stats';
 import { EVENT_HUB, JOB_VIEWS } from './tokens';
 import { CarouselController } from './carousel.controller';
@@ -22,6 +22,7 @@ import { CarouselPlanningService } from './carousel-planning.service';
     GenerationService,
     CarouselPlanningService,
     { provide: GENERATION_REQUESTER, useExisting: GenerationService },
+    { provide: GENERATION_JOBS, useExisting: GenerationService },
     { provide: GENERATION_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaGenerationStats(db) },
     {
       provide: JOB_VIEWS,
@@ -35,7 +36,7 @@ import { CarouselPlanningService } from './carousel-planning.service';
       useFactory: (redis: Redis) => new GenerationEventHub(redis.duplicate()),
     },
   ],
-  exports: [GENERATION_REQUESTER, GENERATION_STATS],
+  exports: [GENERATION_REQUESTER, GENERATION_JOBS, GENERATION_STATS],
 })
 export class GenerationApiModule implements OnApplicationShutdown {
   constructor(@Inject(EVENT_HUB) private readonly hub: GenerationEventHub) {}

@@ -1,11 +1,11 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { Plus, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@ellie/ui';
 import type { ProductSummaryDto } from '../contracts';
-import { useProductList } from './use-products';
+import { useProductList, useToggleFavorite } from './use-products';
 
 export function ProductLibrary() {
   const t = useTranslations('products.library');
@@ -45,8 +45,9 @@ export function ProductLibrary() {
       {products.length > 0 ? (
         <ul className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
           {products.map((product) => (
-            <li key={product.id}>
+            <li key={product.id} className="relative">
               <ProductCard product={product} />
+              <FavoriteButton id={product.id} favorite={product.favorite} />
             </li>
           ))}
         </ul>
@@ -82,5 +83,25 @@ function ProductCard({ product }: { product: ProductSummaryDto }) {
         <span className="text-sm text-ink-muted">{t('photoCount', { count: product.imageCount })}</span>
       </div>
     </Link>
+  );
+}
+
+/** Favourites are in every Daily Drop. Sits on the card's photo, outside the link. */
+export function FavoriteButton({ id, favorite, className = 'absolute top-2 right-2' }: { id: string; favorite: boolean; className?: string }) {
+  const t = useTranslations('products.favorite');
+  const toggle = useToggleFavorite();
+  const on = toggle.isPending ? !favorite : favorite;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={on ? t('remove') : t('add')}
+      title={on ? t('remove') : t('add')}
+      disabled={toggle.isPending}
+      onClick={() => toggle.mutate({ id, favorite: !favorite })}
+      className={`${className} grid size-9 place-items-center rounded-full bg-surface/90 shadow-sm ring-1 ring-line transition hover:bg-surface`}
+    >
+      <Star aria-hidden className={`size-4 ${on ? 'fill-softbox text-softbox' : 'text-ink-muted'}`} />
+    </button>
   );
 }

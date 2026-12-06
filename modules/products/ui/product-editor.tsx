@@ -9,6 +9,7 @@ import { ApiError, Button, FormError, PhotoGrid, TextAreaField, TextField, usePh
 import { ALLOWED_IMAGE_TYPES, CreateProductInput, MAX_IMAGE_BYTES, MAX_PRODUCT_IMAGES, parsePriceInput, priceInputValue } from '../contracts';
 import { HouseStyle } from './house-style';
 import { requestUploadTicket, useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
+import { FavoriteButton } from './product-library';
 
 const PHOTO_UPLOADS: PhotoUploadConfig = {
   max: MAX_PRODUCT_IMAGES,
@@ -84,9 +85,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
         <ArrowLeft aria-hidden className="size-4" />
         {t('back')}
       </Link>
-      <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em]">
-        {detail ? detail.name : t('newTitle')}
-      </h1>
+      <div className="flex items-start justify-between gap-4">
+        <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em]">
+          {detail ? detail.name : t('newTitle')}
+        </h1>
+        {detail ? <FavoriteButton id={detail.id} favorite={detail.favorite} className="shrink-0" /> : null}
+      </div>
 
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-8">
         <FormError message={formError} />
