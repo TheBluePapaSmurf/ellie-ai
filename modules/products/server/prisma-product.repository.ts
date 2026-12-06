@@ -1,6 +1,7 @@
 import type { CursorPosition } from '@ellie/core';
 import { Prisma, type DbClient } from '@ellie/db';
 import type {
+  ProductCatalogEntry,
   ProductFieldChanges,
   ProductImageChanges,
   ProductRecord,
@@ -27,6 +28,7 @@ const PRODUCT_SELECT = {
   description: true,
   priceCents: true,
   brandStyle: true,
+  favorite: true,
   createdAt: true,
   updatedAt: true,
   images: { select: IMAGE_SELECT, orderBy: { position: 'asc' } },
@@ -57,6 +59,7 @@ export class PrismaProductRepository implements ProductRepository {
         brand: true,
         priceCents: true,
         brandStyle: true,
+        favorite: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { images: true } },
@@ -73,6 +76,7 @@ export class PrismaProductRepository implements ProductRepository {
       coverThumbKey: row.images[0]?.thumbKey ?? null,
       priceCents: row.priceCents,
       brandStyle: row.brandStyle,
+      favorite: row.favorite,
     }));
   }
 
@@ -83,7 +87,7 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
-  async create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt'>): Promise<ProductRecord> {
+  async create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite'>): Promise<ProductRecord> {
     return this.db.product.create({
       data: {
         id: product.id,
@@ -124,6 +128,7 @@ export class PrismaProductRepository implements ProductRepository {
           brand: fields.brand,
           description: fields.description,
           priceCents: fields.priceCents,
+          favorite: fields.favorite,
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
@@ -140,5 +145,13 @@ export class PrismaProductRepository implements ProductRepository {
       data: { deletedAt: new Date() },
     });
     return count > 0;
+  }
+
+  async listCatalog(userId: string): Promise<ProductCatalogEntry[]> {
+    return this.db.product.findMany({
+      where: { userId, deletedAt: null, images: { some: {} } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true, brand: true, description: true, favorite: true, priceCents: true },
+    });
   }
 }

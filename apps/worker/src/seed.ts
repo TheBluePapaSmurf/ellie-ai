@@ -5,6 +5,7 @@ import { createAuth, seedTestAccount } from '@ellie/mod-auth/server';
 import { seedPlans } from '@ellie/mod-billing/server';
 import { seedModels } from '@ellie/mod-models/server';
 import { seedPresetPreviews, seedPromptPresets } from '@ellie/mod-prompt-library/server';
+import { seedTemplatePreviews } from '@ellie/mod-templates/server';
 import { GcsStorage } from '@ellie/storage';
 
 /**
@@ -39,6 +40,7 @@ async function main() {
     const storage = new GcsStorage({ bucket: env.GCS_BUCKET, projectId: env.GCS_PROJECT_ID, emulatorHost: env.GCS_EMULATOR_HOST });
     const previews = await seedPresetPreviews(db, storage);
     console.warn(`[seed] preset previews: ${previews.uploaded} uploaded, ${previews.linked} preset versions linked`);
+    console.warn(`[seed] template previews: ${(await seedTemplatePreviews(storage)).uploaded} uploaded`);
 
     if (env.NODE_ENV !== 'production' && env.TEST_ACCOUNT_PASSWORD) {
       const auth = createAuth({

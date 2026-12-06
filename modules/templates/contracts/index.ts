@@ -43,7 +43,11 @@ export const TemplateConfig = z.object({
 });
 export type TemplateConfig = z.infer<typeof TemplateConfig>;
 
-export type TemplateDto = TemplateConfig;
+/** A Studio template plus its example image (null until `pnpm presets:previews --only=templates` made one). */
+export type TemplateDto = TemplateConfig & { previewUrl: string | null };
+
+/** Example image URL per template id (`GET /api/templates/previews`). */
+export type TemplatePreviewsDto = Record<string, string>;
 
 const productOnly: TemplateConfig = {
   id: 'product-only',
@@ -86,6 +90,37 @@ const personWithProduct: TemplateConfig = {
   },
   recommendedAspectRatio: '9:16',
   sortOrder: 20,
+  listed: true,
+};
+
+/**
+ * A vertical, phone-native shot made for WhatsApp Status (which also disappears after 24 hours):
+ * casual UGC look, close and bold, with free space for a short price or deal line.
+ */
+const whatsappStatus: TemplateConfig = {
+  id: 'whatsapp-status',
+  version: '1.0.0',
+  name: 'WhatsApp Status',
+  description: 'A vertical, phone-style shot for your WhatsApp Status, with room for a price or deal.',
+  subject: 'product-only',
+  acceptsAvatar: false,
+  defaults: {
+    styles: 'ugc',
+    lighting: 'natural',
+    camera: 'close-up',
+    lenses: '35mm',
+    composition: 'negative-space',
+    environments: 'kitchen',
+  },
+  overridable: ['styles', 'lighting', 'camera', 'lenses', 'composition', 'environments'],
+  negativePresets: ['general', 'product-only'],
+  variation: {
+    camera: ['close-up', 'eye-level', 'top-down'],
+    environments: ['kitchen', 'bedroom', 'outdoor', 'studio'],
+    lighting: ['natural', 'golden-hour'],
+  },
+  recommendedAspectRatio: '9:16',
+  sortOrder: 30,
   listed: true,
 };
 
@@ -164,13 +199,14 @@ const whatsappChat: TemplateConfig = {
 };
 
 /** All templates, ordered for display. */
-export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, avatarPortrait, productCarousel, whatsappChat];
+export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, whatsappStatus, avatarPortrait, productCarousel, whatsappChat];
 
 /** Templates users can pick in the Studio. */
 export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) => t.listed);
 
 export const AVATAR_PORTRAIT_TEMPLATE_ID = avatarPortrait.id;
 export const PRODUCT_CAROUSEL_TEMPLATE_ID = productCarousel.id;
+export const WHATSAPP_STATUS_TEMPLATE_ID = whatsappStatus.id;
 export const WHATSAPP_CHAT_TEMPLATE_ID = whatsappChat.id;
 
 export function findTemplate(id: string): TemplateConfig | undefined {
@@ -178,3 +214,4 @@ export function findTemplate(id: string): TemplateConfig | undefined {
 }
 
 export const TEMPLATES_API = '/api/templates';
+export const TEMPLATE_PREVIEWS_API = '/api/templates/previews';

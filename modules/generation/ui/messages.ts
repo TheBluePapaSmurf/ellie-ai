@@ -166,6 +166,7 @@ export const generationMessages = {
         removeLine: 'Remove line',
         claim: 'Sticker',
         cta: 'Button',
+        ctaFixed: 'Every carousel ends with this button, in the carousel’s language.',
         scene: 'Scene for the image',
         sceneLabel: 'What the camera sees (for the image model)',
         icons: {

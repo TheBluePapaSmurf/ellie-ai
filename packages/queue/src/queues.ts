@@ -13,8 +13,10 @@ export const QueueName = {
   Generation: 'generation',
   /** Thumbnails, overlay renders, zip exports. */
   Media: 'media',
-  /** Periodic housekeeping: stale reservations, stuck items, outbox backlog. */
+  /** Periodic housekeeping: stale reservations, stuck items, outbox backlog, the Daily Drops tick. */
   Maintenance: 'maintenance',
+  /** One job per Daily Drop (planning, job requests, captions). */
+  Daily: 'daily',
 } as const;
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];
 

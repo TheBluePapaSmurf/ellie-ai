@@ -1,0 +1,86 @@
+// Owned by modules/daily. userId / productId / jobId reference other modules' tables by id only.
+
+/// One per user: whether and how Ellie makes a Daily Drop.
+model DailySchedule {
+  userId       String    @id @map("user_id")
+  enabled      Boolean   @default(false)
+  /// Products per drop (1–50).
+  productCount Int       @default(10) @map("product_count")
+  /// Local hour (0–23) from which the drop is made.
+  runHour      Int       @default(7) @map("run_hour")
+  /// IANA time zone, e.g. Europe/Amsterdam.
+  timezone     String    @default("Europe/Amsterdam")
+  modelKey     String    @map("model_key")
+  /// Caption + on-image wording language (nl | en | de | fr).
+  language     String    @default("nl")
+  /// Optional saved fictional avatar for person templates and carousels.
+  avatarId     String?   @map("avatar_id") @db.Uuid
+  /// Template ids Ellie rotates through.
+  templates    String[]
+  /// Local date (YYYY-MM-DD) of the last drop started by the schedule.
+  lastRunDate  String?   @map("last_run_date")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([enabled])
+  @@map("daily_schedules")
+}
+
+/// One drop: a day's posts. Unique per user and local date, so a run can never happen twice.
+model DailyRun {
+  id         String       @id @db.Uuid
+  userId     String       @map("user_id")
+  /// Local date (YYYY-MM-DD) in the schedule's time zone.
+  runDate    String       @map("run_date")
+  /// planning | generating | skipped | expired
+  status     String
+  /// Why a run was skipped (e.g. insufficient_credits, no_products).
+  skipReason String?      @map("skip_reason")
+  creditCost Int          @default(0) @map("credit_cost")
+  /// The images are deleted at this moment (24 hours after the run started).
+  expiresAt  DateTime     @map("expires_at")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+  entries    DailyEntry[]
+
+  @@unique([userId, runDate])
+  @@index([status, expiresAt])
+  @@map("daily_runs")
+}
+
+/// One post of a drop: a product, its template, its generation job and its copy.
+model DailyEntry {
+  id         String   @id @db.Uuid
+  runId      String   @map("run_id") @db.Uuid
+  run        DailyRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id")
+  productId  String   @map("product_id") @db.Uuid
+  templateId String   @map("template_id")
+  /// Generation job with this post's image(s); null when it couldn't be started.
+  jobId      String?  @map("job_id") @db.Uuid
+  /// pending (job not requested yet) | queued | failed (job couldn't be started) | skipped (not enough credits)
+  status     String
+  error      String?
+  caption    String?
+  hashtags   String[]
+  /// Offer (prompt-engine contracts) from the user's pin, if any.
+  offer      Json?
+  position   Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([runId, position])
+  @@index([userId, productId, createdAt(sort: Desc)])
+  @@map("daily_entries")
+}
+
+/// "Add to the next drop": a product (with an optional deal) the user wants in, once.
+model DailyPin {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id")
+  productId String   @map("product_id") @db.Uuid
+  offer     Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, productId])
+  @@map("daily_pins")
+}

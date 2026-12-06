@@ -1,0 +1,274 @@
+import { AppError, newId } from '@ellie/core';
+import type { DbClient } from '@ellie/db';
+import type { CreditLedger } from '@ellie/mod-credits/contracts';
+import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
+import { creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
+import type { CatalogProduct, ProductCatalog } from '@ellie/mod-products/contracts';
+import { CarouselLanguage, Offer, formatOffer, type PostCopyInput } from '@ellie/mod-prompt-engine/contracts';
+import type { Logger } from '@ellie/observability';
+import { DAILY_LIFETIME_MS, DAILY_TEMPLATES, MAX_DAILY_PRODUCTS } from '../contracts';
+import { planJobs } from '../domain/jobs';
+import { assignTemplates, imagesFor, seededRng, selectProducts } from '../domain/selection';
+import type { DailyCopy } from './daily-copy';
+
+export interface DailyRunnerDeps {
+  db: DbClient;
+  catalog: ProductCatalog;
+  requester: GenerationRequester;
+  jobs: GenerationJobs;
+  ledger: CreditLedger;
+  models: ModelSource;
+  copy: DailyCopy;
+  logger: Logger;
+  now?: () => Date;
+}
+
+type EntryRow = { id: string; productId: string; templateId: string; jobId: string | null; status: string; offer: unknown; caption: string | null };
+
+/**
+ * Makes one Daily Drop. Idempotent per (user, local date): the run row is unique, the plan
+ * (entries with pre-assigned job ids) is written once, and a retried run only requests the jobs
+ * that don't exist yet. Generation itself goes through the regular pipeline (credits, outbox).
+ */
+export class DailyRunner {
+  constructor(private readonly deps: DailyRunnerDeps) {}
+
+  async run(userId: string, runDate: string): Promise<void> {
+    const { db, logger } = this.deps;
+    const schedule = await db.dailySchedule.findUnique({ where: { userId } });
+    if (!schedule) return;
+    const language = CarouselLanguage.catch('nl').parse(schedule.language);
+
+    let run = await db.dailyRun.findUnique({ where: { userId_runDate: { userId, runDate } }, select: { id: true, status: true } });
+    if (!run) run = await this.plan(userId, runDate, schedule);
+    if (run.status !== 'planning') return;
+
+    const entries: EntryRow[] = await db.dailyEntry.findMany({
+      where: { runId: run.id },
+      orderBy: { position: 'asc' },
+      select: { id: true, productId: true, templateId: true, jobId: true, status: true, offer: true, caption: true },
+    });
+    await this.startJobs(userId, schedule, language, entries);
+
+    const started = await db.dailyEntry.findMany({ where: { runId: run.id, status: 'queued' }, select: { jobId: true } });
+    const creditCost = (await this.deps.jobs.jobs(userId, [...new Set(started.map((e) => e.jobId!))])).reduce((sum, job) => sum + job.creditCost, 0);
+    await db.dailyRun.update({ where: { id: run.id }, data: { status: 'generating', creditCost } });
+
+    await this.writeCopy(userId, language, run.id);
+    logger.info({ userId, runDate, entries: entries.length, creditCost }, 'daily drop started');
+  }
+
+  /**
+   * Today's pick, without writing anything: products (pins and favourites first), a template
+   * each, grouped into generation jobs, and what it costs. Same seed ⇒ same draft.
+   */
+  async draft(userId: string, runDate: string, schedule: { productCount: number; modelKey: string; templates: string[] }) {
+    const { db } = this.deps;
+    const rng = seededRng(`${userId}:${runDate}`);
+    const templates = schedule.templates.filter((t) => (DAILY_TEMPLATES as readonly string[]).includes(t));
+
+    const [catalog, pins, history] = await Promise.all([
+      this.deps.catalog.listForDaily(userId),
+      db.dailyPin.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { id: true, productId: true, offer: true } }),
+      // Last drop per product (distinct on product, newest first): rotation + "not the same template again".
+      db.dailyEntry.findMany({
+        where: { userId },
+        distinct: ['productId'],
+        orderBy: [{ productId: 'asc' }, { createdAt: 'desc' }],
+        select: { productId: true, templateId: true, createdAt: true },
+      }),
+    ]);
+    const products = new Map<string, CatalogProduct>(catalog.map((p) => [p.id, p]));
+    const productIds = selectProducts({
+      catalog,
+      pinnedIds: pins.map((p) => p.productId),
+      lastDropAt: new Map(history.map((h) => [h.productId, h.createdAt])),
+      count: schedule.productCount,
+      max: MAX_DAILY_PRODUCTS,
+      rng,
+    });
+    const assignments = assignTemplates({
+      productIds,
+      templates: templates.length ? templates : ['product-only'],
+      previous: new Map(history.map((h) => [h.productId, h.templateId])),
+      rng,
+    });
+    // Back in drop order (pins and favourites first).
+    const ordered = new Map(productIds.map((id) => [id, assignments.get(id)!]));
+    const offers = new Map<string, Offer>();
+    for (const pin of pins) {
+      const offer = Offer.safeParse(pin.offer);
+      if (offer.success && products.has(pin.productId)) offers.set(pin.productId, offer.data);
+    }
+    const jobs = planJobs({
+      assignments: ordered,
+      offers,
+      priced: new Set(catalog.filter((p) => p.priceCents).map((p) => p.id)),
+      maxPerJob: MAX_DAILY_BATCH_PRODUCTS,
+    });
+    const images = jobs.reduce((sum, job) => sum + job.productIds.length * imagesFor(job.templateId), 0);
+    const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
+    const credits = model ? creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard') * images : null;
+    return { productIds, jobs, offers, pinIds: pins.map((p) => p.id), images, credits };
+  }
+
+  /** Records the plan, or a skipped run when there's nothing to make or it can't be paid. */
+  private async plan(
+    userId: string,
+    runDate: string,
+    schedule: { productCount: number; modelKey: string; templates: string[] },
+  ): Promise<{ id: string; status: string }> {
+    const { db } = this.deps;
+    const now = this.deps.now?.() ?? new Date();
+    const { productIds, jobs, offers, pinIds, credits } = await this.draft(userId, runDate, schedule);
+    const skipReason =
+      productIds.length === 0
+        ? 'no_products'
+        : credits === null
+          ? 'model_unavailable'
+          : (await this.deps.ledger.balance(userId)).available < credits
+            ? 'insufficient_credits'
+            : null;
+    const runId = newId();
+    try {
+      await db.$transaction(async (tx) => {
+        await tx.dailyRun.create({
+          data: {
+            id: runId,
+            userId,
+            runDate,
+            status: skipReason ? 'skipped' : 'planning',
+            skipReason,
+            expiresAt: new Date(now.getTime() + DAILY_LIFETIME_MS),
+          },
+        });
+        await tx.dailySchedule.update({ where: { userId }, data: { lastRunDate: runDate } });
+        if (skipReason) return;
+        let position = 0;
+        await tx.dailyEntry.createMany({
+          data: jobs.flatMap((job) => {
+            const jobId = newId();
+            return job.productIds.map((productId) => ({
+              id: newId(),
+              runId,
+              userId,
+              productId,
+              templateId: job.templateId,
+              jobId,
+              status: 'pending',
+              hashtags: [],
+              offer: (offers.get(productId) ?? job.offer ?? undefined) as object | undefined,
+              position: position++,
+            }));
+          }),
+        });
+        // A pin is for one drop.
+        await tx.dailyPin.deleteMany({ where: { id: { in: pinIds } } });
+      });
+    } catch (error) {
+      // Another attempt planned this day first: use its plan.
+      if ((error as { code?: string }).code === 'P2002') {
+        return (await db.dailyRun.findUnique({ where: { userId_runDate: { userId, runDate } }, select: { id: true, status: true } }))!;
+      }
+      throw error;
+    }
+    return { id: runId, status: skipReason ? 'skipped' : 'planning' };
+  }
+
+  /** Requests every job that isn't there yet; one failing job never stops the others (except credits). */
+  private async startJobs(
+    userId: string,
+    schedule: { modelKey: string; avatarId: string | null },
+    language: CarouselLanguage,
+    entries: EntryRow[],
+  ): Promise<void> {
+    const { db, logger } = this.deps;
+    const groups = new Map<string, EntryRow[]>();
+    for (const entry of entries) {
+      if (entry.status !== 'pending' || !entry.jobId) continue;
+      groups.set(entry.jobId, [...(groups.get(entry.jobId) ?? []), entry]);
+    }
+    if (groups.size === 0) return;
+    // Resumed run: jobs a previous attempt already created.
+    const existing = new Set((await this.deps.jobs.jobs(userId, [...groups.keys()])).map((j) => j.id));
+    let outOfCredits = false;
+
+    for (const [jobId, group] of groups) {
+      const ids = group.map((e) => e.id);
+      if (existing.has(jobId)) {
+        await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'queued' } });
+        continue;
+      }
+      if (outOfCredits) {
+        await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'skipped', error: 'Not enough credits' } });
+        continue;
+      }
+      const first = group[0]!;
+      const offer = Offer.safeParse(first.offer);
+      try {
+        if (first.templateId === 'product-carousel') {
+          await this.deps.requester.requestDailyCarousel({
+            jobId,
+            userId,
+            productId: first.productId,
+            modelKey: schedule.modelKey,
+            language,
+            ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
+            ...(offer.success ? { offer: offer.data } : {}),
+          });
+        } else {
+          await this.deps.requester.requestDailyBatch({
+            jobId,
+            userId,
+            templateId: first.templateId,
+            modelKey: schedule.modelKey,
+            ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
+            text: offer.success ? { mode: 'overlay', offer: offer.data, language } : { mode: 'none' },
+            productIds: group.map((e) => e.productId),
+          });
+        }
+        await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'queued' } });
+      } catch (error) {
+        if (error instanceof AppError && error.code === 'PAYMENT_REQUIRED') {
+          outOfCredits = true;
+          await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'skipped', error: 'Not enough credits' } });
+          continue;
+        }
+        // Expected refusals (a product without photos, a deal its price doesn't allow…) fail just this post.
+        if (!(error instanceof AppError) || error.code === 'INTERNAL') throw error;
+        logger.warn({ userId, jobId, err: error }, 'daily job not started');
+        await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'failed', error: error.message.slice(0, 300) } });
+      }
+    }
+  }
+
+  private async writeCopy(userId: string, language: CarouselLanguage, runId: string): Promise<void> {
+    const { db } = this.deps;
+    const entries = await db.dailyEntry.findMany({
+      where: { runId, status: 'queued', caption: null },
+      orderBy: { position: 'asc' },
+      select: { id: true, productId: true, templateId: true, offer: true },
+    });
+    if (entries.length === 0) return;
+    const products = new Map((await this.deps.catalog.listForDaily(userId)).map((p) => [p.id, p]));
+    const posts: PostCopyInput['posts'] = entries.flatMap((entry) => {
+      const product = products.get(entry.productId);
+      if (!product) return [];
+      const offer = Offer.safeParse(entry.offer);
+      const offerText = offer.success ? formatOffer(offer.data, product.priceCents, language) : null;
+      return [
+        {
+          ref: entry.id,
+          product: { name: product.name, brand: product.brand, description: product.description },
+          templateId: entry.templateId,
+          offer: offerText?.ok ? offerText.text : null,
+        },
+      ];
+    });
+    const copy = await this.deps.copy.write(language, posts);
+    // Few rows (≤ 50); each gets its own text, so one update per entry.
+    await db.$transaction(
+      [...copy].map(([id, post]) => db.dailyEntry.update({ where: { id }, data: { caption: post.caption, hashtags: post.hashtags } })),
+    );
+  }
+}

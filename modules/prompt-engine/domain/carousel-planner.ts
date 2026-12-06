@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ValidationError } from '@ellie/core';
 import {
+  CART_CTA,
   CarouselPlan,
   type CarouselLanguage,
   type CarouselPlanInput,
@@ -13,8 +14,8 @@ import { copyPrinciplesBlock, feedbackBlock } from './copy-principles';
 
 const LANGUAGE_NAME: Record<CarouselLanguage, string> = { nl: 'Dutch', en: 'English', de: 'German', fr: 'French' };
 
-/** The model writes everything except the language, which we set ourselves. */
-const PlanOutput = CarouselPlan.omit({ language: true });
+/** The model writes everything except the language and the button text (`CART_CTA`), which we set ourselves. */
+const PlanOutput = CarouselPlan.omit({ language: true }).extend({ conversion: CarouselPlan.shape.conversion.omit({ cta: true }) });
 const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepresentable: 'any' }) as Record<string, unknown>;
 
 /**
@@ -32,12 +33,12 @@ export class CarouselPlannerV1 implements CarouselPlanner {
       'Think independently: from the product alone, work out who buys it, in which everyday situation they need it, and which concrete frustration it removes. Pick the most widely recognisable situation, not a niche one.',
       'Slide 1 (problem): a relatable moment where the frustration is obvious at a glance. The product itself is NOT in this scene. Short, empathetic copy in the second person ("you").',
       'Slide 2 (solution): the same person, now happy, using or wearing the product so the problem is solved. Headline plus one or two short lines on what it is and why it works, and one close-up detail that proves it (material, texture, mechanism).',
-      'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 short benefits each with one fitting icon, a short claim (e.g. affordable, flattering, best value), and a call to action that tells viewers to shop via the cart on TikTok Shop.',
+      'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 short benefits each with one fitting icon, a short claim (e.g. affordable, flattering, best value), and a call-to-action button (its text is fixed, so you do not write it).',
       'Rules: every claim must follow from the product name and description; never invent medical, health or legal claims, prices, discounts or certifications. Keep copy short enough to read on a phone. No emojis or hashtags. Use the brand and product name exactly as given.',
       'Never invent urgency or scarcity: no deadlines, "only today", "while the deal lasts", "while stocks last", "last chance" or "almost sold out", unless the seller’s direction states a deadline. Nobody knows when a deal ends or how much stock is left.',
       'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the target audience — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
-      `Write all on-image copy (headlines, captions, lines, title, benefits, claim, call to action) in ${language}. Write the persona and scenes in English.`,
+      `Write all on-image copy (headlines, captions, lines, title, benefits, claim) in ${language}. Write the persona and scenes in English.`,
     ].join('\n');
 
     const prompt = [productLines(input), 'The attached photo (if any) shows the product. Plan the carousel.'].join('\n');
@@ -88,12 +89,12 @@ export class CarouselPlannerV2 implements CarouselPlanner {
       'A carousel is read swipe by swipe: each slide must make the next one necessary.',
       'Slide 1 (problem) is the hook: a relatable moment where the frustration is obvious at a glance. The product is NOT in this scene and is not named in the copy. The headline names that specific moment or feeling in the buyer’s own words (never a bare label like "The problem") and leaves your open question unanswered. Captions: short, empathetic, second person ("you").',
       'Slide 2 (solution) answers slide 1: the same person, now happy, using or wearing the product so the problem is solved. Headline plus one or two short lines on what it is and why it works, built on a concrete detail from the product information; answer the buyer’s doubt here. One close-up detail that proves it (material, texture, mechanism).',
-      'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 benefits that are specific to THIS product (each with one fitting icon), a short claim (e.g. affordable, flattering, best value), and a call to action that tells viewers to shop via the cart on TikTok Shop.',
+      'Slide 3 (conversion): the product as the hero with the same person, the product name as a big title, 3–5 benefits that are specific to THIS product (each with one fitting icon), a short claim (e.g. affordable, flattering, best value), and a call-to-action button (its text is fixed, so you do not write it).',
       'Rules: every claim must follow from the product name and description; never invent medical, health or legal claims, prices, discounts, certifications or numbers (only use numbers that appear in the product information). Keep copy short enough to read on a phone. No emojis or hashtags. Use the brand and product name exactly as given.',
       'Never invent urgency or scarcity: no deadlines, "only today", "while the deal lasts", "while stocks last", "last chance" or "almost sold out", unless the seller’s direction states a deadline. Nobody knows when a deal ends or how much stock is left.',
       'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the buyer — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
-      `Write all on-image copy (headlines, captions, lines, title, benefits, claim, call to action) in ${language}. Write the strategy, persona and scenes in English.`,
+      `Write all on-image copy (headlines, captions, lines, title, benefits, claim) in ${language}. Write the strategy, persona and scenes in English.`,
     ].join('\n\n');
 
     const prompt = [productLines(input, 'v2'), feedbackBlock(feedback), 'The attached photo (if any) shows the product. Plan the carousel.'].filter(Boolean).join('\n');
@@ -128,7 +129,10 @@ function productLines(input: CarouselPlanInput, offerWording: 'v1' | 'v2' = 'v1'
 
 /** Repairs near misses and validates; unknown keys (the V2 strategy) are dropped. */
 function parsePlan(output: unknown, language: CarouselLanguage): CarouselPlan {
-  const result = CarouselPlan.safeParse({ ...repair(output), language });
+  const repaired = repair(output);
+  // The button always reads the cart line (`CART_CTA`); the model doesn't write it.
+  const conversion = repaired.conversion && typeof repaired.conversion === 'object' ? repaired.conversion : {};
+  const result = CarouselPlan.safeParse({ ...repaired, conversion: { ...conversion, cta: CART_CTA[language] }, language });
   if (!result.success) throw new ValidationError(`The carousel plan was incomplete (${result.error.issues[0]?.path.join('.') ?? 'unknown'}). Try again.`);
   return result.data;
 }
@@ -145,7 +149,7 @@ function offerLine(offer: OfferText, wording: 'v1' | 'v2'): string {
     .filter(Boolean)
     .join(', ');
   const shown = `There is a price offer (${what}). Slide 3 shows it separately as a price block, so do not put prices, percentages, the deals or free shipping in any copy.`;
-  if (wording === 'v1') return `${shown} Let the claim and call to action create urgency around the deal instead (e.g. "Only while the deal lasts").`;
+  if (wording === 'v1') return `${shown} Let the claim create urgency around the deal instead (e.g. "Only while the deal lasts").`;
   // We don't know when the deal ends or how much stock there is: point at the value, never a deadline.
   return `${shown} The claim may lean on the deal in your own words, tied to what this product does for the buyer, but never with a time limit or scarcity: nobody knows when it ends.`;
 }
@@ -201,7 +205,7 @@ export function sampleCarouselPlan(input: CarouselPlanInput): CarouselPlan {
         { label: 'Lasts long', icon: 'clock' },
       ],
       claim: 'Affordable and reliable',
-      cta: 'Shop now via the cart',
+      cta: CART_CTA[input.language],
     },
   };
 }

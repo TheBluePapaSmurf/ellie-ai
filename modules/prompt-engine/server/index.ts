@@ -8,6 +8,7 @@ export type { PromptFormatter } from '../domain/formatters';
 export { CarouselPlannerV1, CarouselPlannerV2, sampleCarouselPlan } from '../domain/carousel-planner';
 export { HeadlineWriterV1, HeadlineWriterV2, sampleHeadlines } from '../domain/headline-writer';
 export { BrandStyleAnalystV1, ensureReadable } from '../domain/brand-style-analyst';
+export { PostCopywriterV1 } from '../domain/post-copywriter';
 export { ProductDetailsReaderV1, fakeProductDetailsAnswer } from '../domain/product-details-reader';
 export { brandLook } from '../domain/brand-look';
 export { fakeTextModelAnswer } from '../domain/fake-answers';

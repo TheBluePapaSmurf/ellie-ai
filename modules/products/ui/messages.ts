@@ -11,6 +11,10 @@ export const productsMessages = {
       emptyBody: 'Add your first product with a few clear photos. You can pick it in the Studio afterwards.',
       error: 'Products couldn’t be loaded. Refresh the page to try again.',
     },
+    favorite: {
+      add: 'Add to favourites (in every Daily Drop)',
+      remove: 'Remove from favourites',
+    },
     editor: {
       newTitle: 'New product',
       editTitle: 'Edit product',

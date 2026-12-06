@@ -1,4 +1,4 @@
-import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText, SlideOverlay } from '../../contracts';
+import { CART_CTA, type BenefitIcon, type CarouselPlan, type CarouselRole, type OfferText, type SlideOverlay } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { CRISP_TEXT, CRISP_TEXT_NEGATIVE, brandLook } from '../brand-look';
 import { addAppealFor } from './appeal';
@@ -94,7 +94,7 @@ export function slideOverlay(role: CarouselRole, plan: CarouselPlan, offer: Offe
         title: plan.conversion.title,
         benefits: plan.conversion.benefits.map((b) => ({ label: b.label, icon: b.icon })),
         claim: plan.conversion.claim,
-        cta: plan.conversion.cta,
+        cta: CART_CTA[plan.language],
         offer: { ...offer },
       };
   }
@@ -141,7 +141,7 @@ function textFor(role: CarouselRole, plan: CarouselPlan, offer: OfferText): stri
         `a vertical list of benefit labels, each with a simple icon and a short text: ${pills}; ` +
         `a small sticker or badge reading "${plan.conversion.claim}"; ` +
         priceBlock(offer) +
-        `and at the bottom a wide call-to-action button reading "${plan.conversion.cta}" with a shopping-cart icon.`
+        `and at the bottom a wide call-to-action button reading "${CART_CTA[plan.language]}" with a shopping-cart icon.`
       );
     }
   }
@@ -160,7 +160,7 @@ function slideTexts(role: CarouselRole, plan: CarouselPlan, offer: OfferText): s
         ...plan.conversion.benefits.map((b) => b.label),
         plan.conversion.claim,
         ...[offer.deal, offer.bundle, offer.wasPrice, offer.price, offer.shipping].filter((t): t is string => Boolean(t)),
-        plan.conversion.cta,
+        CART_CTA[plan.language],
       ];
   }
 }

@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.13.0';
+export const ENGINE_VERSION = '1.14.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -22,6 +22,28 @@ export type TextContent = z.infer<typeof TextContent>;
 /** Languages on-image copy can be written in (carousel copy, deal wording). */
 export const CarouselLanguage = z.enum(['nl', 'en', 'de', 'fr']);
 export type CarouselLanguage = z.infer<typeof CarouselLanguage>;
+
+/** Every call to action Ellie writes ends with this line (captions, the carousel's button). */
+export const CART_CTA: Record<CarouselLanguage, string> = {
+  nl: 'Nu verkrijgbaar via het winkelmandje',
+  en: 'Now available via the shopping cart',
+  de: 'Jetzt erhältlich über den Warenkorb',
+  fr: 'Disponible maintenant via le panier',
+};
+
+/** True when `text` already ends with the cart line (case, emoji and closing punctuation ignored). */
+export function endsWithCartCta(text: string, language: CarouselLanguage): boolean {
+  const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return norm(text).endsWith(norm(CART_CTA[language]));
+}
+
+/** The caption with the cart line as its last sentence (added when the writer left it out). */
+export function withCartCta(caption: string, language: CarouselLanguage): string {
+  const text = caption.trim();
+  return endsWithCartCta(text, language) ? text : `${text}
+
+${CART_CTA[language]} 🛒`;
+}
 
 // ---- Price and offers ----
 
@@ -407,6 +429,7 @@ export const CarouselPlan = z.object({
     title: copy(30),
     benefits: z.array(z.object({ label: copy(30), icon: BenefitIcon })).min(3).max(5),
     claim: copy(36),
+    /** Always the cart line (`CART_CTA`); the planner and editor don't choose it. */
     cta: copy(36),
   }),
 });
@@ -443,6 +466,40 @@ export interface CarouselPlanner {
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
 
+// ---- Post copy (Daily Drops: caption + hashtags per post) ----
+
+export const MAX_CAPTION_LENGTH = 600;
+export const MAX_HASHTAGS = 10;
+
+export const PostCopy = z.object({
+  caption: z.string().trim().min(1).max(MAX_CAPTION_LENGTH),
+  /** Normalised: "#word", no spaces, unique. */
+  hashtags: z.array(z.string()).max(MAX_HASHTAGS),
+});
+export type PostCopy = z.infer<typeof PostCopy>;
+
+export interface PostCopyInput {
+  language: CarouselLanguage;
+  posts: {
+    /** Caller's id for the post; the answer is keyed by it. */
+    ref: string;
+    product: { name: string; brand: string; description: string | null };
+    /** Template the image was made with (decides tone and length). */
+    templateId: string;
+    /** Exact price/deal texts when the post shows an offer. */
+    offer: OfferText | null;
+  }[];
+}
+
+/** Port: writes captions and hashtags for a batch of posts (server-side only). */
+export interface PostCopywriter {
+  readonly version: string;
+  request(input: PostCopyInput): PlannerRequest;
+  /** Copy per ref; posts the model skipped or botched are left out (the caller shows no caption). Every caption ends with `CART_CTA`. */
+  parse(output: unknown, refs: readonly string[], language: CarouselLanguage): Map<string, PostCopy>;
+}
+
+export const POST_COPYWRITER = Symbol('POST_COPYWRITER');
 // ---- Chat conversations (WhatsApp-style screenshots) ----
 
 /** Who sends a message: the friend (left, white bubbles) or "me", the one who found the deal (right, green). */

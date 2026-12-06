@@ -18,6 +18,7 @@ import {
 import { HouseStyle } from './house-style';
 import { ShopPageImport } from './shop-page-import';
 import { requestUploadTicket, useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
+import { FavoriteButton } from './product-library';
 
 const PHOTO_UPLOADS: PhotoUploadConfig = {
   max: MAX_PRODUCT_IMAGES,
@@ -116,9 +117,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
         <ArrowLeft aria-hidden className="size-4" />
         {t('back')}
       </Link>
-      <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em]">
-        {detail ? detail.name : t('newTitle')}
-      </h1>
+      <div className="flex items-start justify-between gap-4">
+        <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em]">
+          {detail ? detail.name : t('newTitle')}
+        </h1>
+        {detail ? <FavoriteButton id={detail.id} favorite={detail.favorite} className="shrink-0" /> : null}
+      </div>
 
       <ShopPageImport defaultOpen={!productId} onRead={fillFromShopPage} />
 

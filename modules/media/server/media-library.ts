@@ -117,6 +117,23 @@ export class MediaLibrary {
     });
   }
 
+  /** Retention (MediaRetention): every live image of these jobs, any kind but avatar portraits. */
+  async removeForJobs(userId: string, jobIds: readonly string[]): Promise<DeleteMediaResult> {
+    if (jobIds.length === 0) return { deleted: 0 };
+    return this.db.$transaction(async (tx) => {
+      const live = await tx.mediaAsset.findMany({
+        where: { userId, generationJobId: { in: [...jobIds] }, kind: { not: 'avatar' }, deletedAt: null },
+        select: { id: true },
+      });
+      const ids = live.map((a) => a.id);
+      if (ids.length === 0) return { deleted: 0 };
+      await tx.mediaAsset.updateMany({ where: { id: { in: ids }, deletedAt: null }, data: { deletedAt: new Date() } });
+      const job: MediaJob = { type: 'purge', userId, assetIds: ids };
+      await writeOutbox(tx, [{ topic: MEDIA_TOPIC, dedupeKey: `purge-${newId()}`, payload: job }]);
+      return { deleted: ids.length };
+    });
+  }
+
   async createExport(userId: string, input: CreateExportInput): Promise<MediaExportDto> {
     const id = newId();
     const owned = await this.db.mediaAsset.count({ where: { userId, deletedAt: null, id: { in: input.assetIds } } });

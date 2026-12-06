@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
-import { BRAND_STYLE_ANALYST, CAROUSEL_PLANNER, CHAT_WRITER, HEADLINE_WRITER, PRODUCT_DETAILS_READER, PROMPT_BUILDER } from '../contracts';
+import { BRAND_STYLE_ANALYST, CAROUSEL_PLANNER, CHAT_WRITER, HEADLINE_WRITER, POST_COPYWRITER, PRODUCT_DETAILS_READER, PROMPT_BUILDER } from '../contracts';
 import { BrandStyleAnalystV1 } from '../domain/brand-style-analyst';
 import { CarouselPlannerV2 } from '../domain/carousel-planner';
 import { ChatWriterV1 } from '../domain/chat-writer';
 import { HeadlineWriterV2 } from '../domain/headline-writer';
+import { PostCopywriterV1 } from '../domain/post-copywriter';
 import { ProductDetailsReaderV1 } from '../domain/product-details-reader';
 import { PromptEngine } from '../domain/prompt-engine';
 
@@ -17,9 +18,10 @@ import { PromptEngine } from '../domain/prompt-engine';
     { provide: BRAND_STYLE_ANALYST, useValue: new BrandStyleAnalystV1() },
     { provide: HEADLINE_WRITER, useValue: new HeadlineWriterV2() },
     { provide: PRODUCT_DETAILS_READER, useValue: new ProductDetailsReaderV1() },
+    { provide: POST_COPYWRITER, useValue: new PostCopywriterV1() },
   ],
-  exports: [PROMPT_BUILDER, CAROUSEL_PLANNER, CHAT_WRITER, BRAND_STYLE_ANALYST, HEADLINE_WRITER, PRODUCT_DETAILS_READER],
+  exports: [PROMPT_BUILDER, CAROUSEL_PLANNER, CHAT_WRITER, BRAND_STYLE_ANALYST, HEADLINE_WRITER, PRODUCT_DETAILS_READER, POST_COPYWRITER],
 })
 export class PromptEngineApiModule {}
 
-export { fakeBrandStyleAnswer, fakeCarouselPlanAnswer, fakeChatScriptAnswer, fakeTextModelAnswer } from '../domain/fake-answers';
+export { fakeBrandStyleAnswer, fakeCarouselPlanAnswer, fakeChatScriptAnswer, fakePostCopyAnswer, fakeTextModelAnswer } from '../domain/fake-answers';

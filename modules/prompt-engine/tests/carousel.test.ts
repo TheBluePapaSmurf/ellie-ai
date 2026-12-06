@@ -3,7 +3,7 @@ import type { ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { findTemplate } from '@ellie/mod-templates/contracts';
-import { CAROUSEL_ROLES, CarouselPlan, type PromptInput } from '../contracts';
+import { CART_CTA, CAROUSEL_ROLES, CarouselPlan, type PromptInput } from '../contracts';
 import { CarouselPlannerV1, CarouselPlannerV2, sampleCarouselPlan } from '../domain/carousel-planner';
 import { COPY_PRINCIPLES } from '../domain/copy-principles';
 import { PromptEngine } from '../domain/prompt-engine';
@@ -57,7 +57,8 @@ describe('carousel slides', () => {
     expect(problem.negative).not.toContain('added captions or lettering');
     const cta = engine.build(slide('conversion'), presets);
     for (const b of plan.conversion.benefits) expect(cta.positive).toContain(`"${b.label}"`);
-    expect(cta.positive).toContain(`"${plan.conversion.cta}" with a shopping-cart icon`);
+    // The button always reads the cart line in the plan's language, whatever the plan says.
+    expect(cta.positive).toContain(`"${CART_CTA[plan.language]}" with a shopping-cart icon`);
   });
 
   it('names the exact texts of each slide and keeps the close-up free of text', () => {
@@ -107,8 +108,8 @@ describe('carousel slides', () => {
     expect(solution.slideOverlay).toMatchObject({ role: 'solution', headline: plan.solution.headline, lines: plan.solution.lines });
 
     const conversion = overlay('conversion', { price: { kind: 'percent', percent: 20 }, freeShipping: true });
-    expect(conversion.positive).not.toContain(plan.conversion.cta);
-    expect(conversion.slideOverlay).toMatchObject({ role: 'conversion', title: plan.conversion.title, cta: plan.conversion.cta, offer: { deal: '-20%' } });
+    expect(conversion.positive).not.toContain(CART_CTA[plan.language]);
+    expect(conversion.slideOverlay).toMatchObject({ role: 'conversion', title: plan.conversion.title, cta: CART_CTA[plan.language], offer: { deal: '-20%' } });
     expect((conversion.slideOverlay as { offer: { shipping?: string } }).offer.shipping).toBeTruthy();
     // In-model slides carry no editor copy.
     expect(engine.build(slide('conversion'), presets).slideOverlay).toBeUndefined();

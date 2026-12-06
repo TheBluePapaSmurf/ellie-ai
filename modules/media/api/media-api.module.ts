@@ -9,6 +9,7 @@ import {
   ListMediaQuery,
   MEDIA_ASSET_READER,
   MEDIA_ASSET_WRITER,
+  MEDIA_RETENTION,
   type DeleteMediaResult,
   type MediaAssetDetailDto,
   type MediaExportDto,
@@ -75,7 +76,8 @@ class MediaController {
       inject: [DB, STORAGE, URL_SIGNER],
       useFactory: (db: DbClient, storage: StoragePort, urls: CachedUrlSigner) => new MediaLibrary(db, storage, urls),
     },
+    { provide: MEDIA_RETENTION, useExisting: MEDIA_LIBRARY },
   ],
-  exports: [MEDIA_ASSET_WRITER, MEDIA_ASSET_READER],
+  exports: [MEDIA_ASSET_WRITER, MEDIA_ASSET_READER, MEDIA_RETENTION],
 })
 export class MediaApiModule {}
