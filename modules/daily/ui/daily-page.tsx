@@ -4,7 +4,7 @@ import { Check, Copy, Download, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, Button, FormError, cn } from '@ellie/ui';
-import type { Offer } from '@ellie/mod-prompt-engine/contracts';
+import { formatOffer, type CarouselLanguage, type Offer } from '@ellie/mod-prompt-engine/contracts';
 import {
   DAILY_TEMPLATES,
   DailyScheduleInput,
@@ -28,8 +28,16 @@ import {
   useSaveDailySchedule,
 } from './use-daily';
 
+export interface DealResult {
+  offer: Offer | null;
+  /** Why the deal can't be used yet (e.g. a sale price above the standard price). */
+  problem: string | null;
+}
+
 export interface DailyPageProps {
   renderProductPicker: (value: string | null, onChange: (productId: string) => void) => ReactNode;
+  /** The full deal editor (price action + bundle + free shipping) for one product. */
+  renderDealEditor: (productId: string | null, language: CarouselLanguage, onChange: (deal: DealResult) => void) => ReactNode;
   renderAvatarPicker: (value: string | null, onChange: (avatarId: string | null, isSelf?: boolean) => void) => ReactNode;
 }
 
@@ -37,7 +45,7 @@ const LANGUAGES = ['nl', 'en', 'de', 'fr'] as const;
 const panel = 'flex flex-col gap-5 rounded-[var(--radius-panel)] bg-surface p-6 ring-1 ring-line';
 const selectClass = 'h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] text-ink ring-1 ring-line ring-inset';
 
-export function DailyPage({ renderProductPicker, renderAvatarPicker }: DailyPageProps) {
+export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealEditor }: DailyPageProps) {
   const t = useTranslations('daily');
   return (
     <div className="flex flex-col gap-10">
@@ -48,7 +56,7 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker }: DailyPage
       <TodayFeed />
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
-        <Pins renderProductPicker={renderProductPicker} />
+        <Pins renderProductPicker={renderProductPicker} renderDealEditor={renderDealEditor} />
       </div>
     </div>
   );
@@ -243,33 +251,28 @@ function RunNow() {
 
 // ---------- pins ----------
 
-type DealKind = 'none' | 'percent' | 'bundle' | 'shipping';
-
-function dealOffer(kind: DealKind, percent: number): Offer | null {
-  if (kind === 'percent') return { price: { kind: 'percent', percent } };
-  if (kind === 'bundle') return { price: { kind: 'none' }, bundle: { buy: 1, free: 1 } };
-  if (kind === 'shipping') return { price: { kind: 'none' }, freeShipping: true };
-  return null;
-}
-
-function Pins({ renderProductPicker }: Pick<DailyPageProps, 'renderProductPicker'>) {
+function Pins({ renderProductPicker, renderDealEditor }: Pick<DailyPageProps, 'renderProductPicker' | 'renderDealEditor'>) {
   const t = useTranslations('daily.pins');
   const pins = useDailyPins();
   const names = useProductNames();
+  const schedule = useDailySchedule();
+  const language: CarouselLanguage = schedule.data?.language ?? 'nl';
   const add = useAddDailyPin();
   const remove = useRemoveDailyPin();
   const [productId, setProductId] = useState<string | null>(null);
-  const [deal, setDeal] = useState<DealKind>('none');
-  const [percent, setPercent] = useState(20);
+  const [deal, setDeal] = useState<DealResult>({ offer: null, problem: null });
+  // A new key empties the deal editor after a product is added.
+  const [resetKey, setResetKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   async function onAdd() {
-    if (!productId) return;
+    if (!productId || deal.problem) return;
     setError(null);
     try {
-      await add.mutateAsync({ productId, offer: dealOffer(deal, percent) });
+      await add.mutateAsync({ productId, offer: deal.offer });
       setProductId(null);
-      setDeal('none');
+      setDeal({ offer: null, problem: null });
+      setResetKey((k) => k + 1);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     }
@@ -283,55 +286,44 @@ function Pins({ renderProductPicker }: Pick<DailyPageProps, 'renderProductPicker
       </div>
       <FormError message={error} />
       {renderProductPicker(productId, setProductId)}
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('deal')}>
-          <select className={selectClass} value={deal} onChange={(e) => setDeal(e.target.value as DealKind)}>
-            {(['none', 'percent', 'bundle', 'shipping'] as const).map((k) => (
-              <option key={k} value={k}>{t(`deals.${k}`)}</option>
-            ))}
-          </select>
-        </Field>
-        {deal === 'percent' ? (
-          <Field label={t('percent')}>
-            <input type="number" min={5} max={90} className={cn(selectClass, 'w-24')} value={percent} onChange={(e) => setPercent(Number(e.target.value) || 5)} />
-          </Field>
-        ) : null}
-        <Button onClick={() => void onAdd()} disabled={!productId || add.isPending}>{t('add')}</Button>
-      </div>
+      <div key={resetKey}>{renderDealEditor(productId, language, setDeal)}</div>
+      <Button className="self-start" onClick={() => void onAdd()} disabled={!productId || Boolean(deal.problem) || add.isPending}>
+        {t('add')}
+      </Button>
 
       <ul className="flex flex-col divide-y divide-line">
         {(pins.data ?? []).length === 0 ? <li className="py-2 text-sm text-ink-muted">{t('empty')}</li> : null}
-        {(pins.data ?? []).map((pin) => (
-          <li key={pin.id} className="flex items-center justify-between gap-3 py-2">
-            <span className="flex flex-col">
-              <span className="font-medium">{names.data?.get(pin.productId)?.name ?? '…'}</span>
-              {pin.offer ? <span className="text-sm text-ink-muted">{describeDeal(pin, t)}</span> : null}
-            </span>
-            <button
-              type="button"
-              aria-label={t('remove')}
-              title={t('remove')}
-              onClick={() => remove.mutate(pin.id)}
-              className="grid size-8 place-items-center rounded-full text-ink-muted hover:bg-backdrop hover:text-ink"
-            >
-              <X aria-hidden className="size-4" />
-            </button>
-          </li>
-        ))}
+        {(pins.data ?? []).map((pin) => {
+          const product = names.data?.get(pin.productId);
+          return (
+            <li key={pin.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="flex flex-col">
+                <span className="font-medium">{product?.name ?? '…'}</span>
+                {pin.offer ? <span className="text-sm text-ink-muted">{describeDeal(pin, product?.priceCents ?? null, language)}</span> : null}
+              </span>
+              <button
+                type="button"
+                aria-label={t('remove')}
+                title={t('remove')}
+                onClick={() => remove.mutate(pin.id)}
+                className="grid size-8 place-items-center rounded-full text-ink-muted hover:bg-backdrop hover:text-ink"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
 
-function describeDeal(pin: DailyPinDto, t: ReturnType<typeof useTranslations>): string {
-  const offer = pin.offer!;
-  return [
-    offer.price.kind === 'percent' ? t('dealLabel.percent', { percent: offer.price.percent }) : null,
-    offer.bundle ? t('dealLabel.bundle') : null,
-    offer.freeShipping ? t('dealLabel.shipping') : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/** The exact words the deal puts on the image: "1+2 GRATIS · GRATIS VERZENDING · € 14,95 (was € 19,95)". */
+function describeDeal(pin: DailyPinDto, priceCents: number | null, language: CarouselLanguage): string {
+  const result = formatOffer(pin.offer!, priceCents, language);
+  if (!result.ok) return '';
+  const { deal, bundle, shipping, price, wasPrice } = result.text;
+  return [deal, bundle, shipping, price ? (wasPrice ? `${price} (was ${wasPrice})` : price) : null].filter(Boolean).join(' · ');
 }
 
 // ---------- feed ----------

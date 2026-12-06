@@ -2,14 +2,16 @@
 
 import { AvatarPicker } from '@ellie/mod-avatars/ui';
 import { DailyPage } from '@ellie/mod-daily/ui';
+import { DealEditor } from '@ellie/mod-generation/ui';
 import { ProductPicker } from '@ellie/mod-products/ui';
 
-/** Composition: Daily Drops with the product and avatar pickers plugged in. */
+/** Composition: Daily Drops with the product and avatar pickers and the Studio's deal editor plugged in. */
 export default function DailyDropsPage() {
   return (
     <DailyPage
       renderProductPicker={(value, onChange) => <ProductPicker value={value} onChange={onChange} />}
       renderAvatarPicker={(value, onChange) => <AvatarPicker value={value} onChange={onChange} />}
+      renderDealEditor={(productId, language, onChange) => <DealEditor productId={productId} language={language} onChange={onChange} />}
     />
   );
 }

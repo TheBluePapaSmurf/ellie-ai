@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BadgePercent, Ban, Gift, Tag, TrendingDown, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CarouselLanguage,
   formatOffer,
@@ -351,4 +351,33 @@ function NumberSelect({
       </select>
     </label>
   );
+}
+
+/**
+ * The Studio's full deal editor for one product, on its own (used by Daily Drops through page
+ * composition): price action + bundle (buy N, get M free) + free shipping, combined freely, with a
+ * preview of the exact words. Reports the offer, or the problem that blocks it, on every change.
+ */
+export function DealEditor({
+  productId,
+  language,
+  onChange,
+}: {
+  productId: string | null;
+  /** Wording language (set elsewhere, e.g. the Daily Drop settings). */
+  language: CarouselLanguage;
+  onChange: (result: { offer: Offer | null; problem: string | null }) => void;
+}) {
+  const state = useOfferState();
+  const { setLanguage } = state;
+  const price: PriceContext = { mode: 'single', productId, standardPriceCents: useStandardPrice(productId) };
+  const problem = useOfferProblem(state, price);
+  const { offer } = state.build();
+  const key = JSON.stringify([offer, problem]);
+  useEffect(() => setLanguage(language), [language, setLanguage]);
+  useEffect(() => {
+    onChange({ offer, problem });
+    // Reported when the offer or its problem changes, not on every render.
+  }, [key]);
+  return <OfferFields state={state} price={price} hideLanguage />;
 }

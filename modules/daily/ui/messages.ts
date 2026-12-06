@@ -32,17 +32,9 @@ export const dailyMessages = {
       title: 'Extra in the next drop',
       intro: 'Add products you want in the next drop, for example because they’re on sale. Starred products are in every drop.',
       product: 'Product',
-      deal: 'Deal on the image',
-      deals: { none: 'No deal', percent: 'Discount', bundle: '1+1 free', shipping: 'Free shipping' },
-      percent: 'Discount (%)',
       add: 'Add to next drop',
       remove: 'Remove',
       empty: 'No extra products yet.',
-      dealLabel: {
-        percent: '-{percent}%',
-        bundle: '1+1 free',
-        shipping: 'Free shipping',
-      },
     },
     run: {
       now: 'Make today’s drop now',
