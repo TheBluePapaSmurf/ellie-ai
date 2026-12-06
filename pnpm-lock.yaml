@@ -441,6 +441,9 @@ importers:
       '@ellie/mod-prompt-library':
         specifier: workspace:*
         version: link:../../modules/prompt-library
+      '@ellie/mod-templates':
+        specifier: workspace:*
+        version: link:../../modules/templates
       '@ellie/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -1304,6 +1307,9 @@ importers:
       '@ellie/nest-kit':
         specifier: workspace:*
         version: link:../../packages/nest-kit
+      '@ellie/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@nestjs/common':
         specifier: ^12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)

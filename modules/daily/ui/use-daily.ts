@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEDIA_API, type MediaAssetDetailDto } from '@ellie/mod-media/contracts';
 import { MODELS_API, type AiModelDto } from '@ellie/mod-models/contracts';
 import { PRODUCTS_API, type ProductPageDto } from '@ellie/mod-products/contracts';
+import { TEMPLATE_PREVIEWS_API, type TemplatePreviewsDto } from '@ellie/mod-templates/contracts';
 import { apiFetch } from '@ellie/ui';
 import {
   DAILY_API,
@@ -115,4 +116,9 @@ export function useProductNames() {
     },
     staleTime: 60_000,
   });
+}
+
+/** Example image per template, for the template cards. */
+export function useTemplatePreviews() {
+  return useQuery({ queryKey: ['templates', 'previews'], queryFn: () => apiFetch<TemplatePreviewsDto>(TEMPLATE_PREVIEWS_API), staleTime: 600_000 });
 }

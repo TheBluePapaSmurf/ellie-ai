@@ -16,6 +16,22 @@ describe('PostCopywriterV1', () => {
     expect(request.prompt).toContain('WhatsApp Status');
     expect(request.prompt).toContain('price € 14,95, -25%');
     expect(request.prompt).toContain('3-slide carousel');
+    expect(request.system).toContain('"Nu verkrijgbaar via het winkelmandje"');
+  });
+
+  it('always ends a caption with the cart line, once', () => {
+    const copy = writer.parse(
+      {
+        posts: [
+          { ref: 'e1', caption: 'Zo fijn! Bestel snel.', hashtags: [] },
+          { ref: 'e2', caption: 'Heerlijk. Nu verkrijgbaar via het winkelmandje! 🛒', hashtags: [] },
+        ],
+      },
+      ['e1', 'e2'],
+      'nl',
+    );
+    expect(copy.get('e1')!.caption).toBe('Zo fijn! Bestel snel.\n\nNu verkrijgbaar via het winkelmandje 🛒');
+    expect(copy.get('e2')!.caption).toBe('Heerlijk. Nu verkrijgbaar via het winkelmandje! 🛒');
   });
 
   it('keeps only known refs, normalises hashtags and clips long captions', () => {
@@ -28,19 +44,21 @@ describe('PostCopywriterV1', () => {
         ],
       },
       ['e1', 'e2'],
+      'en',
     );
     expect([...copy.keys()]).toEqual(['e1']);
     expect(copy.get('e1')!.caption.length).toBeLessThanOrEqual(600);
+    expect(copy.get('e1')!.caption.endsWith('Now available via the shopping cart 🛒')).toBe(true);
     expect(copy.get('e1')!.hashtags).toEqual(['#glowskin', '#serum']);
   });
 
   it('answers nothing (instead of throwing) for a malformed answer', () => {
-    expect(writer.parse({ nope: true }, ['e1']).size).toBe(0);
+    expect(writer.parse({ nope: true }, ['e1'], 'nl').size).toBe(0);
   });
 
   it('works with the fake text model', () => {
     const request = writer.request({ language: 'en', posts });
-    expect([...writer.parse(fakePostCopyAnswer(request), ['e1', 'e2']).keys()]).toEqual(['e1', 'e2']);
+    expect([...writer.parse(fakePostCopyAnswer(request), ['e1', 'e2'], 'en').keys()]).toEqual(['e1', 'e2']);
   });
 
   it('caps hashtags at ten', () => {

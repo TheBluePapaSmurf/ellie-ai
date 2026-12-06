@@ -40,7 +40,11 @@ export const TemplateConfig = z.object({
 });
 export type TemplateConfig = z.infer<typeof TemplateConfig>;
 
-export type TemplateDto = TemplateConfig;
+/** A Studio template plus its example image (null until `pnpm presets:previews --only=templates` made one). */
+export type TemplateDto = TemplateConfig & { previewUrl: string | null };
+
+/** Example image URL per template id (`GET /api/templates/previews`). */
+export type TemplatePreviewsDto = Record<string, string>;
 
 const productOnly: TemplateConfig = {
   id: 'product-only',
@@ -196,3 +200,4 @@ export function findTemplate(id: string): TemplateConfig | undefined {
 }
 
 export const TEMPLATES_API = '/api/templates';
+export const TEMPLATE_PREVIEWS_API = '/api/templates/previews';

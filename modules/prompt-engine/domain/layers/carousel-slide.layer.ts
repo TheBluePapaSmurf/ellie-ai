@@ -1,4 +1,4 @@
-import type { BenefitIcon, CarouselPlan, CarouselRole, OfferText } from '../../contracts';
+import { CART_CTA, type BenefitIcon, type CarouselPlan, type CarouselRole, type OfferText } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { brandLook } from '../brand-look';
 import { addAppealFor } from './appeal';
@@ -92,7 +92,7 @@ function textFor(role: CarouselRole, plan: CarouselPlan, offer: OfferText): stri
         `a vertical list of benefit labels, each with a simple icon and a short text: ${pills}; ` +
         `a small sticker or badge reading "${plan.conversion.claim}"; ` +
         priceBlock(offer) +
-        `and at the bottom a wide call-to-action button reading "${plan.conversion.cta}" with a shopping-cart icon.`
+        `and at the bottom a wide call-to-action button reading "${CART_CTA[plan.language]}" with a shopping-cart icon.`
       );
     }
   }

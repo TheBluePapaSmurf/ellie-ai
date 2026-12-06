@@ -6,13 +6,15 @@ import { createThumbnail } from '@ellie/imaging';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { AvatarOptionData, type AvatarGroup, type PresetCategory, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PREVIEWS_DIR, loadSeedPresets } from '@ellie/mod-prompt-library/server';
+import { TEMPLATE_PREVIEWS_DIR } from '@ellie/mod-templates/server';
 
 /**
  * `pnpm presets:previews` — generates the example image of every Studio scene preset ONCE, into
- * modules/prompt-library/seed/previews (committed; `pnpm db:seed` uploads them per environment).
+ * modules/prompt-library/seed/previews, and of every template (`--only=templates`) into
+ * modules/templates/previews (both committed; `pnpm db:seed` uploads them per environment).
  *
  *   --force          regenerate images that already exist
- *   --only=styles    limit to categories (comma-separated) or one preset (styles/anime)
+ *   --only=styles    limit to categories (comma-separated), one preset (styles/anime), templates or one template (templates/whatsapp-status)
  *   --dry-run        list what would be generated and the cost, call nothing
  *
  * Every image shows the same neutral demo product, so tiles compare the preset and nothing else.
@@ -23,6 +25,13 @@ const CATEGORIES: PresetCategory[] = ['styles', 'lighting', 'camera', 'lenses', 
 const MODEL_KEY = 'google-gemini-3-1-flash-image';
 const PRODUCT = 'a plain orange aluminium drink can with a simple white orange-slice logo and no other text';
 const CONCURRENCY = 3;
+
+interface Job {
+  id: string;
+  prompt: string;
+  dir: string;
+  file: string;
+}
 
 const args = process.argv.slice(2);
 const force = args.includes('--force');
@@ -76,6 +85,27 @@ function promptFor(preset: PromptPreset): string {
   return `${scene[preset.category]} Square image. No added text, captions, watermarks or extra logos.`;
 }
 
+/** One example per template, with the same demo product, so a tile shows what kind of post it makes. */
+const TEMPLATE_PROMPTS: Record<string, string> = {
+  'product-only':
+    `A clean, realistic e-commerce product photo of ${PRODUCT}, alone as the hero on a light surface in a bright studio, soft even light, eye-level, centred. No people, no hands.`,
+  'person-with-product':
+    `A realistic lifestyle social-media photo of a friendly young woman in a cosy bedroom, holding ${PRODUCT} next to her face and smiling at the camera, soft natural window light. The product is clearly visible.`,
+  'whatsapp-status':
+    `A casual vertical phone snapshot in UGC style: a hand holds ${PRODUCT} close to the camera in a home kitchen, natural daylight, slightly imperfect framing like a real phone photo. Large empty space at the top with a bold rounded price sticker reading "€ 1,99". No app interface.`,
+  'product-carousel':
+    `Three tall social-media slides shown side by side as one image, with thin white gaps between them, telling one short story with the same young woman in all three: ` +
+    `slide 1, she looks hot and tired on a sunny afternoon, headline "The problem:"; ` +
+    `slide 2, she smiles holding ${PRODUCT}, headline "The solution"; ` +
+    `slide 3, ${PRODUCT} as the hero with three small benefit icons and a wide button reading "Shop now". Clean, bold, consistent design.`,
+};
+
+/** Template previews to make: all, or the ones --only names (templates, templates/<id>). */
+function templateTodo(): string[] {
+  const wanted = Object.keys(TEMPLATE_PROMPTS).filter((id) => !only || only.includes('templates') || only.includes(`templates/${id}`));
+  return wanted.filter((id) => force || !existsSync(join(TEMPLATE_PREVIEWS_DIR, `${id}.webp`)));
+}
+
 async function main() {
   const model = loadSeedModels().find((m) => m.key === MODEL_KEY)!;
   const presets = loadSeedPresets()
@@ -85,11 +115,16 @@ async function main() {
     .filter((p, _, all) => !all.some((o) => o.category === p.category && o.key === p.key && o.version > p.version))
     // the newest version decides; a disabled newest version (e.g. retired options) gets no preview
     .filter((p) => p.enabled && (p.category !== 'avatars' || AvatarOptionData.safeParse(p.data).success));
-  const todo = presets.filter((p) => force || !existsSync(join(PREVIEWS_DIR, p.category, `${p.key}.webp`)));
+  const todo: Job[] = [
+    ...presets
+      .filter((p) => force || !existsSync(join(PREVIEWS_DIR, p.category, `${p.key}.webp`)))
+      .map((p) => ({ id: `${p.category}/${p.key}`, prompt: promptFor(p), dir: join(PREVIEWS_DIR, p.category), file: `${p.key}.webp` })),
+    ...templateTodo().map((id) => ({ id: `templates/${id}`, prompt: `${TEMPLATE_PROMPTS[id]} Square image. No watermarks or extra logos.`, dir: TEMPLATE_PREVIEWS_DIR, file: `${id}.webp` })),
+  ];
   const perImage = (model.params.costPerImageUsd as number | undefined) ?? 0.08;
-  console.warn(`[previews] ${todo.length} of ${presets.length} to generate with ${model.displayName} (≈ $${(todo.length * perImage).toFixed(2)})`);
+  console.warn(`[previews] ${todo.length} to generate with ${model.displayName} (≈ $${(todo.length * perImage).toFixed(2)})`);
   if (dryRun || todo.length === 0) {
-    for (const p of todo) console.warn(`  ${p.category}/${p.key}`);
+    for (const job of todo) console.warn(`  ${job.id}`);
     return;
   }
   if (env.AI_FAKE_PROVIDERS) throw new Error('AI_FAKE_PROVIDERS=true would save placeholder squares. Set it to false to generate real previews.');
@@ -98,14 +133,14 @@ async function main() {
   const queue = [...todo];
   const failed: string[] = [];
   const worker = async () => {
-    for (let preset = queue.shift(); preset; preset = queue.shift()) {
-      const id = `${preset.category}/${preset.key}`;
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const { id } = job;
       try {
-        const result = await adapter.generateImage({ providerModelId: model.providerModelId, prompt: promptFor(preset), referenceImages: [], aspectRatio: '1:1', quality: 'standard' });
+        const result = await adapter.generateImage({ providerModelId: model.providerModelId, prompt: job.prompt, referenceImages: [], aspectRatio: '1:1', quality: 'standard' });
         const image = result.images[0];
         if (!image) throw new Error('no image returned');
-        mkdirSync(join(PREVIEWS_DIR, preset.category), { recursive: true });
-        writeFileSync(join(PREVIEWS_DIR, preset.category, `${preset.key}.webp`), await createThumbnail(image.data, 512));
+        mkdirSync(job.dir, { recursive: true });
+        writeFileSync(join(job.dir, job.file), await createThumbnail(image.data, 512));
         console.warn(`  ✓ ${id}`);
       } catch (error) {
         failed.push(id);

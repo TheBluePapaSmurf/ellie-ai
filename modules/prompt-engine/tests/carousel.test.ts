@@ -3,7 +3,7 @@ import type { ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { findTemplate } from '@ellie/mod-templates/contracts';
-import { CAROUSEL_ROLES, CarouselPlan, type PromptInput } from '../contracts';
+import { CART_CTA, CAROUSEL_ROLES, CarouselPlan, type PromptInput } from '../contracts';
 import { CarouselPlannerV1, sampleCarouselPlan } from '../domain/carousel-planner';
 import { PromptEngine } from '../domain/prompt-engine';
 
@@ -56,7 +56,8 @@ describe('carousel slides', () => {
     expect(problem.negative).not.toContain('added captions or lettering');
     const cta = engine.build(slide('conversion'), presets);
     for (const b of plan.conversion.benefits) expect(cta.positive).toContain(`"${b.label}"`);
-    expect(cta.positive).toContain(`"${plan.conversion.cta}" with a shopping-cart icon`);
+    // The button always reads the cart line in the plan's language, whatever the plan says.
+    expect(cta.positive).toContain(`"${CART_CTA[plan.language]}" with a shopping-cart icon`);
   });
 
   it('uses the plan persona, or the saved avatar, and slide 1 as identity reference when chained', () => {

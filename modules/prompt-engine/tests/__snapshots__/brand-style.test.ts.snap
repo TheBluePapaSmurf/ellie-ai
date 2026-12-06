@@ -9,7 +9,7 @@ exports[`brand house style in prompts > gives carousel slides the brand look ins
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -43,7 +43,7 @@ Soft natural daylight from a nearby window, gentle shadows. Photorealistic comme
 
 Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
 
-Design the copy into the image: a large title reading "Matcha Whisk Set" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Shop now via the cart" with a shopping-cart icon. Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
+Design the copy into the image: a large title reading "Matcha Whisk Set" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Nu verkrijgbaar via het winkelmandje" with a shopping-cart icon. Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
 Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, misspelled text, extra words, duplicated text, garbled letters, random logos, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
@@ -82,7 +82,7 @@ exports[`brand house style in prompts > styles in-model text in the house style;
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "subject",
     "product-consistency",

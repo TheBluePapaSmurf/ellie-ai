@@ -26,6 +26,7 @@ import {
   useRemoveDailyPin,
   useRunDailyNow,
   useSaveDailySchedule,
+  useTemplatePreviews,
 } from './use-daily';
 
 export interface DealResult {
@@ -104,6 +105,7 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
     }
   }
 
+  const previews = useTemplatePreviews();
   const toggleTemplate = (id: (typeof DAILY_TEMPLATES)[number]) =>
     set('templates', form.templates.includes(id) ? form.templates.filter((x) => x !== id) : DAILY_TEMPLATES.filter((x) => x === id || form.templates.includes(x)));
 
@@ -156,9 +158,10 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">{t('settings.templates')}</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {DAILY_TEMPLATES.map((id) => {
             const on = form.templates.includes(id);
+            const image = previews.data?.[id];
             return (
               <button
                 key={id}
@@ -166,12 +169,26 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
                 aria-pressed={on}
                 onClick={() => toggleTemplate(id)}
                 className={cn(
-                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 ring-inset transition-colors',
-                  on ? 'bg-cyc-soft text-cyc-strong ring-cyc/40' : 'text-ink-muted ring-line hover:text-ink',
+                  'relative flex flex-col overflow-hidden rounded-[var(--radius-panel)] text-left ring-inset transition-shadow',
+                  on ? 'ring-2 ring-cyc' : 'ring-1 ring-line hover:ring-ink/30',
                 )}
               >
-                {on ? <Check aria-hidden className="size-4" /> : null}
-                {t(`templates.${id}`)}
+                <span className="aspect-square w-full bg-backdrop">
+                  {image ? <img src={image} alt="" loading="lazy" className={cn('size-full object-cover transition-opacity', on ? '' : 'opacity-60')} /> : null}
+                </span>
+                <span className="flex flex-col gap-0.5 p-2.5">
+                  <span className="text-sm font-medium">{t(`templates.${id}`)}</span>
+                  <span className="text-xs text-ink-muted">{t(`templateHints.${id}`)}</span>
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute top-2 right-2 grid size-6 place-items-center rounded-full ring-1 transition-colors',
+                    on ? 'bg-cyc text-white ring-cyc' : 'bg-surface/90 text-transparent ring-line',
+                  )}
+                >
+                  <Check className="size-4" />
+                </span>
               </button>
             );
           })}

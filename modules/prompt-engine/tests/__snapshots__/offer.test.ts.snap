@@ -2,7 +2,7 @@
 
 exports[`offers in prompts > paints two combined deals and free shipping 1`] = `
 {
-  "engineVersion": "1.7.0",
+  "engineVersion": "1.8.0",
   "layerTrace": [
     "subject",
     "product-consistency",

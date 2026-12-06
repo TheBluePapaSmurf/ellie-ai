@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.7.0';
+export const ENGINE_VERSION = '1.8.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -19,6 +19,28 @@ export type TextContent = z.infer<typeof TextContent>;
 /** Languages on-image copy can be written in (carousel copy, deal wording). */
 export const CarouselLanguage = z.enum(['nl', 'en', 'de', 'fr']);
 export type CarouselLanguage = z.infer<typeof CarouselLanguage>;
+
+/** Every call to action Ellie writes ends with this line (captions, the carousel's button). */
+export const CART_CTA: Record<CarouselLanguage, string> = {
+  nl: 'Nu verkrijgbaar via het winkelmandje',
+  en: 'Now available via the shopping cart',
+  de: 'Jetzt erhältlich über den Warenkorb',
+  fr: 'Disponible maintenant via le panier',
+};
+
+/** True when `text` already ends with the cart line (case, emoji and closing punctuation ignored). */
+export function endsWithCartCta(text: string, language: CarouselLanguage): boolean {
+  const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return norm(text).endsWith(norm(CART_CTA[language]));
+}
+
+/** The caption with the cart line as its last sentence (added when the writer left it out). */
+export function withCartCta(caption: string, language: CarouselLanguage): string {
+  const text = caption.trim();
+  return endsWithCartCta(text, language) ? text : `${text}
+
+${CART_CTA[language]} 🛒`;
+}
 
 // ---- Price and offers ----
 
@@ -330,6 +352,7 @@ export const CarouselPlan = z.object({
     title: copy(30),
     benefits: z.array(z.object({ label: copy(30), icon: BenefitIcon })).min(3).max(5),
     claim: copy(36),
+    /** Always the cart line (`CART_CTA`); the planner and editor don't choose it. */
     cta: copy(36),
   }),
 });
@@ -391,8 +414,8 @@ export interface PostCopyInput {
 export interface PostCopywriter {
   readonly version: string;
   request(input: PostCopyInput): PlannerRequest;
-  /** Copy per ref; posts the model skipped or botched are left out (the caller shows no caption). */
-  parse(output: unknown, refs: readonly string[]): Map<string, PostCopy>;
+  /** Copy per ref; posts the model skipped or botched are left out (the caller shows no caption). Every caption ends with `CART_CTA`. */
+  parse(output: unknown, refs: readonly string[], language: CarouselLanguage): Map<string, PostCopy>;
 }
 
 export const POST_COPYWRITER = Symbol('POST_COPYWRITER');

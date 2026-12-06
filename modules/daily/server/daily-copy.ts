@@ -32,7 +32,7 @@ export class DailyCopy {
             { providerModelId: model.providerModelId, ...request },
             { signal: AbortSignal.timeout(model.timeoutMs) },
           );
-          for (const [ref, post] of this.deps.writer.parse(answer.json, batch.map((p) => p.ref))) copy.set(ref, post);
+          for (const [ref, post] of this.deps.writer.parse(answer.json, batch.map((p) => p.ref), language)) copy.set(ref, post);
           break;
         } catch (error) {
           if (attempt < 2 && isProviderError(error) && error.retryable) continue;

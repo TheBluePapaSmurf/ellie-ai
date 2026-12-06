@@ -130,7 +130,7 @@ export function StudioSettingsFields({
         closeLabel={t('close')}
         value={s.templateId}
         onChange={s.setTemplateId}
-        options={s.templates.map((tpl) => ({ value: tpl.id, title: tpl.name, description: tpl.description }))}
+        options={s.templates.map((tpl) => ({ value: tpl.id, title: tpl.name, description: tpl.description, imageUrl: tpl.previewUrl }))}
       />
 
       {s.template?.acceptsAvatar && renderAvatarPicker ? <PanelField label={t('fields.avatar')}>{renderAvatarPicker(s.avatarId, s.setAvatarId)}</PanelField> : null}

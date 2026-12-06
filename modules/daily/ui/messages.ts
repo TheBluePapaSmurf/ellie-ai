@@ -11,6 +11,12 @@ export const dailyMessages = {
       'whatsapp-status': 'WhatsApp Status',
       'product-carousel': 'Carousel',
     },
+    templateHints: {
+      'product-only': 'Only the product, no people.',
+      'person-with-product': 'A person holding or using the product.',
+      'whatsapp-status': 'A phone-style shot for WhatsApp Status, with room for the price.',
+      'product-carousel': 'Storytelling in 3 slides: problem, solution, buy now.',
+    },
     settings: {
       title: 'Settings',
       enabled: 'Make a drop every day',

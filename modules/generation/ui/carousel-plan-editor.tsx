@@ -3,7 +3,7 @@
 import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
-import { BenefitIcon, type CarouselPlan } from '@ellie/mod-prompt-engine/contracts';
+import { BenefitIcon, CART_CTA, type CarouselPlan } from '@ellie/mod-prompt-engine/contracts';
 import { cn } from '@ellie/ui';
 
 type Errors = Record<string, string>;
@@ -95,7 +95,11 @@ export function CarouselPlanEditor({
             ) : null}
           </fieldset>
           <Line label={t('claim')} value={conversion.claim} max={36} error={errors['conversion.claim']} onChange={(v) => set('conversion', { ...conversion, claim: v })} />
-          <Line label={t('cta')} value={conversion.cta} max={36} error={errors['conversion.cta']} onChange={(v) => set('conversion', { ...conversion, cta: v })} />
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t('cta')}</span>
+            <span className="rounded-[var(--radius-control)] bg-backdrop px-3 py-2 text-sm">{CART_CTA[plan.language]}</span>
+            <span className="text-xs text-ink-muted">{t('ctaFixed')}</span>
+          </div>
           <Scene value={conversion.scene} error={errors['conversion.scene']} onChange={(v) => set('conversion', { ...conversion, scene: v })} />
         </SlideCard>
       </div>
