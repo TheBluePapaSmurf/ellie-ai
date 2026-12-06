@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Delivery } from '@ellie/mod-models/contracts';
-import { CarouselLanguage, CarouselPlan, MAX_REVISION_INSTRUCTION, Offer, SlideTextMode, TextSettings } from '@ellie/mod-prompt-engine/contracts';
+import { CarouselLanguage, CarouselPlan, ChatScript, MAX_REVISION_INSTRUCTION, Offer, SlideTextMode, TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
@@ -103,6 +103,34 @@ export type CreateCarouselInput = z.infer<typeof CreateCarouselInput>;
 
 export const CAROUSELS_API = '/api/carousels';
 
+// ---- WhatsApp chats ----
+
+/** Step 1: let the AI write the conversation (free, a few seconds; nothing is stored). */
+export const PlanChatInput = z.object({
+  productId: z.uuid('Choose a product'),
+  language: CarouselLanguage,
+  /** Optional direction from the prompt box (who the friends are, what the friend notices…). */
+  direction: z.string().trim().max(500).optional(),
+  /** Price offer the product card shows; the chat may mention it. */
+  offer: Offer.optional(),
+});
+export type PlanChatInput = z.infer<typeof PlanChatInput>;
+
+/** Step 2: draw the (possibly edited) conversation as a WhatsApp-style screenshot. */
+export const CreateChatInput = z.object({
+  productId: z.uuid('Choose a product'),
+  script: ChatScript,
+  modelKey: z.string().min(1),
+  aspectRatio: z.string().min(1),
+  /** Price offer on the product card, resolved against the product's standard price. */
+  offer: Offer.optional(),
+  /** Versions of the same chat (the image model may spell a word wrong in one of them). */
+  count: z.number().int().min(1).max(MAX_SINGLE_COUNT),
+});
+export type CreateChatInput = z.infer<typeof CreateChatInput>;
+
+export const CHATS_API = '/api/chats';
+
 /** "Write a headline for me": the AI suggests problem-question headlines from the product (free, nothing stored). */
 export const SuggestHeadlinesInput = z.object({
   productId: z.uuid('Choose a product'),
@@ -188,7 +216,7 @@ export interface GenerationItemDto {
 
 export interface GenerationJobDto {
   id: string;
-  type: 'single' | 'bulk' | 'carousel';
+  type: 'single' | 'bulk' | 'carousel' | 'chat';
   status: JobStatus;
   delivery: Delivery;
   /** The job used the user's own avatar: adjusting it needs "This avatar is me" again. */

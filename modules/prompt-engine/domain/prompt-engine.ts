@@ -5,6 +5,7 @@ import { ENGINE_VERSION, TextSettings, type PromptBuilder, type PromptInput, typ
 import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
+import { ChatScreenLayer } from './layers/chat-screen.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
 import { ArtDirectionLayer, CompositionLayer, SceneLayer } from './layers/scene.layers';
@@ -20,6 +21,7 @@ import { resolveOffer, resolveTextContent } from './text-content';
 export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SubjectLayer(),
   new CarouselSlideLayer(),
+  new ChatScreenLayer(),
   new ProductConsistencyLayer(),
   new AvatarConsistencyLayer(),
   new CompositionLayer(),
@@ -59,6 +61,9 @@ export class PromptEngine implements PromptBuilder {
     if ((input.template.subject === 'carousel-slide') !== Boolean(input.slide)) {
       throw new ValidationError('Carousel slides need the carousel template and a slide plan');
     }
+    if ((input.template.subject === 'chat-screenshot') !== Boolean(input.chat)) {
+      throw new ValidationError('A chat screenshot needs the chat template and a conversation');
+    }
     if (input.avatar && !input.template.acceptsAvatar) {
       throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
     }
@@ -66,13 +71,17 @@ export class PromptEngine implements PromptBuilder {
     const formatter = this.formatters.get(input.model.provider);
     if (!formatter) throw new ValidationError(`No prompt formatter for provider '${input.model.provider}'`);
 
-    // Carousel slides lay out their own copy (text settings are ignored); only their price offer is resolved here.
+    // Carousel slides and chats lay out their own copy (text settings are ignored); only their price offer is resolved here.
     const price = input.product?.priceCents ?? null;
     const texts = input.slide
       ? input.slide.offer
         ? resolveOffer(input.slide.offer, price, input.slide.plan.language)
         : {}
-      : resolveTextContent(text.data, price);
+      : input.chat
+        ? input.chat.offer
+          ? resolveOffer(input.chat.offer, price, input.chat.script.language)
+          : {}
+        : resolveTextContent(text.data, price);
     const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
     const auto = autoCategories(input.template, scene);
     const context: LayerContext = {

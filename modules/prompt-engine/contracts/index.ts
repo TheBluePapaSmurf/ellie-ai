@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.12.0';
+export const ENGINE_VERSION = '1.13.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -294,6 +294,11 @@ export interface PromptInput {
    * editor afterwards ("overlay": the image keeps calm space and gets no text).
    */
   slide?: { role: CarouselRole; plan: CarouselPlan; offer?: Offer; textMode?: SlideTextMode };
+  /**
+   * WhatsApp-style chat screenshots: the (user-approved) conversation and an optional price offer
+   * for the product card. The image model draws the whole screen, copy included.
+   */
+  chat?: { script: ChatScript; offer?: Offer };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -437,6 +442,76 @@ export interface CarouselPlanner {
 }
 
 export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
+
+// ---- Chat conversations (WhatsApp-style screenshots) ----
+
+/** Who sends a message: the friend (left, white bubbles) or "me", the one who found the deal (right, green). */
+export const ChatSender = z.enum(['friend', 'me']);
+export type ChatSender = z.infer<typeof ChatSender>;
+
+export const ChatMessage = z.object({
+  from: ChatSender,
+  /** Short, natural chat text; one emoji at most. */
+  text: copy(110),
+});
+export type ChatMessage = z.infer<typeof ChatMessage>;
+
+/** Words the chat app itself shows, in the conversation's language (screenshot prompt and Studio preview). */
+export const CHAT_UI_WORDS: Record<CarouselLanguage, { today: string; online: string; message: string }> = {
+  nl: { today: 'Vandaag', online: 'online', message: 'Bericht' },
+  en: { today: 'Today', online: 'online', message: 'Message' },
+  de: { today: 'Heute', online: 'online', message: 'Nachricht' },
+  fr: { today: "Aujourd'hui", online: 'en ligne', message: 'Message' },
+};
+
+/** Limits that keep the whole conversation readable on one phone screen. */
+export const CHAT_LIMITS = { before: { min: 2, max: 5 }, after: { min: 1, max: 3 } } as const;
+
+/**
+ * A chat between two friends that sells the product without sounding like an ad: the friend
+ * notices something and is jealous or curious, "me" explains the deal and sends the product
+ * card, the friend can't believe it, and "me" points to the cart. Written by the chat writer and
+ * editable before any image is made. The image model draws it as a WhatsApp-style screenshot.
+ */
+export const ChatScript = z.object({
+  language: CarouselLanguage,
+  /** The friend's first name, shown in the chat header. */
+  contactName: z.string().trim().min(1, 'Fill this in').max(20, 'Keep it under 20 characters'),
+  /** Messages before the product card. */
+  before: z.array(ChatMessage).min(CHAT_LIMITS.before.min).max(CHAT_LIMITS.before.max),
+  /** The product card "me" sends: a photo, a bold title and a short line (the price comes from the offer). */
+  card: z.object({
+    title: copy(30),
+    subtitle: copy(50),
+    /** What the card's photo shows (English, for the image model; no text in it). */
+    scene: sceneText,
+  }),
+  /** Messages after the card: the friend's reaction, and "me" pointing to the shopping cart. */
+  after: z.array(ChatMessage).min(CHAT_LIMITS.after.min).max(CHAT_LIMITS.after.max),
+});
+export type ChatScript = z.infer<typeof ChatScript>;
+
+export interface ChatScriptInput {
+  product: Pick<ProductSnapshot, 'name' | 'brand' | 'description'>;
+  language: CarouselLanguage;
+  /** Optional direction from the Studio prompt box (occasion, audience, the friend's angle…). */
+  direction?: string;
+  /** The price the product card shows (exact texts): the conversation may mention it, never other prices. */
+  offer?: OfferText | null;
+}
+
+/** Port: writes the chat writer request and turns the model's answer into a valid script (server-side only). */
+export interface ChatWriter {
+  readonly version: string;
+  /** `feedback`: review notes on a previous draft, for one rewrite. */
+  request(input: ChatScriptInput, feedback?: readonly string[]): PlannerRequest;
+  /** Repairs harmless overflows (too long, too many) and validates; throws on anything else. */
+  parse(output: unknown, language: CarouselLanguage): ChatScript;
+  /** Copy-quality notes on a valid script (empty = fine). They drive one rewrite and never block. */
+  review(script: ChatScript, input: ChatScriptInput): string[];
+}
+
+export const CHAT_WRITER = Symbol('CHAT_WRITER');
 
 // ---- Headline suggestions ----
 

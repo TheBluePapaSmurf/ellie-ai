@@ -10,6 +10,7 @@ import {
   GENERATIONS_API,
   type CreateBulkGenerationInput,
   type CreateCarouselInput,
+  type CreateChatInput,
   type CreateGenerationInput,
   type CreateRevisionInput,
   type GenerationEvent,
@@ -61,6 +62,18 @@ export function useCreateCarousel() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateCarouselInput) => apiFetch<GenerationJobDto>(`${GENERATIONS_API}/carousel`, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+      void queryClient.invalidateQueries({ queryKey: generationKeys.recent });
+    },
+  });
+}
+
+export function useCreateChat() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateChatInput) => apiFetch<GenerationJobDto>(`${GENERATIONS_API}/chat`, { method: 'POST', json: input }),
     onSuccess: (job) => {
       queryClient.setQueryData(generationKeys.job(job.id), job);
       void queryClient.invalidateQueries({ queryKey: ['credits'] });

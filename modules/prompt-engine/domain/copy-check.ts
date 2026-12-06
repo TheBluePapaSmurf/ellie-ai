@@ -1,4 +1,4 @@
-import type { CarouselPlan, ProductSnapshot } from '../contracts';
+import type { CarouselPlan, ChatScript, OfferText, ProductSnapshot } from '../contracts';
 
 /**
  * Cheap, deterministic checks on copy a text model wrote. They return review notes (English,
@@ -72,6 +72,36 @@ export function reviewHeadlines(headlines: readonly string[], product: CopySourc
   notes.push(...inventedNumbers(headlines, product));
   notes.push(...inventedUrgency(headlines, direction));
   notes.push(...emojis(headlines));
+  return notes.slice(0, MAX_NOTES);
+}
+
+const MAX_CHAT_WORDS = 16;
+const EMOJI = /\p{Extended_Pictographic}/gu;
+
+/**
+ * A chat between friends may use an emoji now and then (it looks real), but no hashtags, no more
+ * than one emoji per message, and only the numbers from the product information or the offer.
+ */
+export function reviewChatScript(script: ChatScript, product: CopySource, offer: OfferText | null, direction?: string): string[] {
+  const notes: string[] = [];
+  const messages = [...script.before, ...script.after].map((m) => m.text);
+  const all = [...messages, script.card.title, script.card.subtitle];
+  const last = script.after.at(-1);
+  if (last?.from !== 'me') notes.push('The last message must be from "me", telling the friend to tap the shopping cart below.');
+  if (!script.before.some((m) => m.from === 'me')) notes.push('In "before", "me" never answers. Let "me" share the deal before sending the product card.');
+  notes.push(...emptyPraise(all));
+  notes.push(...tooLong(messages, MAX_CHAT_WORDS));
+  const offerWords = offer ? Object.values(offer).join(' ') : '';
+  notes.push(...inventedNumbers(all, { ...product, description: `${product.description ?? ''} ${offerWords}` }));
+  if (!offer) {
+    const priced = all.find((text) => /[€$£]|\beuros?\b/i.test(text));
+    if (priced) notes.push(`"${priced}" mentions a price, but there is no price to show. Leave prices out.`);
+  }
+  notes.push(...inventedUrgency(all, direction));
+  const hashtag = all.find((text) => /#\p{L}/u.test(text));
+  if (hashtag) notes.push(`"${hashtag}" contains a hashtag. Friends don't text hashtags.`);
+  const emojiHeavy = messages.find((text) => (text.match(EMOJI)?.length ?? 0) > 1);
+  if (emojiHeavy) notes.push(`"${emojiHeavy}" has more than one emoji. Use one at most per message.`);
   return notes.slice(0, MAX_NOTES);
 }
 

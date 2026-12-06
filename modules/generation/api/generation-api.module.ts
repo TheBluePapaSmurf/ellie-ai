@@ -13,16 +13,19 @@ import { PrismaGenerationStats } from '../server/generation-stats';
 import { EVENT_HUB, JOB_VIEWS } from './tokens';
 import { CarouselController } from './carousel.controller';
 import { CarouselPlanningService } from './carousel-planning.service';
+import { ChatController } from './chat.controller';
+import { ChatPlanningService } from './chat-planning.service';
 import { CopyController } from './copy.controller';
 import { HeadlineService } from './headline.service';
 
 /** Global: other modules start generations through the GENERATION_REQUESTER contract token. */
 @Global()
 @Module({
-  controllers: [GenerationController, CarouselController, CopyController],
+  controllers: [GenerationController, CarouselController, ChatController, CopyController],
   providers: [
     GenerationService,
     CarouselPlanningService,
+    ChatPlanningService,
     HeadlineService,
     { provide: GENERATION_REQUESTER, useExisting: GenerationService },
     { provide: GENERATION_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaGenerationStats(db) },

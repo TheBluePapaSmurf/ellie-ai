@@ -1,0 +1,101 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`whatsapp chat > prompt / google 1`] = `
+{
+  "engineVersion": "1.13.0",
+  "layerTrace": [
+    "chat-screen",
+    "product-consistency",
+    "negative",
+    "format:google",
+  ],
+  "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+  },
+  "positive": "A realistic, full-screen smartphone screenshot of a one-to-one chat in a WhatsApp-style messaging app, used as a TikTok Shop ad. It must look exactly like a real screenshot: a flat, pixel-sharp app interface filling the whole image, straight on, with the system font of the phone, no phone frame, no hands, no perspective, no reflections.
+
+From top to bottom: the phone status bar (time "21:22", signal, wifi and battery icons); the chat header with a back arrow, a round profile picture with the initial "D", the name "Daan" in bold with "online" below it, and video-call and phone icons on the right; the chat area on the classic beige chat wallpaper with a faint doodle pattern; at the bottom the message bar with a "Bericht" field, an emoji icon and a round green microphone button.
+
+Use the attached images as references: image 1 shows the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+The conversation, top to bottom. First a small centred date chip reading "Vandaag". Messages from Daan are white bubbles on the left; my messages are light-green bubbles on the right with two small blue check marks. Every bubble has its time in small grey digits in its lower-right corner. Consecutive messages from the same sender sit close together.
+1. Left, white bubble (21:14): "Yo man, hoe ruik jij altijd zo lekker?? 👀"
+2. Left, white bubble (21:15): "Ik heb echt geen geld voor parfums 😩"
+3. Right, light-green bubble (21:16): "Haha dat is niet zo gek bro 😂"
+4. Right, light-green bubble (21:17): "Ik heb net deze 3 parfums gescoord bij Aprizo voor €18,97 🔥"
+5. Right, light-green bubble (21:18): a product card message. On top a wide photo with rounded corners: Three perfume bottles on a marble table in warm evening light, showing the Aprizo Set van 3 unisex parfums exactly as in the product reference photos. Under the photo, in the bubble, the title "APRIZO" in bold, then the line "Set van 3 parfums (3 × 50 ml)", and below it the old price "€19,98" small, grey and crossed out with one clean line, next to the price "€18,97" in large bold white digits on a rounded orange pill.
+6. Left, white bubble (21:19): "Wacht wat?! Alle 3 voor €18,97?? 😳"
+7. Right, light-green bubble (21:20): "Yes. Tik op het winkelmandje hieronder" These are the ONLY messages, in exactly this order, each shown once. Every word, emoji and punctuation mark is spelled exactly as written (keep the accents), fully legible on a phone. Add no other messages, captions, stickers, logos or watermarks, and no app name.
+
+Do not include: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {},
+  "templateId": "whatsapp-chat",
+  "templateVersion": "1.0.0",
+}
+`;
+
+exports[`whatsapp chat > prompt / openai 1`] = `
+{
+  "engineVersion": "1.13.0",
+  "layerTrace": [
+    "chat-screen",
+    "product-consistency",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "2048x1152",
+      "1:1": "1024x1024",
+      "3:4": "1536x2048",
+      "9:16": "1152x2048",
+    },
+  },
+  "positive": "A realistic, full-screen smartphone screenshot of a one-to-one chat in a WhatsApp-style messaging app, used as a TikTok Shop ad. It must look exactly like a real screenshot: a flat, pixel-sharp app interface filling the whole image, straight on, with the system font of the phone, no phone frame, no hands, no perspective, no reflections.
+
+Reference images: image 1 shows the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+From top to bottom: the phone status bar (time "21:22", signal, wifi and battery icons); the chat header with a back arrow, a round profile picture with the initial "D", the name "Daan" in bold with "online" below it, and video-call and phone icons on the right; the chat area on the classic beige chat wallpaper with a faint doodle pattern; at the bottom the message bar with a "Bericht" field, an emoji icon and a round green microphone button.
+
+The conversation, top to bottom. First a small centred date chip reading "Vandaag". Messages from Daan are white bubbles on the left; my messages are light-green bubbles on the right with two small blue check marks. Every bubble has its time in small grey digits in its lower-right corner. Consecutive messages from the same sender sit close together.
+1. Left, white bubble (21:14): "Yo man, hoe ruik jij altijd zo lekker?? 👀"
+2. Left, white bubble (21:15): "Ik heb echt geen geld voor parfums 😩"
+3. Right, light-green bubble (21:16): "Haha dat is niet zo gek bro 😂"
+4. Right, light-green bubble (21:17): "Ik heb net deze 3 parfums gescoord bij Aprizo voor €18,97 🔥"
+5. Right, light-green bubble (21:18): a product card message. On top a wide photo with rounded corners: Three perfume bottles on a marble table in warm evening light, showing the Aprizo Set van 3 unisex parfums exactly as in the product reference photos. Under the photo, in the bubble, the title "APRIZO" in bold, then the line "Set van 3 parfums (3 × 50 ml)", and below it the old price "€19,98" small, grey and crossed out with one clean line, next to the price "€18,97" in large bold white digits on a rounded orange pill.
+6. Left, white bubble (21:19): "Wacht wat?! Alle 3 voor €18,97?? 😳"
+7. Right, light-green bubble (21:20): "Yes. Tik op het winkelmandje hieronder" These are the ONLY messages, in exactly this order, each shown once. Every word, emoji and punctuation mark is spelled exactly as written (keep the accents), fully legible on a phone. Add no other messages, captions, stickers, logos or watermarks, and no app name.
+
+Avoid: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {},
+  "templateId": "whatsapp-chat",
+  "templateVersion": "1.0.0",
+}
+`;

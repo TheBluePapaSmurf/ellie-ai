@@ -1,6 +1,6 @@
 'use client';
 
-import { Clapperboard, GalleryHorizontalEnd, Image as ImageIcon, Layers, UserRound } from 'lucide-react';
+import { Clapperboard, GalleryHorizontalEnd, Image as ImageIcon, Layers, MessageCircle, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,6 +10,7 @@ import { cn } from '@ellie/ui';
 const TOOLS = [
   { key: 'image', href: '/studio/image', icon: ImageIcon, available: true },
   { key: 'carousel', href: '/studio/carousel', icon: GalleryHorizontalEnd, available: true },
+  { key: 'chat', href: '/studio/chat', icon: MessageCircle, available: true },
   { key: 'bulk', href: '/studio/bulk', icon: Layers, available: true },
   { key: 'avatar', href: '/studio/avatar', icon: UserRound, available: true },
   { key: 'video', href: '/studio/video', icon: Clapperboard, available: false },
