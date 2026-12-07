@@ -13,7 +13,7 @@ export class StepError extends Error {
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A short, slightly random pause between actions (human pace). */
-export const pause = (min = 400, max = 1100) => sleep(min + Math.random() * (max - min));
+export const pause = (min = 250, max = 600) => sleep(min + Math.random() * (max - min));
 
 export async function waitFor<T>(find: () => T | null | undefined | false, step: string, message: string, timeoutMs = 20_000): Promise<T> {
   const until = Date.now() + timeoutMs;

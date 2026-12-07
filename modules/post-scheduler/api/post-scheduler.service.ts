@@ -106,7 +106,14 @@ export class PostSchedulerService {
     if (row.status !== 'claimed') throw new ConflictError('This post isn’t being scheduled right now');
     const data =
       input.outcome === 'scheduled'
-        ? { status: 'scheduled', productLinked: input.productLinked, leaseUntil: null, step: null, error: null }
+        ? {
+            status: 'scheduled',
+            productLinked: input.productLinked,
+            leaseUntil: null,
+            // Scheduled without a product link: keep why, so it shows with the post.
+            step: input.productLinked || !input.linkProblem ? null : 'product-link',
+            error: input.productLinked ? null : (input.linkProblem ?? null),
+          }
         : input.outcome === 'blocked'
           ? { status: 'waiting', attempts: Math.max(0, row.attempts - 1), leaseUntil: null, step: input.step, error: input.error }
           : { status: afterFailure(row.attempts, MAX_ATTEMPTS), leaseUntil: null, step: input.step, error: input.error };

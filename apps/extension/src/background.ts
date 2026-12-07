@@ -13,7 +13,7 @@ const TICK_MINUTES = 5;
 const STUDIO_URL = 'https://www.tiktok.com/tiktokstudio/upload?tab=photo';
 const TASK_TIMEOUT_MS = 6 * 60_000;
 /** Pause between two posts of a drop (seconds). */
-const PAUSE_BETWEEN_POSTS: [number, number] = [40, 120];
+const PAUSE_BETWEEN_POSTS: [number, number] = [5, 15];
 
 let busy = false;
 
@@ -116,8 +116,9 @@ async function tick(manual: boolean): Promise<void> {
       if (manual) await addLog(claim.state === 'done' ? 'Today’s drop is fully handled' : 'No finished drop to schedule yet');
       return;
     }
+    const started = Date.now();
     const result = await scheduleInStudio(claim.task, settings.testMode);
-    await report(claim.task, result);
+    await report(claim.task, result, Math.round((Date.now() - started) / 1000));
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
       await saveSettings({ enabled: false, testMode: false });
@@ -140,13 +141,15 @@ async function tick(manual: boolean): Promise<void> {
   }
 }
 
-async function report(task: PostTaskDto, result: StepResult): Promise<void> {
+async function report(task: PostTaskDto, result: StepResult, seconds: number): Promise<void> {
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
-    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked });
-    await addLog(`${task.productName}: scheduled ${time}${result.productLinked ? '' : ' (no product link)'}`, 'ok');
+    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem });
+    await addLog(`${task.productName}: scheduled ${time} · ${seconds} s`, 'ok');
+    if (!result.productLinked) await addLog(`${task.productName}: no product link – ${result.linkProblem ?? 'unknown reason'}`, 'bad');
   } else if (result.outcome === 'tested') {
     await ellie.report(task.id, { outcome: 'blocked', step: 'test-mode', error: 'Test run: stopped before scheduling' });
+    await addLog(`${task.productName}: test ${result.productLinked ? 'with product link' : `without product link – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
   } else {
     await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error });
     await addLog(`${task.productName}: ${result.step} – ${result.error}`, result.outcome === 'blocked' ? 'info' : 'bad');
