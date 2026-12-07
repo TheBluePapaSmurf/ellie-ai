@@ -314,6 +314,9 @@ importers:
 
   apps/extension:
     dependencies:
+      '@ellie/mod-daily':
+        specifier: workspace:*
+        version: link:../../modules/daily
       '@ellie/mod-post-scheduler':
         specifier: workspace:*
         version: link:../../modules/post-scheduler
@@ -1357,9 +1360,6 @@ importers:
       '@ellie/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
-      '@ellie/mod-custom-plans':
-        specifier: workspace:*
-        version: link:../custom-plans
       '@ellie/mod-models':
         specifier: workspace:*
         version: link:../models

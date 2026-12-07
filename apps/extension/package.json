@@ -9,6 +9,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ellie/mod-daily": "workspace:*",
     "@ellie/mod-post-scheduler": "workspace:*",
     "@ellie/mod-products": "workspace:*",
     "@ellie/mod-shop-connections": "workspace:*"

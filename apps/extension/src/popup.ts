@@ -1,4 +1,4 @@
-import type { PopupMessage, PopupState, ShopState } from './messages';
+import type { PopupMessage, PopupState, PostMode, ShopState } from './messages';
 import { isRunning, shopBlockHtml } from './shop-view';
 
 /** The toolbar popup: connection, on/off, test mode, "check now", the recent log and the TikTok Shop import. */
@@ -17,6 +17,13 @@ async function sendShop(message: PopupMessage): Promise<ShopState> {
 function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
+
+/** What happens with a finished drop's posts (off by default). */
+const MODES: [PostMode, string][] = [
+  ['off', 'Uit (niets inplannen)'],
+  ['schedule', 'Automatisch inplannen'],
+  ['draft', 'Automatisch als concept opslaan (eerst zelf controleren)'],
+];
 
 function render(state: PopupState) {
   if (!state.connected) {
@@ -39,17 +46,24 @@ function render(state: PopupState) {
     .map((line) => `<li><span class="${line.tone === 'ok' ? 'ok' : line.tone === 'bad' ? 'bad' : ''}">${escape(line.text)}</span><span class="muted">${new Date(line.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span></li>`)
     .join('');
   app.innerHTML = `
-    <label><input type="checkbox" id="enabled" ${state.enabled ? 'checked' : ''}/> Automatisch inplannen</label>
+    <fieldset>
+      <legend>Klaar zijnde posts</legend>
+      ${MODES.map(([mode, label]) => `<label><input type="radio" name="mode" value="${mode}" ${state.postMode === mode ? 'checked' : ''}/> ${label}</label>`).join('')}
+    </fieldset>
     <label><input type="checkbox" id="test" ${state.testMode ? 'checked' : ''}/> Testmodus (stopt vóór “Schedule”)</label>
     <div class="row">
       <button class="primary" id="run" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Bezig…' : 'Nu controleren'}</button>
+      <button id="showcase" ${state.busy ? 'disabled' : ''}>Showcase ophalen</button>
       <button id="disconnect">Ontkoppelen</button>
     </div>
-    <p class="muted">Log in op TikTok in deze Chrome. Ellie plant alleen in; er wordt nooit direct gepost.</p>
+    <p class="muted">Log in op TikTok in deze Chrome. Ellie plant alleen in of slaat op als concept; er wordt nooit direct gepost. De showcase en de Daily Drop starten in elke stand.</p>
     <ul>${log || '<li class="muted">Nog niets gedaan.</li>'}</ul>`;
-  (document.getElementById('enabled') as HTMLInputElement).onchange = (e) => void send({ type: 'set-enabled', enabled: (e.target as HTMLInputElement).checked }).then(render);
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
+    input.onchange = () => void send({ type: 'set-post-mode', postMode: input.value as PostMode }).then(render);
+  }
   (document.getElementById('test') as HTMLInputElement).onchange = (e) => void send({ type: 'set-test-mode', testMode: (e.target as HTMLInputElement).checked }).then(render);
   document.getElementById('run')!.onclick = () => void send({ type: 'run-now' }).then(render);
+  document.getElementById('showcase')!.onclick = () => void send({ type: 'showcase-sync' }).then(render);
   document.getElementById('disconnect')!.onclick = () => void send({ type: 'disconnect' }).then(render);
 }
 

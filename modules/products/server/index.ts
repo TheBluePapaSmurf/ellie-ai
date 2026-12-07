@@ -3,4 +3,5 @@ export { createPrismaProductPorts, createProductPorts } from './product-ports';
 export { ShopProductSync } from './shop-product-sync';
 export { ShopImportRunner } from './shop-import-runner';
 export { ShopImportStore, ShopImports } from './shop-imports';
-export { LibraryAssignmentListener, ProductLibrary, queueLibrarySync, type LibrarySyncCounts } from './product-library';
+export { ShowcaseCatalog, ShowcaseReceiver, showcaseHash } from './showcase';
+export { PrismaProductNames } from './product-names';

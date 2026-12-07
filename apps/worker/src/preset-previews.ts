@@ -93,6 +93,10 @@ const TEMPLATE_PROMPTS: Record<string, string> = {
     `A realistic lifestyle social-media photo of a friendly young woman in a cosy bedroom, holding ${PRODUCT} next to her face and smiling at the camera, soft natural window light. The product is clearly visible.`,
   'whatsapp-status':
     `A casual vertical phone snapshot in UGC style: a hand holds ${PRODUCT} close to the camera in a home kitchen, natural daylight, slightly imperfect framing like a real phone photo. Large empty space at the top with a bold rounded price sticker reading "€ 1,99". No app interface.`,
+  'whatsapp-chat':
+    `A realistic vertical smartphone screenshot of a WhatsApp-style chat in Dutch with a friend named "Fleur": light beige patterned background, white bubbles on the left and green bubbles on the right with small times and blue ticks. ` +
+    `The friend asks how her skin looks so smooth; the reply sends a product card with a photo of ${PRODUCT}, a bold title and one short line; the friend can't believe it; the last green message says "Tik hieronder op het winkelmandje." ` +
+    `Flat, crisp phone UI, no phone frame, no WhatsApp logo.`,
   'product-carousel':
     `Three tall social-media slides shown side by side as one image, with thin white gaps between them, telling one short story with the same young woman in all three: ` +
     `slide 1, she looks hot and tired on a sunny afternoon, headline "The problem:"; ` +

@@ -1,3 +1,4 @@
+import { newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { GenerationJobs } from '@ellie/mod-generation/contracts';
 import type { MediaRetention } from '@ellie/mod-media/contracts';
@@ -35,7 +36,8 @@ export class DailyMaintenance {
   async startDue(): Promise<number> {
     const now = this.deps.now?.() ?? new Date();
     const schedules = await this.deps.db.dailySchedule.findMany({
-      where: { enabled: true },
+      // Users whose extension starts the drop (after its showcase check) are left alone.
+      where: { enabled: true, startBy: 'hour' },
       select: { userId: true, enabled: true, runHour: true, timezone: true, lastRunDate: true },
     });
     const due = schedules.flatMap((schedule) => {
@@ -104,8 +106,11 @@ export async function queueRun(db: DbClient, userId: string, runDate: string, la
     });
     if (claimed.count === 0) return false;
     const job: DailyJob = { type: 'run', userId, runDate, ...(manual ? { manual } : {}) };
-    // Outbox dedupe keys become BullMQ job ids: no ':' allowed.
-    await writeOutbox(tx, [{ topic: DAILY_TOPIC, dedupeKey: `daily-${userId}-${runDate}`.replace(/[^A-Za-z0-9_-]/g, '-'), payload: job }]);
+    // Outbox dedupe keys become BullMQ job ids: no ':' allowed. One key per claim (the claim above
+    // already makes a day start once): after "Clear today's drop" the same day may be claimed again,
+    // and BullMQ would drop a finished job's id it still remembers.
+    const key = `daily-${userId}-${runDate}-${newId()}`.replace(/[^A-Za-z0-9_-]/g, '-');
+    await writeOutbox(tx, [{ topic: DAILY_TOPIC, dedupeKey: key, payload: job }]);
     return true;
   });
 }

@@ -31,6 +31,8 @@ const PRODUCT_SELECT = {
   brandStyle: true,
   favorite: true,
   tiktokProductId: true,
+  shortName: true,
+  shortBrand: true,
   shopSnapshot: true,
   importedAt: true,
   createdAt: true,
@@ -65,7 +67,6 @@ export class PrismaProductRepository implements ProductRepository {
         brandStyle: true,
         favorite: true,
         importedAt: true,
-        librarySourceId: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { images: true } },
@@ -84,7 +85,6 @@ export class PrismaProductRepository implements ProductRepository {
       brandStyle: row.brandStyle,
       favorite: row.favorite,
       importedAt: row.importedAt,
-      librarySourceId: row.librarySourceId,
     }));
   }
 
@@ -115,8 +115,6 @@ export class PrismaProductRepository implements ProductRepository {
         ...(product.shopSnapshot ? { shopSnapshot: product.shopSnapshot as Prisma.InputJsonValue } : {}),
         importedAt: product.importedAt ?? null,
         ...(product.brandStyle ? { brandStyle: product.brandStyle as Prisma.InputJsonValue } : {}),
-        librarySourceId: product.librarySourceId ?? null,
-        ...(product.librarySnapshot ? { librarySnapshot: product.librarySnapshot as Prisma.InputJsonValue } : {}),
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -141,6 +139,12 @@ export class PrismaProductRepository implements ProductRepository {
           await tx.productImage.createMany({ data: images.add.map((image) => ({ ...image, productId })) });
         }
       }
+      // A new name or brand needs a new short name (ProductNames fills it again).
+      const renamed =
+        fields.name !== undefined || fields.brand !== undefined
+          ? await tx.product.findUnique({ where: { id: productId }, select: { name: true, brand: true } })
+          : null;
+      const resetShort = renamed !== null && ((fields.name !== undefined && fields.name !== renamed.name) || (fields.brand !== undefined && fields.brand !== renamed.brand));
       return tx.product.update({
         where: { id: productId },
         // Touch updatedAt even when only images changed. JSON null must be Prisma.DbNull.
@@ -152,8 +156,8 @@ export class PrismaProductRepository implements ProductRepository {
           favorite: fields.favorite,
           tiktokProductId: fields.tiktokProductId,
           importedAt: fields.importedAt,
+          ...(resetShort ? { shortName: null, shortBrand: null } : {}),
           ...(fields.shopSnapshot === undefined ? {} : { shopSnapshot: fields.shopSnapshot as Prisma.InputJsonValue }),
-          ...(fields.librarySnapshot === undefined ? {} : { librarySnapshot: fields.librarySnapshot as Prisma.InputJsonValue }),
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
@@ -176,7 +180,7 @@ export class PrismaProductRepository implements ProductRepository {
     return this.db.product.findMany({
       where: { userId, deletedAt: null, images: { some: {} } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true, brand: true, description: true, favorite: true, priceCents: true, tiktokProductId: true },
+      select: { id: true, name: true, brand: true, shortName: true, shortBrand: true, description: true, favorite: true, priceCents: true, tiktokProductId: true },
     });
   }
 }

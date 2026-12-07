@@ -3,6 +3,7 @@ import { sampleChatScript } from './chat-writer';
 import { fakeFocusAnswer } from './focus-finder';
 import { sampleHeadlines } from './headline-writer';
 import { fakeProductDetailsAnswer } from './product-details-reader';
+import { fakeNamingAnswer } from './product-namer';
 
 /**
  * Answer for a fake text model (AI_FAKE_PROVIDERS): a valid sample plan for the product named in
@@ -40,7 +41,7 @@ export function fakePostCopyAnswer(request: { prompt: string }): unknown {
     posts: blocks.map((block) => {
       const ref = /^ref: (.+)$/m.exec(block)![1]!;
       const name = /^Product: (.+)$/m.exec(block)?.[1] ?? 'this product';
-      return { ref, caption: `Meet ${name}: made for your everyday routine. Order today!`, hashtags: ['#newin', '#shopsmall', '#musthave'] };
+      return { ref, headline: `Still looking for ${name}?`.slice(0, 60), caption: `Meet ${name}: made for your everyday routine. Order today!`, hashtags: ['#newin', '#shopsmall', '#musthave'] };
     }),
   };
 }
@@ -52,6 +53,7 @@ export function fakeTextModelAnswer(request: { system?: string; prompt: string; 
   if ('currency' in properties) return fakeProductDetailsAnswer(request);
   if ('contactName' in properties) return fakeChatScriptAnswer(request);
   if ('posts' in properties) return fakePostCopyAnswer(request);
+  if ('products' in properties) return fakeNamingAnswer(request);
   if ('headlines' in properties) return { headlines: sampleHeadlines(/in Dutch/.test(request.system ?? '') ? 'nl' : 'en') };
   return 'palette' in properties ? fakeBrandStyleAnswer() : fakeCarouselPlanAnswer(request);
 }

@@ -11,7 +11,6 @@ import { InMemoryStorage } from '@ellie/storage';
 import { BrandStyleService } from '../api/brand-style.service';
 import { readBrandStyle } from '../domain/brand-style';
 import { PrismaProductRepository } from '../server/prisma-product.repository';
-import type { ProductLibrary } from '../server/product-library';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 const textModel = loadSeedModels().find((m) => m.capabilities.includes('text'))! as ModelSpec;
@@ -37,7 +36,6 @@ describe.runIf(RUN)('house style detection (PostgreSQL)', () => {
       new TextModelRegistry([], new FakeTextAdapter(respond)),
       new BrandStyleAnalystV1(),
       createLogger({ service: 'test', level: 'silent' }),
-      { requestSync: async () => undefined } as unknown as ProductLibrary,
     );
 
   const newProduct = async () => {

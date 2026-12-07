@@ -9,18 +9,19 @@ import { InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
-import { CarouselPlanningService, GenerationService } from '@ellie/mod-generation/api';
+import { CarouselPlanningService, ChatPlanningService, GenerationService } from '@ellie/mod-generation/api';
 import { GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
 import { MediaLibrary, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import type { CatalogProduct, ProductCatalog, ProductReader } from '@ellie/mod-products/contracts';
 import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
-import { CarouselPlannerV1, PostCopywriterV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
+import { CarouselPlannerV1, ChatWriterV1, PostCopywriterV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
+import { DailyService } from '../api/daily.service';
 import { DAILY_LIFETIME_MS } from '../contracts';
 import { DailyCopy, DailyMaintenance, DailyRunner } from '../server';
 
@@ -34,6 +35,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
   /** Custom plan (pay per use) without any credits, and one whose monthly cap is almost used up. */
   const customUser = `test-${newId()}`;
   const cappedUser = `test-${newId()}`;
+  const extensionUser = `test-${newId()}`;
   const seeds = loadSeedModels();
   const model = seeds.find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
   const textModel = seeds.find((m) => m.capabilities.includes('text'))! as ModelSpec;
@@ -41,6 +43,8 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     id: newId(),
     name: `Product ${i}`,
     brand: 'Lumi',
+    spokenName: `Product ${i}`,
+    spokenBrand: 'Lumi',
     description: null,
     favorite: i === 0,
     priceCents: i % 2 ? 1995 : null,
@@ -74,7 +78,8 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const textModels = new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer));
     const views = new JobViews(db, reader, urls);
     const planner = new CarouselPlanningService(products, models, new CarouselPlannerV1(), textModels, storage, { all: async () => presets });
-    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, undefined, planner);
+    const chats = new ChatPlanningService(products, models, new ChatWriterV1(), textModels, storage);
+    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, undefined, planner, chats);
     const logger = createLogger({ service: 'test', level: 'silent' });
     library = new MediaLibrary(db, storage, urls);
     runner = new DailyRunner({
@@ -105,17 +110,19 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
       listeners: [],
     });
 
-    const schedule = { enabled: true, productCount: 4, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, language: 'nl', templates: ['product-only', 'whatsapp-status', 'product-carousel'] };
+    const schedule = { enabled: true, productCount: 4, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, language: 'nl', templates: ['product-only', 'whatsapp-chat', 'product-carousel'] };
     await db.dailySchedule.create({ data: { userId: user, ...schedule } });
     await db.dailySchedule.create({ data: { userId: poorUser, ...schedule } });
     for (const id of [customUser, cappedUser]) await db.dailySchedule.create({ data: { userId: id, ...schedule } });
+    // Run hour 0: the extension's start is always past "Ready from" (the API uses the real clock).
+    await db.dailySchedule.create({ data: { userId: extensionUser, ...schedule, runHour: 0, startBy: 'extension' } });
     await db.customPlan.create({ data: { userId: customUser, assignedBy: 'test-admin' } });
     await db.customPlan.create({ data: { userId: cappedUser, monthlyCapCents: 1, assignedBy: 'test-admin' } });
     await db.dailyPin.create({ data: { id: newId(), userId: user, productId: catalog[5]!.id, offer: { price: { kind: 'percent', percent: 20 } } } });
   });
 
   afterAll(async () => {
-    const users = [user, poorUser, customUser, cappedUser];
+    const users = [user, poorUser, customUser, cappedUser, extensionUser];
     const items = await db.generationItem.findMany({ where: { userId: { in: users } }, select: { id: true } });
     await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${items.map((i) => i.id)}) OR payload->>'userId' = ANY(${users})`;
     await db.dailyRun.deleteMany({ where: { userId: { in: users } } });
@@ -139,6 +146,50 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(await db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM outbox_events WHERE payload->>'userId' = ${user} AND topic = 'daily'`).toEqual([{ n: 1n }]);
   });
 
+  it('leaves an extension-started schedule to the extension, which starts the day once', async () => {
+    await maintenance.startDue();
+    expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: extensionUser } })).lastRunDate).toBeNull();
+    const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library);
+    expect((await service.extensionStatus(extensionUser)).state).toBe('due');
+    const first = await service.startFromExtension(extensionUser);
+    expect(first.state).toBe('started');
+    expect(await service.startFromExtension(extensionUser)).toEqual({ state: 'already', runDate: first.runDate, runHour: 0 });
+    expect(await db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM outbox_events WHERE payload->>'userId' = ${extensionUser} AND topic = 'daily'`).toEqual([{ n: 1n }]);
+    expect(await service.startFromExtension(`test-${newId()}`)).toEqual({ state: 'not-set-up', runDate: null });
+  });
+
+  it('makes the extension wait until the schedule’s run hour', async () => {
+    const early = `test-${newId()}`;
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+    if (hour === 23) return; // no later hour left today
+    await db.dailySchedule.create({ data: { userId: early, enabled: true, runHour: 23, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: ['product-only'], startBy: 'extension' } });
+    try {
+      const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library);
+      expect(await service.startFromExtension(early)).toMatchObject({ state: 'waiting', runHour: 23 });
+      expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: early } })).lastRunDate).toBeNull();
+    } finally {
+      await db.dailySchedule.delete({ where: { userId: early } });
+    }
+  });
+
+  it('clears today’s drop so the extension can start it again', async () => {
+    const jobs = { jobs: async () => [], cancel: async () => undefined } as never;
+    const service = new DailyService(db, {} as never, jobs, {} as never, {} as never, runner, library);
+    const runDate = (await db.dailySchedule.findUniqueOrThrow({ where: { userId: extensionUser } })).lastRunDate!;
+    await runner.run(extensionUser, runDate); // no credits: a skipped run, still today's drop
+    expect(await db.dailyRun.count({ where: { userId: extensionUser, runDate } })).toBe(1);
+
+    expect(await service.clearToday(extensionUser)).toEqual({ cleared: true, images: 0 });
+    expect(await db.dailyRun.count({ where: { userId: extensionUser, runDate } })).toBe(0);
+    expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: extensionUser } })).lastRunDate).toBeNull();
+    expect(await service.clearToday(extensionUser)).toEqual({ cleared: false, images: 0 });
+
+    // A second start today gets its own outbox message (a reused key would be dropped by BullMQ).
+    expect((await service.startFromExtension(extensionUser)).state).toBe('started');
+    const keys = await db.$queryRaw<{ dedupe_key: string }[]>`SELECT dedupe_key FROM outbox_events WHERE payload->>'userId' = ${extensionUser} AND topic = 'daily'`;
+    expect(new Set(keys.map((k) => k.dedupe_key)).size).toBe(2);
+  });
+
   it('plans the drop, starts daily jobs and writes captions', async () => {
     await runner.run(user, '2026-12-06');
     const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: user, runDate: '2026-12-06' } }, include: { entries: { orderBy: { position: 'asc' } } } });
@@ -148,11 +199,24 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(run.entries[0]!.productId).toBe(catalog[5]!.id);
     expect(run.entries.map((e) => e.productId)).toContain(catalog[0]!.id);
     expect(run.entries.length).toBe(4);
-    expect(run.entries.every((e) => e.status === 'queued' && e.caption && e.hashtags.length > 0)).toBe(true);
+    expect(run.entries.every((e) => e.status === 'queued' && e.caption && e.headline && e.hashtags.length > 0)).toBe(true);
     expect(await db.dailyPin.count({ where: { userId: user } })).toBe(0);
 
-    const jobs = await db.generationJob.findMany({ where: { userId: user }, select: { id: true, purpose: true, templateId: true, type: true } });
+    const jobs = await db.generationJob.findMany({ where: { userId: user }, select: { id: true, purpose: true, templateId: true, type: true, textMode: true, aspectRatio: true, settings: true } });
     expect(jobs.every((j) => j.purpose === 'daily')).toBe(true);
+    // Automatic posts: text painted in by the image model, portrait 3:4. A WhatsApp chat is a
+    // phone screenshot (9:16) the image model draws whole, copy included.
+    // (A carousel's slide text mode lives in its settings; its job-level text mode is "none".)
+    const textModeOf = (j: (typeof jobs)[number]) => (j.type === 'carousel' ? (j.settings as { carousel: { textMode: string } }).carousel.textMode : j.textMode);
+    expect(jobs.map((j) => [j.type, textModeOf(j), j.aspectRatio])).toEqual(
+      jobs.map((j) => (j.type === 'chat' ? ['chat', 'none', '9:16'] : [j.type, 'in-model', '3:4'])),
+    );
+    expect(jobs.some((j) => j.type === 'chat' && j.templateId === 'whatsapp-chat')).toBe(true);
+    const specs = await db.generationItem.findMany({ where: { userId: user, job: { type: 'bulk' } }, select: { productId: true, promptSpec: true } });
+    for (const item of specs) {
+      const entry = run.entries.find((e) => e.productId === item.productId)!;
+      expect(JSON.stringify(item.promptSpec)).toContain(entry.headline!.replace(/"/g, '\\"'));
+    }
     expect(run.creditCost).toBeGreaterThan(0);
 
     for (const item of await db.generationItem.findMany({ where: { userId: user, status: 'queued' }, select: { id: true } })) await processor.process(item.id);
@@ -171,7 +235,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
 
   it('never gives a product the same template the next day', async () => {
     const yesterday = new Map((await db.dailyEntry.findMany({ where: { userId: user } })).map((e) => [e.productId, e.templateId]));
-    const draft = await runner.draft(user, '2026-12-07', { productCount: 6, modelKey: model.key, templates: ['product-only', 'whatsapp-status', 'product-carousel'] });
+    const draft = await runner.draft(user, '2026-12-07', { productCount: 6, modelKey: model.key, templates: ['product-only', 'whatsapp-chat', 'product-carousel'] });
     for (const job of draft.jobs) for (const id of job.productIds) if (yesterday.has(id)) expect(job.templateId).not.toBe(yesterday.get(id));
   });
 

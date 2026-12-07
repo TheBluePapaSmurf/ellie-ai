@@ -54,6 +54,24 @@ describe('planSlots', () => {
     expectValid(slots, now);
   });
 
+  it('plans a whole drop on the next local day when asked, also for a late-evening drop', () => {
+    const tomorrow = { ...rules, startDay: 1 };
+    for (const now of [new Date('2026-12-07T05:30:00Z'), new Date('2026-12-07T22:50:00Z')]) {
+      const slots = planSlots(10, now, 'next-day', tomorrow);
+      expect(slots).toHaveLength(10);
+      expectValid(slots, now);
+      expect(new Set(slots.map((s) => local(s).date))).toEqual(new Set(['2026-12-08']));
+    }
+  });
+
+  it('moves what doesn’t fit tomorrow to the day after, never later than TikTok allows', () => {
+    const now = new Date('2026-12-07T10:00:00Z');
+    const slots = planSlots(50, now, 'big-next', { ...rules, startDay: 1 });
+    expect(slots.filter((s) => local(s).date === '2026-12-08')).toHaveLength(49);
+    expect(slots.filter((s) => local(s).date === '2026-12-09')).toHaveLength(1);
+    expect(() => planSlots(49 * 9 + 1, now, 'too-many', { ...rules, startDay: 1 })).toThrow();
+  });
+
   it('converts local wall-clock times in winter and summer', () => {
     expect(zonedTime('2026-12-07', 7, 0, 'Europe/Amsterdam').toISOString()).toBe('2026-12-07T06:00:00.000Z');
     expect(zonedTime('2026-07-07', 7, 0, 'Europe/Amsterdam').toISOString()).toBe('2026-07-07T05:00:00.000Z');

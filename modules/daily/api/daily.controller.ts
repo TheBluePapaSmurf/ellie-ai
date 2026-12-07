@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CurrentUser, ExtensionAccess, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import {
   DailyPinInput,
   DailyScheduleInput,
+  type DailyClearDto,
+  type DailyExtensionStartDto,
   type DailyPinDto,
   type DailyPreviewDto,
   type DailyScheduleDto,
@@ -64,5 +66,37 @@ export class DailyController {
   @RateLimit({ name: 'daily:run', limit: 5, windowSeconds: 60 })
   run(@CurrentUser() user: RequestUser): Promise<DailyPreviewDto> {
     return this.daily.runNow(user.id);
+  }
+
+  /** "Clear today's drop" (two steps in the page): deletes today's drop so it can be made again. */
+  @Delete('today')
+  @RateLimit({ name: 'daily:clear', limit: 10, windowSeconds: 3600 })
+  clearToday(@CurrentUser() user: RequestUser): Promise<DailyClearDto> {
+    return this.daily.clearToday(user.id);
+  }
+}
+
+/**
+ * For the Chrome extension (Bearer token): starts today's drop after it checked the showcase.
+ * Same access rule as the rest of Daily Drops.
+ */
+@UseGuards(DailyAccessGuard)
+@ExtensionAccess()
+@Controller('daily/extension')
+export class DailyExtensionController {
+  constructor(private readonly daily: DailyService) {}
+
+  @Post('start')
+  @HttpCode(200)
+  @RateLimit({ name: 'daily:extension-start', limit: 12, windowSeconds: 3600 })
+  start(@CurrentUser() user: RequestUser): Promise<DailyExtensionStartDto> {
+    return this.daily.startFromExtension(user.id);
+  }
+
+  /** Asked every few minutes: may today's drop start now (run hour passed, not made yet)? */
+  @Get('status')
+  @RateLimit({ name: 'daily:extension-status', limit: 120, windowSeconds: 3600 })
+  status(@CurrentUser() user: RequestUser): Promise<DailyExtensionStartDto> {
+    return this.daily.extensionStatus(user.id);
   }
 }

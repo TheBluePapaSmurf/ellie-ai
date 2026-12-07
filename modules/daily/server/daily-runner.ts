@@ -3,11 +3,11 @@ import type { DbClient } from '@ellie/db';
 import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
 import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
 import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
-import type { CatalogProduct, ProductCatalog } from '@ellie/mod-products/contracts';
-import { CarouselLanguage, Offer, formatOffer, type PostCopyInput } from '@ellie/mod-prompt-engine/contracts';
+import type { CatalogProduct, ProductCatalog, ProductNames } from '@ellie/mod-products/contracts';
+import { CART_CTA, CarouselLanguage, Offer, formatOffer, type PostCopyInput, type TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { DAILY_LIFETIME_MS, DAILY_TEMPLATES, MAX_DAILY_PRODUCTS } from '../contracts';
-import { planJobs } from '../domain/jobs';
+import { WHATSAPP_CHAT_TEMPLATE, planJobs } from '../domain/jobs';
 import { assignTemplates, imagesFor, seededRng, selectProducts } from '../domain/selection';
 import type { DailyCopy } from './daily-copy';
 
@@ -19,11 +19,13 @@ export interface DailyRunnerDeps {
   ledger: CreditLedger;
   models: ModelSource;
   copy: DailyCopy;
+  /** Short spoken names for the picked products, before copy and images (long shop titles read badly). */
+  names?: ProductNames;
   logger: Logger;
   now?: () => Date;
 }
 
-type EntryRow = { id: string; productId: string; templateId: string; jobId: string | null; status: string; offer: unknown; caption: string | null };
+type EntryRow = { id: string; productId: string; templateId: string; jobId: string | null; status: string; offer: unknown; caption: string | null; headline: string | null };
 
 /**
  * Makes one Daily Drop. Idempotent per (user, local date): the run row is unique, the plan
@@ -43,18 +45,22 @@ export class DailyRunner {
     if (!run) run = await this.plan(userId, runDate, schedule);
     if (run.status !== 'planning') return;
 
+    // Names, then copy: both are painted into the image, so they must exist before the job starts.
+    if (this.deps.names) {
+      const picked = await db.dailyEntry.findMany({ where: { runId: run.id }, select: { productId: true } });
+      await this.deps.names.ensure(userId, [...new Set(picked.map((e) => e.productId))]);
+    }
+    await this.writeCopy(userId, language, run.id);
     const entries: EntryRow[] = await db.dailyEntry.findMany({
       where: { runId: run.id },
       orderBy: { position: 'asc' },
-      select: { id: true, productId: true, templateId: true, jobId: true, status: true, offer: true, caption: true },
+      select: { id: true, productId: true, templateId: true, jobId: true, status: true, offer: true, caption: true, headline: true },
     });
     await this.startJobs(userId, schedule, language, entries);
 
     const started = await db.dailyEntry.findMany({ where: { runId: run.id, status: 'queued' }, select: { jobId: true } });
     const creditCost = (await this.deps.jobs.jobs(userId, [...new Set(started.map((e) => e.jobId!))])).reduce((sum, job) => sum + job.creditCost, 0);
     await db.dailyRun.update({ where: { id: run.id }, data: { status: 'generating', creditCost } });
-
-    await this.writeCopy(userId, language, run.id);
     logger.info({ userId, runDate, entries: entries.length, creditCost }, 'daily drop started');
   }
 
@@ -211,7 +217,16 @@ export class DailyRunner {
       const first = group[0]!;
       const offer = Offer.safeParse(first.offer);
       try {
-        if (first.templateId === 'product-carousel') {
+        if (first.templateId === WHATSAPP_CHAT_TEMPLATE) {
+          await this.deps.requester.requestDailyChat({
+            jobId,
+            userId,
+            productId: first.productId,
+            modelKey: schedule.modelKey,
+            language,
+            ...(offer.success ? { offer: offer.data } : {}),
+          });
+        } else if (first.templateId === 'product-carousel') {
           await this.deps.requester.requestDailyCarousel({
             jobId,
             userId,
@@ -228,8 +243,9 @@ export class DailyRunner {
             templateId: first.templateId,
             modelKey: schedule.modelKey,
             ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
-            text: offer.success ? { mode: 'overlay', offer: offer.data, language } : { mode: 'none' },
+            text: inImageText(language, offer.success ? offer.data : null),
             productIds: group.map((e) => e.productId),
+            headlines: Object.fromEntries(group.flatMap((e) => (e.headline ? [[e.productId, e.headline]] : []))),
           });
         }
         await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'queued' } });
@@ -250,7 +266,7 @@ export class DailyRunner {
   private async writeCopy(userId: string, language: CarouselLanguage, runId: string): Promise<void> {
     const { db } = this.deps;
     const entries = await db.dailyEntry.findMany({
-      where: { runId, status: 'queued', caption: null },
+      where: { runId, status: { in: ['pending', 'queued'] }, caption: null },
       orderBy: { position: 'asc' },
       select: { id: true, productId: true, templateId: true, offer: true },
     });
@@ -264,7 +280,7 @@ export class DailyRunner {
       return [
         {
           ref: entry.id,
-          product: { name: product.name, brand: product.brand, description: product.description },
+          product: { name: product.spokenName, brand: product.spokenBrand, description: product.description },
           templateId: entry.templateId,
           offer: offerText?.ok ? offerText.text : null,
         },
@@ -273,7 +289,18 @@ export class DailyRunner {
     const copy = await this.deps.copy.write(language, posts);
     // Few rows (≤ 50); each gets its own text, so one update per entry.
     await db.$transaction(
-      [...copy].map(([id, post]) => db.dailyEntry.update({ where: { id }, data: { caption: post.caption, hashtags: post.hashtags } })),
+      [...copy].map(([id, post]) =>
+        db.dailyEntry.update({ where: { id }, data: { caption: post.caption, headline: post.headline ?? null, hashtags: post.hashtags } }),
+      ),
     );
   }
+}
+
+/**
+ * Daily Drops are automatic posts: the image model paints all text into the image (no overlay,
+ * no text-free images). Always the cart line; the post's own headline comes per product, a deal
+ * when the user pinned one.
+ */
+export function inImageText(language: CarouselLanguage, offer: Offer | null): TextSettings {
+  return { mode: 'in-model', content: { cta: CART_CTA[language] }, language, ...(offer ? { offer } : {}) };
 }

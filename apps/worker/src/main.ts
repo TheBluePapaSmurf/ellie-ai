@@ -11,13 +11,13 @@ import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
-import { CarouselPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
+import { CarouselPlanning, ChatPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
 import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
 import { MediaExportProcessor, MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
 import { PRODUCTS_TOPIC, type ProductsJob } from '@ellie/mod-products/contracts';
-import { PrismaProductRepository, ProductLibrary, ShopImportRunner, ShopImportStore, ShopProductSync, createPrismaProductPorts } from '@ellie/mod-products/server';
-import { CarouselPlannerV2, FocusFinderV1, PostCopywriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
+import { PrismaProductNames, PrismaProductRepository, ShopImportRunner, ShopImportStore, ShopProductSync, ShowcaseCatalog, createPrismaProductPorts } from '@ellie/mod-products/server';
+import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
 import { createLogger } from '@ellie/observability';
@@ -115,8 +115,11 @@ async function main() {
     assets: mediaReader,
     avatars: avatarSource,
     carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
+    chatPlanner: new ChatPlanning(productPorts.reader, models, new ChatWriterV1(), textModels, storage),
   });
   const dailyLogger = logger.child({ component: 'daily' });
+  // Short spoken names for long shop titles (images and copy); filled after imports and before a drop.
+  const productNames = new PrismaProductNames({ db, models, textModels, namer: new ProductNamerV1(), logger: logger.child({ component: 'product-names' }) });
   const dailyRunner = new DailyRunner({
     db,
     catalog: productPorts.catalog,
@@ -125,6 +128,7 @@ async function main() {
     ledger,
     models,
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
+    names: productNames,
     logger: dailyLogger,
   });
   // Drops only for admins and custom-plan customers (same rule as the API).
@@ -147,21 +151,17 @@ async function main() {
     logger.child({ component: 'shop-connections' }),
   );
   const importLogger = logger.child({ component: 'shop-import' });
-  // Shared product library: custom-plan members get their own copy of the assigning admin's products.
-  const productLibrary = new ProductLibrary({
-    db,
-    repo: new PrismaProductRepository(db),
-    storage,
-    members: new CustomPlanService({ db, models, users: userDirectory, fxRate: env.USD_EUR_RATE }),
-    logger: logger.child({ component: 'product-library' }),
-    forgetUrls: (keys) => urls.forget(keys),
-  });
+  const showcaseCatalog = new ShowcaseCatalog(db);
+  const importSync = (catalog: typeof shopCatalog | ShowcaseCatalog) =>
+    new ShopProductSync({ repo: new PrismaProductRepository(db), storage, catalog, logger: importLogger, forgetUrls: (keys) => urls.forget(keys) });
   const shopImports = new ShopImportRunner({
     store: new ShopImportStore(db),
-    sync: new ShopProductSync({ repo: new PrismaProductRepository(db), storage, catalog: shopCatalog, logger: importLogger, forgetUrls: (keys) => urls.forget(keys) }),
-    catalog: shopCatalog,
+    sources: {
+      shop: { sync: importSync(shopCatalog), catalog: shopCatalog },
+      showcase: { sync: importSync(showcaseCatalog), catalog: showcaseCatalog },
+    },
     logger: importLogger,
-    onFinished: (userId) => productLibrary.requestSync(userId),
+    onFinished: (userId) => productNames.ensure(userId),
   });
 
   const health = await startHealthServer(env.PORT, () => !shutdown.isShuttingDown);
@@ -206,10 +206,11 @@ async function main() {
   const productsWorker = createWorker<ProductsJob>(
     QueueName.Products,
     async ({ data }) => {
-      if (data.type === 'library-sync') await productLibrary.syncSource(data.sourceUserId, data.memberId);
-      else await shopImports.run(data.importId);
+      // The shared product library was removed (2026-12-07): leftover `library-sync` messages are dropped.
+      if (data.type !== 'shop-import') return;
+      await shopImports.run(data.importId);
     },
-    // A large shop or library takes minutes (photos per product): one job at a time per worker, long lock.
+    // A large shop takes minutes (photos per product): one job at a time per worker, long lock.
     { connection, concurrency: 1, lockDuration: 5 * 60_000 },
   );
   productsWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'products job crashed'));
@@ -220,8 +221,8 @@ async function main() {
   await maintenanceQueue.upsertJobScheduler('daily-tick', { every: 15 * 60_000 }, { name: 'daily-tick' });
   // Every 6 hours: invoice custom-plan usage of finished months (idempotent; retries pending invoices).
   await maintenanceQueue.upsertJobScheduler('usage-invoice', { every: 6 * 60 * 60_000 }, { name: 'usage-invoice' });
-  // Every hour: the shared product library's safety net (a missed sync message; idempotent).
-  await maintenanceQueue.upsertJobScheduler('library-sync', { every: 60 * 60_000 }, { name: 'library-sync' });
+  // The shared product library's hourly sync was removed: clear its scheduler from Redis.
+  await maintenanceQueue.removeJobScheduler('library-sync');
   const users = new PrismaUserDirectory(db);
   const usageInvoicer = new UsageInvoicer({
     db,
@@ -239,10 +240,7 @@ async function main() {
         await usageInvoicer.run();
         return;
       }
-      if (job.name === 'library-sync') {
-        await productLibrary.syncAll();
-        return;
-      }
+      if (job.name === 'library-sync') return; // removed feature: a job queued before the deploy
       await dailyMaintenance.startDue();
       await dailyMaintenance.sweepExpired();
     },

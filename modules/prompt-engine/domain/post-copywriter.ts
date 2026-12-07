@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   CART_CTA,
   MAX_HASHTAGS,
+  TEXT_LIMITS,
   type CarouselLanguage,
   type OfferText,
   type PlannerRequest,
@@ -18,6 +19,7 @@ const FORMAT: Record<string, string> = {
   'product-only': 'a product photo post (Instagram/TikTok feed), 6–10 hashtags',
   'person-with-product': 'a lifestyle photo of a person using the product (Instagram/TikTok feed), personal tone, 6–10 hashtags',
   'whatsapp-status': 'a WhatsApp Status, personal like a shop owner talking to customers, at most 3 hashtags',
+  'whatsapp-chat': 'a screenshot of a WhatsApp chat between two friends about the product (relatable, a bit funny, like a real conversation), 6–10 hashtags',
   'product-carousel': 'a 3-slide carousel (problem → the product as the solution → why buy now) that makes people swipe, 6–10 hashtags',
 };
 
@@ -27,7 +29,7 @@ const HOOK_MAX = 80;
 
 /** Loose on purpose: parse() repairs overflows instead of failing the whole batch. */
 const Answer = z.object({
-  posts: z.array(z.object({ ref: z.string(), caption: z.string(), hashtags: z.array(z.string()) })),
+  posts: z.array(z.object({ ref: z.string(), headline: z.string().optional(), caption: z.string(), hashtags: z.array(z.string()) })),
 });
 const RESPONSE_SCHEMA = z.toJSONSchema(Answer, { target: 'draft-7', unrepresentable: 'any', io: 'input' }) as Record<string, unknown>;
 
@@ -36,7 +38,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Answer, { target: 'draft-7', unrepresenta
  * Instructions live here, server-only.
  */
 export class PostCopywriterV1 implements PostCopywriter {
-  readonly version = 'post-copywriter-1.2.0';
+  readonly version = 'post-copywriter-1.3.0';
 
   request(input: PostCopyInput): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -44,6 +46,7 @@ export class PostCopywriterV1 implements PostCopywriter {
       'You are a social-media copywriter for small webshops. You write the caption and hashtags that go with a product post.',
       `Write every caption in ${language}, in the natural voice of the shop: warm, concrete and benefit-first. No clichés like "game changer", no exaggerated health or medical claims.`,
       `Every caption is exactly ONE line, no line breaks: one short hook sentence (at most ${HOOK_MAX} characters) that stops the scroll with the product's main benefit, followed on the same line by "${CART_CTA[input.language]}". Nothing else. At most one emoji.`,
+      `Also write a "headline": the short text printed ON the image (at most ${TEXT_LIMITS.headline} characters, in ${language}). Make it a question about the buyer's problem that this product solves, or a short concrete benefit. No price, no deal, no hashtags, no emoji, no quotation marks, and only facts from the product information.`,
       'Use only the price and deal texts given for a post, exactly as written. Never invent prices, discounts, stock or deadlines.',
       'Hashtags: a mix of product, category and audience tags in the caption language, lowercase, no spaces, each starting with #. Do not put hashtags inside the caption.',
       'Answer with one entry per post, using the post\'s ref exactly.',
@@ -74,10 +77,21 @@ export class PostCopywriterV1 implements PostCopywriter {
       if (!wanted.has(post.ref) || copy.has(post.ref)) continue;
       const caption = oneLineCaption(post.caption, language);
       if (!caption) continue;
-      copy.set(post.ref, { caption, hashtags: normaliseHashtags(post.hashtags) });
+      const headline = imageHeadline(post.headline);
+      copy.set(post.ref, { caption, ...(headline ? { headline } : {}), hashtags: normaliseHashtags(post.hashtags) });
     }
     return copy;
   }
+}
+
+/** One clean line within TEXT_LIMITS.headline (cut at a word); null when nothing usable is left. */
+export function imageHeadline(text: string | undefined): string | null {
+  const line = (text ?? '').replace(/\s+/g, ' ').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').replace(/#\S+/g, '').trim();
+  if (!line) return null;
+  if (line.length <= TEXT_LIMITS.headline) return line;
+  const cut = line.slice(0, TEXT_LIMITS.headline);
+  const word = cut.lastIndexOf(' ');
+  return (word > TEXT_LIMITS.headline / 2 ? cut.slice(0, word) : cut).replace(/[\s,;:–-]+$/, '');
 }
 
 /** "#Glow Skin" → "#glowskin"; drops empties and duplicates; at most MAX_HASHTAGS. */

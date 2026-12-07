@@ -8,12 +8,17 @@ export interface TaskImage {
   base64: string;
 }
 
+/** off: the extension leaves posts alone; schedule: TikTok publishes them at their time; draft: saved as TikTok drafts. */
+export type PostMode = 'off' | 'schedule' | 'draft';
+
 export interface ScheduleRequest {
   type: 'schedule';
   task: PostTaskDto;
   images: TaskImage[];
   /** Fill in everything but stop before the final Schedule click. */
   testMode: boolean;
+  /** Save as a TikTok draft instead of scheduling (everything filled in, product link included). */
+  asDraft: boolean;
 }
 
 export type StepResult =
@@ -32,11 +37,17 @@ export interface TokenMessage {
 export type PopupMessage =
   | { type: 'state' }
   | { type: 'run-now' }
-  | { type: 'set-enabled'; enabled: boolean }
+  | { type: 'set-post-mode'; postMode: PostMode }
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'disconnect' }
   | { type: 'shop-state' }
-  | { type: 'shop-import' };
+  | { type: 'shop-import' }
+  | { type: 'showcase-sync' };
+
+/** Service worker → Studio tab: read the creator's showcase list (read-only). */
+export interface ShowcaseReadRequest {
+  type: 'read-showcase';
+}
 
 export interface LogLine {
   at: string;
@@ -47,7 +58,7 @@ export interface LogLine {
 export interface PopupState {
   connected: boolean;
   appUrl: string;
-  enabled: boolean;
+  postMode: PostMode;
   testMode: boolean;
   busy: boolean;
   log: LogLine[];

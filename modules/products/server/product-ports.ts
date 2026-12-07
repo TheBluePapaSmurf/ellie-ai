@@ -1,5 +1,5 @@
 import type { DbClient } from '@ellie/db';
-import type { ProductCatalog, ProductReader } from '../contracts';
+import { spokenProduct, type ProductCatalog, type ProductReader } from '../contracts';
 import { readBrandStyle } from '../domain/brand-style';
 import type { ProductRepository } from '../domain/ports';
 import { PrismaProductRepository } from './prisma-product.repository';
@@ -13,16 +13,22 @@ export function createProductPorts(repo: ProductRepository): { reader: ProductRe
         if (!product) return null;
         return {
           id: product.id,
-          name: product.name,
-          brand: product.brand,
-          description: product.description,
+          // Images and prompts use the short spoken name (long shop titles read badly on an image).
+          ...spokenProduct(product),
           priceCents: product.priceCents,
           images: product.images.map((i) => ({ id: i.id, storageKey: i.storageKey, contentType: i.contentType })),
           brandStyle: readBrandStyle(product.brandStyle),
         };
       },
     },
-    catalog: { listForDaily: (userId) => repo.listCatalog(userId) },
+    catalog: {
+      async listForDaily(userId) {
+        return (await repo.listCatalog(userId)).map(({ shortName, shortBrand, ...row }) => {
+          const spoken = spokenProduct({ ...row, shortName, shortBrand });
+          return { ...row, spokenName: spoken.name, spokenBrand: spoken.brand, description: spoken.description };
+        });
+      },
+    },
   };
 }
 

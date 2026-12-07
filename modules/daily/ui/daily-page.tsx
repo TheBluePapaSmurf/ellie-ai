@@ -17,6 +17,7 @@ import {
 import {
   downloadUrlFor,
   useAddDailyPin,
+  useClearDailyToday,
   useDailyPins,
   useDailyPreview,
   useDailySchedule,
@@ -56,11 +57,12 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealE
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('title')}</h1>
         <p className="text-ink-muted">{t('intro')}</p>
       </header>
-      <TodayFeed renderEntryStatus={renderEntryStatus} />
+      {/* Settings and "extra in the next drop" first: they're what you change; the drop follows below. */}
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
         <Pins renderProductPicker={renderProductPicker} renderDealEditor={renderDealEditor} />
       </div>
+      <TodayFeed renderEntryStatus={renderEntryStatus} />
     </div>
   );
 }
@@ -87,6 +89,7 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
     language: initial.language,
     avatarId: initial.avatarId,
     templates: initial.templates,
+    startBy: initial.startBy,
   }));
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -134,6 +137,13 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
             value={form.productCount}
             onChange={(e) => set('productCount', Math.max(1, Math.min(MAX_DAILY_PRODUCTS, Number(e.target.value) || 1)))}
           />
+        </Field>
+        <Field label={t('settings.startBy')} hint={t(`settings.startByHint.${form.startBy ?? 'hour'}`)}>
+          <select className={selectClass} value={form.startBy ?? 'hour'} onChange={(e) => set('startBy', e.target.value as 'hour' | 'extension')}>
+            {(['hour', 'extension'] as const).map((key) => (
+              <option key={key} value={key}>{t(`settings.startByOptions.${key}`)}</option>
+            ))}
+          </select>
         </Field>
         <Field label={t('settings.runHour')}>
           <select className={selectClass} value={form.runHour} onChange={(e) => set('runHour', Number(e.target.value))}>
@@ -356,17 +366,68 @@ function describeDeal(pin: DailyPinDto, priceCents: number | null, language: Car
 function TodayFeed({ renderEntryStatus }: Pick<DailyPageProps, 'renderEntryStatus'>) {
   const t = useTranslations('daily.feed');
   const today = useDailyToday();
+  const schedule = useDailySchedule();
   const run = today.data?.run;
   return (
     <section className="flex flex-col gap-5" aria-labelledby="daily-feed">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="daily-feed" className="font-display text-2xl font-semibold">{t('title')}</h2>
-        {run && run.status !== 'skipped' ? <Countdown expiresAt={run.expiresAt} /> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {run && run.status !== 'skipped' ? <Countdown expiresAt={run.expiresAt} /> : null}
+          {run && run.runDate === localToday(schedule.data?.timezone) ? <ClearToday /> : null}
+        </div>
       </div>
       {today.isPending ? <p className="text-ink-muted">…</p> : null}
       {today.isSuccess && !run ? <p className="text-ink-muted">{t('none')}</p> : null}
       {run ? <RunView run={run} renderEntryStatus={renderEntryStatus} /> : null}
     </section>
+  );
+}
+
+/** Today's date (YYYY-MM-DD) in the schedule's time zone, like the server's run date. */
+function localToday(timeZone: string | undefined): string | null {
+  if (!timeZone) return null;
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch {
+    return null;
+  }
+}
+
+/** Two steps: deleting a drop (and its images) is never one click. */
+function ClearToday() {
+  const t = useTranslations('daily.feed');
+  const clear = useClearDailyToday();
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!asking) {
+    return (
+      <Button variant="secondary" onClick={() => { setError(null); setAsking(true); }}>
+        {t('clear')}
+      </Button>
+    );
+  }
+  return (
+    <div className="flex basis-full flex-col gap-2 rounded-[var(--radius-control)] bg-backdrop p-3">
+      <p className="text-sm">{t('clearAsk')}</p>
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      <div className="flex gap-2">
+        <Button
+          disabled={clear.isPending}
+          onClick={async () => {
+            try {
+              await clear.mutateAsync();
+              setAsking(false);
+            } catch (e) {
+              setError(e instanceof ApiError ? e.message : String(e));
+            }
+          }}
+        >
+          {t('clearConfirm')}
+        </Button>
+        <Button variant="secondary" onClick={() => setAsking(false)}>{t('clearCancel')}</Button>
+      </div>
+    </div>
   );
 }
 
@@ -423,7 +484,7 @@ function EntryCard({ entry, status }: { entry: DailyEntryDto; status?: ReactNode
             </div>
           ))
         ) : (
-          <div className="grid aspect-[9/16] place-items-center rounded-[calc(var(--radius-panel)-4px)] bg-backdrop p-4 text-center text-sm text-ink-muted">
+          <div className="grid aspect-[3/4] place-items-center rounded-[calc(var(--radius-panel)-4px)] bg-backdrop p-4 text-center text-sm text-ink-muted">
             {entry.status === 'skipped' ? t('feed.skippedEntry') : failed ? (entry.error ?? t('feed.failed')) : t('feed.generating')}
           </div>
         )}

@@ -7,6 +7,11 @@ model Product {
   name        String
   brand       String
   description String?
+  /// How images and copy call the product ("Ontharingsset"), made from a long shop title by a text
+  /// model (ProductNames). Null = not named yet; cleared when name or brand change.
+  shortName   String?        @map("short_name")
+  /// The real brand found with the short name; '' = no brand (a shop name isn't one). Null = use `brand`.
+  shortBrand  String?        @map("short_brand")
   /// Standard selling price in euro cents (used for price text and offers on images).
   priceCents  Int?           @map("price_cents")
   /// House style (BrandStyle from prompt-engine contracts): palette, typography, graphic style, mood.
@@ -20,11 +25,6 @@ model Product {
   shopSnapshot Json?         @map("shop_snapshot")
   /// When the shop import last created or updated this product.
   importedAt  DateTime?      @map("imported_at")
-  /// Shared library (custom plans): the admin's product this is a copy of. Kept after a delete
-  /// (tombstone), so the sync never brings back a copy the member removed.
-  librarySourceId String?    @map("library_source_id") @db.Uuid
-  /// The values the last library sync wrote (LibrarySnapshot, domain/library-sync.ts).
-  librarySnapshot Json?      @map("library_snapshot")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
   /// Soft delete: generations keep referencing the product and its reference photos.
@@ -34,7 +34,6 @@ model Product {
   @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
   // Also (raw SQL, migration 20261209090000_shop_import): UNIQUE (user_id, tiktok_product_id) WHERE
   // deleted_at IS NULL AND tiktok_product_id IS NOT NULL — one live product per shop product (also the import's lookup).
-  // And (migration 20261210090000_product_library): UNIQUE (user_id, library_source_id) WHERE library_source_id IS NOT NULL.
   @@map("products")
 }
 
@@ -62,6 +61,8 @@ model ProductImage {
 model ProductImport {
   id         String    @id @db.Uuid
   userId     String    @map("user_id")
+  /// shop: the seller's own connected TikTok Shop | showcase: the creator's showcase, sent by the extension
+  source     String    @default("shop")
   /// queued | running | done | failed
   status     String
   /// The shop's next page; null = start (queued) or no more pages.
@@ -82,4 +83,22 @@ model ProductImport {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("product_imports")
+}
+
+/// The creator's TikTok showcase as the Chrome extension last read it (affiliate products of other
+/// sellers). The showcase import reads products from here; rows the latest complete read didn't
+/// contain are removed (the Ellie products stay).
+model ShowcaseProduct {
+  userId          String   @map("user_id")
+  tiktokProductId String   @map("tiktok_product_id")
+  /// ShowcaseProductPayload (products contracts/extension): title, price, shop name, photos.
+  payload         Json
+  /// Hash of the payload without the (expiring) photo URLs: an unchanged product is skipped.
+  hash            String
+  /// The extension's read this row was last seen in.
+  syncId          String   @map("sync_id") @db.Uuid
+  seenAt          DateTime @map("seen_at")
+
+  @@id([userId, tiktokProductId])
+  @@map("showcase_products")
 }

@@ -1,6 +1,7 @@
 import type { Logger } from '@ellie/observability';
 import type { ShopCatalog } from '@ellie/mod-shop-connections/contracts';
-import { readConflicts, withConflict, type ShopImportStore } from './shop-imports';
+import type { ImportSource } from '../contracts';
+import { readConflicts, sourceOf, withConflict, type ShopImportStore } from './shop-imports';
 import type { ShopProductSync } from './shop-product-sync';
 
 /** Shop outages in a row before the import gives up (each retry waits longer). */
@@ -16,8 +17,8 @@ export class ShopImportRunner {
   constructor(
     private readonly deps: {
       store: ShopImportStore;
-      sync: ShopProductSync;
-      catalog: ShopCatalog;
+      /** Where products come from: the seller's own shop, or the showcase the extension sent. */
+      sources: Record<ImportSource, { sync: ShopProductSync; catalog: ShopCatalog }>;
       logger: Logger;
       /** After a finished import (the shared library passes the products on to custom-plan members). */
       onFinished?: (userId: string) => Promise<void>;
@@ -25,9 +26,10 @@ export class ShopImportRunner {
   ) {}
 
   async run(importId: string): Promise<void> {
-    const { store, sync, catalog, logger } = this.deps;
+    const { store, logger } = this.deps;
     const row = await store.find(importId);
     if (!row || !(await store.claim(importId))) return;
+    const { sync, catalog } = this.deps.sources[sourceOf(row)];
     const log = logger.child({ importId });
     let conflicts = readConflicts(row.conflicts);
     let pageToken = row.pageToken;

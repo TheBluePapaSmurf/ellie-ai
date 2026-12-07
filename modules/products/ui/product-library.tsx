@@ -86,7 +86,6 @@ function ProductCard({ product }: { product: ProductSummaryDto }) {
         <span className="text-sm text-ink-muted">
           {t('photoCount', { count: product.imageCount })}
           {product.fromShop ? ` · ${t('fromShop')}` : null}
-          {product.fromLibrary ? ` · ${t('fromLibrary')}` : null}
         </span>
       </div>
     </Link>

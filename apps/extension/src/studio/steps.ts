@@ -11,7 +11,7 @@ const UPLOAD_SETTLE_MS = 15_000;
  * Fills in one photo post in TikTok Studio and schedules it. Every step waits for its element and
  * fails with its own name, so a changed page says exactly where it broke. Never clicks "Post".
  */
-export async function schedulePost(task: PostTaskDto, images: TaskImage[], testMode: boolean): Promise<StepResult> {
+export async function schedulePost(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean): Promise<StepResult> {
   try {
     await ensureLoggedIn();
     await upload(images);
@@ -21,8 +21,9 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], testM
       ? await step(() => linkProduct(task.tiktokProductId!, task.productName))
       : { linked: false, problem: 'This product has no TikTok product id in Ellie (product page → TikTok Shop link)' };
     await step(() => setSchedule(localSlot(task.scheduledAt)));
-    // Without its product link a post is saved as a draft (the seller adds the link and schedules it).
-    const savedAs = link.linked ? 'scheduled' : 'draft';
+    // Draft mode saves every post as a draft (planned time already set) for the seller to check.
+    // Without its product link a post is always a draft (the seller adds the link and schedules it).
+    const savedAs = asDraft || !link.linked ? 'draft' : 'scheduled';
     if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs };
     await step(savedAs === 'scheduled' ? confirmSchedule : saveDraft);
     return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs };

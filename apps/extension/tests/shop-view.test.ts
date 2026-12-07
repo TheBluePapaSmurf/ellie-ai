@@ -17,6 +17,7 @@ const state = (overrides: Partial<ShopState> = {}): ShopState => ({
 });
 const run = (overrides: Partial<ShopImportDto> = {}): ShopImportDto => ({
   id: 'imp-1',
+  source: 'shop',
   status: 'done',
   created: 3,
   updated: 1,

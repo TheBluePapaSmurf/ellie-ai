@@ -70,6 +70,17 @@ export function previewFromHtml(html: string): LinkPreview | null {
   return { title, imageUrl: image ? safeImageUrl(image) : null };
 }
 
+/** https on a TikTok image CDN host (no port): the only photo links Ellie downloads. */
+export function isTikTokImageUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && !url.port && IMAGE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
 /** A TikTok image-CDN URL (https, known host), asked for at LINK_PHOTO_SIZE; anything else = null. */
 export function safeImageUrl(value: string): string | null {
   try {

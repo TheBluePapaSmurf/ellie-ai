@@ -5,6 +5,7 @@
   "description": "Daily Drops: every day Ellie picks products, rotates templates, generates posts with captions + hashtags, and deletes them after 24 hours.",
   "exports": {
     "./contracts": "./contracts/index.ts",
+    "./contracts/extension": "./contracts/extension.ts",
     "./api": "./api/index.ts",
     "./server": "./server/index.ts",
     "./ui": "./ui/index.ts"

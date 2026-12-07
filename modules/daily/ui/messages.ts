@@ -8,13 +8,13 @@ export const dailyMessages = {
     templates: {
       'product-only': 'Product only',
       'person-with-product': 'Person with product',
-      'whatsapp-status': 'WhatsApp Status',
+      'whatsapp-chat': 'WhatsApp chat',
       'product-carousel': 'Carousel',
     },
     templateHints: {
       'product-only': 'Only the product, no people.',
       'person-with-product': 'A person holding or using the product.',
-      'whatsapp-status': 'A phone-style shot for WhatsApp Status, with room for the price.',
+      'whatsapp-chat': 'A made-up WhatsApp chat between two friends about the product, with the product card and a pointer to the cart.',
       'product-carousel': 'Storytelling in 3 slides: problem, solution, buy now.',
     },
     settings: {
@@ -24,6 +24,12 @@ export const dailyMessages = {
       productCount: 'Products per day',
       productCountHint: 'Favourites and extra products are always in, on top of the rotation (up to 50).',
       runHour: 'Ready from',
+      startBy: 'Start',
+      startByOptions: { hour: 'At the time below', extension: 'By the Chrome extension' },
+      startByHint: {
+        hour: 'Ellie starts the drop at this hour.',
+        extension: 'From the time below, the extension first checks your showcase for new or changed products, then starts the drop. Chrome off at that time = the drop starts as soon as Chrome is on again that day.',
+      },
       model: 'Model',
       language: 'Language of captions and price text',
       languages: { nl: 'Dutch', en: 'English', de: 'German', fr: 'French' },
@@ -73,6 +79,10 @@ export const dailyMessages = {
       copied: 'Copied',
       download: 'Download',
       slide: 'Slide {n}',
+      clear: 'Clear today’s drop',
+      clearAsk: 'Delete today’s drop and its images, so you can make it again today? Posts already scheduled in TikTok stay scheduled there, and products from “Extra in the next drop” that were used don’t come back.',
+      clearConfirm: 'Yes, clear it',
+      clearCancel: 'Keep it',
     },
   },
 };

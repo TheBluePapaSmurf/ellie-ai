@@ -4,6 +4,7 @@ import { writeOutbox } from '@ellie/queue';
 import {
   PRODUCTS_TOPIC,
   type ImportConflictDto,
+  type ImportSource,
   type ProductsJob,
   type ResolveImportConflictInput,
   type ShopImportDto,
@@ -21,6 +22,7 @@ const ACTIVE = ['queued', 'running'];
 const IMPORT_SELECT = {
   id: true,
   userId: true,
+  source: true,
   status: true,
   pageToken: true,
   created: true,
@@ -48,7 +50,7 @@ export class ShopImportStore {
    * Queues a new import: the row and its outbox message in ONE transaction. A dead (stale) run is
    * closed first; a live one is refused (409) — the unique index guarantees one active per user.
    */
-  async start(userId: string): Promise<ImportRow> {
+  async start(userId: string, source: ImportSource = 'shop'): Promise<ImportRow> {
     const id = newId();
     try {
       return await this.db.$transaction(async (tx) => {
@@ -56,13 +58,13 @@ export class ShopImportStore {
           where: { userId, status: { in: ACTIVE }, updatedAt: { lt: new Date(this.now().getTime() - STALE_IMPORT_MS) } },
           data: { status: 'failed', error: 'stale', finishedAt: this.now() },
         });
-        const row = await tx.productImport.create({ data: { id, userId, status: 'queued' }, select: IMPORT_SELECT });
+        const row = await tx.productImport.create({ data: { id, userId, status: 'queued', source }, select: IMPORT_SELECT });
         await writeOutbox(tx, [this.message(id, 0)]);
         return row;
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictError('An import from your TikTok Shop is already running.');
+        throw new ConflictError('A product import is already running. Try again when it’s done.');
       }
       throw error;
     }
@@ -129,7 +131,8 @@ export class ShopImportStore {
 export class ShopImports {
   constructor(
     private readonly store: ShopImportStore,
-    private readonly sync: ShopProductSync,
+    /** Per source: settling a conflict re-reads the product where it came from. */
+    private readonly syncs: Record<ImportSource, ShopProductSync>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -150,11 +153,15 @@ export class ShopImports {
     const conflict = conflicts.find((c) => c.productId === input.productId);
     if (!conflict) throw new NotFoundError('Conflict', input.productId);
 
-    await this.sync.settle(userId, input.productId, conflict.fields.map((f) => f.field), input.useShop);
+    await this.syncs[sourceOf(row)].settle(userId, input.productId, conflict.fields.map((f) => f.field), input.useShop);
     const rest = conflicts.filter((c) => c.productId !== input.productId);
     await this.store.setConflicts(importId, rest);
     return toImportDto({ ...row, conflicts: rest as unknown as Prisma.JsonValue }, this.now());
   }
+}
+
+export function sourceOf(row: Pick<ImportRow, 'source'>): ImportSource {
+  return row.source === 'showcase' ? 'showcase' : 'shop';
 }
 
 export function readConflicts(value: Prisma.JsonValue): ImportConflictDto[] {
@@ -171,6 +178,7 @@ export function toImportDto(row: ImportRow, now: Date): ShopImportDto {
   const stale = ACTIVE.includes(row.status) && now.getTime() - row.updatedAt.getTime() > STALE_IMPORT_MS;
   return {
     id: row.id,
+    source: sourceOf(row),
     status: stale ? 'failed' : (row.status as ShopImportDto['status']),
     created: row.created,
     updated: row.updated,

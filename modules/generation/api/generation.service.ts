@@ -11,6 +11,7 @@ import { AVATAR_SOURCE, type AvatarSource } from '../contracts';
 import { JobCreator } from '../server/job-creator';
 import type { JobViews } from '../server/job-views';
 import { CarouselPlanningService } from './carousel-planning.service';
+import { ChatPlanningService } from './chat-planning.service';
 import { JOB_VIEWS } from './tokens';
 
 /** The API's JobCreator (Nest DI). All rules live in server/job-creator.ts. */
@@ -27,7 +28,8 @@ export class GenerationService extends JobCreator {
     @Inject(MEDIA_ASSET_READER) assets: MediaAssetReader,
     @Optional() @Inject(AVATAR_SOURCE) avatars?: AvatarSource,
     @Optional() carouselPlanner?: CarouselPlanningService,
+    @Optional() chatPlanner?: ChatPlanningService,
   ) {
-    super({ db, ledger, models, products, presets, prompts, views, assets, avatars, carouselPlanner });
+    super({ db, ledger, models, products, presets, prompts, views, assets, avatars, carouselPlanner, chatPlanner });
   }
 }

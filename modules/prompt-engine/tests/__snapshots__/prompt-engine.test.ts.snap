@@ -2,7 +2,7 @@
 
 exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
 {
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "composition",
@@ -67,7 +67,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -79,7 +79,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:google",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -96,9 +96,9 @@ The product must match the product reference photos exactly: same shape, proport
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
-Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.
 
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -150,7 +150,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -228,7 +228,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -312,7 +312,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -324,7 +324,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "negative",
     "format:openai",
   ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -347,9 +347,9 @@ Authentic user-generated photo, as if a real customer took it on a recent smartp
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
-Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.
 
-Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
     "avatars/age-25-34": 1,
     "avatars/ethnicity-east-asian": 1,
@@ -397,7 +397,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -477,7 +477,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -563,7 +563,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -574,7 +574,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "negative",
     "format:google",
   ],
-  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -591,9 +591,9 @@ The product must match the product reference photos exactly: same shape, proport
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
-Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.
 
-Do not include: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Do not include: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
   "presetVersions": {
     "negative-prompts/general": 1,
     "negative-prompts/product-only": 1,
@@ -634,7 +634,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -700,7 +700,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -772,7 +772,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -783,7 +783,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "negative",
     "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -806,9 +806,9 @@ Authentic user-generated photo, as if a real customer took it on a recent smartp
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
-Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.
 
-Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
   "presetVersions": {
     "negative-prompts/general": 1,
     "negative-prompts/product-only": 1,
@@ -849,7 +849,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -921,7 +921,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.14.0",
+  "engineVersion": "1.15.0",
   "layerTrace": [
     "subject",
     "product-consistency",

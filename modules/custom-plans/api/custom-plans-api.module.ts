@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Logger, Module, Param, Put, type DynamicModule } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Module, Param, Put, type DynamicModule } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { USER_DIRECTORY, type UserDirectory } from '@ellie/mod-auth/contracts';
 import { METERED_FUNDING } from '@ellie/mod-credits/contracts';
@@ -7,11 +7,9 @@ import { CurrentUser, DB, RequireRole, ZodPipe, type RequestUser } from '@ellie/
 import {
   AssignCustomPlanInput,
   CUSTOM_PLAN_DIRECTORY,
-  CUSTOM_PLAN_LISTENER,
   CUSTOM_PLAN_MEMBERS,
   USAGE_STATEMENTS,
   type AdminCustomPlanDto,
-  type CustomPlanListener,
   type CustomPlanUsageDto,
 } from '../contracts';
 import { CustomPlanService, PrismaMeteredFunding } from '../server';
@@ -71,18 +69,8 @@ export class CustomPlansApiModule {
       providers: [
         {
           provide: CUSTOM_PLAN_SERVICE,
-          inject: [DB, MODEL_SOURCE, USER_DIRECTORY, { token: CUSTOM_PLAN_LISTENER, optional: true }],
-          useFactory: (db: DbClient, models: ModelSource, users: UserDirectory, listener?: CustomPlanListener) => {
-            const logger = new Logger('CustomPlans');
-            return new CustomPlanService({
-              db,
-              models,
-              users,
-              fxRate: options.usdEurRate,
-              listener: listener ?? null,
-              onListenerError: (error) => logger.error(`Custom plan listener failed: ${String(error)}`),
-            });
-          },
+          inject: [DB, MODEL_SOURCE, USER_DIRECTORY],
+          useFactory: (db: DbClient, models: ModelSource, users: UserDirectory) => new CustomPlanService({ db, models, users, fxRate: options.usdEurRate }),
         },
         { provide: METERED_FUNDING, inject: [DB], useFactory: (db: DbClient) => new PrismaMeteredFunding(db, options.usdEurRate) },
         { provide: CUSTOM_PLAN_DIRECTORY, useExisting: CUSTOM_PLAN_SERVICE },

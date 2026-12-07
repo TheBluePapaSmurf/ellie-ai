@@ -1,5 +1,6 @@
+import { DAILY_EXTENSION_API, type DailyExtensionStartDto } from '@ellie/mod-daily/contracts/extension';
 import { POST_SCHEDULER_API, type ClaimResultDto, type TaskResult } from '@ellie/mod-post-scheduler/contracts/extension';
-import { PRODUCTS_API, type ShopImportDto, type ShopImportOverviewDto } from '@ellie/mod-products/contracts/extension';
+import { PRODUCTS_API, type ShopImportDto, type ShopImportOverviewDto, type ShowcaseBatch, type ShowcaseBatchResultDto } from '@ellie/mod-products/contracts/extension';
 import { SHOP_CONNECTIONS_API, type ShopConnectionsDto } from '@ellie/mod-shop-connections/contracts/extension';
 import { appUrl, loadSettings } from './settings';
 
@@ -28,9 +29,12 @@ async function call<T>(path: string, init: { method: string; body?: unknown }): 
 }
 
 export const ellie = {
+  dailyStatus: () => call<DailyExtensionStartDto>(`${DAILY_EXTENSION_API}/status`, { method: 'GET' }),
+  startDaily: () => call<DailyExtensionStartDto>(`${DAILY_EXTENSION_API}/start`, { method: 'POST' }),
   claim: () => call<ClaimResultDto>(`${POST_SCHEDULER_API}/claim`, { method: 'POST' }),
   report: (taskId: string, result: TaskResult) => call<unknown>(`${POST_SCHEDULER_API}/tasks/${taskId}/result`, { method: 'POST', body: result }),
   shopConnections: () => call<ShopConnectionsDto>(SHOP_CONNECTIONS_API, { method: 'GET' }),
   latestShopImport: () => call<ShopImportOverviewDto>(`${PRODUCTS_API}/shop-import`, { method: 'GET' }),
+  sendShowcase: (batch: ShowcaseBatch) => call<ShowcaseBatchResultDto>(`${PRODUCTS_API}/showcase`, { method: 'POST', body: batch }),
   startShopImport: () => call<ShopImportDto>(`${PRODUCTS_API}/shop-import`, { method: 'POST' }),
 };

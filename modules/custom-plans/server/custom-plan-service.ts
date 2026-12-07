@@ -9,7 +9,6 @@ import {
   type AdminCustomPlanDto,
   type AssignCustomPlanInput,
   type CustomPlanDirectory,
-  type CustomPlanListener,
   type CustomPlanMembers,
   type CustomPlanUsageDto,
   type UsageLine,
@@ -25,10 +24,6 @@ export interface CustomPlanServiceDeps {
   users: UserDirectory;
   fxRate: number;
   now?: () => Date;
-  /** Told after an assignment (products copies the admin's library). */
-  listener?: CustomPlanListener | null;
-  /** Where a failing listener is reported; it never undoes the assignment. */
-  onListenerError?: (error: unknown) => void;
 }
 
 const round2 = (eur: number): number => Math.round(eur * 100) / 100;
@@ -63,9 +58,6 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
       create: { userId, ...terms, assignedBy: adminId },
       update: { ...terms, assignedBy: adminId },
     });
-    if (this.deps.listener) {
-      await this.deps.listener.onAssigned(userId, adminId).catch((error: unknown) => this.deps.onListenerError?.(error));
-    }
     return (await this.forUsers([userId]))[0]!;
   }
 
@@ -81,16 +73,6 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     if (userIds.length === 0) return new Set();
     const rows = await this.db.customPlan.findMany({ where: { userId: { in: [...userIds] } }, select: { userId: true } });
     return new Set(rows.map((r) => r.userId));
-  }
-
-  async membersOf(adminId: string): Promise<string[]> {
-    const rows = await this.db.customPlan.findMany({ where: { assignedBy: adminId }, select: { userId: true } });
-    return rows.map((r) => r.userId).filter((id) => id !== adminId);
-  }
-
-  async libraryAdmins(): Promise<string[]> {
-    const rows = await this.db.customPlan.findMany({ distinct: ['assignedBy'], select: { assignedBy: true } });
-    return rows.map((r) => r.assignedBy);
   }
 
   async forUsers(userIds: readonly string[]): Promise<AdminCustomPlanDto[]> {

@@ -28,7 +28,8 @@ export type SyncOutcome =
 export interface ShopProductSyncDeps {
   repo: ProductRepository;
   storage: StoragePort;
-  catalog: ShopCatalog;
+  /** Own shop or showcase: only `findProduct` is used. */
+  catalog: Pick<ShopCatalog, 'findProduct'>;
   logger: Logger;
   /** Drops cached signed URLs of deleted photos (API and worker share the Redis cache). */
   forgetUrls?: (keys: string[]) => Promise<void>;

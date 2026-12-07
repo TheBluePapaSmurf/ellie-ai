@@ -25,6 +25,8 @@ export function brandLook(style: BrandStyle | null | undefined): string {
 export const CRISP_TEXT =
   'Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. ' +
   'Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. ' +
-  'No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it.';
+  'No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. ' +
+  'Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.';
 
-export const CRISP_TEXT_NEGATIVE = 'glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text';
+export const CRISP_TEXT_NEGATIVE =
+  'glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words';

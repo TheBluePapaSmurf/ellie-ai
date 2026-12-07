@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakePostCopyAnswer } from '../api';
-import { CAPTION_LINE_MAX, PostCopywriterV1, normaliseHashtags, oneLineCaption } from '../domain/post-copywriter';
+import { CAPTION_LINE_MAX, PostCopywriterV1, imageHeadline, normaliseHashtags, oneLineCaption } from '../domain/post-copywriter';
 
 const writer = new PostCopywriterV1();
 const posts = [
@@ -72,6 +72,21 @@ describe('PostCopywriterV1', () => {
   it('works with the fake text model', () => {
     const request = writer.request({ language: 'en', posts });
     expect([...writer.parse(fakePostCopyAnswer(request), ['e1', 'e2'], 'en').keys()]).toEqual(['e1', 'e2']);
+  });
+
+  it('asks for an on-image headline and keeps it short, clean and optional', () => {
+    expect(writer.request({ language: 'nl', posts }).system).toContain('"headline"');
+    const copy = writer.parse(
+      { posts: [{ ref: 'e1', headline: '"Droge huid in de winter? #glow"', caption: 'Zacht.', hashtags: [] }, { ref: 'e2', caption: 'Fijn.', hashtags: [] }] },
+      ['e1', 'e2'],
+      'nl',
+    );
+    expect(copy.get('e1')!.headline).toBe('Droge huid in de winter?');
+    expect(copy.get('e2')!.headline).toBeUndefined();
+    const long = imageHeadline('Waarom voelt je huid na het douchen altijd zo strak en droog aan, ook in de zomer?')!;
+    expect(long.length).toBeLessThanOrEqual(60);
+    expect(long.endsWith(' ')).toBe(false);
+    expect(imageHeadline('   ')).toBeNull();
   });
 
   it('caps hashtags at ten', () => {

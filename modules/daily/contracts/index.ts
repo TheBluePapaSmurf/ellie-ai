@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { CarouselLanguage, Offer } from '@ellie/mod-prompt-engine/contracts';
+import type { DailyStartBy } from './extension';
+
+export * from './extension';
 
 /** Public contract of the daily module (Daily Drops). */
 
 /** Templates Daily Drops rotate through, in this order. */
-export const DAILY_TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-status', 'product-carousel'] as const;
+/** whatsapp-chat: a fictional WhatsApp conversation about the product (replaced the WhatsApp Status photo, 2026-12-07). */
+export const DAILY_TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-chat', 'product-carousel'] as const;
 export type DailyTemplateId = (typeof DAILY_TEMPLATES)[number];
 
 export const MAX_DAILY_PRODUCTS = 50;
@@ -32,12 +36,15 @@ export const DailyScheduleInput = z.object({
     .array(z.enum(DAILY_TEMPLATES))
     .min(1, 'Choose at least one template')
     .refine((list) => new Set(list).size === list.length, 'Each template once'),
+  /** Absent = keep. "hour" switches back from the extension to the scheduled hour. */
+  startBy: z.enum(['hour', 'extension']).optional(),
 });
 export type DailyScheduleInput = z.infer<typeof DailyScheduleInput>;
 
 export interface DailyScheduleDto extends DailyScheduleInput {
   /** False until the user saved settings once (the form then shows defaults). */
   saved: boolean;
+  startBy: DailyStartBy;
 }
 
 export const DailyPinInput = z.object({
@@ -108,6 +115,12 @@ export interface DailyPreviewDto {
   funding: 'credits' | 'custom';
   /** False when today's drop already exists. */
   canRunToday: boolean;
+}
+
+/** "Clear today's drop": whether there was anything to clear, and how many images were deleted. */
+export interface DailyClearDto {
+  cleared: boolean;
+  images: number;
 }
 
 /**

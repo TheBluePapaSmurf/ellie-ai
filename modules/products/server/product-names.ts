@@ -1,0 +1,68 @@
+import type { TextModelRegistry } from '@ellie/ai-providers';
+import type { DbClient } from '@ellie/db';
+import type { ModelSource } from '@ellie/mod-models/contracts';
+import { SHORT_NAME_MAX, type ProductNamer } from '@ellie/mod-prompt-engine/contracts';
+import type { Logger } from '@ellie/observability';
+import type { ProductNames } from '../contracts';
+import { askTextModel } from './text-model-call';
+
+/** Titles per text-model call, and at most this many products per ensure() (the rest next time). */
+const BATCH = 25;
+const MAX_PER_RUN = 500;
+
+/**
+ * Gives products a short spoken name (and the real brand) for images and copy. Short names stay
+ * as they are; shop titles (long, keyword-stuffed, often cut off) go to the text model in
+ * batches. Best effort: a failed batch leaves its products unnamed, so they're tried next time.
+ */
+export class PrismaProductNames implements ProductNames {
+  constructor(
+    private readonly deps: { db: DbClient; models: ModelSource; textModels: TextModelRegistry; namer: ProductNamer; logger: Logger },
+  ) {}
+
+  async ensure(userId: string, productIds?: readonly string[]): Promise<void> {
+    const { db, logger } = this.deps;
+    try {
+      const rows = await db.product.findMany({
+        where: { userId, deletedAt: null, shortName: null, ...(productIds ? { id: { in: [...productIds] } } : {}) },
+        orderBy: { id: 'asc' },
+        take: MAX_PER_RUN,
+        select: { id: true, name: true, brand: true, tiktokProductId: true },
+      });
+      // A short name the seller typed is already how they say it.
+      const plain = rows.filter((r) => !needsNaming(r));
+      if (plain.length > 0) {
+        await db.$transaction(plain.map((r) => db.product.update({ where: { id: r.id }, data: { shortName: r.name } })));
+      }
+      const titles = rows.filter(needsNaming);
+      for (let i = 0; i < titles.length; i += BATCH) await this.nameBatch(titles.slice(i, i + BATCH));
+    } catch (error) {
+      logger.warn({ err: error, userId }, 'product short names not made');
+    }
+  }
+
+  private async nameBatch(rows: { id: string; name: string; brand: string }[]): Promise<void> {
+    const { db, models, textModels, namer, logger } = this.deps;
+    const refs = rows.map((r) => r.id);
+    try {
+      const names = await askTextModel(models, textModels, {
+        request: namer.request({ products: rows.map((r) => ({ ref: r.id, title: r.name, brand: r.brand })) }),
+        temperature: 0.2,
+        parse: (json) => namer.parse(json, refs),
+        notSetUp: 'No text model is set up.',
+        unavailable: 'Product names couldn’t be shortened right now.',
+      });
+      if (names.size === 0) return;
+      await db.$transaction(
+        [...names].map(([id, naming]) => db.product.update({ where: { id }, data: { shortName: naming.name, shortBrand: naming.brand } })),
+      );
+    } catch (error) {
+      logger.warn({ err: error, products: rows.length }, 'product short names batch failed');
+    }
+  }
+}
+
+/** Shop titles (or any long name) need a short name; a short hand-typed name doesn't. */
+function needsNaming(row: { name: string; tiktokProductId: string | null }): boolean {
+  return row.tiktokProductId !== null || row.name.length > SHORT_NAME_MAX;
+}

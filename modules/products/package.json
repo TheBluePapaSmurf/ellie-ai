@@ -18,7 +18,6 @@
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/imaging": "workspace:*",
-    "@ellie/mod-custom-plans": "workspace:*",
     "@ellie/mod-models": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/mod-shop-connections": "workspace:*",

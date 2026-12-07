@@ -16,6 +16,8 @@ export const SLOT_STEP_MINUTES = 5;
 export const MIN_LEAD_MINUTES = 20;
 /** TikTok Studio schedules at most 10 days ahead. */
 export const MAX_DAYS_AHEAD = 10;
+/** A drop is planned on the NEXT local day (07:00–23:00), never on the day it was made. */
+export const SCHEDULE_DAY_OFFSET = 1;
 /** A claimed task returns to the queue when the extension doesn't report back within this time. */
 export const LEASE_MINUTES = 15;
 export const MAX_ATTEMPTS = 3;

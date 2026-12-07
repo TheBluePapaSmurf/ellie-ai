@@ -14,7 +14,7 @@ import { DAILY_POSTS } from '../contracts';
 import { DailyAccess, DailyCopy, DailyRunner } from '../server';
 import { DailyAccessController, DailyAccessGuard } from './daily-access';
 import { DailyPostsReader } from './daily-posts';
-import { DailyController } from './daily.controller';
+import { DailyController, DailyExtensionController } from './daily.controller';
 import { DailyService } from './daily.service';
 import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
 
@@ -26,7 +26,7 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
  */
 @Global()
 @Module({
-  controllers: [DailyController, DailyAccessController],
+  controllers: [DailyController, DailyExtensionController, DailyAccessController],
   providers: [
     DailyService,
     DailyAccessGuard,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BrandStyle, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
-import { IMPORT_FIELDS } from './extension';
+import { IMPORT_FIELDS, MAX_SHOWCASE_BATCH, type ShowcaseBatch } from './extension';
 
 export * from './extension';
 
@@ -146,8 +146,6 @@ export interface ProductSummaryDto {
   favorite: boolean;
   /** Created or last updated by the TikTok Shop import. */
   fromShop: boolean;
-  /** A copy from the shared library (custom plans: the admin's products). */
-  fromLibrary: boolean;
   updatedAt: string;
 }
 
@@ -205,8 +203,13 @@ export const BRAND_STYLE_PROVIDER = Symbol('BRAND_STYLE_PROVIDER');
 /** A product Daily Drops can pick: live and with at least one photo. */
 export interface CatalogProduct {
   id: string;
+  /** Full name (also what TikTok's product search gets). */
   name: string;
   brand: string;
+  /** What images and copy call it: the short name and real brand when named (see spokenProduct). */
+  spokenName: string;
+  spokenBrand: string;
+  /** For writers: the description, or the full shop title when the product only has a short name. */
   description: string | null;
   favorite: boolean;
   priceCents: number | null;
@@ -220,6 +223,33 @@ export interface ProductCatalog {
 }
 
 export const PRODUCT_CATALOG = Symbol('PRODUCT_CATALOG');
+
+/**
+ * Port for other modules (daily): gives products a short spoken name before images are made
+ * (long shop titles read badly on an image). Best effort; never throws.
+ */
+export interface ProductNames {
+  ensure(userId: string, productIds?: readonly string[]): Promise<void>;
+}
+
+export const PRODUCT_NAMES = Symbol('PRODUCT_NAMES');
+
+/**
+ * Name, brand and description as images and writers should see them: the short name and real
+ * brand when the product has them, the full title then moves to the description when that's empty.
+ */
+export function spokenProduct(product: { name: string; brand: string; description: string | null; shortName: string | null; shortBrand: string | null }): {
+  name: string;
+  brand: string;
+  description: string | null;
+} {
+  const name = product.shortName?.trim() || product.name;
+  return {
+    name,
+    brand: product.shortBrand ?? product.brand,
+    description: product.description ?? (name !== product.name ? product.name : null),
+  };
+}
 // ---- Fill in from a shop page (TikTok Shop and other shops) ----
 
 export const MAX_PAGE_TEXT = 10_000;
@@ -292,10 +322,7 @@ export type DetectBrandStyleInput = z.infer<typeof DetectBrandStyleInput>;
 
 /** Outbox topic → the worker's products queue. */
 export const PRODUCTS_TOPIC = 'products';
-export type ProductsJob =
-  | { type: 'shop-import'; importId: string }
-  /** Shared library (custom plans): copy the source admin's products to their members (or one member). */
-  | { type: 'library-sync'; sourceUserId: string; memberId: string | null };
+export type ProductsJob = { type: 'shop-import'; importId: string };
 
 /** Settles one product's conflicts: the listed fields take the shop's value, the others stay as edited. */
 export const ResolveImportConflictInput = z.object({
@@ -303,3 +330,23 @@ export const ResolveImportConflictInput = z.object({
   useShop: z.array(z.enum(IMPORT_FIELDS)).max(IMPORT_FIELDS.length),
 });
 export type ResolveImportConflictInput = z.infer<typeof ResolveImportConflictInput>;
+
+// ---- Showcase import (the extension reads the creator's showcase in TikTok Studio) ----
+
+const ShowcaseProductInput = z.object({
+  productId: z.string().regex(/^\d{5,25}$/, 'Not a TikTok product id'),
+  title: z.string().trim().min(1).max(500),
+  priceCents: z.number().int().min(0).max(100_000_000).nullable(),
+  shopName: z.string().trim().max(200).nullable(),
+  images: z
+    .array(z.object({ uri: z.string().min(1).max(500), url: z.url().max(2000) }))
+    .min(1)
+    .max(MAX_PRODUCT_IMAGES),
+});
+
+export const ShowcaseBatchInput = z.object({
+  syncId: z.uuid(),
+  products: z.array(ShowcaseProductInput).max(MAX_SHOWCASE_BATCH),
+  final: z.boolean(),
+}) satisfies z.ZodType<ShowcaseBatch>;
+export type ShowcaseBatchInput = z.infer<typeof ShowcaseBatchInput>;

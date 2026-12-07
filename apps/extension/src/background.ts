@@ -1,10 +1,13 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import { ApiFailure, ellie } from './api';
-import type { PopupMessage, PopupState, ScheduleRequest, ShopState, StepResult, TaskImage, TokenMessage } from './messages';
+import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
+import type { PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, TaskImage, TokenMessage } from './messages';
+import type { ShowcaseRead } from './showcase/reader';
 import { addLog, appUrl, loadSettings, saveSettings } from './settings';
 
 /**
- * Service worker: every few minutes asks Ellie for the next finished Daily Drop post, opens TikTok
+ * Service worker. Once a day, first: check the showcase (new/changed products go to Ellie), then
+ * start the day's Daily Drop. Then, every few minutes, ask Ellie for the next finished Daily Drop post, opens TikTok
  * Studio in a background tab, lets the content script fill in and schedule the post, and reports
  * the outcome. One post at a time, at a human pace. Nothing is ever published right away.
  */
@@ -46,8 +49,9 @@ async function handle(message: TokenMessage | PopupMessage, sender: chrome.runti
     case 'run-now':
       void tick(true);
       return state();
-    case 'set-enabled':
-      await saveSettings({ enabled: message.enabled });
+    case 'set-post-mode':
+      await saveSettings({ postMode: message.postMode });
+      await addLog(POST_MODE_LOG[message.postMode], 'info');
       return state();
     case 'set-test-mode':
       await saveSettings({ testMode: message.testMode });
@@ -60,6 +64,11 @@ async function handle(message: TokenMessage | PopupMessage, sender: chrome.runti
       return shopState();
     case 'shop-import':
       return startShopImport();
+    case 'showcase-sync':
+      void runExclusive(async () => {
+        await syncShowcase();
+      });
+      return state();
   }
 }
 
@@ -102,26 +111,41 @@ function messageOf(failure: unknown): string {
 
 async function state(): Promise<PopupState> {
   const settings = await loadSettings();
-  return { connected: Boolean(settings.token), appUrl: await appUrl(), enabled: settings.enabled, testMode: settings.testMode, busy, log: settings.log };
+  return { connected: Boolean(settings.token), appUrl: await appUrl(), postMode: settings.postMode, testMode: settings.testMode, busy, log: settings.log };
 }
 
-/** One round: claim → schedule → report; continues with the next post after a pause. */
+const POST_MODE_LOG: Record<PostMode, string> = {
+  off: 'Posts are left alone (automatic scheduling off).',
+  schedule: 'Finished posts are scheduled in TikTok Studio.',
+  draft: 'Finished posts are saved as TikTok drafts to check first.',
+};
+
+/**
+ * One round: the day's start (showcase check + drop, in every mode), then claim → schedule or
+ * save as draft → report; continues with the next post after a pause. With posting off nothing
+ * is claimed, also not by "Check now".
+ */
 async function tick(manual: boolean): Promise<void> {
   const settings = await loadSettings();
-  if (busy || !settings.token || (!settings.enabled && !manual)) return;
+  if (busy || !settings.token) return;
   busy = true;
   try {
+    await startDay(settings.dayStartedOn, manual);
+    if (settings.postMode === 'off') {
+      if (manual) await addLog('Automatic scheduling is off: choose “Schedule” or “Save as draft” to handle the drop’s posts.', 'info');
+      return;
+    }
     const claim = await ellie.claim();
     if (claim.state !== 'task') {
-      if (manual) await addLog(claim.state === 'done' ? 'Today’s drop is fully handled' : 'No finished drop to schedule yet');
+      if (manual) await addLog(claim.state === 'done' ? 'Today’s drop is fully planned (for tomorrow)' : 'No finished drop to schedule yet');
       return;
     }
     const started = Date.now();
-    const result = await scheduleInStudio(claim.task, settings.testMode);
+    const result = await scheduleInStudio(claim.task, settings.testMode, settings.postMode === 'draft');
     await report(claim.task, result, Math.round((Date.now() - started) / 1000));
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
-      await saveSettings({ enabled: false, testMode: false });
+      await saveSettings({ postMode: 'off', testMode: false });
       await addLog('Test finished: check the Studio tab. Automatic scheduling is paused.', 'info');
       return;
     }
@@ -141,11 +165,155 @@ async function tick(manual: boolean): Promise<void> {
   }
 }
 
+/**
+ * Once per local day, in this order: showcase check, then the drop. Not before the drop's time in
+ * Ellie ("Ready from"): until then each tick only asks Ellie (cheap) and waits. Ellie only starts
+ * the drop when the extension asks (after the check), so new and changed products are in it.
+ * A manual check later that day asks for the drop again without re-reading the showcase (e.g.
+ * after "Clear today's drop" in Ellie; "Showcase ophalen" reads the showcase on its own).
+ */
+async function startDay(startedOn: string | null, manual: boolean): Promise<void> {
+  const today = localDate(new Date());
+  if (startedOn === today && !manual) return;
+  const status = await ellie.dailyStatus().catch((failure: unknown) => {
+    // 403: this account has no Daily Drops; scheduling still works for drops started elsewhere.
+    if (failure instanceof ApiFailure && failure.status === 403) return null;
+    throw failure;
+  });
+  if (!status) {
+    await saveSettings({ dayStartedOn: today });
+    return;
+  }
+  if (status.state === 'waiting') {
+    const settings = await loadSettings();
+    if (manual || settings.waitLoggedOn !== today) {
+      await saveSettings({ waitLoggedOn: today });
+      await addLog(`Today’s Daily Drop starts from ${String(status.runHour ?? 0).padStart(2, '0')}:00 (time set in Ellie). The extension starts it then, if Chrome is on.`, 'info');
+    }
+    return;
+  }
+  let result = status;
+  if (status.state === 'due') {
+    // First the showcase, so new and changed products are in today's drop. A failed read never
+    // blocks the drop: it is made with the products Ellie already has.
+    if ((await loadSettings()).showcaseSyncedOn !== today) {
+      await syncShowcase();
+      await saveSettings({ showcaseSyncedOn: today });
+    }
+    result = await ellie.startDaily();
+    if (result.state === 'waiting') return;
+  }
+  await saveSettings({ dayStartedOn: today });
+  const messages: Record<Exclude<typeof result.state, 'waiting' | 'due'>, [string, 'ok' | 'info' | 'bad']> = {
+    started: ['Today’s Daily Drop is being made. Its posts are scheduled for tomorrow once it’s ready.', 'ok'],
+    already: ['Today’s Daily Drop was already made.', 'info'],
+    disabled: ['Daily Drops are switched off in Ellie.', 'info'],
+    'not-set-up': ['Set up Daily Drops in Ellie first.', 'bad'],
+  };
+  if (result.state === 'waiting' || result.state === 'due') return;
+  const [text, tone] = messages[result.state];
+  await addLog(text, tone);
+}
+
+/** Local calendar date (YYYY-MM-DD) of this computer. */
+export function localDate(at: Date): string {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+}
+
+const SHOWCASE_IMPORT_WAIT_MS = 20 * 60_000;
+const SHOWCASE_POLL_MS = 10_000;
+
+/**
+ * Reads the creator's showcase in a background TikTok Studio tab (the list Studio's product picker
+ * uses), sends it to Ellie in batches and waits until Ellie imported it (worker), so the drop that
+ * follows already has the products. Logs and returns on any problem.
+ */
+async function syncShowcase(): Promise<void> {
+  const read = await readShowcaseInStudio();
+  if (!read.ok) {
+    await addLog(`Showcase not read: ${read.error}`, 'bad');
+    return;
+  }
+  if (read.products.length === 0) {
+    await addLog('Your showcase is empty (or TikTok showed no products).', 'info');
+    return;
+  }
+  let started: ShopImportDto | null = null;
+  try {
+    const syncId = crypto.randomUUID();
+    for (let i = 0; i < read.products.length || i === 0; i += MAX_SHOWCASE_BATCH) {
+      const products = read.products.slice(i, i + MAX_SHOWCASE_BATCH);
+      const final = i + MAX_SHOWCASE_BATCH >= read.products.length;
+      const answer = await ellie.sendShowcase({ syncId, products, final });
+      if (final) started = answer.import;
+    }
+  } catch (failure) {
+    const busyImport = failure instanceof ApiFailure && failure.status === 409;
+    await addLog(busyImport ? 'Showcase not imported: another product import is still running.' : `Showcase not sent to Ellie: ${messageOf(failure)}`, busyImport ? 'info' : 'bad');
+    return;
+  }
+  await addLog(`Showcase read: ${read.products.length} products, Ellie is importing them…`, 'info');
+  const done = started ? await waitForImport(started.id) : null;
+  if (!done) {
+    await addLog('The showcase import is taking long; the drop starts with the products Ellie has now.', 'info');
+    return;
+  }
+  const conflicts = done.conflicts.length ? ` · ${done.conflicts.length} to check on the Products page` : '';
+  await addLog(
+    done.status === 'done'
+      ? `Showcase imported: ${done.created} new, ${done.updated} updated, ${done.unchanged} unchanged${done.failed ? `, ${done.failed} failed` : ''}${conflicts}`
+      : 'The showcase import failed in Ellie.',
+    done.status === 'done' ? 'ok' : 'bad',
+  );
+}
+
+async function readShowcaseInStudio(): Promise<ShowcaseRead> {
+  const tab = await chrome.tabs.create({ url: STUDIO_URL, active: false });
+  const tabId = tab.id!;
+  try {
+    await waitForTab(tabId);
+    const request: ShowcaseReadRequest = { type: 'read-showcase' };
+    return ((await withTimeout(sendToTab(tabId, request), TASK_TIMEOUT_MS)) as ShowcaseRead | null) ?? { ok: false, error: 'TikTok Studio didn’t answer in time' };
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  } finally {
+    await chrome.tabs.remove(tabId).catch(() => undefined);
+  }
+}
+
+/** Polls Ellie until the import is finished; null when it takes too long. */
+async function waitForImport(importId: string): Promise<ShopImportDto | null> {
+  const until = Date.now() + SHOWCASE_IMPORT_WAIT_MS;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, SHOWCASE_POLL_MS));
+    // An extension API call keeps the service worker alive while it waits (Chrome ends idle ones).
+    await chrome.runtime.getPlatformInfo();
+    const latest = (await ellie.latestShopImport().catch(() => null))?.latest;
+    if (latest?.id === importId && (latest.status === 'done' || latest.status === 'failed')) return latest;
+  }
+  return null;
+}
+
+/** Runs one job while nothing else runs (Studio and showcase never overlap). */
+async function runExclusive(job: () => Promise<void>): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    await job();
+  } catch (error) {
+    await addLog(messageOf(error), 'bad');
+  } finally {
+    busy = false;
+  }
+}
+
 async function report(task: PostTaskDto, result: StepResult, seconds: number): Promise<void> {
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
     await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs });
-    if (result.savedAs === 'draft') {
+    if (result.savedAs === 'draft' && result.productLinked) {
+      await addLog(`${task.productName}: saved as draft with product link (planned ${time}) · ${seconds} s. Check it in TikTok Studio → Drafts.`, 'ok');
+    } else if (result.savedAs === 'draft') {
       await addLog(`${task.productName}: saved as draft (planned ${time}) · ${seconds} s. Add the product link in TikTok Studio and schedule it.`, 'info');
       await addLog(`${task.productName}: no product link – ${result.linkProblem ?? 'unknown reason'}`, 'bad');
     } else {
@@ -153,7 +321,8 @@ async function report(task: PostTaskDto, result: StepResult, seconds: number): P
     }
   } else if (result.outcome === 'tested') {
     await ellie.report(task.id, { outcome: 'blocked', step: 'test-mode', error: 'Test run: stopped before scheduling' });
-    await addLog(`${task.productName}: test ${result.productLinked ? 'with product link (would be scheduled)' : `without product link, would be saved as draft – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
+    const would = result.savedAs === 'draft' ? 'would be saved as draft' : 'would be scheduled';
+    await addLog(`${task.productName}: test ${result.productLinked ? `with product link (${would})` : `without product link, would be saved as draft – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
   } else {
     await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error });
     await addLog(`${task.productName}: ${result.step} – ${result.error}`, result.outcome === 'blocked' ? 'info' : 'bad');
@@ -161,7 +330,7 @@ async function report(task: PostTaskDto, result: StepResult, seconds: number): P
 }
 
 /** Opens TikTok Studio in a background tab and lets the content script do the post. */
-async function scheduleInStudio(task: PostTaskDto, testMode: boolean): Promise<StepResult> {
+async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: boolean): Promise<StepResult> {
   let images: TaskImage[];
   try {
     images = await Promise.all(task.images.map((image, i) => download(image.url, image.contentType, `ellie-${task.id.slice(-6)}-${i + 1}`)));
@@ -169,22 +338,22 @@ async function scheduleInStudio(task: PostTaskDto, testMode: boolean): Promise<S
     return { outcome: 'failed', step: 'download', error: String(error instanceof Error ? error.message : error) };
   }
   // When TikTok's page crashes ("Something went wrong") the post starts over once in a fresh tab.
-  let result = await attemptInStudio(task, images, testMode);
+  let result = await attemptInStudio(task, images, testMode, asDraft);
   if (result.outcome === 'failed' && result.step === 'studio-crashed') {
     await addLog(`${task.productName}: TikTok Studio crashed, trying again`, 'info');
-    result = await attemptInStudio(task, images, testMode);
+    result = await attemptInStudio(task, images, testMode, asDraft);
   }
   return result;
 }
 
-async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode: boolean): Promise<StepResult> {
+async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean): Promise<StepResult> {
   const tab = await chrome.tabs.create({ url: STUDIO_URL, active: testMode });
   const tabId = tab.id!;
   let result: StepResult | undefined;
   try {
     await waitForTab(tabId);
-    const request: ScheduleRequest = { type: 'schedule', task, images, testMode };
-    result = (await withTimeout(sendToTab(tabId, request), TASK_TIMEOUT_MS)) ?? { outcome: 'failed', step: 'timeout', error: 'TikTok Studio didn’t finish in time' };
+    const request: ScheduleRequest = { type: 'schedule', task, images, testMode, asDraft };
+    result = ((await withTimeout(sendToTab(tabId, request), TASK_TIMEOUT_MS)) as StepResult | null) ?? { outcome: 'failed', step: 'timeout', error: 'TikTok Studio didn’t finish in time' };
     return result;
   } catch (error) {
     result = { outcome: 'blocked', step: 'tab', error: String(error instanceof Error ? error.message : error) };
@@ -224,10 +393,10 @@ function waitForTab(tabId: number): Promise<void> {
 }
 
 /** The content script may need a moment to load after the page completes. */
-async function sendToTab(tabId: number, request: ScheduleRequest): Promise<StepResult> {
+async function sendToTab(tabId: number, request: ScheduleRequest | ShowcaseReadRequest): Promise<StepResult | ShowcaseRead> {
   for (let attempt = 0; attempt < 10; attempt++) {
     try {
-      return (await chrome.tabs.sendMessage(tabId, request)) as StepResult;
+      return (await chrome.tabs.sendMessage(tabId, request)) as StepResult | ShowcaseRead;
     } catch {
       await new Promise((r) => setTimeout(r, 1500));
     }

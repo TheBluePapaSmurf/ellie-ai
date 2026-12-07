@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.14.0';
+export const ENGINE_VERSION = '1.15.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -270,6 +270,39 @@ export interface ProductDetailsReader {
 
 export const PRODUCT_DETAILS_READER = Symbol('PRODUCT_DETAILS_READER');
 
+// ---- Short product names (what images and copy call a product) ----
+
+/** A short name fits a heading on an image and reads like speech. */
+export const SHORT_NAME_MAX = 40;
+
+export interface ProductNamingInput {
+  products: {
+    /** Caller's id; the answer is keyed by it. */
+    ref: string;
+    /** The full (often keyword-stuffed, cut-off) shop title. */
+    title: string;
+    /** What the shop listed as brand (often the shop's name). */
+    brand: string;
+  }[];
+}
+
+export interface ProductNaming {
+  /** "Ontharingsset", "Wintermuts met gezichtsmasker": how a shopper says it, ≤ SHORT_NAME_MAX. */
+  name: string;
+  /** The real brand as written on the product, or '' when there is none (a shop name is not a brand). */
+  brand: string;
+}
+
+/** Port: writes the "shorten these product titles" request and cleans the answer (server-side only). */
+export interface ProductNamer {
+  readonly version: string;
+  request(input: ProductNamingInput): PlannerRequest;
+  /** Names per ref; refs the model skipped or botched are left out. */
+  parse(output: unknown, refs: readonly string[]): Map<string, ProductNaming>;
+}
+
+export const PRODUCT_NAMER = Symbol('PRODUCT_NAMER');
+
 export interface ProductSnapshot {
   name: string;
   brand: string;
@@ -473,6 +506,8 @@ export const MAX_HASHTAGS = 10;
 
 export const PostCopy = z.object({
   caption: z.string().trim().min(1).max(MAX_CAPTION_LENGTH),
+  /** Short headline for ON the image (≤ TEXT_LIMITS.headline); absent when the model gave none usable. */
+  headline: z.string().trim().min(1).max(TEXT_LIMITS.headline).optional(),
   /** Normalised: "#word", no spaces, unique. */
   hashtags: z.array(z.string()).max(MAX_HASHTAGS),
 });

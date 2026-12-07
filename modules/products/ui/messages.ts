@@ -6,7 +6,6 @@ export const productsMessages = {
       new: 'New product',
       photoCount: '{count, plural, one {# photo} other {# photos}}',
       fromShop: 'From TikTok Shop',
-      fromLibrary: 'From Ellie library',
       loadMore: 'Show more products',
       loading: 'Loading products…',
       emptyTitle: 'No products yet',

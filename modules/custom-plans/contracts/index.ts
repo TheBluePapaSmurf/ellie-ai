@@ -98,24 +98,9 @@ export const CUSTOM_PLAN_DIRECTORY = Symbol('CUSTOM_PLAN_DIRECTORY');
 export interface CustomPlanMembers {
   /** The ids among `userIds` that have a custom plan (one query). */
   withPlan(userIds: readonly string[]): Promise<Set<string>>;
-  /** The users whose custom plan this admin assigned (the shared product library follows that admin). */
-  membersOf(adminId: string): Promise<string[]>;
-  /** Every admin who assigned at least one custom plan. */
-  libraryAdmins(): Promise<string[]>;
 }
 
 export const CUSTOM_PLAN_MEMBERS = Symbol('CUSTOM_PLAN_MEMBERS');
-
-/**
- * Port this module calls after an admin gives a user a custom plan; other modules implement it
- * (products copies the admin's library). Declared here so custom-plans never depends on them.
- */
-export interface CustomPlanListener {
-  /** Called after the plan is saved; a failure is logged and never undoes the assignment. */
-  onAssigned(userId: string, adminId: string): Promise<void>;
-}
-
-export const CUSTOM_PLAN_LISTENER = Symbol('CUSTOM_PLAN_LISTENER');
 
 // ---- Billing port (monthly invoices) ----
 

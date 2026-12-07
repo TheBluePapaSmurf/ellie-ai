@@ -21,14 +21,18 @@ import {
   type CreateRevisionInput,
   type DailyBatchRequest,
   type DailyCarouselRequest,
+  type DailyChatRequest,
   type GenerationJobDto,
   type GenerationJobs,
   type GenerationPurpose,
   type GenerationRequester,
   type GenerationSettings,
+  DAILY_ASPECT_RATIO,
+  DAILY_CHAT_ASPECT_RATIO,
   MAX_DAILY_BATCH_PRODUCTS,
 } from '../contracts';
 import type { CarouselPlanning } from './carousel-planning';
+import type { ChatPlanning } from './chat-planning';
 import { CAROUSEL_SLIDES, CAROUSEL_SLIDE_ONE_REF, isChained, roleOfSlide, startsBlocked } from '../domain/carousel';
 import { IN_FLIGHT_STATUSES, WAITING_STATUSES } from '../domain/lifecycle';
 import { countsAsRevision } from '../domain/revisions';
@@ -49,6 +53,8 @@ interface JobLine {
   /** Null for avatar portraits (no product in the image). */
   productId: string | null;
   count: number;
+  /** Daily Drops: this product's own on-image headline (replaces the job's headline for its items). */
+  headline?: string;
 }
 
 interface JobSpec {
@@ -81,6 +87,8 @@ export interface JobCreatorDeps {
   avatars?: AvatarSource;
   /** Needed for Daily Drop carousels (planned by the text model). */
   carouselPlanner?: CarouselPlanning;
+  /** Needed for Daily Drop WhatsApp chats (written by the text model). */
+  chatPlanner?: ChatPlanning;
 }
 
 /**
@@ -99,6 +107,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   protected readonly assets: MediaAssetReader;
   protected readonly avatars?: AvatarSource;
   protected readonly carouselPlanner?: CarouselPlanning;
+  protected readonly chatPlanner?: ChatPlanning;
 
   constructor(deps: JobCreatorDeps) {
     this.db = deps.db;
@@ -111,6 +120,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     this.assets = deps.assets;
     this.avatars = deps.avatars;
     this.carouselPlanner = deps.carouselPlanner;
+    this.chatPlanner = deps.chatPlanner;
   }
 
   async create(userId: string, input: CreateGenerationInput): Promise<GenerationJobDto> {
@@ -161,13 +171,14 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   }
 
   /** A WhatsApp-style chat screenshot of an approved conversation; `count` versions of it. */
-  async createChat(userId: string, input: CreateChatInput): Promise<GenerationJobDto> {
+  async createChat(userId: string, input: CreateChatInput, options: { id?: string; purpose?: GenerationPurpose } = {}): Promise<GenerationJobDto> {
     const model = await this.models.get(input.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
     });
     return this.createJob(userId, {
+      ...(options.id ? { id: options.id } : {}),
       type: 'chat',
-      purpose: 'content',
+      purpose: options.purpose ?? 'content',
       subjectId: null,
       settings: {
         templateId: WHATSAPP_CHAT_TEMPLATE_ID,
@@ -219,7 +230,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       templateId: template.id,
       modelKey: model.key,
       quality: model.qualityOptions[0]?.key ?? 'standard',
-      aspectRatio: aspectRatioFor(model, template.recommendedAspectRatio),
+      // Daily Drops are always portrait 3:4 (feed-friendly), whatever the template's own default.
+      aspectRatio: aspectRatioFor(model, DAILY_ASPECT_RATIO),
       text: request.text,
       ...(request.avatarId && template.acceptsAvatar ? { avatarId: request.avatarId } : {}),
     };
@@ -230,7 +242,10 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       purpose: 'daily',
       subjectId: null,
       settings,
-      lines: ids.map((productId) => ({ productId, count: 1 })),
+      lines: ids.map((productId) => {
+        const headline = request.headlines?.[productId]?.trim();
+        return { productId, count: 1, ...(headline ? { headline } : {}) };
+      }),
       avatar,
     });
     return { jobId: job.id, creditCost: job.creditCost };
@@ -242,7 +257,6 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       throw new ValidationError('Choose an available model');
     });
     if (!this.carouselPlanner) throw new ValidationError('Carousels are not available');
-    const carouselTemplate = findTemplate(PRODUCT_CAROUSEL_TEMPLATE_ID)!;
     const avatarId = (await this.loadDailyAvatar(request.userId, { avatarId: request.avatarId } as GenerationSettings))?.id;
     const plan = await this.carouselPlanner.plan(request.userId, {
       productId: request.productId,
@@ -256,12 +270,29 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         productId: request.productId,
         plan,
         modelKey: model.key,
-        aspectRatio: aspectRatioFor(model, carouselTemplate.recommendedAspectRatio),
+        aspectRatio: aspectRatioFor(model, DAILY_ASPECT_RATIO),
         delivery: 'direct',
-        textMode: 'overlay',
+        // Automatic posts: the image model paints the slide copy (no overlay step).
+        textMode: 'in-model',
         ...(avatarId ? { avatarId } : {}),
         ...(request.offer ? { offer: request.offer } : {}),
       },
+      { id: request.jobId, purpose: 'daily' },
+    );
+    return { jobId: job.id, creditCost: job.creditCost };
+  }
+
+  /** Daily Drops: the text model writes the chat (used as is), then one screenshot is drawn. */
+  async requestDailyChat(request: DailyChatRequest): Promise<{ jobId: string; creditCost: number }> {
+    const model = await this.models.get(request.modelKey).catch(() => {
+      throw new ValidationError('Choose an available model');
+    });
+    if (!this.chatPlanner) throw new ValidationError('WhatsApp chats are not available');
+    const offer = request.offer ? { offer: request.offer } : {};
+    const script = await this.chatPlanner.plan(request.userId, { productId: request.productId, language: request.language, ...offer });
+    const job = await this.createChat(
+      request.userId,
+      { productId: request.productId, script, modelKey: model.key, aspectRatio: aspectRatioFor(model, DAILY_CHAT_ASPECT_RATIO), count: 1, ...offer },
       { id: request.jobId, purpose: 'daily' },
     );
     return { jobId: job.id, creditCost: job.creditCost };
@@ -318,7 +349,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings, template, model, presets, carousel: job.carousel, chat: job.chat }, {
+        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, carousel: job.carousel, chat: job.chat }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
@@ -582,6 +613,12 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     });
     return this.get(userId, jobId);
   }
+}
+
+/** A line's own headline (Daily Drops) on top of the job's text settings; text-free jobs stay text-free. */
+function withLineHeadline(settings: GenerationSettings, line: JobLine): GenerationSettings {
+  if (!line.headline || settings.text.mode === 'none') return settings;
+  return { ...settings, text: { ...settings.text, content: { ...settings.text.content, headline: line.headline } } };
 }
 
 /** The template's own aspect ratio when the model has it; otherwise the model's first (Daily Drops pick for the user). */

@@ -8,7 +8,9 @@ import {
   ListProductsQuery,
   ReadProductDetailsInput,
   ResolveImportConflictInput,
+  ShowcaseBatchInput,
   UpdateProductInput,
+  type ShowcaseBatchResultDto,
   type ShopImportDto,
   type ShopImportOverviewDto,
   type ProductDetailDto,
@@ -47,6 +49,18 @@ export class ProductsController {
   @RateLimit({ name: 'products:shop-import', limit: 5, windowSeconds: 3600 })
   startImport(@CurrentUser() user: RequestUser): Promise<ShopImportDto> {
     return this.imports.start(user.id);
+  }
+
+  /**
+   * The extension's read of the creator's TikTok showcase, in requests of ≤ 50 products. The final
+   * request removes products that left the showcase and queues the import (runs in the worker).
+   */
+  @Post('showcase')
+  @ExtensionAccess()
+  @HttpCode(200)
+  @RateLimit({ name: 'products:showcase', limit: 120, windowSeconds: 3600 })
+  receiveShowcase(@CurrentUser() user: RequestUser, @Body(new ZodPipe(ShowcaseBatchInput)) input: ShowcaseBatchInput): Promise<ShowcaseBatchResultDto> {
+    return this.imports.receiveShowcase(user.id, input);
   }
 
   /** Settles one product's conflicts: listed fields take the shop's value, the others stay as edited. */

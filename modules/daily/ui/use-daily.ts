@@ -9,6 +9,7 @@ import { apiFetch } from '@ellie/ui';
 import {
   DAILY_API,
   dropInProgress,
+  type DailyClearDto,
   type DailyPinDto,
   type DailyPinInput,
   type DailyPreviewDto,
@@ -86,6 +87,17 @@ export function useRunDailyNow() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => apiFetch<DailyPreviewDto>(`${DAILY_API}/run`, { method: 'POST' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['daily'] });
+    },
+  });
+}
+
+/** "Clear today's drop": deletes it so it can be made again today. */
+export function useClearDailyToday() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<DailyClearDto>(`${DAILY_API}/today`, { method: 'DELETE' }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['daily'] });
     },

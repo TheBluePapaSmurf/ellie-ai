@@ -9,6 +9,7 @@ import {
   MAX_DAYS_AHEAD,
   MIN_GAP_MINUTES,
   MIN_LEAD_MINUTES,
+  SCHEDULE_DAY_OFFSET,
   SCHEDULE_WINDOW,
   SLOT_STEP_MINUTES,
   type ClaimResultDto,
@@ -133,7 +134,9 @@ export class PostSchedulerService {
   private async ensureTasks(userId: string, drop: CompleteDailyDrop, now: Date): Promise<void> {
     const existing = await this.db.scheduledPost.count({ where: { userId, runId: drop.runId } });
     if (existing > 0) return;
-    const times = planSlots(drop.posts.length, now, drop.runId, this.rules(drop.timezone));
+    // The whole drop goes on the next local day. A time that later slips (nextFreeSlot) moves to the
+    // earliest free moment from then on: it is already on or after that day.
+    const times = planSlots(drop.posts.length, now, drop.runId, { ...this.rules(drop.timezone), startDay: SCHEDULE_DAY_OFFSET });
     await this.db.scheduledPost.createMany({
       skipDuplicates: true,
       data: [

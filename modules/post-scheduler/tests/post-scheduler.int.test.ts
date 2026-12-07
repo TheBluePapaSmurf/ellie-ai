@@ -16,12 +16,12 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
   let now = new Date('2026-12-07T05:30:00Z'); // 06:30 in Amsterdam
   const clock: Clock = { now: () => new Date(now) };
 
-  function dropFor(posts: number): CompleteDailyDrop {
+  function dropFor(posts: number, expiresAt = new Date('2026-12-08T05:00:00Z')): CompleteDailyDrop {
     return {
       runId: newId(),
       runDate: '2026-12-07',
       timezone: 'Europe/Amsterdam',
-      expiresAt: new Date('2026-12-08T05:00:00Z'),
+      expiresAt,
       posts: Array.from({ length: posts }, (_, i) => ({
         entryId: newId(),
         productId: newId(),
@@ -120,9 +120,19 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
   });
 
+  it('plans the whole drop on the next local day', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(3));
+    await scheduler.claim(user);
+    const rows = await db.scheduledPost.findMany({ where: { userId: user, status: { not: 'skipped' } } });
+    const dates = rows.map((r) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(r.scheduledAt));
+    expect(new Set(dates)).toEqual(new Set(['2026-12-08']));
+  });
+
   it('gives a lapsed claim to the next tab and moves a time that has come too close', async () => {
     now = new Date('2026-12-07T05:30:00Z');
-    const { user, scheduler } = serviceFor(dropFor(1));
+    // A drop still claimable when its (next-day) time comes close: only then can a time slip.
+    const { user, scheduler } = serviceFor(dropFor(1, new Date('2026-12-10T05:00:00Z')));
     const first = await scheduler.claim(user);
     if (first.state !== 'task') throw new Error('expected a task');
 

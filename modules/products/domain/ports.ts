@@ -23,6 +23,9 @@ export interface ProductRecord {
   brandStyle: unknown;
   favorite: boolean;
   tiktokProductId: string | null;
+  /** Short spoken name / real brand (ProductNames); null = not named yet. */
+  shortName: string | null;
+  shortBrand: string | null;
   /** Raw JSON; read with `readSnapshot` (domain/shop-import.ts). */
   shopSnapshot: unknown;
   importedAt: Date | null;
@@ -32,13 +35,10 @@ export interface ProductRecord {
 }
 
 /** A product to insert (favourite off; the TikTok Shop id and import fields are optional). */
-export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt'> & {
+export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt' | 'shortName' | 'shortBrand'> & {
   tiktokProductId?: string | null;
   shopSnapshot?: object | null;
   importedAt?: Date | null;
-  /** Shared library copies only (domain/library-sync.ts). */
-  librarySourceId?: string | null;
-  librarySnapshot?: object | null;
 };
 
 export interface ProductSummaryRecord {
@@ -53,8 +53,6 @@ export interface ProductSummaryRecord {
   brandStyle: unknown;
   favorite: boolean;
   importedAt: Date | null;
-  /** Set on a copy from the shared library (custom plans). */
-  librarySourceId: string | null;
 }
 
 export interface ProductFieldChanges {
@@ -71,8 +69,6 @@ export interface ProductFieldChanges {
   /** Shop import only. */
   shopSnapshot?: object;
   importedAt?: Date;
-  /** Shared library sync only. */
-  librarySnapshot?: object;
 }
 
 export interface ProductImageChanges {
@@ -99,6 +95,8 @@ export interface ProductCatalogEntry {
   id: string;
   name: string;
   brand: string;
+  shortName: string | null;
+  shortBrand: string | null;
   description: string | null;
   favorite: boolean;
   priceCents: number | null;

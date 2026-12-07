@@ -1,14 +1,26 @@
-import type { LogLine } from './messages';
+import type { LogLine, PostMode } from './messages';
 
 /** What the extension remembers (chrome.storage.local). The access token never leaves this store and the API calls. */
 export interface Settings {
   token: string | null;
-  enabled: boolean;
+  /**
+   * What happens with finished Daily Drop posts: nothing (off, the default), scheduled in TikTok
+   * Studio, or filled in completely and saved as a TikTok draft to check first. The day's start
+   * (showcase check + drop) runs in every mode.
+   */
+  postMode: PostMode;
   testMode: boolean;
   log: LogLine[];
+  /** Local date (YYYY-MM-DD) on which the extension last started (or checked) the day's drop. */
+  dayStartedOn: string | null;
+  /** Local date on which the showcase was last read for a drop (a re-start that day skips it). */
+  showcaseSyncedOn: string | null;
+  /** Local date on which "waiting for the run hour" was last logged (once a day). */
+  waitLoggedOn: string | null;
 }
 
-const DEFAULTS: Settings = { token: null, enabled: true, testMode: false, log: [] };
+// postMode replaced `enabled` (on by default): every install starts with posting off.
+const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, log: [], dayStartedOn: null, showcaseSyncedOn: null, waitLoggedOn: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {

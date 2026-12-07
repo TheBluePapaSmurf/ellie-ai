@@ -299,6 +299,8 @@ export interface DailyBatchRequest {
   /** Text on the image, incl. a price or deal (resolved per product). */
   text: TextSettings;
   productIds: string[];
+  /** Per product: its own on-image headline (written by the post copywriter). */
+  headlines?: Record<string, string>;
 }
 
 /** Daily Drops: a carousel for one product, planned by the text model first. */
@@ -312,6 +314,25 @@ export interface DailyCarouselRequest {
   offer?: Offer;
 }
 
+/**
+ * Daily Drops: a fictional WhatsApp chat about one product, written by the text model first (the
+ * same chat as the Studio's, without the review step) and drawn as a phone screenshot.
+ */
+export interface DailyChatRequest {
+  jobId: string;
+  userId: string;
+  productId: string;
+  modelKey: string;
+  language: CarouselLanguage;
+  offer?: Offer;
+}
+
+/** A chat is a phone screenshot: 9:16 when the model offers it. */
+export const DAILY_CHAT_ASPECT_RATIO = '9:16';
+
+/** Daily Drop images (and carousel slides) are portrait 3:4 when the model offers it. */
+export const DAILY_ASPECT_RATIO = '3:4';
+
 /** At most this many products in one Daily Drop job (Studio bulk allows fewer). */
 export const MAX_DAILY_BATCH_PRODUCTS = 50;
 
@@ -320,6 +341,7 @@ export interface GenerationRequester {
   requestAvatarPortrait(request: AvatarPortraitRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyBatch(request: DailyBatchRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyCarousel(request: DailyCarouselRequest): Promise<{ jobId: string; creditCost: number }>;
+  requestDailyChat(request: DailyChatRequest): Promise<{ jobId: string; creditCost: number }>;
 }
 
 export const GENERATION_REQUESTER = Symbol('GENERATION_REQUESTER');

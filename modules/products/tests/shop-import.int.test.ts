@@ -6,12 +6,13 @@ import { createPrismaClient, type DbClient } from '@ellie/db';
 import type { ShopCatalog, ShopProductLookup, ShopProductPage } from '@ellie/mod-shop-connections/contracts';
 import { createLogger } from '@ellie/observability';
 import { InMemoryStorage } from '@ellie/storage';
-import { PRODUCTS_TOPIC } from '../contracts';
+import { PRODUCTS_TOPIC, type ShowcaseProductPayload } from '../contracts';
 import { readSnapshot } from '../domain/shop-import';
 import { PrismaProductRepository } from '../server/prisma-product.repository';
 import { ShopImportRunner } from '../server/shop-import-runner';
 import { ShopImportStore, ShopImports } from '../server/shop-imports';
 import { ShopProductSync } from '../server/shop-product-sync';
+import { ShowcaseCatalog, ShowcaseReceiver } from '../server/showcase';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 const logger = createLogger({ service: 'test', level: 'silent' });
@@ -68,6 +69,13 @@ describe.runIf(RUN)('TikTok Shop import (PostgreSQL)', () => {
   const storage = new InMemoryStorage();
   const shop = new FakeShop();
   const user = `test-${newId()}`;
+  const creator = `test-${newId()}`;
+  let receiver: ShowcaseReceiver;
+  /** TikTok's image CDN: a PNG per URL; anything else would be a bug (the catalog only asks CDN hosts). */
+  const cdnFetch = (async (url: string) => {
+    expect(new URL(url).hostname.endsWith('.tiktokcdn-eu.com')).toBe(true);
+    return new Response(new Uint8Array(solidPng(800, 800, [120, 80, 40])), { headers: { 'content-type': 'image/png' } });
+  }) as unknown as typeof fetch;
 
   /** Starts an import and runs the worker side once, like the queue would. */
   const importOnce = async () => {
@@ -83,13 +91,17 @@ describe.runIf(RUN)('TikTok Shop import (PostgreSQL)', () => {
     repo = new PrismaProductRepository(db);
     store = new ShopImportStore(db);
     const sync = new ShopProductSync({ repo, storage, catalog: shop, logger });
-    imports = new ShopImports(store, sync);
-    runner = new ShopImportRunner({ store, sync, catalog: shop, logger });
+    const showcase = new ShowcaseCatalog(db, cdnFetch);
+    const showcaseSync = new ShopProductSync({ repo, storage, catalog: showcase, logger });
+    imports = new ShopImports(store, { shop: sync, showcase: showcaseSync });
+    runner = new ShopImportRunner({ store, sources: { shop: { sync, catalog: shop }, showcase: { sync: showcaseSync, catalog: showcase } }, logger });
+    receiver = new ShowcaseReceiver(db, store);
   });
 
   afterAll(async () => {
-    await db.product.deleteMany({ where: { userId: user } });
-    await db.productImport.deleteMany({ where: { userId: user } });
+    await db.product.deleteMany({ where: { userId: { in: [user, creator] } } });
+    await db.productImport.deleteMany({ where: { userId: { in: [user, creator] } } });
+    await db.showcaseProduct.deleteMany({ where: { userId: creator } });
     // Separate test database: nothing else relays these.
     await db.outboxEvent.deleteMany({ where: { topic: PRODUCTS_TOPIC } });
     await db.$disconnect();
@@ -186,5 +198,43 @@ describe.runIf(RUN)('TikTok Shop import (PostgreSQL)', () => {
     await runner.run(started.id);
     expect(await imports.latest(user)).toMatchObject({ status: 'failed', error: 'reconnect' });
     shop.outage = null;
+  });
+
+  describe('showcase (read by the extension)', () => {
+    const cdn = (name: string) => ({ uri: `tos-alisg-i/${name}`, url: `https://p16-oec-general.tiktokcdn-eu.com/tos-alisg-i/${name}~tplv-resize-jpeg:300:300.jpeg?t=1` });
+    const shoes: ShowcaseProductPayload = { productId: '1729971075215759363', title: 'Mary Jane-schoenen', priceCents: 3297, shopName: 'Shoe Shop', images: [cdn('a'), cdn('b'), { uri: 'x', url: 'https://evil.example/x.jpg' }] };
+    const jumpsuit: ShowcaseProductPayload = { productId: '1729912502147651670', title: 'Pluche jumpsuit', priceCents: 3161, shopName: null, images: [cdn('c')] };
+
+    const read = async (batches: ShowcaseProductPayload[][]) => {
+      const syncId = newId();
+      let last = null;
+      for (const [i, products] of batches.entries()) last = await receiver.receive(creator, { syncId, products, final: i === batches.length - 1 });
+      await runner.run(last!.import!.id);
+      return (await imports.latest(creator))!;
+    };
+
+    it('imports the showcase through the shop pipeline: name, shop as brand, price, CDN photos, product id', async () => {
+      const done = await read([[shoes], [jumpsuit]]);
+      expect(done).toMatchObject({ source: 'showcase', status: 'done', created: 2 });
+      const products = await db.product.findMany({ where: { userId: creator }, include: { images: true }, orderBy: { tiktokProductId: 'asc' } });
+      expect(products.map((p) => [p.tiktokProductId, p.name, p.brand, p.priceCents, p.images.length])).toEqual([
+        ['1729912502147651670', 'Pluche jumpsuit', 'TikTok Shop', 3161, 1],
+        ['1729971075215759363', 'Mary Jane-schoenen', 'Shoe Shop', 3297, 2],
+      ]);
+    });
+
+    it('skips unchanged products (new photo links alone are no change) and drops products that left the showcase', async () => {
+      const again = await read([[{ ...shoes, images: shoes.images.map((i) => ({ ...i, url: i.url.replace('t=1', 't=2') })) }]]);
+      expect(again).toMatchObject({ status: 'done', created: 0, updated: 0, unchanged: 1 });
+      expect((await db.showcaseProduct.findMany({ where: { userId: creator } })).map((r) => r.tiktokProductId)).toEqual([shoes.productId]);
+      // The Ellie product of the jumpsuit stays: the seller may still want it.
+      expect(await db.product.count({ where: { userId: creator, deletedAt: null } })).toBe(2);
+    });
+
+    it('follows a new price where the seller didn’t edit', async () => {
+      const done = await read([[{ ...shoes, priceCents: 2999 }]]);
+      expect(done).toMatchObject({ updated: 1 });
+      expect((await db.product.findFirstOrThrow({ where: { userId: creator, tiktokProductId: shoes.productId } })).priceCents).toBe(2999);
+    });
   });
 });

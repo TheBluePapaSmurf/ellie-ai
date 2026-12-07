@@ -12,7 +12,10 @@ export interface SlotRules {
   gapMinutes: number;
   stepMinutes: number;
   leadMinutes: number;
+  /** Days ahead to look at, counted from today (today = day 0); the last day is `maxDays - 1`. */
   maxDays: number;
+  /** First local day that may get posts (0 = today, 1 = tomorrow). Default 0. */
+  startDay?: number;
 }
 
 const MINUTE = 60_000;
@@ -82,7 +85,7 @@ function dayWindows(now: Date, rules: SlotRules): DayWindow[] {
   const days: DayWindow[] = [];
   const earliest = now.getTime() + rules.leadMinutes * MINUTE;
   const last = ((rules.endHour - rules.startHour) * 60) / rules.stepMinutes;
-  for (let day = 0; day < rules.maxDays; day++) {
+  for (let day = rules.startDay ?? 0; day < rules.maxDays; day++) {
     const origin = zonedTime(localDate(now, rules.timeZone, day), rules.startHour, 0, rules.timeZone);
     const first = Math.max(0, Math.ceil((earliest - origin.getTime()) / (rules.stepMinutes * MINUTE)));
     if (first <= last) days.push({ origin, first, last });

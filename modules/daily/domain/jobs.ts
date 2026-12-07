@@ -2,21 +2,22 @@ import type { Offer } from '@ellie/mod-prompt-engine/contracts';
 
 /** One generation job of a drop: a template, its products, and the deal shown on the image(s). */
 export interface PlannedJob {
-  kind: 'batch' | 'carousel';
+  kind: 'batch' | 'carousel' | 'chat';
   templateId: string;
   productIds: string[];
-  /** Shown on the image (batch: overlay text; carousel: the conversion slide). */
+  /** Shown on the image (batch: painted-in text; carousel: the conversion slide; chat: the product card). */
   offer: Offer | null;
 }
 
 export const CAROUSEL_TEMPLATE = 'product-carousel';
-export const WHATSAPP_TEMPLATE = 'whatsapp-status';
+export const WHATSAPP_CHAT_TEMPLATE = 'whatsapp-chat';
 const STANDARD_PRICE: Offer = { price: { kind: 'standard' } };
 
 /**
  * Groups a drop's products into as few generation jobs as possible (a job has one template and
- * one offer): a carousel per product, a job per product with its own deal (a pin), and one job
- * per template for the rest. WhatsApp Status shows the standard price when the product has one.
+ * one offer): a carousel or WhatsApp chat per product (each is written for that product), a job
+ * per product with its own deal (a pin), and one job per template for the rest. A chat's product
+ * card shows the standard price when the product has one and no deal was pinned.
  */
 export function planJobs(input: {
   /** Product id → template, in drop order. */
@@ -35,16 +36,18 @@ export function planJobs(input: {
       jobs.push({ kind: 'carousel', templateId, productIds: [productId], offer: own });
       continue;
     }
+    if (templateId === WHATSAPP_CHAT_TEMPLATE) {
+      jobs.push({ kind: 'chat', templateId, productIds: [productId], offer: own ?? (input.priced.has(productId) ? STANDARD_PRICE : null) });
+      continue;
+    }
     if (own) {
       jobs.push({ kind: 'batch', templateId, productIds: [productId], offer: own });
       continue;
     }
-    const offer = templateId === WHATSAPP_TEMPLATE && input.priced.has(productId) ? STANDARD_PRICE : null;
-    const key = `${templateId}|${offer ? 'price' : 'none'}`;
-    let job = shared.get(key);
+    let job = shared.get(templateId);
     if (!job || job.productIds.length >= input.maxPerJob) {
-      job = { kind: 'batch', templateId, productIds: [], offer };
-      shared.set(key, job);
+      job = { kind: 'batch', templateId, productIds: [], offer: null };
+      shared.set(templateId, job);
       jobs.push(job);
     }
     job.productIds.push(productId);

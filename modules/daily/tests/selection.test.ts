@@ -3,7 +3,7 @@ import { planJobs } from '../domain/jobs';
 import { assignTemplates, isDue, localNow, seededRng, selectProducts } from '../domain/selection';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, favorite: i === 11 }));
-const TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-status', 'product-carousel'];
+const TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-chat', 'product-carousel'];
 
 describe('selectProducts', () => {
   it('always includes pins and favourites, pins first', () => {
@@ -70,14 +70,14 @@ describe('assignTemplates', () => {
 });
 
 describe('planJobs', () => {
-  it('groups by template, one carousel and one deal job per product, WhatsApp with price separately', () => {
+  it('groups by template, one carousel, chat and deal job per product', () => {
     const jobs = planJobs({
       assignments: new Map([
         ['a', 'product-only'],
         ['b', 'product-only'],
         ['c', 'product-carousel'],
-        ['d', 'whatsapp-status'],
-        ['e', 'whatsapp-status'],
+        ['d', 'whatsapp-chat'],
+        ['e', 'whatsapp-chat'],
         ['f', 'product-only'],
       ]),
       offers: new Map([['f', { price: { kind: 'percent', percent: 20 } }]]),
@@ -87,8 +87,8 @@ describe('planJobs', () => {
     expect(jobs).toEqual([
       { kind: 'batch', templateId: 'product-only', productIds: ['a', 'b'], offer: null },
       { kind: 'carousel', templateId: 'product-carousel', productIds: ['c'], offer: null },
-      { kind: 'batch', templateId: 'whatsapp-status', productIds: ['d'], offer: { price: { kind: 'standard' } } },
-      { kind: 'batch', templateId: 'whatsapp-status', productIds: ['e'], offer: null },
+      { kind: 'chat', templateId: 'whatsapp-chat', productIds: ['d'], offer: { price: { kind: 'standard' } } },
+      { kind: 'chat', templateId: 'whatsapp-chat', productIds: ['e'], offer: null },
       { kind: 'batch', templateId: 'product-only', productIds: ['f'], offer: { price: { kind: 'percent', percent: 20 } } },
     ]);
   });

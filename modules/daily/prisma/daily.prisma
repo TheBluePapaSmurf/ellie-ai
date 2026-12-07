@@ -19,6 +19,9 @@ model DailySchedule {
   templates    String[]
   /// Local date (YYYY-MM-DD) of the last drop started by the schedule.
   lastRunDate  String?   @map("last_run_date")
+  /// hour: the drop starts at runHour (worker tick). extension: the Chrome extension starts it after
+  /// it checked the showcase; the tick leaves it alone (extension off = no drop that day).
+  startBy      String    @default("hour") @map("start_by")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -62,6 +65,8 @@ model DailyEntry {
   status     String
   error      String?
   caption    String?
+  /// Short headline the image model paints on the image (written with the caption, before the job starts).
+  headline   String?
   hashtags   String[]
   /// Offer (prompt-engine contracts) from the user's pin, if any.
   offer      Json?

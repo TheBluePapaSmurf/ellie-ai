@@ -3,6 +3,7 @@ import { ConflictError, NotFoundError, ValidationError, newId } from '@ellie/cor
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import { GENERATION_JOBS, type GenerationJobDto, type GenerationJobs } from '@ellie/mod-generation/contracts';
+import { MEDIA_RETENTION, type MediaRetention } from '@ellie/mod-media/contracts';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRODUCT_CATALOG, type ProductCatalog } from '@ellie/mod-products/contracts';
 import { OFFER_ERRORS, Offer, formatOffer } from '@ellie/mod-prompt-engine/contracts';
@@ -10,6 +11,8 @@ import { DB } from '@ellie/nest-kit';
 import {
   DAILY_TEMPLATES,
   type DailyEntryDto,
+  type DailyClearDto,
+  type DailyExtensionStartDto,
   type DailyEntryStatus,
   type DailyPinDto,
   type DailyPinInput,
@@ -25,6 +28,8 @@ import { DAILY_RUNNER } from './tokens';
 
 const DEFAULT_TIMEZONE = 'Europe/Amsterdam';
 const MAX_PINS = 50;
+/** A run still being planned (copy written, jobs requested) can't be cleared, unless it got stuck. */
+const PLANNING_GRACE_MS = 10 * 60 * 1000;
 
 /** Daily Drops for the signed-in user: settings, "add to the next drop", today's feed and "Run now". */
 @Injectable()
@@ -36,6 +41,7 @@ export class DailyService {
     @Inject(MODEL_SOURCE) private readonly models: ModelSource,
     @Inject(CREDIT_LEDGER) private readonly ledger: CreditLedger,
     @Inject(DAILY_RUNNER) private readonly runner: DailyRunner,
+    @Inject(MEDIA_RETENTION) private readonly retention: MediaRetention,
   ) {}
 
   async schedule(userId: string): Promise<DailyScheduleDto> {
@@ -51,6 +57,7 @@ export class DailyService {
         language: row.language as DailyScheduleDto['language'],
         avatarId: row.avatarId,
         templates: row.templates.filter((t): t is DailyScheduleDto['templates'][number] => (DAILY_TEMPLATES as readonly string[]).includes(t)),
+        startBy: row.startBy === 'extension' ? 'extension' : 'hour',
       };
     }
     const [model] = await this.models.list({ capability: 'image' });
@@ -64,6 +71,7 @@ export class DailyService {
       language: 'nl',
       avatarId: null,
       templates: [...DAILY_TEMPLATES],
+      startBy: 'hour',
     };
   }
 
@@ -134,6 +142,70 @@ export class DailyService {
       throw new ConflictError('Today’s drop has already been made. The next one comes tomorrow.');
     }
     return this.preview(userId);
+  }
+
+  /**
+   * The Chrome extension starts today's drop after it checked the showcase. From then on the
+   * worker's hourly start skips this user (startBy = extension). Not bound to the run hour: the
+   * extension decides when. Same claim as the tick and "Run now", so a day is never made twice.
+   */
+  async startFromExtension(userId: string): Promise<DailyExtensionStartDto> {
+    const status = await this.extensionStatus(userId);
+    if (status.state !== 'due') return status;
+    const row = await this.db.dailySchedule.findUniqueOrThrow({ where: { userId }, select: { lastRunDate: true } });
+    const started = await queueRun(this.db, userId, status.runDate!, row.lastRunDate, false);
+    return { ...status, state: started ? 'started' : 'already' };
+  }
+
+  /**
+   * Whether the extension may start today's drop now. Not before the schedule's run hour
+   * ("Ready from", its own time zone): the extension asks again every few minutes and only then
+   * checks the showcase and starts the drop. Asking also marks the schedule as extension-started.
+   */
+  async extensionStatus(userId: string): Promise<DailyExtensionStartDto> {
+    const row = await this.db.dailySchedule.findUnique({ where: { userId }, select: { enabled: true, timezone: true, runHour: true, lastRunDate: true, startBy: true } });
+    if (!row) return { state: 'not-set-up', runDate: null };
+    if (row.startBy !== 'extension') await this.db.dailySchedule.update({ where: { userId }, data: { startBy: 'extension' } });
+    if (!row.enabled) return { state: 'disabled', runDate: null, runHour: row.runHour };
+    const local = localNow(new Date(), row.timezone);
+    if (row.lastRunDate !== null && row.lastRunDate >= local.date) return { state: 'already', runDate: local.date, runHour: row.runHour };
+    if (local.hour < row.runHour) return { state: 'waiting', runDate: local.date, runHour: row.runHour };
+    return { state: 'due', runDate: local.date, runHour: row.runHour };
+  }
+
+  /**
+   * "Clear today's drop" (testing, experimenting): cancels what is still running, deletes its
+   * images (hidden at once, files purged) and the run with its entries, and frees the day, so the
+   * next start (Run now, the extension, or the hourly tick) makes a fresh drop today. Consumed pins
+   * stay consumed; posts already scheduled in TikTok stay there.
+   */
+  async clearToday(userId: string): Promise<DailyClearDto> {
+    const schedule = await this.db.dailySchedule.findUnique({ where: { userId }, select: { timezone: true, lastRunDate: true } });
+    if (!schedule) throw new ValidationError('Save your Daily Drop settings first');
+    const today = localNow(new Date(), schedule.timezone).date;
+    const run = await this.db.dailyRun.findUnique({
+      where: { userId_runDate: { userId, runDate: today } },
+      select: { id: true, status: true, createdAt: true, entries: { select: { jobId: true } } },
+    });
+    if (run?.status === 'planning' && Date.now() - run.createdAt.getTime() < PLANNING_GRACE_MS) {
+      throw new ConflictError('Today’s drop is still being planned. Try again in a minute.');
+    }
+    if (!run && schedule.lastRunDate !== today) return { cleared: false, images: 0 };
+
+    let images = 0;
+    if (run) {
+      const jobIds = [...new Set(run.entries.flatMap((e) => (e.jobId ? [e.jobId] : [])))];
+      for (const job of await this.generations.jobs(userId, jobIds)) {
+        if (job.status === 'queued' || job.status === 'running') await this.generations.cancel(userId, job.id);
+      }
+      images = (await this.retention.removeForJobs(userId, jobIds)).deleted;
+    }
+    // Frees the day only if nobody claimed it again meanwhile (same claim rule as queueRun).
+    await this.db.$transaction([
+      ...(run ? [this.db.dailyRun.deleteMany({ where: { id: run.id, userId } })] : []),
+      this.db.dailySchedule.updateMany({ where: { userId, lastRunDate: today }, data: { lastRunDate: null } }),
+    ]);
+    return { cleared: true, images };
   }
 
   /** The current drop with its posts. One query per kind of data, never per post. */
