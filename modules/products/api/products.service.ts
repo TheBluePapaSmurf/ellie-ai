@@ -27,6 +27,7 @@ import {
   type ProductRepository,
 } from '../domain/ports';
 import { ProductImageIngestor } from '../server/image-ingestor';
+import { ProductLibrary } from '../server/product-library';
 
 const UPLOAD_TTL_SECONDS = 15 * 60;
 
@@ -40,8 +41,14 @@ export class ProductsService {
     @Inject(STORAGE) private readonly storage: StoragePort,
     @Inject(URL_SIGNER) private readonly urls: CachedUrlSigner,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(ProductLibrary) private readonly library: ProductLibrary,
   ) {
     this.ingestor = new ProductImageIngestor(storage);
+  }
+
+  /** Members following this user's library (custom plans) get the change; never fails the request. */
+  private shareChange(userId: string): void {
+    void this.library.requestSync(userId).catch((error: unknown) => this.logger.warn({ err: error, userId }, 'library sync not queued'));
   }
 
   async createUpload(userId: string, input: CreateUploadInput): Promise<UploadTicket> {
@@ -76,6 +83,7 @@ export class ProductsService {
         brandColors: brandColors(readBrandStyle(p.brandStyle)),
         favorite: p.favorite,
         fromShop: p.importedAt !== null,
+        fromLibrary: p.librarySourceId !== null,
         updatedAt: p.updatedAt.toISOString(),
       })),
     };
@@ -102,6 +110,7 @@ export class ProductsService {
         images,
       });
       this.discardUploads(plan.add.map((a) => a.uploadKey));
+      this.shareChange(userId);
       return this.toDetail(product);
     } catch (error) {
       this.deleteImageObjects(images);
@@ -122,7 +131,11 @@ export class ProductsService {
       ...(input.brandStyle !== undefined ? { brandStyle: input.brandStyle ? { ...input.brandStyle, source: 'edited' as const } : null } : {}),
     };
 
-    if (!input.images) return this.toDetail(await this.products.update(productId, fields));
+    if (!input.images) {
+      const updated = await this.products.update(productId, fields);
+      this.shareChange(userId);
+      return this.toDetail(updated);
+    }
 
     const plan = planImages(input.images, current.images, userId);
     const added = await this.ingestAll(plan.add, userId, productId);
@@ -135,11 +148,13 @@ export class ProductsService {
     }
     this.discardUploads(plan.add.map((a) => a.uploadKey));
     this.deleteImageObjects(current.images.filter((image) => plan.remove.includes(image.id)));
+    this.shareChange(userId);
     return this.toDetail(updated);
   }
 
   async remove(userId: string, productId: string): Promise<void> {
     if (!(await this.products.softDelete(userId, productId))) throw new NotFoundError('Product', productId);
+    this.shareChange(userId);
   }
 
   private async requireOwned(userId: string, productId: string): Promise<ProductRecord> {

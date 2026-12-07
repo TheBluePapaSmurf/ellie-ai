@@ -1357,6 +1357,9 @@ importers:
       '@ellie/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
+      '@ellie/mod-custom-plans':
+        specifier: workspace:*
+        version: link:../custom-plans
       '@ellie/mod-models':
         specifier: workspace:*
         version: link:../models
