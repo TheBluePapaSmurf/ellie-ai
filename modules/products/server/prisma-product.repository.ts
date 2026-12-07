@@ -65,6 +65,7 @@ export class PrismaProductRepository implements ProductRepository {
         brandStyle: true,
         favorite: true,
         importedAt: true,
+        librarySourceId: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { images: true } },
@@ -83,6 +84,7 @@ export class PrismaProductRepository implements ProductRepository {
       brandStyle: row.brandStyle,
       favorite: row.favorite,
       importedAt: row.importedAt,
+      librarySourceId: row.librarySourceId,
     }));
   }
 
@@ -112,6 +114,9 @@ export class PrismaProductRepository implements ProductRepository {
         tiktokProductId: product.tiktokProductId ?? null,
         ...(product.shopSnapshot ? { shopSnapshot: product.shopSnapshot as Prisma.InputJsonValue } : {}),
         importedAt: product.importedAt ?? null,
+        ...(product.brandStyle ? { brandStyle: product.brandStyle as Prisma.InputJsonValue } : {}),
+        librarySourceId: product.librarySourceId ?? null,
+        ...(product.librarySnapshot ? { librarySnapshot: product.librarySnapshot as Prisma.InputJsonValue } : {}),
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -148,6 +153,7 @@ export class PrismaProductRepository implements ProductRepository {
           tiktokProductId: fields.tiktokProductId,
           importedAt: fields.importedAt,
           ...(fields.shopSnapshot === undefined ? {} : { shopSnapshot: fields.shopSnapshot as Prisma.InputJsonValue }),
+          ...(fields.librarySnapshot === undefined ? {} : { librarySnapshot: fields.librarySnapshot as Prisma.InputJsonValue }),
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),

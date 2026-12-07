@@ -36,6 +36,9 @@ export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | '
   tiktokProductId?: string | null;
   shopSnapshot?: object | null;
   importedAt?: Date | null;
+  /** Shared library copies only (domain/library-sync.ts). */
+  librarySourceId?: string | null;
+  librarySnapshot?: object | null;
 };
 
 export interface ProductSummaryRecord {
@@ -50,6 +53,8 @@ export interface ProductSummaryRecord {
   brandStyle: unknown;
   favorite: boolean;
   importedAt: Date | null;
+  /** Set on a copy from the shared library (custom plans). */
+  librarySourceId: string | null;
 }
 
 export interface ProductFieldChanges {
@@ -66,6 +71,8 @@ export interface ProductFieldChanges {
   /** Shop import only. */
   shopSnapshot?: object;
   importedAt?: Date;
+  /** Shared library sync only. */
+  librarySnapshot?: object;
 }
 
 export interface ProductImageChanges {

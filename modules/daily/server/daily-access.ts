@@ -4,7 +4,7 @@ import { mayUseDailyDrops } from '../domain/access';
 
 /** Applies the Daily Drops access rule with the user's role and custom plan (two queries for any number of users). */
 export class DailyAccess {
-  constructor(private readonly deps: { users: Pick<UserDirectory, 'findMany'>; plans: CustomPlanMembers }) {}
+  constructor(private readonly deps: { users: Pick<UserDirectory, 'findMany'>; plans: Pick<CustomPlanMembers, 'withPlan'> }) {}
 
   /** For a signed-in user whose role is already known (API requests). */
   async allows(user: { id: string; role: 'user' | 'admin' }): Promise<boolean> {

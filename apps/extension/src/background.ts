@@ -144,12 +144,16 @@ async function tick(manual: boolean): Promise<void> {
 async function report(task: PostTaskDto, result: StepResult, seconds: number): Promise<void> {
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
-    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem });
-    await addLog(`${task.productName}: scheduled ${time} · ${seconds} s`, 'ok');
-    if (!result.productLinked) await addLog(`${task.productName}: no product link – ${result.linkProblem ?? 'unknown reason'}`, 'bad');
+    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs });
+    if (result.savedAs === 'draft') {
+      await addLog(`${task.productName}: saved as draft (planned ${time}) · ${seconds} s. Add the product link in TikTok Studio and schedule it.`, 'info');
+      await addLog(`${task.productName}: no product link – ${result.linkProblem ?? 'unknown reason'}`, 'bad');
+    } else {
+      await addLog(`${task.productName}: scheduled ${time} · ${seconds} s`, 'ok');
+    }
   } else if (result.outcome === 'tested') {
     await ellie.report(task.id, { outcome: 'blocked', step: 'test-mode', error: 'Test run: stopped before scheduling' });
-    await addLog(`${task.productName}: test ${result.productLinked ? 'with product link' : `without product link – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
+    await addLog(`${task.productName}: test ${result.productLinked ? 'with product link (would be scheduled)' : `without product link, would be saved as draft – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
   } else {
     await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error });
     await addLog(`${task.productName}: ${result.step} – ${result.error}`, result.outcome === 'blocked' ? 'info' : 'bad');

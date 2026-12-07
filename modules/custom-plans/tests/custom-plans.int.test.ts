@@ -65,6 +65,34 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     expect((await ledger.balance(user)).funding).toBe('credits');
   });
 
+  it('tells the listener about an assignment and lists each admin’s members', async () => {
+    const calls: [string, string][] = [];
+    const admin = `test-admin-${newId()}`;
+    const told = new CustomPlanService({
+      db,
+      models,
+      users: directory,
+      fxRate: 0.9,
+      listener: {
+        onAssigned: async (userId, adminId) => {
+          calls.push([userId, adminId]);
+          if (calls.length === 2) throw new Error('listener down');
+        },
+      },
+      onListenerError: () => undefined,
+    });
+    const [first, second] = [newUser(), newUser()];
+    await told.assign(admin, first, { marginPct: 0, monthlyCapEur: null });
+    // A failing listener never undoes the assignment.
+    await expect(told.assign(admin, second, { marginPct: 0, monthlyCapEur: null })).resolves.toMatchObject({ userId: second });
+    expect(calls).toEqual([
+      [first, admin],
+      [second, admin],
+    ]);
+    expect((await told.membersOf(admin)).sort()).toEqual([first, second].sort());
+    expect(await told.libraryAdmins()).toContain(admin);
+  });
+
   it('routes holds: credits for credit users, usage charges for custom-plan users (balance untouched)', async () => {
     const creditUser = newUser();
     const customUser = newUser();

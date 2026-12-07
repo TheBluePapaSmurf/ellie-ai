@@ -20,6 +20,11 @@ model Product {
   shopSnapshot Json?         @map("shop_snapshot")
   /// When the shop import last created or updated this product.
   importedAt  DateTime?      @map("imported_at")
+  /// Shared library (custom plans): the admin's product this is a copy of. Kept after a delete
+  /// (tombstone), so the sync never brings back a copy the member removed.
+  librarySourceId String?    @map("library_source_id") @db.Uuid
+  /// The values the last library sync wrote (LibrarySnapshot, domain/library-sync.ts).
+  librarySnapshot Json?      @map("library_snapshot")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
   /// Soft delete: generations keep referencing the product and its reference photos.
@@ -29,6 +34,7 @@ model Product {
   @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
   // Also (raw SQL, migration 20261209090000_shop_import): UNIQUE (user_id, tiktok_product_id) WHERE
   // deleted_at IS NULL AND tiktok_product_id IS NOT NULL — one live product per shop product (also the import's lookup).
+  // And (migration 20261210090000_product_library): UNIQUE (user_id, library_source_id) WHERE library_source_id IS NOT NULL.
   @@map("products")
 }
 

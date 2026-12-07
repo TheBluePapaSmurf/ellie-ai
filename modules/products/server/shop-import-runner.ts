@@ -14,7 +14,14 @@ const RETRY_BASE_MS = 60_000;
  */
 export class ShopImportRunner {
   constructor(
-    private readonly deps: { store: ShopImportStore; sync: ShopProductSync; catalog: ShopCatalog; logger: Logger },
+    private readonly deps: {
+      store: ShopImportStore;
+      sync: ShopProductSync;
+      catalog: ShopCatalog;
+      logger: Logger;
+      /** After a finished import (the shared library passes the products on to custom-plan members). */
+      onFinished?: (userId: string) => Promise<void>;
+    },
   ) {}
 
   async run(importId: string): Promise<void> {
@@ -57,6 +64,7 @@ export class ShopImportRunner {
       await store.pageDone(importId, page.nextPageToken);
       if (!page.nextPageToken) {
         log.info('shop import finished');
+        await this.deps.onFinished?.(row.userId).catch((error: unknown) => log.warn({ err: error }, 'after-import step failed'));
         return;
       }
       pageToken = page.nextPageToken;

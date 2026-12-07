@@ -146,6 +146,8 @@ export interface ProductSummaryDto {
   favorite: boolean;
   /** Created or last updated by the TikTok Shop import. */
   fromShop: boolean;
+  /** A copy from the shared library (custom plans: the admin's products). */
+  fromLibrary: boolean;
   updatedAt: string;
 }
 
@@ -290,7 +292,10 @@ export type DetectBrandStyleInput = z.infer<typeof DetectBrandStyleInput>;
 
 /** Outbox topic → the worker's products queue. */
 export const PRODUCTS_TOPIC = 'products';
-export type ProductsJob = { type: 'shop-import'; importId: string };
+export type ProductsJob =
+  | { type: 'shop-import'; importId: string }
+  /** Shared library (custom plans): copy the source admin's products to their members (or one member). */
+  | { type: 'library-sync'; sourceUserId: string; memberId: string | null };
 
 /** Settles one product's conflicts: the listed fields take the shop's value, the others stay as edited. */
 export const ResolveImportConflictInput = z.object({

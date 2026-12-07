@@ -21,9 +21,11 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], testM
       ? await step(() => linkProduct(task.tiktokProductId!, task.productName))
       : { linked: false, problem: 'This product has no TikTok product id in Ellie (product page → TikTok Shop link)' };
     await step(() => setSchedule(localSlot(task.scheduledAt)));
-    if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem };
-    await step(confirmSchedule);
-    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem };
+    // Without its product link a post is saved as a draft (the seller adds the link and schedules it).
+    const savedAs = link.linked ? 'scheduled' : 'draft';
+    if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs };
+    await step(savedAs === 'scheduled' ? confirmSchedule : saveDraft);
+    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs };
   } catch (error) {
     if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message };
     return { outcome: 'failed', step: 'unexpected', error: String(error instanceof Error ? error.message : error) };
@@ -265,6 +267,40 @@ async function pickTime(slot: LocalSlot): Promise<void> {
   await pause(300, 600);
   pressKey(document.body, 'Escape');
   await pause();
+}
+
+/** The footer's "Save draft" button (never "Discard"), once TikTok enables it. */
+function draftButton(): HTMLElement | null {
+  const button = Array.from(document.querySelectorAll<HTMLElement>(STUDIO.footerNeutral)).find((b) => {
+    const label = (b.textContent ?? '').trim().toLowerCase();
+    return STUDIO.draftWords.some((word) => label.includes(word));
+  });
+  return enabled(button);
+}
+
+/** Saves the filled-in post as a draft in TikTok Studio. Never posts or schedules it. */
+async function saveDraft(): Promise<void> {
+  // Like Schedule, the button waits until TikTok has the photos.
+  const button = await waitFor(draftButton, 'draft', 'The “Save draft” button isn’t ready (photos still uploading?)', 180_000);
+  await pause(400, 800);
+  const before = location.href;
+  click(button);
+  let confirmed = false;
+  await waitFor(
+    () => {
+      // A dialog may ask to confirm saving; its primary button saves (Post is never in such a dialog).
+      const again = topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary);
+      if (again && !confirmed) {
+        confirmed = true;
+        click(again);
+      }
+      // Saved = TikTok leaves the form, or clears it for a new upload.
+      return location.href !== before || (!document.querySelector(STUDIO.form) && !!document.querySelector(STUDIO.fileInput));
+    },
+    'draft',
+    'TikTok didn’t confirm the draft (check your drafts in TikTok Studio)',
+    60_000,
+  );
 }
 
 async function confirmSchedule(): Promise<void> {

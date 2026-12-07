@@ -11,6 +11,7 @@ import type { BrandStyleProvider } from '../contracts';
 import { combinePalettes, readBrandStyle } from '../domain/brand-style';
 import { PRODUCT_REPOSITORY, type ProductRecord, type ProductRepository } from '../domain/ports';
 import { askTextModel } from '../server/text-model-call';
+import { ProductLibrary } from '../server/product-library';
 
 const PHOTOS = 3;
 
@@ -28,7 +29,13 @@ export class BrandStyleService implements BrandStyleProvider {
     @Inject(TEXT_MODELS) private readonly textModels: TextModelRegistry,
     @Inject(BRAND_STYLE_ANALYST) private readonly analyst: BrandStyleAnalyst,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(ProductLibrary) private readonly library: ProductLibrary,
   ) {}
+
+  /** A new house style reaches the members following this user's library (custom plans). */
+  private shareChange(userId: string): void {
+    void this.library.requestSync(userId).catch((error: unknown) => this.logger.warn({ err: error, userId }, 'library sync not queued'));
+  }
 
   async detect(userId: string, productId: string, options: { force?: boolean } = {}): Promise<BrandStyle> {
     const product = await this.products.findOwned(userId, productId);
@@ -38,6 +45,7 @@ export class BrandStyleService implements BrandStyleProvider {
 
     const style = await this.analyse(product);
     await this.products.update(productId, { brandStyle: style });
+    this.shareChange(userId);
     return style;
   }
 
@@ -50,6 +58,7 @@ export class BrandStyleService implements BrandStyleProvider {
     try {
       const style = await this.analyse(product);
       await this.products.update(productId, { brandStyle: style });
+      this.shareChange(userId);
       return style;
     } catch (error) {
       this.logger.warn({ err: error, productId }, 'house style detection failed; continuing without it');
