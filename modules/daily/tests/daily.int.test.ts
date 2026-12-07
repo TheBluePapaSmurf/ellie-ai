@@ -44,6 +44,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     description: null,
     favorite: i === 0,
     priceCents: i % 2 ? 1995 : null,
+    tiktokProductId: null,
   }));
   let now = new Date('2026-12-06T08:00:00Z');
 
@@ -87,7 +88,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
       logger,
       now: () => now,
     });
-    maintenance = new DailyMaintenance({ db, jobs: generation, retention: library, logger, now: () => now });
+    maintenance = new DailyMaintenance({ db, jobs: generation, retention: library, access: { allowedUsers: async (ids) => new Set(ids) }, logger, now: () => now });
     const registry = new ProviderAdapterRegistry();
     registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'google' }));
     processor = new GenerationProcessor({

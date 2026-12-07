@@ -1,7 +1,7 @@
 export const adminMessages = {
   admin: {
     title: 'Admin',
-    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users' },
+    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users', extension: 'Extension' },
     overview: {
       period: 'Period',
       days: 'Last {days} days',

@@ -5,7 +5,9 @@
   "description": "Connections to sellers' own shops (TikTok Shop Open API): OAuth, encrypted tokens and a product catalog port.",
   "exports": {
     "./contracts": "./contracts/index.ts",
-    "./api": "./api/index.ts"
+    "./contracts/extension": "./contracts/extension.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

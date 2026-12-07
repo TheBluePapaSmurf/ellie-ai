@@ -8,16 +8,18 @@ import { StripeGateway, UsageInvoicer } from '@ellie/mod-billing/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
-import { DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
+import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
 import { CarouselPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
 import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
 import { MediaExportProcessor, MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
-import { createPrismaProductPorts } from '@ellie/mod-products/server';
+import { PRODUCTS_TOPIC, type ProductsJob } from '@ellie/mod-products/contracts';
+import { PrismaProductRepository, ShopImportRunner, ShopImportStore, ShopProductSync, createPrismaProductPorts } from '@ellie/mod-products/server';
 import { CarouselPlannerV2, FocusFinderV1, PostCopywriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
+import { createShopConnections } from '@ellie/mod-shop-connections/server';
 import { createLogger } from '@ellie/observability';
 import {
   GracefulShutdown,
@@ -125,7 +127,32 @@ async function main() {
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
     logger: dailyLogger,
   });
-  const dailyMaintenance = new DailyMaintenance({ db, jobs: jobCreator, retention: new MediaLibrary(db, storage, urls), logger: dailyLogger });
+  // Drops only for admins and custom-plan customers (same rule as the API).
+  const userDirectory = new PrismaUserDirectory(db);
+  const dailyAccess = new DailyAccess({ users: userDirectory, plans: new CustomPlanService({ db, models, users: userDirectory, fxRate: env.USD_EUR_RATE }) });
+  const dailyMaintenance = new DailyMaintenance({ db, jobs: jobCreator, retention: new MediaLibrary(db, storage, urls), access: dailyAccess, logger: dailyLogger });
+
+  // TikTok Shop import: the seller's own shop through the same connection the API uses.
+  const shopCatalog = createShopConnections(
+    db,
+    {
+      appUrl: env.APP_URL,
+      authSecret: env.AUTH_SECRET,
+      production: env.NODE_ENV === 'production',
+      tiktokShop:
+        env.TIKTOK_SHOP_APP_KEY && env.TIKTOK_SHOP_APP_SECRET && env.TIKTOK_SHOP_SERVICE_ID
+          ? { appKey: env.TIKTOK_SHOP_APP_KEY, appSecret: env.TIKTOK_SHOP_APP_SECRET, serviceId: env.TIKTOK_SHOP_SERVICE_ID }
+          : undefined,
+    },
+    logger.child({ component: 'shop-connections' }),
+  );
+  const importLogger = logger.child({ component: 'shop-import' });
+  const shopImports = new ShopImportRunner({
+    store: new ShopImportStore(db),
+    sync: new ShopProductSync({ repo: new PrismaProductRepository(db), storage, catalog: shopCatalog, logger: importLogger, forgetUrls: (keys) => urls.forget(keys) }),
+    catalog: shopCatalog,
+    logger: importLogger,
+  });
 
   const health = await startHealthServer(env.PORT, () => !shutdown.isShuttingDown);
   shutdown.register('health-server', () => new Promise((resolve) => health.close(resolve)));
@@ -164,6 +191,16 @@ async function main() {
   );
   dailyWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'daily drop failed'));
 
+  const productsQueue = createQueue(QueueName.Products, connection);
+  shutdown.register('products-queue', () => productsQueue.close());
+  const productsWorker = createWorker<ProductsJob>(
+    QueueName.Products,
+    async ({ data }) => shopImports.run(data.importId),
+    // A large shop takes minutes (photos per product): one import at a time per worker, long lock.
+    { connection, concurrency: 1, lockDuration: 5 * 60_000 },
+  );
+  productsWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'shop import crashed'));
+
   // Every 15 minutes: start due drops and delete drops older than 24 hours (both idempotent).
   const maintenanceQueue = createQueue(QueueName.Maintenance, connection);
   shutdown.register('maintenance-queue', () => maintenanceQueue.close());
@@ -200,6 +237,7 @@ async function main() {
       [GENERATION_TOPIC, generationQueue],
       [MEDIA_TOPIC, mediaQueue],
       [DAILY_TOPIC, dailyQueue],
+      [PRODUCTS_TOPIC, productsQueue],
     ]),
     logger.child({ component: 'outbox' }),
   );
@@ -218,6 +256,7 @@ async function main() {
   shutdown.register('media-worker', () => mediaWorker.close());
   shutdown.register('maintenance-worker', () => maintenanceWorker.close());
   shutdown.register('daily-worker', () => dailyWorker.close());
+  shutdown.register('products-worker', () => productsWorker.close());
   shutdown.register('generation-worker', () => generationWorker.close());
 
   shutdown.listen();

@@ -32,6 +32,7 @@
     "@ellie/mod-media": "workspace:*",
     "@ellie/mod-models": "workspace:*",
     "@ellie/mod-products": "workspace:*",
+    "@ellie/mod-shop-connections": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/mod-templates": "workspace:*",

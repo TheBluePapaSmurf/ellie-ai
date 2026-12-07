@@ -60,6 +60,32 @@ export interface DirectoryUserDto {
 export interface UserDirectory {
   search(query: { text?: string; cursor?: string; limit?: number }): Promise<{ items: DirectoryUserDto[]; nextCursor: string | null }>;
   find(userId: string): Promise<DirectoryUserDto | null>;
+  /** Several users in one query (unknown ids are left out). */
+  findMany(userIds: readonly string[]): Promise<DirectoryUserDto[]>;
 }
 
 export const USER_DIRECTORY = Symbol('USER_DIRECTORY');
+
+// ---- Chrome extension access tokens ----
+
+/** Every extension token starts with this, so it is recognisable in logs and leak scanners. */
+export const EXTENSION_TOKEN_PREFIX = 'ellie_ext_';
+export const EXTENSION_TOKENS_API = '/api/extension/tokens';
+
+export const CreateExtensionTokenInput = z.object({
+  /** Shown in the list ("Chrome on laptop"); the extension sends its own description. */
+  name: z.string().trim().min(1).max(80).default('Chrome extension'),
+});
+export type CreateExtensionTokenInput = z.infer<typeof CreateExtensionTokenInput>;
+
+export interface ExtensionTokenDto {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** The token itself is returned exactly once, at creation. */
+export interface CreatedExtensionTokenDto extends ExtensionTokenDto {
+  token: string;
+}

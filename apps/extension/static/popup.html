@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ellie</title>
+    <style>
+      body { font: 13px/1.45 system-ui, sans-serif; margin: 0; width: 320px; color: #1c1917; }
+      header { padding: 12px 14px; background: #1c1917; color: #fff; font-weight: 600; }
+      main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+      .muted { color: #78716c; }
+      label { display: flex; gap: 8px; align-items: center; }
+      button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #d6d3d1; background: #fff; cursor: pointer; }
+      button.primary { background: #1c1917; color: #fff; border-color: #1c1917; }
+      ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+      li { display: flex; justify-content: space-between; gap: 8px; }
+      .ok { color: #15803d; } .bad { color: #b91c1c; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; }
+      #shop { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+      #shop:empty { display: none; }
+      #shop h2 { font-size: 13px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid #e7e5e4; }
+      #shop p { margin: 0; }
+      button:disabled { opacity: .6; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <header>Ellie · TikTok</header>
+    <main id="app"><p class="muted">…</p></main>
+    <section id="shop" aria-label="TikTok Shop"></section>
+    <script src="popup.js"></script>
+  </body>
+</html>

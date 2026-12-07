@@ -3,15 +3,17 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError, UnauthorizedError } from '@ellie/core';
-import { Public, RequireRole, SessionGuard, type RequestUser, type SessionResolver } from './auth';
+import { ExtensionAccess, Public, RequireRole, SessionGuard, type AccessTokenResolver, type RequestUser, type SessionResolver } from './auth';
 
 class Routes {
   open() {}
   privateRoute() {}
   adminOnly() {}
+  forExtension() {}
 }
 Public()(Routes.prototype, 'open', Object.getOwnPropertyDescriptor(Routes.prototype, 'open')!);
 RequireRole('admin')(Routes.prototype, 'adminOnly', Object.getOwnPropertyDescriptor(Routes.prototype, 'adminOnly')!);
+ExtensionAccess()(Routes.prototype, 'forExtension', Object.getOwnPropertyDescriptor(Routes.prototype, 'forExtension')!);
 
 function context(handler: keyof Routes, request: Record<string, unknown>): ExecutionContext {
   return {
@@ -47,5 +49,21 @@ describe('SessionGuard', () => {
     await expect(
       new SessionGuard(new Reflector(), resolverFor(user('admin'))).canActivate(context('adminOnly', { headers: {} })),
     ).resolves.toBe(true);
+  });
+
+  it('accepts an access token only on @ExtensionAccess routes', async () => {
+    const tokens: AccessTokenResolver = { resolve: async (token) => (token === 'ellie_ext_ok' ? user('admin') : null) };
+    const guard = new SessionGuard(new Reflector(), resolverFor(user('admin')), tokens);
+    const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
+
+    const request: Record<string, unknown> = bearer('ellie_ext_ok');
+    await expect(guard.canActivate(context('forExtension', request))).resolves.toBe(true);
+    expect(request.user).toMatchObject({ id: 'u1' });
+    // A token is never a session elsewhere, even when a cookie would be valid.
+    await expect(guard.canActivate(context('privateRoute', bearer('ellie_ext_ok')))).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(guard.canActivate(context('adminOnly', bearer('ellie_ext_ok')))).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(guard.canActivate(context('forExtension', bearer('ellie_ext_wrong')))).rejects.toBeInstanceOf(UnauthorizedError);
+    // The same routes keep working with a normal session.
+    await expect(guard.canActivate(context('forExtension', { headers: { cookie: 'x' } }))).resolves.toBe(true);
   });
 });

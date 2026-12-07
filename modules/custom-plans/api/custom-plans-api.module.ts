@@ -7,6 +7,7 @@ import { CurrentUser, DB, RequireRole, ZodPipe, type RequestUser } from '@ellie/
 import {
   AssignCustomPlanInput,
   CUSTOM_PLAN_DIRECTORY,
+  CUSTOM_PLAN_MEMBERS,
   USAGE_STATEMENTS,
   type AdminCustomPlanDto,
   type CustomPlanUsageDto,
@@ -54,7 +55,8 @@ class AdminCustomPlanController {
 }
 
 /**
- * Global: the credits ledger picks up METERED_FUNDING, admin reads CUSTOM_PLAN_DIRECTORY and
+ * Global: the credits ledger picks up METERED_FUNDING, admin reads CUSTOM_PLAN_DIRECTORY, Daily Drops
+ * reads CUSTOM_PLAN_MEMBERS and
  * billing reads USAGE_STATEMENTS, all by their contract tokens.
  */
 @Module({})
@@ -72,9 +74,10 @@ export class CustomPlansApiModule {
         },
         { provide: METERED_FUNDING, inject: [DB], useFactory: (db: DbClient) => new PrismaMeteredFunding(db, options.usdEurRate) },
         { provide: CUSTOM_PLAN_DIRECTORY, useExisting: CUSTOM_PLAN_SERVICE },
+        { provide: CUSTOM_PLAN_MEMBERS, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: USAGE_STATEMENTS, useExisting: CUSTOM_PLAN_SERVICE },
       ],
-      exports: [METERED_FUNDING, CUSTOM_PLAN_DIRECTORY, USAGE_STATEMENTS],
+      exports: [METERED_FUNDING, CUSTOM_PLAN_DIRECTORY, CUSTOM_PLAN_MEMBERS, USAGE_STATEMENTS],
     };
   }
 }

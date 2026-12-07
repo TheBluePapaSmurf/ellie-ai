@@ -13,6 +13,13 @@ model Product {
   brandStyle  Json?          @map("brand_style")
   /// Favourites are in every Daily Drop.
   favorite    Boolean        @default(false)
+  /// The product's id in the seller's TikTok Shop (digits); the extension links it to scheduled posts.
+  tiktokProductId String?    @map("tiktok_product_id")
+  /// Shop import: the values last taken from the seller's TikTok Shop (ShopSnapshot, domain/shop-import.ts).
+  /// A field whose current value differs from it was edited in Ellie and is never overwritten without asking.
+  shopSnapshot Json?         @map("shop_snapshot")
+  /// When the shop import last created or updated this product.
+  importedAt  DateTime?      @map("imported_at")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
   /// Soft delete: generations keep referencing the product and its reference photos.
@@ -20,6 +27,8 @@ model Product {
   images      ProductImage[]
 
   @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
+  // Also (raw SQL, migration 20261209090000_shop_import): UNIQUE (user_id, tiktok_product_id) WHERE
+  // deleted_at IS NULL AND tiktok_product_id IS NOT NULL — one live product per shop product (also the import's lookup).
   @@map("products")
 }
 
@@ -39,4 +48,32 @@ model ProductImage {
 
   @@index([productId, position])
   @@map("product_images")
+}
+
+/// One "import from my TikTok Shop" run. The worker pages through the shop (`pageToken` = where to
+/// continue after a restart) and counts what happened; at most one queued/running import per user
+/// (partial unique index in the migration).
+model ProductImport {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id")
+  /// queued | running | done | failed
+  status     String
+  /// The shop's next page; null = start (queued) or no more pages.
+  pageToken  String?   @map("page_token")
+  created    Int       @default(0)
+  updated    Int       @default(0)
+  unchanged  Int       @default(0)
+  failed     Int       @default(0)
+  /// Fields the seller edited in Ellie that the shop changed too (ImportConflict[], capped).
+  conflicts  Json      @default("[]")
+  /// Transient shop outages in a row (the run fails for good after a few).
+  attempts   Int       @default(0)
+  /// Why the run failed (`reconnect`, `not-connected`, `unavailable`).
+  error      String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("product_imports")
 }

@@ -9,6 +9,7 @@ import { dailyMessages } from '@ellie/mod-daily/ui';
 import { editorMessages } from '@ellie/mod-editor/ui';
 import { generationMessages } from '@ellie/mod-generation/ui';
 import { mediaMessages } from '@ellie/mod-media/ui';
+import { postSchedulerMessages } from '@ellie/mod-post-scheduler/ui';
 import { productsMessages } from '@ellie/mod-products/ui';
 import { adminMessages } from '@ellie/mod-admin/ui';
 import { shellMessages } from './shell-messages';
@@ -28,6 +29,7 @@ const messages = {
   ...editorMessages,
   ...avatarsMessages,
   ...dailyMessages,
+  ...postSchedulerMessages,
   ...billingMessages,
   ...customPlanMessages,
   ...adminMessages,

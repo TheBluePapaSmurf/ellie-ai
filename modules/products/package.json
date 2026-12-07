@@ -2,9 +2,10 @@
   "name": "@ellie/mod-products",
   "version": "0.0.0",
   "private": true,
-  "description": "Product library: products with name, brand, description and 1-4 reference photos.",
+  "description": "Product library: products with name, brand, description and 1-9 reference photos (and the TikTok Shop import).",
   "exports": {
     "./contracts": "./contracts/index.ts",
+    "./contracts/extension": "./contracts/extension.ts",
     "./api": "./api/index.ts",
     "./ui": "./ui/index.ts",
     "./server": "./server/index.ts"
@@ -22,6 +23,7 @@
     "@ellie/mod-shop-connections": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",
+    "@ellie/queue": "workspace:*",
     "@ellie/storage": "workspace:*",
     "@ellie/ui": "workspace:*",
     "@nestjs/common": "^12.6.3",

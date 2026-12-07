@@ -1,6 +1,7 @@
 import type { CursorPosition } from '@ellie/core';
 import { Prisma, type DbClient } from '@ellie/db';
 import type {
+  NewProductRecord,
   ProductCatalogEntry,
   ProductFieldChanges,
   ProductImageChanges,
@@ -29,6 +30,9 @@ const PRODUCT_SELECT = {
   priceCents: true,
   brandStyle: true,
   favorite: true,
+  tiktokProductId: true,
+  shopSnapshot: true,
+  importedAt: true,
   createdAt: true,
   updatedAt: true,
   images: { select: IMAGE_SELECT, orderBy: { position: 'asc' } },
@@ -60,6 +64,7 @@ export class PrismaProductRepository implements ProductRepository {
         priceCents: true,
         brandStyle: true,
         favorite: true,
+        importedAt: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { images: true } },
@@ -77,6 +82,7 @@ export class PrismaProductRepository implements ProductRepository {
       priceCents: row.priceCents,
       brandStyle: row.brandStyle,
       favorite: row.favorite,
+      importedAt: row.importedAt,
     }));
   }
 
@@ -87,7 +93,14 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
-  async create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite'>): Promise<ProductRecord> {
+  async findByShopProduct(userId: string, tiktokProductId: string): Promise<ProductRecord | null> {
+    return this.db.product.findFirst({
+      where: { userId, tiktokProductId, deletedAt: null },
+      select: PRODUCT_SELECT,
+    });
+  }
+
+  async create(product: NewProductRecord): Promise<ProductRecord> {
     return this.db.product.create({
       data: {
         id: product.id,
@@ -96,6 +109,9 @@ export class PrismaProductRepository implements ProductRepository {
         brand: product.brand,
         description: product.description,
         priceCents: product.priceCents,
+        tiktokProductId: product.tiktokProductId ?? null,
+        ...(product.shopSnapshot ? { shopSnapshot: product.shopSnapshot as Prisma.InputJsonValue } : {}),
+        importedAt: product.importedAt ?? null,
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -129,6 +145,9 @@ export class PrismaProductRepository implements ProductRepository {
           description: fields.description,
           priceCents: fields.priceCents,
           favorite: fields.favorite,
+          tiktokProductId: fields.tiktokProductId,
+          importedAt: fields.importedAt,
+          ...(fields.shopSnapshot === undefined ? {} : { shopSnapshot: fields.shopSnapshot as Prisma.InputJsonValue }),
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
@@ -151,7 +170,7 @@ export class PrismaProductRepository implements ProductRepository {
     return this.db.product.findMany({
       where: { userId, deletedAt: null, images: { some: {} } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true, brand: true, description: true, favorite: true, priceCents: true },
+      select: { id: true, name: true, brand: true, description: true, favorite: true, priceCents: true, tiktokProductId: true },
     });
   }
 }

@@ -1,0 +1,125 @@
+/**
+ * Integration tests (PostgreSQL, `pnpm test:int`): tasks are made once per complete drop, claims
+ * are leases, results move the status, and an expired drop is shown as expired.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newId, type Clock } from '@ellie/core';
+import { createPrismaClient, type DbClient } from '@ellie/db';
+import type { CompleteDailyDrop, DailyPosts } from '@ellie/mod-daily/contracts';
+import { PostSchedulerService } from '../api/post-scheduler.service';
+
+const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
+
+describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
+  let db: DbClient;
+  const users: string[] = [];
+  let now = new Date('2026-12-07T05:30:00Z'); // 06:30 in Amsterdam
+  const clock: Clock = { now: () => new Date(now) };
+
+  function dropFor(posts: number): CompleteDailyDrop {
+    return {
+      runId: newId(),
+      runDate: '2026-12-07',
+      timezone: 'Europe/Amsterdam',
+      expiresAt: new Date('2026-12-08T05:00:00Z'),
+      posts: Array.from({ length: posts }, (_, i) => ({
+        entryId: newId(),
+        productId: newId(),
+        productName: `Product ${i}`,
+        tiktokProductId: i === 0 ? '1729971075215759363' : null,
+        templateId: 'product-only',
+        caption: `Caption ${i}`,
+        hashtags: ['#glow'],
+        images: [{ url: `https://storage.example/${i}.png`, contentType: 'image/png', width: 1080, height: 1440 }],
+      })),
+      unusable: [{ entryId: newId(), productName: 'Broken', reason: 'images missing' }],
+    };
+  }
+
+  function serviceFor(drop: CompleteDailyDrop | null) {
+    const user = `test-${newId()}`;
+    users.push(user);
+    const daily: DailyPosts = { completeDrop: async () => drop };
+    return { user, scheduler: new PostSchedulerService(db, daily, clock) };
+  }
+
+  beforeAll(() => {
+    db = createPrismaClient(process.env.DATABASE_URL!, { poolSize: 2 });
+  });
+
+  afterAll(async () => {
+    await db.scheduledPost.deleteMany({ where: { userId: { in: users } } });
+    await db.$disconnect();
+  });
+
+  it('waits while there is no complete drop', async () => {
+    const { user, scheduler } = serviceFor(null);
+    expect(await scheduler.claim(user)).toEqual({ state: 'idle', task: null });
+    expect(await scheduler.status(user)).toEqual({ runId: null, posts: [] });
+  });
+
+  it('creates the tasks once, even for simultaneous claims, and hands each post out once', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const drop = dropFor(3);
+    const { user, scheduler } = serviceFor(drop);
+
+    const claims = await Promise.all([scheduler.claim(user), scheduler.claim(user)]);
+    const rows = await db.scheduledPost.findMany({ where: { userId: user } });
+    expect(rows).toHaveLength(4); // 3 posts + 1 unusable entry
+    expect(rows.filter((r) => r.status === 'skipped')).toHaveLength(1);
+    const ids = claims.map((c) => (c.state === 'task' ? c.task.id : null));
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(2);
+
+    const third = await scheduler.claim(user);
+    expect(third.state).toBe('task');
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+  });
+
+  it('records results: scheduled, blocked (claim given back) and failed attempts', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(2));
+    const first = await scheduler.claim(user);
+    if (first.state !== 'task') throw new Error('expected a task');
+    expect(first.task.images).toHaveLength(1);
+    const scheduled = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true });
+    expect(scheduled).toMatchObject({ status: 'scheduled', productLinked: true });
+
+    const second = await scheduler.claim(user);
+    if (second.state !== 'task') throw new Error('expected a task');
+    const blocked = await scheduler.report(user, second.task.id, { outcome: 'blocked', step: 'login', error: 'Not logged in' });
+    expect(blocked).toMatchObject({ status: 'waiting', attempts: 0 });
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const again = await scheduler.claim(user);
+      if (again.state !== 'task') throw new Error('expected a task');
+      expect(again.task.attempt).toBe(attempt);
+      await scheduler.report(user, again.task.id, { outcome: 'failed', step: 'upload', error: 'TikTok didn’t accept the photos' });
+    }
+    const status = await scheduler.status(user);
+    expect(status.posts.find((p) => p.id === second.task.id)).toMatchObject({ status: 'failed', step: 'upload' });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+  });
+
+  it('gives a lapsed claim to the next tab and moves a time that has come too close', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(1));
+    const first = await scheduler.claim(user);
+    if (first.state !== 'task') throw new Error('expected a task');
+
+    now = new Date(new Date(first.task.scheduledAt).getTime() - 5 * 60_000);
+    const retried = await scheduler.claim(user);
+    if (retried.state !== 'task') throw new Error('expected the lapsed task again');
+    expect(retried.task.id).toBe(first.task.id);
+    expect(new Date(retried.task.scheduledAt).getTime()).toBeGreaterThanOrEqual(now.getTime() + 20 * 60_000);
+  });
+
+  it('shows unscheduled posts as expired once the drop’s images are gone', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(1));
+    await scheduler.claim(user);
+    now = new Date('2026-12-08T06:00:00Z');
+    const status = await scheduler.status(user);
+    expect(status.posts.find((p) => p.status !== 'skipped')?.status).toBe('expired');
+  });
+});

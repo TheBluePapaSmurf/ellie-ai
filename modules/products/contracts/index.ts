@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { BrandStyle, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
+import { IMPORT_FIELDS } from './extension';
+
+export * from './extension';
 
 export { BrandStyle };
 
@@ -8,7 +11,11 @@ export { BrandStyle };
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MIN_PRODUCT_IMAGES = 1;
-export const MAX_PRODUCT_IMAGES = 4;
+/** TikTok Shop allows 9 main images; the shop import keeps all of them. */
+export const MAX_PRODUCT_IMAGES = 9;
+export const PRODUCT_NAME_MAX = 120;
+export const PRODUCT_BRAND_MAX = 80;
+export const PRODUCT_DESCRIPTION_MAX = 2000;
 
 export const CreateUploadInput = z.object({
   contentType: z.enum(ALLOWED_IMAGE_TYPES, 'Use a JPG, PNG or WebP image'),
@@ -32,12 +39,12 @@ export const ImageRef = z.union([
 ]);
 export type ImageRef = z.infer<typeof ImageRef>;
 
-const name = z.string().trim().min(1, 'Enter a product name').max(120);
-const brand = z.string().trim().min(1, 'Enter a brand').max(80);
+const name = z.string().trim().min(1, 'Enter a product name').max(PRODUCT_NAME_MAX);
+const brand = z.string().trim().min(1, 'Enter a brand').max(PRODUCT_BRAND_MAX);
 const description = z
   .string()
   .trim()
-  .max(2000, 'Keep the description under 2000 characters')
+  .max(PRODUCT_DESCRIPTION_MAX, `Keep the description under ${PRODUCT_DESCRIPTION_MAX} characters`)
   .transform((v) => (v === '' ? null : v))
   .nullable();
 /** Standard selling price in euro cents (the form converts "19,95" to 1995). null = no price. */
@@ -69,12 +76,28 @@ export function priceInputValue(cents: number | null | undefined): string {
   return cents % 100 === 0 ? String(cents / 100) : `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
 }
 
+/** TikTok Shop product id (the digits in the product link), or null. Pasting a whole link works too. */
+export const TIKTOK_PRODUCT_ID = /^\d{6,25}$/;
+const tiktokProductId = z
+  .string()
+  .trim()
+  .transform((v) => (v === '' ? null : (/\/(?:product|pdp)\/(?:[^/?#]*\/)?(\d{6,25})/.exec(v)?.[1] ?? v)))
+  .refine((v) => v === null || TIKTOK_PRODUCT_ID.test(v), 'Enter the TikTok Shop product ID (only digits)')
+  .nullable();
+
 const images = z
   .array(ImageRef)
   .min(MIN_PRODUCT_IMAGES, 'Add at least one photo')
   .max(MAX_PRODUCT_IMAGES, `Add at most ${MAX_PRODUCT_IMAGES} photos`);
 
-export const CreateProductInput = z.object({ name, brand, description: description.optional(), priceCents: priceCents.optional(), images });
+export const CreateProductInput = z.object({
+  name,
+  brand,
+  description: description.optional(),
+  priceCents: priceCents.optional(),
+  tiktokProductId: tiktokProductId.optional(),
+  images,
+});
 export type CreateProductInput = z.infer<typeof CreateProductInput>;
 
 /** A house style saved by the user (always marked `edited`, so detection never overwrites it). */
@@ -86,6 +109,7 @@ export const UpdateProductInput = z.object({
   brand: brand.optional(),
   description: description.optional(),
   priceCents: priceCents.optional(),
+  tiktokProductId: tiktokProductId.optional(),
   images: images.optional(),
   /** null = clear it (Ellie detects it again next time). */
   brandStyle: BrandStyleInput.nullable().optional(),
@@ -120,6 +144,8 @@ export interface ProductSummaryDto {
   /** The house style's colours (primary, secondary, accent, text, background), or null. */
   brandColors: string[] | null;
   favorite: boolean;
+  /** Created or last updated by the TikTok Shop import. */
+  fromShop: boolean;
   updatedAt: string;
 }
 
@@ -133,6 +159,8 @@ export interface ProductDetailDto {
   images: ProductImageDto[];
   brandStyle: BrandStyle | null;
   favorite: boolean;
+  /** TikTok Shop product id, or null. */
+  tiktokProductId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -142,7 +170,6 @@ export interface ProductPageDto {
   nextCursor: string | null;
 }
 
-export const PRODUCTS_API = '/api/products';
 
 /** What the generation module needs from a product: reference photos in display order. */
 export interface ProductForGeneration {
@@ -181,6 +208,8 @@ export interface CatalogProduct {
   description: string | null;
   favorite: boolean;
   priceCents: number | null;
+  /** TikTok Shop product id, or null (posts are then scheduled without a product link). */
+  tiktokProductId: string | null;
 }
 
 /** Port for other modules (daily): the user's whole pickable catalogue, oldest first. */
@@ -247,6 +276,8 @@ export interface ProductDetailsDraftDto extends ProductDetailsDraft {
   /** shop = the seller's connected TikTok Shop (exact price, all photos); link = TikTok's link preview; page = text/screenshots only. */
   source: 'shop' | 'link' | 'page';
   shopNotice: ShopNotice | null;
+  /** The TikTok Shop product id from the link, or null. */
+  tiktokProductId: string | null;
 }
 
 export const DetectBrandStyleInput = z.object({
@@ -254,3 +285,16 @@ export const DetectBrandStyleInput = z.object({
   force: z.boolean().default(false),
 });
 export type DetectBrandStyleInput = z.infer<typeof DetectBrandStyleInput>;
+
+// ---- Import from the seller's own TikTok Shop ----
+
+/** Outbox topic → the worker's products queue. */
+export const PRODUCTS_TOPIC = 'products';
+export type ProductsJob = { type: 'shop-import'; importId: string };
+
+/** Settles one product's conflicts: the listed fields take the shop's value, the others stay as edited. */
+export const ResolveImportConflictInput = z.object({
+  productId: z.uuid(),
+  useShop: z.array(z.enum(IMPORT_FIELDS)).max(IMPORT_FIELDS.length),
+});
+export type ResolveImportConflictInput = z.infer<typeof ResolveImportConflictInput>;

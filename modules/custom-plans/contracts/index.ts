@@ -94,6 +94,14 @@ export interface CustomPlanDirectory {
 
 export const CUSTOM_PLAN_DIRECTORY = Symbol('CUSTOM_PLAN_DIRECTORY');
 
+/** Who is on a custom plan. Features reserved for custom-plan customers (Daily Drops) ask this. */
+export interface CustomPlanMembers {
+  /** The ids among `userIds` that have a custom plan (one query). */
+  withPlan(userIds: readonly string[]): Promise<Set<string>>;
+}
+
+export const CUSTOM_PLAN_MEMBERS = Symbol('CUSTOM_PLAN_MEMBERS');
+
 // ---- Billing port (monthly invoices) ----
 
 /** Opaque database transaction handle (the caller's transaction). */

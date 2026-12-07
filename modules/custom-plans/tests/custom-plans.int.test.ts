@@ -22,6 +22,7 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
   const directory: UserDirectory = {
     search: async () => ({ items: [], nextCursor: null }),
     find: async (id) => (known.has(id) ? { id, name: 'Seller', email: 'seller@example.test', role: 'user', createdAt: new Date().toISOString() } : null),
+    findMany: async () => [],
   };
   const flare = { key: 'flare', displayName: 'GPT Image 2.5 Flare', params: { costPerImageUsd: 0.05 } } as unknown as ModelSpec;
   const unpriced = { key: 'mystery', displayName: 'Mystery', params: {} } as unknown as ModelSpec;

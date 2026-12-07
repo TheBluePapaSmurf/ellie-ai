@@ -1,13 +1,16 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CurrentUser, ExtensionAccess, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import {
   CreateProductInput,
   CreateUploadInput,
   DetectBrandStyleInput,
   ListProductsQuery,
   ReadProductDetailsInput,
+  ResolveImportConflictInput,
   UpdateProductInput,
+  type ShopImportDto,
+  type ShopImportOverviewDto,
   type ProductDetailDto,
   type ProductDetailsDraftDto,
   type ProductPageDto,
@@ -16,6 +19,7 @@ import {
 import { BrandStyleService } from './brand-style.service';
 import { ProductDetailsService } from './product-details.service';
 import { ProductsService } from './products.service';
+import { ShopImportService } from './shop-import.service';
 
 const ProductId = z.uuid();
 
@@ -26,7 +30,36 @@ export class ProductsController {
     private readonly products: ProductsService,
     private readonly brandStyles: BrandStyleService,
     private readonly details: ProductDetailsService,
+    private readonly imports: ShopImportService,
   ) {}
+
+  /** The newest import from the seller's own TikTok Shop (null = never imported). Also for the extension popup. */
+  @Get('shop-import')
+  @ExtensionAccess()
+  async latestImport(@CurrentUser() user: RequestUser): Promise<ShopImportOverviewDto> {
+    return { latest: await this.imports.latest(user.id) };
+  }
+
+  /** Queues an import of every live product in the seller's connected TikTok Shop (runs in the worker). Also for the extension popup. */
+  @Post('shop-import')
+  @ExtensionAccess()
+  @HttpCode(202)
+  @RateLimit({ name: 'products:shop-import', limit: 5, windowSeconds: 3600 })
+  startImport(@CurrentUser() user: RequestUser): Promise<ShopImportDto> {
+    return this.imports.start(user.id);
+  }
+
+  /** Settles one product's conflicts: listed fields take the shop's value, the others stay as edited. */
+  @Post('shop-import/:importId/resolve')
+  @HttpCode(200)
+  @RateLimit({ name: 'products:shop-import-resolve', limit: 60, windowSeconds: 60 })
+  resolveImportConflict(
+    @CurrentUser() user: RequestUser,
+    @Param('importId', new ZodPipe(ProductId)) importId: string,
+    @Body(new ZodPipe(ResolveImportConflictInput)) input: ResolveImportConflictInput,
+  ): Promise<ShopImportDto> {
+    return this.imports.resolve(user.id, importId, input);
+  }
 
   /** Detects the product's house style from its photos (a text-model call; limited per user). */
   @Post(':id/brand-style/detect')

@@ -32,7 +32,19 @@ export class PrismaUserDirectory implements UserDirectory {
   }
 
   async find(userId: string): Promise<DirectoryUserDto | null> {
-    const u = await this.db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, role: true, createdAt: true } });
-    return u ? { id: u.id, name: u.name, email: u.email, role: normalizeRole(u.role), createdAt: u.createdAt.toISOString() } : null;
+    const u = await this.db.user.findUnique({ where: { id: userId }, select: SELECT });
+    return u ? toDto(u) : null;
   }
+
+  async findMany(userIds: readonly string[]): Promise<DirectoryUserDto[]> {
+    if (userIds.length === 0) return [];
+    const rows = await this.db.user.findMany({ where: { id: { in: [...userIds] } }, select: SELECT });
+    return rows.map(toDto);
+  }
+}
+
+const SELECT = { id: true, name: true, email: true, role: true, createdAt: true } as const;
+
+function toDto(u: { id: string; name: string; email: string; role: string; createdAt: Date }): DirectoryUserDto {
+  return { id: u.id, name: u.name, email: u.email, role: normalizeRole(u.role), createdAt: u.createdAt.toISOString() };
 }

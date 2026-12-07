@@ -54,6 +54,13 @@ export interface ProviderProduct {
   prices: VariantPrice[];
 }
 
+/** One page of the shop's live products (ids only; details come from `product`). */
+export interface ProviderProductPage {
+  products: { productId: string; updatedAt: Date | null }[];
+  /** Null on the last page. */
+  nextPageToken: string | null;
+}
+
 /** Provider errors the service acts on; everything else is "unavailable". */
 export type GatewayProblem = 'not-found' | 'unauthorized' | 'unavailable';
 
@@ -79,6 +86,8 @@ export interface ShopGateway {
   refresh(refreshToken: string): Promise<GrantedTokens>;
   authorizedShops(accessToken: string): Promise<AuthorizedShop[]>;
   product(accessToken: string, shopCipher: string, productId: string): Promise<ProviderProduct>;
+  /** The shop's live (sellable) products, one page at a time, in the provider's order. */
+  listProducts(accessToken: string, shopCipher: string, pageToken: string | null): Promise<ProviderProductPage>;
   /** Downloads a product image from the provider's CDN; null when it isn't a usable image. */
   image(url: string): Promise<{ data: Uint8Array; contentType: string } | null>;
 }

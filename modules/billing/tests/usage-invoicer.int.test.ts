@@ -28,6 +28,7 @@ describe.runIf(RUN)('custom plan usage invoices (PostgreSQL)', () => {
   const directory: UserDirectory = {
     search: async () => ({ items: [], nextCursor: null }),
     find: async (id): Promise<DirectoryUserDto> => ({ id, name: 'Test Seller', email: `${id}@example.test`, role: 'user', createdAt: november.toISOString() }),
+    findMany: async () => [],
   };
   const models: ModelSource = {
     get: async () => ({ key: 'flare', displayName: 'GPT Image 2.5 Flare' }) as ModelSpec,

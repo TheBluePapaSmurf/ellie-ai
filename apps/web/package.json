@@ -23,6 +23,7 @@
     "@ellie/mod-generation": "workspace:*",
     "@ellie/mod-media": "workspace:*",
     "@ellie/mod-models": "workspace:*",
+    "@ellie/mod-post-scheduler": "workspace:*",
     "@ellie/mod-products": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/mod-templates": "workspace:*",

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Ellie – TikTok Studio scheduler",
+  "version": "0.0.0",
+  "description": "Schedules your finished Ellie Daily Drops in TikTok Studio, in your own signed-in Chrome.",
+  "permissions": ["alarms", "storage", "tabs"],
+  "host_permissions": ["__APP__/*", "https://www.tiktok.com/*", "https://storage.googleapis.com/*", "__DEV_STORAGE__"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://www.tiktok.com/tiktokstudio/*"], "js": ["studio.js"], "run_at": "document_idle" },
+    { "matches": ["__APP__/admin/extension/connect*"], "js": ["connect.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Ellie" }
+}

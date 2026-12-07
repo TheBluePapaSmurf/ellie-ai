@@ -6,7 +6,7 @@ import { createLogger } from '@ellie/observability';
 import { StartConnectInput } from '../contracts';
 import { GatewayError, type ShopConnectionRecord, type ShopConnectionRepository, type ShopGateway } from '../domain/ports';
 import { htmlToText, needsRefresh, regularPriceCents, toCents } from '../domain/product-mapping';
-import { DemoShopGateway } from '../server/demo-shop-gateway';
+import { DEMO_SHOP_PRODUCTS, DemoShopGateway } from '../server/demo-shop-gateway';
 import { AesTokenCipher, HmacStateSigner } from '../server/secrets';
 import { ShopConnectionsService } from '../server/shop-connections-service';
 import { TikTokShopGateway, signRequest } from '../server/tiktok-shop-gateway';
@@ -154,13 +154,37 @@ describe('ShopConnectionsService', () => {
     const lookup = await service.findProduct('user-1', '1729384756102938', { maxImages: 2 });
     expect(lookup.kind).toBe('found');
     if (lookup.kind !== 'found') return;
-    expect(lookup.product).toMatchObject({ productId: '1729384756102938', brand: 'Demo Skin', regularPriceCents: 2495 });
+    expect(lookup.product).toMatchObject({ productId: '1729384756102938', brand: 'Demo Skin', shopName: 'Demo Shop (test)', regularPriceCents: 2495 });
     expect(lookup.product.description).toContain('15% vitamine C');
     expect(lookup.product.description).not.toContain('<');
     expect(lookup.product.images.map((i) => [i.width, i.contentType])).toEqual([
       [1000, 'image/png'],
       [1000, 'image/png'],
     ]);
+  });
+
+  it('lists the shop’s products page by page', async () => {
+    const { service } = setup();
+    expect(await service.listProducts('user-1', null)).toEqual({ kind: 'not-connected' });
+    await connect(service);
+    const first = await service.listProducts('user-1', null);
+    expect(first).toMatchObject({ kind: 'page', nextPageToken: 'demo-page-2' });
+    if (first.kind !== 'page') return;
+    const second = await service.listProducts('user-1', first.nextPageToken);
+    expect(second).toMatchObject({ kind: 'page', nextPageToken: null });
+    if (second.kind !== 'page') return;
+    expect([...first.products, ...second.products].map((p) => p.productId)).toEqual(DEMO_SHOP_PRODUCTS.map((p) => p.productId));
+  });
+
+  it('maps list problems: revoked = reconnect, anything else = unavailable', async () => {
+    const demo = new DemoShopGateway(APP_URL);
+    const { service } = setup(demo);
+    await connect(service);
+    const list = vi.spyOn(demo, 'listProducts');
+    list.mockRejectedValueOnce(new GatewayError('unauthorized', 'revoked'));
+    expect(await service.listProducts('user-1', null)).toEqual({ kind: 'reconnect' });
+    list.mockRejectedValueOnce(new Error('boom'));
+    expect(await service.listProducts('user-1', null)).toEqual({ kind: 'unavailable' });
   });
 
   it('refreshes an access token that is about to run out, and stores the new one', async () => {
@@ -261,6 +285,33 @@ describe('TikTokShopGateway', () => {
     expect(query).toMatchObject({ app_key: 'key123', timestamp: '1700000000', shop_cipher: 'CIPHER' });
     expect(query.sign).toBe(signRequest(sent.pathname, query, '', 'secret456'));
     expect((init!.headers as Record<string, string>)['x-tts-access-token']).toBe('TOKEN');
+  });
+
+  it('searches live products with a signed POST (the JSON body is signed too)', async () => {
+    const fetchFn = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+      json({
+        code: 0,
+        message: 'success',
+        data: { products: [{ id: '1729384756102938', update_time: 1_700_000_100 }, { id: 'bad' }], next_page_token: 'NEXT', total_count: 2 },
+      }),
+    );
+    const gateway = new TikTokShopGateway(app, fetchFn as typeof fetch, () => 1_700_000_000_000);
+    expect(await gateway.listProducts('TOKEN', 'CIPHER', 'PREV')).toEqual({
+      products: [{ productId: '1729384756102938', updatedAt: new Date(1_700_000_100_000) }],
+      nextPageToken: 'NEXT',
+    });
+    const [url, init] = fetchFn.mock.calls[0]!;
+    const sent = new URL(String(url));
+    expect(sent.pathname).toBe('/product/202309/products/search');
+    expect(init!.method).toBe('POST');
+    expect(init!.body).toBe('{"status":"ACTIVATE"}');
+    const query = Object.fromEntries(sent.searchParams);
+    expect(query).toMatchObject({ shop_cipher: 'CIPHER', page_token: 'PREV', page_size: '50' });
+    expect(query.sign).toBe(signRequest(sent.pathname, query, '{"status":"ACTIVATE"}', 'secret456'));
+
+    fetchFn.mockResolvedValueOnce(json({ code: 0, message: 'success', data: { products: [], next_page_token: '' } }));
+    expect(await gateway.listProducts('TOKEN', 'CIPHER', null)).toEqual({ products: [], nextPageToken: null });
+    expect(new URL(String(fetchFn.mock.calls[1]![0])).searchParams.has('page_token')).toBe(false);
   });
 
   it('classifies errors and refuses odd product ids and foreign image hosts', async () => {

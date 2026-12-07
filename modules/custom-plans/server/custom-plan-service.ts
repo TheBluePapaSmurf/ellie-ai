@@ -9,6 +9,7 @@ import {
   type AdminCustomPlanDto,
   type AssignCustomPlanInput,
   type CustomPlanDirectory,
+  type CustomPlanMembers,
   type CustomPlanUsageDto,
   type UsageLine,
   type UsageStatements,
@@ -33,7 +34,7 @@ const round4 = (eur: number): number => Math.round(eur * 10_000) / 10_000;
  * Custom plans: the admin write path (assign/remove), the user's usage summary, the admin
  * directory read port and the statements billing invoices from.
  */
-export class CustomPlanService implements CustomPlanDirectory, UsageStatements {
+export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements {
   constructor(private readonly deps: CustomPlanServiceDeps) {}
 
   private get db(): DbClient {
@@ -66,6 +67,12 @@ export class CustomPlanService implements CustomPlanDirectory, UsageStatements {
    */
   async remove(userId: string): Promise<void> {
     await this.db.customPlan.deleteMany({ where: { userId } });
+  }
+
+  async withPlan(userIds: readonly string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const rows = await this.db.customPlan.findMany({ where: { userId: { in: [...userIds] } }, select: { userId: true } });
+    return new Set(rows.map((r) => r.userId));
   }
 
   async forUsers(userIds: readonly string[]): Promise<AdminCustomPlanDto[]> {

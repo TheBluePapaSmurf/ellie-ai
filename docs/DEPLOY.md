@@ -135,6 +135,15 @@ shop answers instead. To go live:
 Seller tokens are stored encrypted with a key derived from `AUTH_SECRET`: rotating `AUTH_SECRET` means
 every seller connects again.
 
+## Chrome extension (TikTok Studio scheduler)
+
+Nothing to configure. The server image builds `apps/extension` (Dockerfile); the API zips
+`apps/extension/dist/template` with this environment's `APP_URL` filled in the first time an admin
+clicks **Admin → Extension → Download**, stores it under `extension/…zip` (content-hashed) and hands out
+a 10-minute signed link. A new extension version = bump `apps/extension/package.json` `version` and deploy;
+installed copies are updated by loading the new zip (Chrome can't auto-update extensions outside the Web
+Store). Revoke a lost browser's access under **Admin → Extension → Connected browsers**.
+
 ## Not yet set up
 
 - Own domain (Cloud Run domain mapping or a load balancer; update `APP_URL` + bucket CORS, and the

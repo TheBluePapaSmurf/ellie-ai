@@ -10,6 +10,7 @@ import { ProductsController } from './products.controller';
 import { BrandStyleService } from './brand-style.service';
 import { ProductDetailsService } from './product-details.service';
 import { ProductsService } from './products.service';
+import { ShopImportService } from './shop-import.service';
 
 /** Global: exposes PRODUCT_READER so generation can read products through the contract only. */
 @Global()
@@ -19,6 +20,7 @@ import { ProductsService } from './products.service';
     ProductsService,
     BrandStyleService,
     ProductDetailsService,
+    ShopImportService,
     { provide: SHOP_LINK_READER, useValue: new TikTokLinkReader() },
     { provide: BRAND_STYLE_PROVIDER, useExisting: BrandStyleService },
     { provide: PRODUCT_REPOSITORY, inject: [DB], useFactory: (db: DbClient) => new PrismaProductRepository(db) },

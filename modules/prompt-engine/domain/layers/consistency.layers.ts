@@ -17,6 +17,13 @@ function identityReferences(context: LayerContext): string[] {
   return [input.avatar!.referenceImageId!, ...extra].slice(0, model.maxReferenceImages - 1);
 }
 
+/**
+ * Product photos sent per image. A product may hold up to 9 (all of a TikTok Shop listing), but
+ * provider cost grows with every input image and the credit prices were measured with at most 4:
+ * the first 4 (cover first) are the product's references.
+ */
+export const MAX_PRODUCT_REFERENCES = 4;
+
 /** Keeps the product identical to the seller's real product. */
 export class ProductConsistencyLayer implements PromptLayer {
   readonly name = 'product-consistency';
@@ -26,7 +33,7 @@ export class ProductConsistencyLayer implements PromptLayer {
     if (!input.product) return;
     if (input.slide?.role === 'problem') return; // the problem slide never shows the product
     const room = model.maxReferenceImages - identityReferences(context).length;
-    const ids = input.product.referenceImageIds.slice(0, Math.max(0, room));
+    const ids = input.product.referenceImageIds.slice(0, Math.max(0, Math.min(room, MAX_PRODUCT_REFERENCES)));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });
 
     if (ids.length > 0) {

@@ -8,7 +8,7 @@ import { ProductDetailsReaderV1 } from '@ellie/mod-prompt-engine/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryStorage, type CachedUrlSigner } from '@ellie/storage';
 import { ProductDetailsService } from '../api/product-details.service';
-import { ReadProductDetailsInput, onlyLinks } from '../contracts';
+import { MAX_PRODUCT_IMAGES, ReadProductDetailsInput, onlyLinks } from '../contracts';
 import type { ShopCatalog, ShopProductLookup } from '@ellie/mod-shop-connections/contracts';
 import type { ShopLinkReader, ShopLinkResult } from '../domain/ports';
 
@@ -31,7 +31,10 @@ function setup(
   const storage = new InMemoryStorage();
   const spy = vi.fn(respond);
   const links = { read: vi.fn(async () => options.link ?? product()) } satisfies ShopLinkReader;
-  const catalog = { findProduct: vi.fn(async () => options.shop ?? ({ kind: 'not-connected' } as const)) } satisfies ShopCatalog;
+  const catalog = {
+    findProduct: vi.fn(async () => options.shop ?? ({ kind: 'not-connected' } as const)),
+    listProducts: vi.fn(async () => ({ kind: 'not-connected' }) as const),
+  } satisfies ShopCatalog;
   const signer = { urlFor: async (key: string) => `signed://${key}` } as unknown as CachedUrlSigner;
   const service = new ProductDetailsService(
     storage,
@@ -75,7 +78,7 @@ describe('ProductDetailsService', () => {
   it('reads pasted text into form fields', async () => {
     const { service, spy } = setup();
     const draft = await service.read(user, input({ text: 'Lumi Skin Glow Serum 30 ml €24,95' }));
-    expect(draft).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495, photos: [], source: 'page', shopNotice: null });
+    expect(draft).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495, photos: [], source: 'page', shopNotice: null, tiktokProductId: null });
     expect(spy.mock.calls[0]![0].prompt).toContain('Lumi Skin Glow Serum 30 ml €24,95');
     expect(spy.mock.calls[0]![0].images).toEqual([]);
   });
@@ -173,6 +176,7 @@ describe('ProductDetailsService', () => {
         product: {
           productId: '1729384756102938',
           title: 'LUMI Glow Serum 30ml',
+          shopName: 'Lumi Shop',
           description: 'Vitamin C serum with hyaluronic acid.',
           brand: 'LUMI',
           regularPriceCents: 2995,
@@ -181,9 +185,10 @@ describe('ProductDetailsService', () => {
       },
     });
     const draft = await service.read(user, input({ link: 'https://vm.tiktok.com/ZGabc123/' }));
-    expect(catalog.findProduct).toHaveBeenCalledWith(user, '1729384756102938', { maxImages: 4 });
+    expect(catalog.findProduct).toHaveBeenCalledWith(user, '1729384756102938', { maxImages: MAX_PRODUCT_IMAGES });
     // The shop's price wins over whatever the model read (24,95 in the fake answer).
     expect(draft).toMatchObject({ priceCents: 2995, source: 'shop', shopNotice: null });
+    expect(draft.tiktokProductId).toMatch(/^\d+$/);
     expect(draft.photos).toHaveLength(3);
     const prompt = spy.mock.calls[0]![0].prompt;
     expect(prompt).toContain("Brand listed in the seller's shop: LUMI");

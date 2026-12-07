@@ -1,29 +1,8 @@
 import { z } from 'zod';
 
+export * from './extension';
+
 /** Public contract of the shop-connections module (browser + API + other modules such as products). */
-
-export const SHOP_CONNECTIONS_API = '/api/shop-connections';
-
-export type ShopProvider = 'tiktok-shop';
-
-export interface ShopConnectionDto {
-  provider: ShopProvider;
-  shopName: string;
-  region: string;
-  connectedAt: string;
-  /** The seller's authorization ran out: connect again. */
-  needsReconnect: boolean;
-}
-
-export interface ShopConnectionsDto {
-  tiktokShop: {
-    /** Connecting is possible here (app keys configured, or the demo connection in development). */
-    available: boolean;
-    /** Demo mode: a fake TikTok Shop with sample products, no real TikTok calls. */
-    demo: boolean;
-    connection: ShopConnectionDto | null;
-  };
-}
 
 /** Where to come back after TikTok's consent screen: an app path, never another site. */
 export const StartConnectInput = z.object({
@@ -63,6 +42,8 @@ export interface ShopProduct {
   /** Plain text (the shop's HTML stripped), or null. */
   description: string | null;
   brand: string | null;
+  /** The connected shop's name (a fallback when the product names no brand). */
+  shopName: string;
   /** Regular price in euro cents: the list price before any discount, lowest over the variants. Null when not in euros. */
   regularPriceCents: number | null;
   /** Main images in the shop's order, already downloaded. */
@@ -80,9 +61,24 @@ export type ShopProductLookup =
   /** TikTok didn't answer usefully right now. */
   | { kind: 'unavailable' };
 
-/** Port: reads a product from the user's own connected shop. Owner-scoped by userId. */
+/** A live product in the seller's shop, as the product list names it. */
+export interface ShopProductRef {
+  productId: string;
+  /** When the shop last changed it (ISO), when the provider tells; lets an import skip unchanged products. */
+  updatedAt: string | null;
+}
+
+export type ShopProductPage =
+  | { kind: 'page'; products: ShopProductRef[]; /** Null on the last page. */ nextPageToken: string | null }
+  | { kind: 'not-connected' }
+  | { kind: 'reconnect' }
+  | { kind: 'unavailable' };
+
+/** Port: reads products from the user's own connected shop. Owner-scoped by userId. */
 export interface ShopCatalog {
   findProduct(userId: string, productId: string, options: { maxImages: number }): Promise<ShopProductLookup>;
+  /** The shop's live products, one page at a time (start with null; pass `nextPageToken` on). */
+  listProducts(userId: string, pageToken: string | null): Promise<ShopProductPage>;
 }
 
 export const SHOP_CATALOG = Symbol('SHOP_CATALOG');

@@ -1,0 +1,31 @@
+// Owned by modules/post-scheduler. Run and entry ids belong to modules/daily (no cross-module
+// Prisma relation); userId references auth's users table by id only.
+
+/// One Daily Drop post to schedule in TikTok Studio (done by the user's Chrome extension).
+model ScheduledPost {
+  id            String    @id @db.Uuid
+  userId        String    @map("user_id")
+  runId         String    @map("run_id") @db.Uuid
+  /// One task per post, ever: a drop is scheduled once.
+  entryId       String    @unique @map("entry_id") @db.Uuid
+  productName   String    @map("product_name")
+  /// waiting | claimed | scheduled | failed | skipped
+  status        String
+  /// When TikTok publishes the post (5-minute grid, 07:00–23:00 local, ≥ 20 min apart).
+  scheduledAt   DateTime  @map("scheduled_at")
+  /// Claims so far (an extension that couldn't start, e.g. logged out, gives its claim back).
+  attempts      Int       @default(0)
+  /// A claimed task returns to the queue when its extension doesn't report back in time.
+  leaseUntil    DateTime? @map("lease_until")
+  /// The drop's images are deleted at this moment: unscheduled tasks then count as expired.
+  expiresAt     DateTime  @map("expires_at")
+  productLinked Boolean?  @map("product_linked")
+  /// Last failure: the extension's step and message.
+  step          String?
+  error         String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, runId, scheduledAt])
+  @@map("tiktok_post_tasks")
+}

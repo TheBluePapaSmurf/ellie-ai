@@ -75,6 +75,7 @@ export class ProductsService {
         priceCents: p.priceCents,
         brandColors: brandColors(readBrandStyle(p.brandStyle)),
         favorite: p.favorite,
+        fromShop: p.importedAt !== null,
         updatedAt: p.updatedAt.toISOString(),
       })),
     };
@@ -96,6 +97,7 @@ export class ProductsService {
         brand: input.brand,
         description: input.description ?? null,
         priceCents: input.priceCents ?? null,
+        tiktokProductId: input.tiktokProductId ?? null,
         brandStyle: null,
         images,
       });
@@ -115,6 +117,7 @@ export class ProductsService {
       description: input.description,
       priceCents: input.priceCents,
       favorite: input.favorite,
+      tiktokProductId: input.tiktokProductId,
       // A style the user saves is theirs: detection won't overwrite it.
       ...(input.brandStyle !== undefined ? { brandStyle: input.brandStyle ? { ...input.brandStyle, source: 'edited' as const } : null } : {}),
     };
@@ -173,6 +176,7 @@ export class ProductsService {
       priceCents: product.priceCents,
       brandStyle: readBrandStyle(product.brandStyle),
       favorite: product.favorite,
+      tiktokProductId: product.tiktokProductId,
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),
       images: product.images.map((image, i) => ({

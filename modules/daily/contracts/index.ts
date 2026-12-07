@@ -110,8 +110,70 @@ export interface DailyPreviewDto {
   canRunToday: boolean;
 }
 
+/**
+ * True while a drop is still being made: an entry is waiting for its job, or a requested job is
+ * still generating or waiting for its caption. Shared by the feed (polling) and the TikTok scheduler.
+ */
+export function dropInProgress(run: Pick<DailyRunDto, 'status' | 'entries'>): boolean {
+  if (run.status === 'planning') return true;
+  return run.entries.some(
+    (e) => e.status === 'pending' || (e.status === 'queued' && (e.jobStatus === 'queued' || e.jobStatus === 'running' || e.caption === null)),
+  );
+}
+
 export const DAILY_API = '/api/daily';
+
+// ---- Posts for scheduling (post-scheduler module) ----
+
+export interface DailyPostImage {
+  /** Short-lived signed URL of the version shown to the user (with overlay text when there is one). */
+  url: string;
+  contentType: string;
+  width: number;
+  height: number;
+}
+
+/** A finished post of a drop: every image (slides in order), caption and hashtags. */
+export interface DailyPost {
+  entryId: string;
+  productId: string;
+  productName: string;
+  /** TikTok Shop product id of the product, or null (scheduled without a product link). */
+  tiktokProductId: string | null;
+  templateId: string;
+  caption: string;
+  hashtags: string[];
+  images: DailyPostImage[];
+}
+
+/** A drop that is completely made, ready to be scheduled. */
+export interface CompleteDailyDrop {
+  runId: string;
+  runDate: string;
+  /** IANA time zone of the user's Daily Drop settings. */
+  timezone: string;
+  expiresAt: Date;
+  /** Posts with every image and a caption, in drop order. */
+  posts: DailyPost[];
+  /** Entries that can't be posted (failed, skipped, or a carousel with a missing slide). */
+  unusable: { entryId: string; productName: string; reason: string }[];
+}
+
+/** Port for other modules (post-scheduler): the user's current drop, only once it is complete. */
+export interface DailyPosts {
+  completeDrop(userId: string): Promise<CompleteDailyDrop | null>;
+}
+
+export const DAILY_POSTS = Symbol('DAILY_POSTS');
 
 /** Outbox / queue topic for daily work. */
 export const DAILY_TOPIC = 'daily';
 export type DailyJob = { type: 'run'; userId: string; runDate: string; manual?: boolean };
+
+// ---- Access (admins and custom-plan customers) ----
+
+export const DAILY_ACCESS_API = '/api/daily/access';
+
+export interface DailyAccessDto {
+  allowed: boolean;
+}

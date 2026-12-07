@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
     '@ellie/mod-daily',
     '@ellie/mod-billing',
     '@ellie/mod-admin',
+    '@ellie/mod-custom-plans',
+    '@ellie/mod-post-scheduler',
   ],
   output: 'standalone',
   experimental: {

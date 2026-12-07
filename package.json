@@ -21,6 +21,7 @@
     "db:generate": "pnpm --filter @ellie/db generate",
     "db:migrate": "pnpm --filter @ellie/db migrate:dev",
     "db:seed": "pnpm --filter @ellie/worker seed",
+    "extension:build": "pnpm --filter @ellie/extension build",
     "test:int": "node scripts/test-int.mjs",
     "billing:sync": "pnpm --filter @ellie/worker billing:sync",
     "stripe:listen": "docker compose -f docker/docker-compose.yml --env-file .env --profile stripe up stripe",

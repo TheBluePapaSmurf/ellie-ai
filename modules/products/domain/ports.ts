@@ -22,10 +22,21 @@ export interface ProductRecord {
   /** Raw JSON; validated as BrandStyle where it's read. */
   brandStyle: unknown;
   favorite: boolean;
+  tiktokProductId: string | null;
+  /** Raw JSON; read with `readSnapshot` (domain/shop-import.ts). */
+  shopSnapshot: unknown;
+  importedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   images: ProductImageRecord[];
 }
+
+/** A product to insert (favourite off; the TikTok Shop id and import fields are optional). */
+export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt'> & {
+  tiktokProductId?: string | null;
+  shopSnapshot?: object | null;
+  importedAt?: Date | null;
+};
 
 export interface ProductSummaryRecord {
   id: string;
@@ -38,6 +49,7 @@ export interface ProductSummaryRecord {
   priceCents: number | null;
   brandStyle: unknown;
   favorite: boolean;
+  importedAt: Date | null;
 }
 
 export interface ProductFieldChanges {
@@ -49,6 +61,11 @@ export interface ProductFieldChanges {
   /** null clears it. */
   brandStyle?: object | null;
   favorite?: boolean;
+  /** null clears it. */
+  tiktokProductId?: string | null;
+  /** Shop import only. */
+  shopSnapshot?: object;
+  importedAt?: Date;
 }
 
 export interface ProductImageChanges {
@@ -62,7 +79,9 @@ export interface ProductRepository {
   /** Returns up to `limit + 1` rows (the extra row signals a next page). Newest first. */
   listByUser(userId: string, page: { limit: number; after: CursorPosition | null }): Promise<ProductSummaryRecord[]>;
   findOwned(userId: string, productId: string): Promise<ProductRecord | null>;
-  create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite'>): Promise<ProductRecord>;
+  /** The live product linked to this TikTok Shop product (at most one: unique index). */
+  findByShopProduct(userId: string, tiktokProductId: string): Promise<ProductRecord | null>;
+  create(product: NewProductRecord): Promise<ProductRecord>;
   update(productId: string, fields: ProductFieldChanges, images?: ProductImageChanges): Promise<ProductRecord>;
   softDelete(userId: string, productId: string): Promise<boolean>;
   /** Every live product of the user that has at least one photo (Daily Drops picks from these). */
@@ -76,6 +95,7 @@ export interface ProductCatalogEntry {
   description: string | null;
   favorite: boolean;
   priceCents: number | null;
+  tiktokProductId: string | null;
 }
 
 export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');

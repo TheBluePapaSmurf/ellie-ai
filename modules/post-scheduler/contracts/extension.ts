@@ -1,0 +1,107 @@
+/**
+ * Zod-free part of the post-scheduler contract, so the Chrome extension's bundles stay small.
+ * Public contract of the post-scheduler module: the Chrome extension claims finished Daily Drop
+ * posts one at a time, schedules each in TikTok Studio and reports the outcome.
+ */
+
+export const POST_SCHEDULER_API = '/api/post-scheduler';
+
+/** Posts are scheduled between these local hours (end inclusive). */
+export const SCHEDULE_WINDOW = { startHour: 7, endHour: 23 } as const;
+/** Minimum time between two posts of a drop. */
+export const MIN_GAP_MINUTES = 20;
+/** TikTok Studio's time picker has 5-minute steps. */
+export const SLOT_STEP_MINUTES = 5;
+/** TikTok needs a post scheduled at least 15 minutes ahead; we keep some margin. */
+export const MIN_LEAD_MINUTES = 20;
+/** TikTok Studio schedules at most 10 days ahead. */
+export const MAX_DAYS_AHEAD = 10;
+/** A claimed task returns to the queue when the extension doesn't report back within this time. */
+export const LEASE_MINUTES = 15;
+export const MAX_ATTEMPTS = 3;
+/** TikTok Studio's description limit (caption + hashtags). */
+export const MAX_DESCRIPTION = 4000;
+
+export type ScheduledPostStatus = 'waiting' | 'claimed' | 'scheduled' | 'failed' | 'skipped' | 'expired';
+
+/** The post text for TikTok's description: the caption, a blank line, then the hashtags. */
+export function postDescription(caption: string, hashtags: readonly string[]): string {
+  const tags = hashtags
+    .map((tag) => tag.trim().replace(/^#*/, ''))
+    .filter((tag) => /^[\p{L}\p{N}_]+$/u.test(tag))
+    .map((tag) => `#${tag}`);
+  const text = tags.length > 0 ? `${caption.trim()}\n\n${tags.join(' ')}` : caption.trim();
+  return text.length > MAX_DESCRIPTION ? text.slice(0, MAX_DESCRIPTION) : text;
+}
+
+export interface PostTaskImage {
+  /** Short-lived signed URL: download right after claiming. */
+  url: string;
+  contentType: string;
+  width: number;
+  height: number;
+}
+
+/** A post for the extension to schedule in TikTok Studio. */
+export interface PostTaskDto {
+  id: string;
+  productName: string;
+  /** ISO time; the extension sets it in the browser's local time zone. */
+  scheduledAt: string;
+  /** Caption + hashtags. */
+  caption: string;
+  hashtags: string[];
+  /** TikTok Shop product id for "Add link → Products", or null. */
+  tiktokProductId: string | null;
+  /** In post order (carousel slides first to last). */
+  images: PostTaskImage[];
+  attempt: number;
+}
+
+/**
+ * idle: no drop today, or it is still being made; done: every post of the drop is handled;
+ * task: here is the next post.
+ */
+export type ClaimResultDto = { state: 'idle' | 'done'; task: null } | { state: 'task'; task: PostTaskDto };
+
+
+
+export interface ScheduledPostDto {
+  id: string;
+  entryId: string;
+  productName: string;
+  status: ScheduledPostStatus;
+  scheduledAt: string;
+  productLinked: boolean | null;
+  attempts: number;
+  step: string | null;
+  error: string | null;
+}
+
+/** The current drop's posts as the scheduler sees them (popup + Daily page). */
+export interface SchedulerStatusDto {
+  runId: string | null;
+  posts: ScheduledPostDto[];
+}
+
+// ---- Connecting the extension (window messages on APP_URL/extension/connect) ----
+
+/** The extension's content script announces itself on the connect page. */
+export const EXTENSION_READY_MESSAGE = 'ellie-extension:ready';
+/** The connect page hands the new access token to the extension. */
+export const EXTENSION_TOKEN_MESSAGE = 'ellie-extension:token';
+/** The extension confirms it stored the token. */
+export const EXTENSION_CONNECTED_MESSAGE = 'ellie-extension:connected';
+export const EXTENSION_CONNECT_PATH = '/admin/extension/connect';
+
+// ---- Admin: download the extension ----
+
+export const ADMIN_EXTENSION_API = '/api/admin/extension';
+
+/** available false = the extension isn't built on this server (run `pnpm extension:build`). */
+export type ExtensionDownloadDto = { available: true; version: string; url: string; fileName: string } | { available: false };
+
+/** What the extension reports for a claimed post (validated by TaskResultInput). */
+export type TaskResult =
+  | { outcome: 'scheduled'; productLinked: boolean }
+  | { outcome: 'failed' | 'blocked'; step: string; error: string };

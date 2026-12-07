@@ -8,6 +8,7 @@ import { TEMPLATE_PREVIEWS_API, type TemplatePreviewsDto } from '@ellie/mod-temp
 import { apiFetch } from '@ellie/ui';
 import {
   DAILY_API,
+  dropInProgress,
   type DailyPinDto,
   type DailyPinInput,
   type DailyPreviewDto,
@@ -74,12 +75,7 @@ export function useDailyToday() {
 }
 
 function isBusy(data: DailyTodayDto | undefined): boolean {
-  const run = data?.run;
-  if (!run) return false;
-  if (run.status === 'planning') return true;
-  return run.entries.some(
-    (e) => e.status === 'pending' || (e.status === 'queued' && (e.jobStatus === 'queued' || e.jobStatus === 'running' || e.caption === null)),
-  );
+  return data?.run ? dropInProgress(data.run) : false;
 }
 
 export function useDailyPreview(enabled: boolean) {

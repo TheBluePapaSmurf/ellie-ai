@@ -1,0 +1,54 @@
+/**
+ * Everything the extension knows about TikTok Studio's upload page, in one place. Found on
+ * tiktok.com/tiktokstudio/upload (photo posts) in December 2026. Selectors avoid visible text and
+ * aria-labels where possible: TikTok translates them (a Dutch account sees "Inplannen", not
+ * "Schedule"). Where only text helps, the lists hold the English and Dutch words. When TikTok
+ * changes the page, fix it here; tests/studio-fixture.html holds the captured form for the tests.
+ */
+export const STUDIO = {
+  /** The upload page's tabs ("Videos" / "Photos"); the URL already asks for the photo tab. */
+  photosTab: '[role="tab"]',
+  photosTabTexts: ['Photos', 'Foto’s', "Foto's"],
+  fileInput: 'input[type="file"][accept*="image"]',
+  /** Shown on TikTok's login page instead of Studio. */
+  loginHints: ['/login', 'passport'],
+
+  /** The post form (after the photos are uploaded). */
+  form: '[data-e2e="caption_container"]',
+  /** One per photo; `data-id` holds TikTok's stored image ("…tos-…") once the upload is done. */
+  photoItem: '[class*="photoItem-"]',
+  uploadedMarker: 'tos-',
+  description: '[data-e2e="caption_container"] .public-DraftEditor-content[contenteditable="true"]',
+
+  aiContentSwitch: '[data-e2e="aigc_container"] input[role="switch"]',
+  aiContentSwitchClick: '[data-e2e="aigc_container"] .Switch__content',
+
+  addLinkButton: '[data-e2e="anchor_container"] button',
+  modal: '.TUXModal',
+  /** Modal buttons by role, not by text: primary = Next / Add / Confirm, secondary = Cancel. */
+  modalPrimary: '.TUXButton--primary',
+  modalSecondary: '.TUXButton--secondary',
+  productSearch: 'input.TUXTextInputCore-input[type="text"]',
+  productRow: 'tr.product-tb-row',
+  productRadio: 'input[type="radio"]',
+
+  scheduleRadio: 'input[name="postSchedule"][value="schedule"]',
+  /** The schedule container's two pickers: date first, then time. */
+  pickers: '[data-e2e="schedule_container"] .Picker__trigger',
+  pickerValue: '.Picker__value',
+  dateTitleMonth: '.DatePicker__titleMonth',
+  dateTitleYear: '.DatePicker__titleYear',
+  datePrev: '.DatePicker__nav[id$="-prev-button"]',
+  dateNext: '.DatePicker__nav[id$="-next-button"]',
+  dateCell: '.DatePicker__dayCell',
+  dateDay: '.DatePicker__day',
+  timeColumn: '.TimePicker__column',
+  timeItem: '.TimePicker__item',
+
+  /** The footer's primary button: "Schedule" when the schedule option is on, otherwise "Post". */
+  footerPrimary: '[class*="operations-"] button.Button__root--type-primary',
+  /** Labels the primary button must NEVER have when we click it (publishing right away). */
+  postNowTexts: ['post', 'plaatsen', 'posten', 'publiceren', 'nu plaatsen', 'nu posten'],
+  /** After scheduling TikTok leaves the upload form (to the content list). */
+  doneUrlHints: ['/tiktokstudio/content', '/tiktokstudio/post'],
+} as const;
