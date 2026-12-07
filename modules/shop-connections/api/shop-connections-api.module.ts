@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Global, HttpCode, Inject, Module, Post, Query, Redirect, type DynamicModule } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import type { Logger } from '@ellie/observability';
-import { CurrentUser, DB, LOGGER, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CurrentUser, DB, ExtensionAccess, LOGGER, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import {
   ConnectCallbackQuery,
   SHOP_CATALOG,
@@ -9,27 +9,17 @@ import {
   type ConnectRedirectDto,
   type ShopConnectionsDto,
 } from '../contracts';
-import { SHOP_CONNECTION_REPOSITORY, type ShopConnectionRepository, type ShopGateway } from '../domain/ports';
-import { DemoShopGateway } from '../server/demo-shop-gateway';
-import { PrismaShopConnectionRepository } from '../server/prisma-shop-connection.repository';
-import { AesTokenCipher, HmacStateSigner } from '../server/secrets';
-import { ShopConnectionsService } from '../server/shop-connections-service';
-import { TikTokShopGateway } from '../server/tiktok-shop-gateway';
+import { createShopConnections, ShopConnectionsService, type ShopConnectionsOptions } from '../server';
 
-export interface ShopConnectionsApiOptions {
-  appUrl: string;
-  /** Tokens are encrypted and OAuth state is signed with keys derived from it. */
-  authSecret: string;
-  production: boolean;
-  /** TikTok Shop Partner Center app. Unset: demo gateway in development, feature off in production. */
-  tiktokShop?: { appKey: string; appSecret: string; serviceId: string };
-}
+export type ShopConnectionsApiOptions = ShopConnectionsOptions;
 
 @Controller('shop-connections')
 class ShopConnectionsController {
   constructor(@Inject(ShopConnectionsService) private readonly connections: ShopConnectionsService) {}
 
+  /** Also for the extension popup (status only: connecting itself needs the browser session). */
   @Get()
+  @ExtensionAccess()
   overview(@CurrentUser() user: RequestUser): Promise<ShopConnectionsDto> {
     return this.connections.overview(user.id);
   }
@@ -62,27 +52,14 @@ class ShopConnectionsController {
 @Module({})
 export class ShopConnectionsApiModule {
   static forRoot(options: ShopConnectionsApiOptions): DynamicModule {
-    const gateway = (): ShopGateway | null => {
-      if (options.tiktokShop) return new TikTokShopGateway(options.tiktokShop);
-      return options.production ? null : new DemoShopGateway(options.appUrl);
-    };
     return {
       module: ShopConnectionsApiModule,
       controllers: [ShopConnectionsController],
       providers: [
-        { provide: SHOP_CONNECTION_REPOSITORY, inject: [DB], useFactory: (db: DbClient) => new PrismaShopConnectionRepository(db) },
         {
           provide: ShopConnectionsService,
-          inject: [SHOP_CONNECTION_REPOSITORY, LOGGER],
-          useFactory: (repo: ShopConnectionRepository, logger: Logger) =>
-            new ShopConnectionsService(
-              repo,
-              gateway(),
-              new AesTokenCipher(options.authSecret),
-              new HmacStateSigner(options.authSecret),
-              logger,
-              { appUrl: options.appUrl },
-            ),
+          inject: [DB, LOGGER],
+          useFactory: (db: DbClient, logger: Logger) => createShopConnections(db, options, logger),
         },
         { provide: SHOP_CATALOG, useExisting: ShopConnectionsService },
       ],

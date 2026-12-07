@@ -15,11 +15,17 @@
       li { display: flex; justify-content: space-between; gap: 8px; }
       .ok { color: #15803d; } .bad { color: #b91c1c; }
       .row { display: flex; gap: 8px; flex-wrap: wrap; }
+      #shop { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+      #shop:empty { display: none; }
+      #shop h2 { font-size: 13px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid #e7e5e4; }
+      #shop p { margin: 0; }
+      button:disabled { opacity: .6; cursor: default; }
     </style>
   </head>
   <body>
-    <header>Ellie · TikTok Studio</header>
+    <header>Ellie · TikTok</header>
     <main id="app"><p class="muted">…</p></main>
+    <section id="shop" aria-label="TikTok Shop"></section>
     <script src="popup.js"></script>
   </body>
 </html>

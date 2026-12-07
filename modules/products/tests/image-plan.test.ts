@@ -26,9 +26,10 @@ describe('planImages', () => {
     expect(plan.remove).toEqual([A]);
   });
 
-  it('enforces 1–4 photos, no duplicates, no foreign images', () => {
+  it('enforces 1–9 photos, no duplicates, no foreign images', () => {
     expect(() => planImages([], [], USER)).toThrow(ValidationError);
-    expect(() => planImages([up(1), up(2), up(3), up(4), up(5)], [], USER)).toThrow(/1–4/);
+    expect(planImages([1, 2, 3, 4, 5, 6, 7, 8, 9].map(up), [], USER).add).toHaveLength(9);
+    expect(() => planImages([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(up), [], USER)).toThrow(/1–9/);
     expect(() => planImages([up(1), up(1)], [], USER)).toThrow(/twice/);
     expect(() => planImages([{ id: A }], [], USER)).toThrow(/Unknown photo/);
   });

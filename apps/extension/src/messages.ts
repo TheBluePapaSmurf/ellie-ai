@@ -1,4 +1,5 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import type { ShopImportDto } from '@ellie/mod-products/contracts/extension';
 
 /** A downloaded image handed to the TikTok Studio content script (base64: messages are JSON). */
 export interface TaskImage {
@@ -33,7 +34,9 @@ export type PopupMessage =
   | { type: 'run-now' }
   | { type: 'set-enabled'; enabled: boolean }
   | { type: 'set-test-mode'; testMode: boolean }
-  | { type: 'disconnect' };
+  | { type: 'disconnect' }
+  | { type: 'shop-state' }
+  | { type: 'shop-import' };
 
 export interface LogLine {
   at: string;
@@ -48,4 +51,19 @@ export interface PopupState {
   testMode: boolean;
   busy: boolean;
   log: LogLine[];
+}
+
+/** The TikTok Shop block of the popup: the seller's connection and their newest product import. */
+export interface ShopState {
+  /** TikTok Shop can be connected in this Ellie environment. */
+  available: boolean;
+  demo: boolean;
+  /** Null = not connected. */
+  shopName: string | null;
+  needsReconnect: boolean;
+  latest: ShopImportDto | null;
+  /** Ellie couldn't be asked (offline, token revoked, …). */
+  error: string | null;
+  /** The last action didn't work (e.g. too many imports this hour); the rest of the block stays. */
+  notice: string | null;
 }

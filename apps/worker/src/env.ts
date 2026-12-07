@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { aiEnv, baseEnv, databaseEnv, loadEnv, redisEnv, storageEnv, stripeEnv, usagePricingEnv } from '@ellie/config';
+import { aiEnv, authEnv, baseEnv, databaseEnv, loadEnv, redisEnv, storageEnv, stripeEnv, tiktokShopEnv, usagePricingEnv } from '@ellie/config';
 
 const workerEnvSchema = baseEnv
   .extend(databaseEnv.shape)
@@ -8,6 +8,9 @@ const workerEnvSchema = baseEnv
   .extend(aiEnv.shape)
   .extend(stripeEnv.shape)
   .extend(usagePricingEnv.shape)
+  // The TikTok Shop import reads the seller's shop with their (encrypted) connection tokens.
+  .extend(authEnv.shape)
+  .extend(tiktokShopEnv.shape)
   .extend({
     /** Cloud Run requires every service to listen on $PORT; the worker serves health checks only. */
     PORT: z.coerce.number().int().positive().default(4100),

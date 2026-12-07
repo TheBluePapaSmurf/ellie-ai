@@ -7,6 +7,7 @@ import type {
   ShopConnectionsDto,
   ShopProductImage,
   ShopProductLookup,
+  ShopProductPage,
 } from '../contracts';
 import { htmlToText, needsRefresh, regularPriceCents } from '../domain/product-mapping';
 import {
@@ -118,6 +119,7 @@ export class ShopConnectionsService implements ShopCatalog {
           title: product.title,
           description: htmlToText(product.descriptionHtml),
           brand: product.brand,
+          shopName: connection.shopName,
           regularPriceCents: regularPriceCents(product.prices),
           images,
         },
@@ -126,6 +128,27 @@ export class ShopConnectionsService implements ShopCatalog {
       if (error instanceof GatewayError && error.problem === 'not-found') return { kind: 'not-in-shop' };
       if (error instanceof GatewayError && error.problem === 'unauthorized') return { kind: 'reconnect' };
       this.logger.warn({ err: error }, 'TikTok Shop product lookup failed');
+      return { kind: 'unavailable' };
+    }
+  }
+
+  async listProducts(userId: string, pageToken: string | null): Promise<ShopProductPage> {
+    if (!this.gateway) return { kind: 'not-connected' };
+    const connection = await this.repo.find(userId, PROVIDER);
+    if (!connection) return { kind: 'not-connected' };
+    if (connection.refreshTokenExpiresAt <= this.now()) return { kind: 'reconnect' };
+
+    try {
+      const accessToken = await this.accessToken(this.gateway, connection);
+      const page = await this.gateway.listProducts(accessToken, connection.shopCipher, pageToken);
+      return {
+        kind: 'page',
+        products: page.products.map((p) => ({ productId: p.productId, updatedAt: p.updatedAt?.toISOString() ?? null })),
+        nextPageToken: page.nextPageToken,
+      };
+    } catch (error) {
+      if (error instanceof GatewayError && error.problem === 'unauthorized') return { kind: 'reconnect' };
+      this.logger.warn({ err: error }, 'TikTok Shop product list failed');
       return { kind: 'unavailable' };
     }
   }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@ellie/ui';
 import type { ProductSummaryDto } from '../contracts';
+import { ShopImportPanel } from './shop-import-panel';
 import { useProductList, useToggleFavorite } from './use-products';
 
 export function ProductLibrary() {
@@ -28,6 +29,8 @@ export function ProductLibrary() {
           </Link>
         </Button>
       </header>
+
+      <ShopImportPanel />
 
       {list.isPending ? <p className="text-ink-muted">{t('loading')}</p> : null}
       {list.isError ? <p role="alert" className="text-danger">{t('error')}</p> : null}
@@ -80,7 +83,10 @@ function ProductCard({ product }: { product: ProductSummaryDto }) {
       <div className="flex flex-col gap-0.5 px-1">
         <span className="text-sm text-ink-muted">{product.brand}</span>
         <span className="leading-snug font-medium">{product.name}</span>
-        <span className="text-sm text-ink-muted">{t('photoCount', { count: product.imageCount })}</span>
+        <span className="text-sm text-ink-muted">
+          {t('photoCount', { count: product.imageCount })}
+          {product.fromShop ? ` · ${t('fromShop')}` : null}
+        </span>
       </div>
     </Link>
   );

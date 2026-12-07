@@ -82,10 +82,11 @@ module.exports = {
     },
     {
       name: 'extension-uses-contracts-only',
-      comment: 'The Chrome extension runs in the browser and talks to the API over HTTP: contracts only.',
+      comment:
+        'The Chrome extension runs in the browser and talks to the API over HTTP: only the zod-free contracts/extension.ts files (small bundles).',
       severity: 'error',
       from: { path: '^apps/extension/' },
-      to: { path: ['^modules/[^/]+/(api|server|domain|ui)/', '^packages/(?!core/)'] },
+      to: { path: ['^modules/[^/]+/(api|server|domain|ui)/', '^modules/[^/]+/contracts/(?!extension\\.ts$)', '^packages/(?!core/)'] },
     },
     {
       name: 'no-circular',

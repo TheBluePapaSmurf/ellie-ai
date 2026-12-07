@@ -1,10 +1,17 @@
-import type { PopupMessage, PopupState } from './messages';
+import type { PopupMessage, PopupState, ShopState } from './messages';
+import { isRunning, shopBlockHtml } from './shop-view';
 
-/** The toolbar popup: connection, on/off, test mode, "check now" and the recent log. */
+/** The toolbar popup: connection, on/off, test mode, "check now", the recent log and the TikTok Shop import. */
 const app = document.getElementById('app')!;
+let shopShown = false;
+const shopSection = document.getElementById('shop')!;
 
 async function send(message: PopupMessage): Promise<PopupState> {
   return (await chrome.runtime.sendMessage(message)) as PopupState;
+}
+
+async function sendShop(message: PopupMessage): Promise<ShopState> {
+  return (await chrome.runtime.sendMessage(message)) as ShopState;
 }
 
 function escape(text: string): string {
@@ -18,7 +25,15 @@ function render(state: PopupState) {
       <p class="muted">Open de koppelpagina, terwijl je in Ellie bent ingelogd als admin.</p>
       <button class="primary" id="connect">Koppelen</button>`;
     document.getElementById('connect')!.onclick = () => void chrome.tabs.create({ url: `${state.appUrl}/admin/extension/connect` });
+    shopSection.innerHTML = '';
+    shopShown = false;
     return;
+  }
+  // Once per connection: the shop block polls by itself (only while an import runs), so the 3-second
+  // refresh of the scheduler state never rebuilds its buttons under the cursor.
+  if (!shopShown) {
+    shopShown = true;
+    void refreshShop(state.appUrl);
   }
   const log = state.log
     .map((line) => `<li><span class="${line.tone === 'ok' ? 'ok' : line.tone === 'bad' ? 'bad' : ''}">${escape(line.text)}</span><span class="muted">${new Date(line.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span></li>`)
@@ -40,3 +55,40 @@ function render(state: PopupState) {
 
 void send({ type: 'state' }).then(render);
 setInterval(() => void send({ type: 'state' }).then(render), 3000);
+
+// ---- TikTok Shop: connect (in Ellie) and import products ----
+
+let confirming = false;
+let poll: ReturnType<typeof setTimeout> | null = null;
+
+async function refreshShop(appUrl: string, next?: Promise<ShopState>) {
+  renderShop(await (next ?? sendShop({ type: 'shop-state' })), appUrl);
+}
+
+function renderShop(shop: ShopState, appUrl: string) {
+  shopSection.innerHTML = shopBlockHtml(shop, confirming, escape);
+  const on = (id: string, handler: () => void) => {
+    const button = document.getElementById(id);
+    if (button) button.onclick = handler;
+  };
+  // Connecting needs Ellie's own page: TikTok's consent screen returns there with the seller's session.
+  const openProducts = () => void chrome.tabs.create({ url: `${appUrl}/products` });
+  on('shop-connect', openProducts);
+  on('shop-open', openProducts);
+  // A notice belongs to the last action: a new click clears it.
+  on('shop-import', () => {
+    confirming = true;
+    renderShop({ ...shop, notice: null }, appUrl);
+  });
+  on('shop-cancel', () => {
+    confirming = false;
+    renderShop({ ...shop, notice: null }, appUrl);
+  });
+  on('shop-confirm', () => {
+    confirming = false;
+    void refreshShop(appUrl, sendShop({ type: 'shop-import' }));
+  });
+  // While the worker imports, follow its counts (the import goes on when the popup closes).
+  if (poll) clearTimeout(poll);
+  poll = isRunning(shop.latest) ? setTimeout(() => void refreshShop(appUrl), 2000) : null;
+}

@@ -317,6 +317,12 @@ importers:
       '@ellie/mod-post-scheduler':
         specifier: workspace:*
         version: link:../../modules/post-scheduler
+      '@ellie/mod-products':
+        specifier: workspace:*
+        version: link:../../modules/products
+      '@ellie/mod-shop-connections':
+        specifier: workspace:*
+        version: link:../../modules/shop-connections
     devDependencies:
       '@types/chrome':
         specifier: ^0.1.0
@@ -478,6 +484,9 @@ importers:
       '@ellie/mod-prompt-library':
         specifier: workspace:*
         version: link:../../modules/prompt-library
+      '@ellie/mod-shop-connections':
+        specifier: workspace:*
+        version: link:../../modules/shop-connections
       '@ellie/mod-templates':
         specifier: workspace:*
         version: link:../../modules/templates
@@ -956,9 +965,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@ellie/mod-custom-plans':
-        specifier: workspace:*
-        version: link:../custom-plans
       '@ellie/mod-prompt-library':
         specifier: workspace:*
         version: link:../prompt-library
@@ -1366,6 +1372,9 @@ importers:
       '@ellie/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@ellie/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       '@ellie/storage':
         specifier: workspace:*
         version: link:../../packages/storage

@@ -1,11 +1,43 @@
 import { solidPng } from '@ellie/ai-providers';
-import type { AuthorizedShop, GrantedTokens, ProviderProduct, ShopGateway } from '../domain/ports';
+import type { AuthorizedShop, GrantedTokens, ProviderProduct, ProviderProductPage, ShopGateway } from '../domain/ports';
 
 const HOUR = 60 * 60 * 1000;
 const COLOURS: [number, number, number][] = [
   [232, 200, 150],
   [150, 190, 220],
   [200, 160, 200],
+];
+
+/** The demo shop's catalogue (the shop import lists these; any other id answers with the serum). */
+export const DEMO_SHOP_PRODUCTS: { productId: string; title: string; brand: string | null; descriptionHtml: string; prices: ProviderProduct['prices']; images: number[] }[] = [
+  {
+    productId: '1729000000000000001',
+    title: 'DEMO Glow Serum 30ml – Vitamine C & Hyaluronzuur, Stralende Huid, Cadeautip, GS-030',
+    brand: 'Demo Skin',
+    descriptionHtml:
+      '<p>Licht serum met <b>15% vitamine C</b> en hyaluronzuur.</p><ul><li>Amberkleurig glazen flesje met pipet</li><li>Parfumvrij en vegan</li></ul>',
+    prices: [
+      { listPrice: '24.95', currentPrice: '17.96', currency: 'EUR' },
+      { listPrice: '29.95', currentPrice: '29.95', currency: 'EUR' },
+    ],
+    images: [0, 1, 2],
+  },
+  {
+    productId: '1729000000000000002',
+    title: 'DEMO Bamboe Haarborstel – Antiklit, Duurzaam',
+    brand: null,
+    descriptionHtml: '<p>Borstel met bamboe handvat en zachte pinnen.</p>',
+    prices: [{ listPrice: '12.50', currentPrice: null, currency: 'EUR' }],
+    images: [1, 0],
+  },
+  {
+    productId: '1729000000000000003',
+    title: 'DEMO Lavendel Kussenspray 100ml',
+    brand: 'Demo Sleep',
+    descriptionHtml: '<p>Kussenspray met echte lavendelolie.</p>',
+    prices: [{ listPrice: '9.95', currentPrice: '7.95', currency: 'EUR' }],
+    images: [2],
+  },
 ];
 
 /**
@@ -42,17 +74,24 @@ export class DemoShopGateway implements ShopGateway {
   }
 
   async product(_accessToken: string, _shopCipher: string, productId: string): Promise<ProviderProduct> {
+    const sample = DEMO_SHOP_PRODUCTS.find((p) => p.productId === productId) ?? DEMO_SHOP_PRODUCTS[0]!;
     return {
       productId,
-      title: 'DEMO Glow Serum 30ml – Vitamine C & Hyaluronzuur, Stralende Huid, Cadeautip, GS-030',
-      descriptionHtml:
-        '<p>Licht serum met <b>15% vitamine C</b> en hyaluronzuur.</p><ul><li>Amberkleurig glazen flesje met pipet</li><li>Parfumvrij en vegan</li></ul>',
-      brand: 'Demo Skin',
-      imageUrls: COLOURS.map((_, i) => `demo://image/${i}`),
-      prices: [
-        { listPrice: '24.95', currentPrice: '17.96', currency: 'EUR' },
-        { listPrice: '29.95', currentPrice: '29.95', currency: 'EUR' },
-      ],
+      title: sample.title,
+      descriptionHtml: sample.descriptionHtml,
+      brand: sample.brand,
+      imageUrls: sample.images.map((i) => `demo://image/${i}`),
+      prices: sample.prices,
+    };
+  }
+
+  /** Two pages, so paging is exercised offline too. */
+  async listProducts(_accessToken: string, _shopCipher: string, pageToken: string | null): Promise<ProviderProductPage> {
+    const start = pageToken === 'demo-page-2' ? 2 : 0;
+    const slice = DEMO_SHOP_PRODUCTS.slice(start, start + 2);
+    return {
+      products: slice.map((p) => ({ productId: p.productId, updatedAt: null })),
+      nextPageToken: start === 0 ? 'demo-page-2' : null,
     };
   }
 

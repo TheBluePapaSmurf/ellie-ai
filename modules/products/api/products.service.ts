@@ -75,6 +75,7 @@ export class ProductsService {
         priceCents: p.priceCents,
         brandColors: brandColors(readBrandStyle(p.brandStyle)),
         favorite: p.favorite,
+        fromShop: p.importedAt !== null,
         updatedAt: p.updatedAt.toISOString(),
       })),
     };

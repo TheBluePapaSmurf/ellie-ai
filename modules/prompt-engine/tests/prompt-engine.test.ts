@@ -125,6 +125,15 @@ describe('PromptEngine behaviour', () => {
     expect(tight.references.at(-1)?.role).toBe('AVATAR_IDENTITY_REFERENCE');
   });
 
+  it('sends at most 4 product photos, cover first, even when the product has 9', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `img-${i}`);
+    const spec = engine.build(
+      base({ model: { ...OPENAI, maxReferenceImages: 16 }, product: { ...base().product!, referenceImageIds: nine } }),
+      presets,
+    );
+    expect(spec.references.map((r) => r.imageId)).toEqual(['img-0', 'img-1', 'img-2', 'img-3']);
+  });
+
   it('keeps the product-only template free of people', () => {
     const spec = engine.build(base(), presets);
     expect(spec.negative).toContain('people');

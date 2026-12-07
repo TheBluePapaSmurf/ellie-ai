@@ -4,6 +4,7 @@ import {
   type AuthorizedShop,
   type GrantedTokens,
   type ProviderProduct,
+  type ProviderProductPage,
   type ShopGateway,
 } from '../domain/ports';
 
@@ -20,6 +21,8 @@ const TIMEOUT_MS = 15_000;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_HOST_SUFFIXES = ['.tiktokcdn.com', '.tiktokcdn-eu.com', '.tiktokcdn-us.com', '.ibyteimg.com', '.tiktokshopcdn.com'];
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** Products per search page (TikTok allows 1–100). */
+export const SEARCH_PAGE_SIZE = 50;
 
 type Fetch = typeof fetch;
 
@@ -47,6 +50,12 @@ interface ProductData {
   brand?: { name?: string } | null;
   main_images?: { urls?: string[] }[];
   skus?: { price?: { currency?: string; sale_price?: string; tax_exclusive_price?: string } }[];
+}
+
+interface SearchData {
+  products?: { id: string; status?: string; update_time?: number }[];
+  next_page_token?: string;
+  total_count?: number;
 }
 
 /**
@@ -112,6 +121,19 @@ export class TikTokShopGateway implements ShopGateway {
     };
   }
 
+  async listProducts(accessToken: string, shopCipher: string, pageToken: string | null): Promise<ProviderProductPage> {
+    // VERIFY: status value "ACTIVATE" (live products) and the `next_page_token`/`update_time` names.
+    const params: Record<string, string> = { shop_cipher: shopCipher, page_size: String(SEARCH_PAGE_SIZE) };
+    if (pageToken) params.page_token = pageToken;
+    const data = await this.call<SearchData>('/product/202309/products/search', accessToken, params, { status: 'ACTIVATE' });
+    return {
+      products: (data.products ?? [])
+        .filter((p) => typeof p.id === 'string' && /^\d{6,25}$/.test(p.id))
+        .map((p) => ({ productId: p.id, updatedAt: typeof p.update_time === 'number' ? new Date(p.update_time * 1000) : null })),
+      nextPageToken: data.next_page_token || null,
+    };
+  }
+
   async image(url: string): Promise<{ data: Uint8Array; contentType: string } | null> {
     if (!isImageCdn(url)) return null;
     const response = await this.fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' }).catch(() => null);
@@ -145,18 +167,26 @@ export class TikTokShopGateway implements ShopGateway {
     };
   }
 
-  /** A signed GET on the Open API. */
-  private async call<T>(path: string, accessToken: string, params: Record<string, string>): Promise<T> {
+  /** A signed call on the Open API: GET without a body, POST with a JSON body (signed too). */
+  private async call<T>(path: string, accessToken: string, params: Record<string, string>, body?: object): Promise<T> {
+    const json = body === undefined ? '' : JSON.stringify(body);
     const query: Record<string, string> = { app_key: this.app.appKey, timestamp: String(Math.floor(this.now() / 1000)), ...params };
-    query.sign = signRequest(path, query, '', this.app.appSecret);
+    query.sign = signRequest(path, query, json, this.app.appSecret);
     const url = new URL(path, API_HOST);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-    return this.read<T>(await this.send(url, { 'x-tts-access-token': accessToken, 'content-type': 'application/json' }));
+    const headers = { 'x-tts-access-token': accessToken, 'content-type': 'application/json' };
+    return this.read<T>(await this.send(url, headers, body === undefined ? undefined : json));
   }
 
-  private async send(url: URL, headers: Record<string, string>): Promise<Response> {
+  private async send(url: URL, headers: Record<string, string>, body?: string): Promise<Response> {
     try {
-      return await this.fetchFn(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' });
+      return await this.fetchFn(url, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers,
+        body,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        redirect: 'error',
+      });
     } catch (error) {
       throw new GatewayError('unavailable', `TikTok Shop unreachable: ${String(error)}`);
     }

@@ -1,6 +1,6 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import { ApiFailure, ellie } from './api';
-import type { PopupMessage, PopupState, ScheduleRequest, StepResult, TaskImage, TokenMessage } from './messages';
+import type { PopupMessage, PopupState, ScheduleRequest, ShopState, StepResult, TaskImage, TokenMessage } from './messages';
 import { addLog, appUrl, loadSettings, saveSettings } from './settings';
 
 /**
@@ -56,7 +56,48 @@ async function handle(message: TokenMessage | PopupMessage, sender: chrome.runti
       await saveSettings({ token: null });
       await addLog('Disconnected');
       return state();
+    case 'shop-state':
+      return shopState();
+    case 'shop-import':
+      return startShopImport();
   }
+}
+
+/** The seller's TikTok Shop connection and newest import, as the popup shows them. */
+async function shopState(notice: string | null = null): Promise<ShopState> {
+  try {
+    const [connections, imports] = await Promise.all([ellie.shopConnections(), ellie.latestShopImport()]);
+    const shop = connections.tiktokShop;
+    return {
+      available: shop.available,
+      demo: shop.demo,
+      shopName: shop.connection?.shopName ?? null,
+      needsReconnect: shop.connection?.needsReconnect ?? false,
+      latest: imports.latest,
+      error: null,
+      notice,
+    };
+  } catch (failure) {
+    return { available: false, demo: false, shopName: null, needsReconnect: false, latest: null, error: messageOf(failure), notice: null };
+  }
+}
+
+/** Queues the import on Ellie's server (the worker does the work; the popup may close). */
+async function startShopImport(): Promise<ShopState> {
+  try {
+    await ellie.startShopImport();
+    await addLog('TikTok Shop import started', 'info');
+    return shopState();
+  } catch (failure) {
+    // 409 = one is already running: the state shows its progress.
+    if (failure instanceof ApiFailure && failure.status === 409) return shopState();
+    if (failure instanceof ApiFailure && failure.status === 429) return shopState('Je hebt het afgelopen uur al een paar keer geïmporteerd. Probeer het later nog eens.');
+    return shopState(`De import kon niet starten: ${messageOf(failure)}`);
+  }
+}
+
+function messageOf(failure: unknown): string {
+  return failure instanceof Error ? failure.message : String(failure);
 }
 
 async function state(): Promise<PopupState> {

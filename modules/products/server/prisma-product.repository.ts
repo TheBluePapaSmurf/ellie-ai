@@ -31,6 +31,8 @@ const PRODUCT_SELECT = {
   brandStyle: true,
   favorite: true,
   tiktokProductId: true,
+  shopSnapshot: true,
+  importedAt: true,
   createdAt: true,
   updatedAt: true,
   images: { select: IMAGE_SELECT, orderBy: { position: 'asc' } },
@@ -62,6 +64,7 @@ export class PrismaProductRepository implements ProductRepository {
         priceCents: true,
         brandStyle: true,
         favorite: true,
+        importedAt: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { images: true } },
@@ -79,12 +82,20 @@ export class PrismaProductRepository implements ProductRepository {
       priceCents: row.priceCents,
       brandStyle: row.brandStyle,
       favorite: row.favorite,
+      importedAt: row.importedAt,
     }));
   }
 
   async findOwned(userId: string, productId: string): Promise<ProductRecord | null> {
     return this.db.product.findFirst({
       where: { id: productId, userId, deletedAt: null },
+      select: PRODUCT_SELECT,
+    });
+  }
+
+  async findByShopProduct(userId: string, tiktokProductId: string): Promise<ProductRecord | null> {
+    return this.db.product.findFirst({
+      where: { userId, tiktokProductId, deletedAt: null },
       select: PRODUCT_SELECT,
     });
   }
@@ -99,6 +110,8 @@ export class PrismaProductRepository implements ProductRepository {
         description: product.description,
         priceCents: product.priceCents,
         tiktokProductId: product.tiktokProductId ?? null,
+        ...(product.shopSnapshot ? { shopSnapshot: product.shopSnapshot as Prisma.InputJsonValue } : {}),
+        importedAt: product.importedAt ?? null,
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -133,6 +146,8 @@ export class PrismaProductRepository implements ProductRepository {
           priceCents: fields.priceCents,
           favorite: fields.favorite,
           tiktokProductId: fields.tiktokProductId,
+          importedAt: fields.importedAt,
+          ...(fields.shopSnapshot === undefined ? {} : { shopSnapshot: fields.shopSnapshot as Prisma.InputJsonValue }),
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
