@@ -1,8 +1,8 @@
 import { AppError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
-import type { CreditLedger } from '@ellie/mod-credits/contracts';
+import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
 import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
-import { creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
+import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
 import type { CatalogProduct, ProductCatalog } from '@ellie/mod-products/contracts';
 import { CarouselLanguage, Offer, formatOffer, type PostCopyInput } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
@@ -108,8 +108,13 @@ export class DailyRunner {
     });
     const images = jobs.reduce((sum, job) => sum + job.productIds.length * imagesFor(job.templateId), 0);
     const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
-    const credits = model ? creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard') * images : null;
-    return { productIds, jobs, offers, pinIds: pins.map((p) => p.id), images, credits };
+    const perImage = model ? creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard') : null;
+    const credits = perImage === null ? null : perImage * images;
+    // What the drop will hold, image by image (direct price: the conservative estimate).
+    const holds: CreditHold[] = model
+      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: costPerImageUsd(model), modelKey: model.key }))
+      : [];
+    return { productIds, jobs, offers, pinIds: pins.map((p) => p.id), images, credits, holds };
   }
 
   /** Records the plan, or a skipped run when there's nothing to make or it can't be paid. */
@@ -120,13 +125,13 @@ export class DailyRunner {
   ): Promise<{ id: string; status: string }> {
     const { db } = this.deps;
     const now = this.deps.now?.() ?? new Date();
-    const { productIds, jobs, offers, pinIds, credits } = await this.draft(userId, runDate, schedule);
+    const { productIds, jobs, offers, pinIds, credits, holds } = await this.draft(userId, runDate, schedule);
     const skipReason =
       productIds.length === 0
         ? 'no_products'
         : credits === null
           ? 'model_unavailable'
-          : (await this.deps.ledger.balance(userId)).available < credits
+          : !(await this.deps.ledger.canCover(userId, holds))
             ? 'insufficient_credits'
             : null;
     const runId = newId();

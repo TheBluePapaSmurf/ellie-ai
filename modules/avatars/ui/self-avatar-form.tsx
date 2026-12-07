@@ -122,7 +122,7 @@ export function SelfAvatarForm({
       setConsent(false);
       setStarted(true);
     } catch (e) {
-      setFormError(e instanceof ApiError && e.code === 'PAYMENT_REQUIRED' ? t('notEnoughCredits') : e instanceof Error ? e.message : String(e));
+      setFormError(e instanceof ApiError && e.code === 'PAYMENT_REQUIRED' && e.details?.reason !== 'monthly_cap' ? t('notEnoughCredits') : e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -208,7 +208,9 @@ export function SelfAvatarForm({
           </p>
         ) : null}
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-ink-muted tabular-nums">{t('cost', { cost: quality?.creditCost ?? 0, available })}</p>
+          <p className="text-sm text-ink-muted tabular-nums">
+            {available === Number.POSITIVE_INFINITY ? t('costCustom') : t('cost', { cost: quality?.creditCost ?? 0, available })}
+          </p>
           <Button size="lg" disabled={saving || !model || !consent || photos.isUploading} onClick={() => void submit()}>
             {saving ? t('saving') : existing ? t('update') : t('create')}
           </Button>

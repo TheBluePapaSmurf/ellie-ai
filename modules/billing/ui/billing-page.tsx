@@ -4,13 +4,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ExternalLink } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
 import { ApiError, Button, FormError, apiFetch, cn } from '@ellie/ui';
-import { ACTIVE_STATUSES, BILLING_API, type BillingOverviewDto, type PlanDto, type RedirectDto } from '../contracts';
+import { ACTIVE_STATUSES, BILLING_API, USAGE_INVOICES_API, type BillingOverviewDto, type PlanDto, type RedirectDto, type UsageInvoiceDto } from '../contracts';
+
+export interface BillingPageProps {
+  /** Usage card of a custom plan (custom-plans module, plugged in by the page); shown instead of credits and plans. */
+  customPlan?: ReactNode;
+}
 
 /** Account → plan and credits. Payments happen on Stripe's hosted pages (Checkout, Customer Portal). */
-export function BillingPage() {
+export function BillingPage({ customPlan }: BillingPageProps = {}) {
   const t = useTranslations('billing');
   const format = useFormatter();
   const params = useSearchParams();
@@ -67,6 +72,19 @@ export function BillingPage() {
   const currentPlan = data?.plans.find((p) => p.key === sub?.planKey);
   const subscribed = Boolean(sub && ['active', 'trialing', 'past_due'].includes(sub.status));
   const renewDate = sub?.currentPeriodEnd ? format.dateTime(new Date(sub.currentPeriodEnd), { dateStyle: 'medium' }) : null;
+
+  if (credits.data?.funding === 'custom') {
+    return (
+      <div className="flex max-w-5xl flex-col gap-10">
+        <header className="flex flex-col gap-2">
+          <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('customTitle')}</h1>
+        </header>
+        {customPlan}
+        <UsageInvoices />
+        {subscribed ? <Banner tone="warning">{t('customWithSubscription')}</Banner> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="flex max-w-5xl flex-col gap-10">
@@ -172,5 +190,38 @@ function Banner({ tone, children }: { tone: 'success' | 'neutral' | 'warning'; c
     >
       {children}
     </p>
+  );
+}
+
+/** Monthly invoices of a custom plan (newest first), linking to Stripe's hosted invoice. */
+function UsageInvoices() {
+  const t = useTranslations('billing.usageInvoices');
+  const format = useFormatter();
+  const invoices = useQuery({ queryKey: ['billing', 'usage-invoices'], queryFn: () => apiFetch<UsageInvoiceDto[]>(USAGE_INVOICES_API) });
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-display text-xl font-semibold">{t('title')}</h2>
+      {invoices.data && invoices.data.length === 0 ? <p className="text-sm text-ink-muted">{t('none')}</p> : null}
+      <ul className="flex flex-col divide-y divide-line rounded-[var(--radius-panel)] bg-surface px-5 ring-1 ring-line empty:hidden">
+        {invoices.data?.map((invoice) => {
+          const month = format.dateTime(new Date(new Date(invoice.periodEnd).getTime() - 1), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+          return (
+            <li key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm tabular-nums">
+              <span className="font-medium">{month}</span>
+              <span className="text-ink-muted">{t('images', { count: invoice.images })}</span>
+              <span>{format.number(invoice.amountCents / 100, { style: 'currency', currency: 'EUR' })}</span>
+              <span className={invoice.status === 'paid' ? 'text-cyc' : 'text-ink-muted'}>{t(`status.${invoice.status}`)}</span>
+              {invoice.hostedUrl ? (
+                <a href={invoice.hostedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-cyc hover:underline">
+                  {t('open')}
+                  <ExternalLink aria-hidden className="size-3.5" />
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-ink-muted">{t('note')}</p>
+    </section>
   );
 }

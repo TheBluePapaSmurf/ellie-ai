@@ -10,6 +10,7 @@ const TABS = [
   { key: 'models', href: '/admin/models' },
   { key: 'prompts', href: '/admin/prompts' },
   { key: 'plans', href: '/admin/plans' },
+  { key: 'users', href: '/admin/users' },
 ] as const;
 
 export function AdminTabs() {

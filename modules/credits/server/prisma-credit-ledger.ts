@@ -5,6 +5,7 @@ import {
   type CreditBalanceDto,
   type CreditHold,
   type CreditLedger,
+  type MeteredFunding,
   type TransactionHandle,
 } from '../contracts';
 
@@ -20,18 +21,26 @@ export class InsufficientCreditsError extends AppError {
  * Ledger on PostgreSQL. Every balance change is a single conditional UPDATE (no read-modify-write),
  * so concurrent requests can never overspend, and settlement uses `status = 'held'` as the guard,
  * so a hold is captured or released exactly once even if a job runs twice.
+ *
+ * Users on a custom plan are funded by `metered` (custom-plans) instead: it is asked first and
+ * says whether it handled the call; their credit balance is left untouched.
  */
 export class PrismaCreditLedger implements CreditLedger {
   constructor(
     private readonly db: DbClient,
     private readonly starterCredits = ALPHA_STARTER_CREDITS,
+    private readonly metered: MeteredFunding | null = null,
   ) {}
 
   async reserve(handle: TransactionHandle, userId: string, holds: CreditHold[]): Promise<void> {
     const tx = handle as TxClient;
     if (holds.length === 0) return;
-    if (holds.some((h) => !Number.isInteger(h.amount) || h.amount <= 0)) throw new ValidationError('Invalid credit amount');
-    const total = holds.reduce((sum, h) => sum + h.amount, 0);
+    if (holds.some((h) => !Number.isInteger(h.amount) || h.amount < 0)) throw new ValidationError('Invalid credit amount');
+    if (this.metered && (await this.metered.reserve(handle, userId, holds))) return;
+    // Free items (revisions) hold nothing on the balance.
+    const paid = holds.filter((h) => h.amount > 0);
+    if (paid.length === 0) return;
+    const total = paid.reduce((sum, h) => sum + h.amount, 0);
 
     await this.ensureAccount(tx, userId);
     const updated = await tx.$executeRaw`
@@ -43,10 +52,10 @@ export class PrismaCreditLedger implements CreditLedger {
     }
 
     await tx.creditReservation.createMany({
-      data: holds.map((h) => ({ id: h.referenceId, userId, amount: h.amount })),
+      data: paid.map((h) => ({ id: h.referenceId, userId, amount: h.amount })),
     });
     await tx.creditTransaction.createMany({
-      data: holds.map((h) => ({
+      data: paid.map((h) => ({
         id: newId(),
         userId,
         type: 'RESERVE',
@@ -58,16 +67,36 @@ export class PrismaCreditLedger implements CreditLedger {
   }
 
   capture(handle: TransactionHandle, referenceId: string): Promise<boolean> {
-    return this.settle(handle as TxClient, referenceId, 'captured');
+    return this.settleAny(handle, referenceId, 'captured');
   }
 
   release(handle: TransactionHandle, referenceId: string): Promise<boolean> {
-    return this.settle(handle as TxClient, referenceId, 'released');
+    return this.settleAny(handle, referenceId, 'released');
   }
 
   async releaseMany(handle: TransactionHandle, referenceIds: readonly string[]): Promise<number> {
     const tx = handle as TxClient;
     if (referenceIds.length === 0) return 0;
+    let meteredReleased = 0;
+    if (this.metered) {
+      const { owned, released } = await this.metered.releaseMany(handle, referenceIds);
+      meteredReleased = released;
+      const ownedSet = new Set(owned);
+      referenceIds = referenceIds.filter((id) => !ownedSet.has(id));
+      if (referenceIds.length === 0) return meteredReleased;
+    }
+    return meteredReleased + (await this.releaseCredits(tx, referenceIds));
+  }
+
+  async canCover(userId: string, holds: CreditHold[]): Promise<boolean> {
+    const metered = this.metered ? await this.metered.canCover(userId, holds) : null;
+    if (metered !== null) return metered;
+    const total = holds.reduce((sum, h) => sum + h.amount, 0);
+    if (total === 0) return true;
+    return (await this.balance(userId)).available >= total;
+  }
+
+  private async releaseCredits(tx: TxClient, referenceIds: readonly string[]): Promise<number> {
     const released = await tx.$queryRaw<{ id: string; user_id: string; amount: number }[]>`
       UPDATE credit_reservations SET status = 'released', settled_at = now()
       WHERE id = ANY(${[...referenceIds]}::uuid[]) AND status = 'held'
@@ -140,7 +169,16 @@ export class PrismaCreditLedger implements CreditLedger {
       reserved: account.reserved,
       available: account.balance - account.reserved,
       fromSubscription: Math.min(account.subscriptionRemaining, account.balance),
+      funding: this.metered && (await this.metered.isMetered(userId)) ? 'custom' : 'credits',
     };
+  }
+
+  private async settleAny(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released'): Promise<boolean> {
+    if (this.metered) {
+      const outcome = await this.metered.settle(handle, referenceId, to);
+      if (outcome !== 'none') return outcome === 'settled';
+    }
+    return this.settle(handle as TxClient, referenceId, to);
   }
 
   private async settle(tx: TxClient, referenceId: string, to: 'captured' | 'released'): Promise<boolean> {

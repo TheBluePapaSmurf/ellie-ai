@@ -25,10 +25,10 @@ export function CreditsBadge() {
     <Link
       href="/account"
       className="inline-flex h-8 items-center gap-1.5 rounded-full bg-backdrop px-3 text-sm font-medium tabular-nums hover:bg-line"
-      title={t('tooltip', { reserved: credits.data.reserved })}
+      title={credits.data.funding === 'custom' ? t('customTooltip') : t('tooltip', { reserved: credits.data.reserved })}
     >
       <span aria-hidden className="size-2 rounded-full bg-softbox" />
-      {t('available', { count: credits.data.available })}
+      {credits.data.funding === 'custom' ? t('custom') : t('available', { count: credits.data.available })}
     </Link>
   );
 }

@@ -118,6 +118,8 @@ export class DailyService {
       images: draft.images,
       credits: draft.credits ?? 0,
       available: balance.available,
+      affordable: draft.credits !== null && (await this.ledger.canCover(userId, draft.holds)),
+      funding: balance.funding,
       canRunToday: !existing,
     };
   }

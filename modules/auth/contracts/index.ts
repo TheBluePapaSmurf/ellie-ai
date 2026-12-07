@@ -46,3 +46,20 @@ export interface UserStats {
 }
 
 export const USER_STATS = Symbol('USER_STATS');
+
+/** A registered user as listed in the admin center. */
+export interface DirectoryUserDto {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+/** Read port for the admin users list (search by email or name, newest first, cursor pages). */
+export interface UserDirectory {
+  search(query: { text?: string; cursor?: string; limit?: number }): Promise<{ items: DirectoryUserDto[]; nextCursor: string | null }>;
+  find(userId: string): Promise<DirectoryUserDto | null>;
+}
+
+export const USER_DIRECTORY = Symbol('USER_DIRECTORY');

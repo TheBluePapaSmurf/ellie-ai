@@ -42,7 +42,7 @@
         "1:1": "1024x1024",
         "16:9": "2048x1152"
       },
-      "costPerImageUsd": 0.05
+      "costPerImageUsd": 0.034
     },
     "enabled": true,
     "sortOrder": 5,
@@ -124,7 +124,7 @@
     "maxConcurrency": 4,
     "timeoutMs": 180000,
     "params": {
-      "costPerImageUsd": 0.175
+      "costPerImageUsd": 0.177
     },
     "enabled": true,
     "sortOrder": 20

@@ -102,6 +102,10 @@ export interface DailyPreviewDto {
   images: number;
   credits: number;
   available: number;
+  /** Whether the drop can be paid now (credits, or the custom plan's monthly cap). */
+  affordable: boolean;
+  /** `custom`: pay-as-you-go plan, billed at cost (credits/available don't apply). */
+  funding: 'credits' | 'custom';
   /** False when today's drop already exists. */
   canRunToday: boolean;
 }
