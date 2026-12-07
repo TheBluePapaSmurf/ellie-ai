@@ -40,4 +40,12 @@ describe('TikTok Studio selectors', () => {
     expect(photos).toHaveLength(2);
     expect(photos.every((p) => p.getAttribute('data-id')?.includes(STUDIO.uploadedMarker))).toBe(true);
   });
+
+  it('finds "Save draft" among the footer buttons, and never "Discard"', () => {
+    const labels = Array.from(document.querySelectorAll(STUDIO.footerNeutral)).map((b) => (b.textContent ?? '').trim());
+    expect(labels).toEqual(['Save draft', 'Discard']);
+    const isDraft = (label: string) => STUDIO.draftWords.some((word) => label.toLowerCase().includes(word));
+    expect(labels.filter(isDraft)).toEqual(['Save draft']);
+    expect(['Opslaan als concept', 'Concept opslaan'].every(isDraft)).toBe(true);
+  });
 });

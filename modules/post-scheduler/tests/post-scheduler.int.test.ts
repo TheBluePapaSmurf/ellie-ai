@@ -82,7 +82,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const first = await scheduler.claim(user);
     if (first.state !== 'task') throw new Error('expected a task');
     expect(first.task.images).toHaveLength(1);
-    const scheduled = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true });
+    const scheduled = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
     expect(scheduled).toMatchObject({ status: 'scheduled', productLinked: true });
 
     const second = await scheduler.claim(user);
@@ -106,8 +106,18 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const { user, scheduler } = serviceFor(dropFor(1));
     const task = await scheduler.claim(user);
     if (task.state !== 'task') throw new Error('expected a task');
-    const result = await scheduler.report(user, task.task.id, { outcome: 'scheduled', productLinked: false, linkProblem: 'Not among the 3 products TikTok shows' });
+    const result = await scheduler.report(user, task.task.id, { outcome: 'scheduled', productLinked: false, linkProblem: 'Not among the 3 products TikTok shows', savedAs: 'scheduled' });
     expect(result).toMatchObject({ status: 'scheduled', productLinked: false, step: 'product-link', error: 'Not among the 3 products TikTok shows' });
+  });
+
+  it('records a post saved as a TikTok draft (no product link), with the reason', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(1));
+    const task = await scheduler.claim(user);
+    if (task.state !== 'task') throw new Error('expected a task');
+    const result = await scheduler.report(user, task.task.id, { outcome: 'scheduled', productLinked: false, linkProblem: 'Not found', savedAs: 'draft' });
+    expect(result).toMatchObject({ status: 'draft', productLinked: false, error: 'Not found' });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
   });
 
   it('gives a lapsed claim to the next tab and moves a time that has come too close', async () => {

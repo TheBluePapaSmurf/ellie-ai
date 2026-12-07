@@ -107,7 +107,7 @@ export class PostSchedulerService {
     const data =
       input.outcome === 'scheduled'
         ? {
-            status: 'scheduled',
+            status: input.savedAs === 'draft' ? 'draft' : 'scheduled',
             productLinked: input.productLinked,
             leaseUntil: null,
             // Scheduled without a product link: keep why, so it shows with the post.
@@ -166,7 +166,7 @@ export class PostSchedulerService {
   private async timeStillAhead(userId: string, drop: CompleteDailyDrop, taskId: string, current: Date, now: Date): Promise<Date | null> {
     if (current.getTime() >= now.getTime() + MIN_LEAD_MINUTES * MINUTE) return current;
     const others = await this.db.scheduledPost.findMany({
-      where: { userId, runId: drop.runId, id: { not: taskId }, status: { in: ['waiting', 'claimed', 'scheduled'] } },
+      where: { userId, runId: drop.runId, id: { not: taskId }, status: { in: ['waiting', 'claimed', 'scheduled', 'draft'] } },
       select: { scheduledAt: true },
     });
     return nextFreeSlot(

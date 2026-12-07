@@ -4,6 +4,7 @@ export const postSchedulerMessages = {
       waiting: 'TikTok: scheduling soon ({time})',
       claimed: 'TikTok: being scheduled for {time}…',
       scheduled: 'TikTok: scheduled {time}',
+      draft: 'TikTok: saved as draft (planned {time}): add the product link and schedule it in TikTok Studio',
       failed: 'TikTok: couldn’t be scheduled',
       skipped: 'TikTok: not scheduled',
       expired: 'TikTok: not scheduled in time',

@@ -22,7 +22,8 @@ export const MAX_ATTEMPTS = 3;
 /** TikTok Studio's description limit (caption + hashtags). */
 export const MAX_DESCRIPTION = 4000;
 
-export type ScheduledPostStatus = 'waiting' | 'claimed' | 'scheduled' | 'failed' | 'skipped' | 'expired';
+/** `draft`: filled in and saved as a TikTok draft (no product link found); the seller schedules it. */
+export type ScheduledPostStatus = 'waiting' | 'claimed' | 'scheduled' | 'draft' | 'failed' | 'skipped' | 'expired';
 
 /** The post text for TikTok's description: the caption, a blank line, then the hashtags. */
 export function postDescription(caption: string, hashtags: readonly string[]): string {
@@ -103,5 +104,5 @@ export type ExtensionDownloadDto = { available: true; version: string; url: stri
 
 /** What the extension reports for a claimed post (validated by TaskResultInput). */
 export type TaskResult =
-  | { outcome: 'scheduled'; productLinked: boolean; /** Why no product link was added. */ linkProblem?: string | null }
+  | { outcome: 'scheduled'; productLinked: boolean; /** Why no product link was added. */ linkProblem?: string | null; /** Default scheduled. */ savedAs?: 'scheduled' | 'draft' }
   | { outcome: 'failed' | 'blocked'; step: string; error: string };

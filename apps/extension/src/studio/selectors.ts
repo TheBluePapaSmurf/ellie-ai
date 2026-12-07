@@ -47,6 +47,9 @@ export const STUDIO = {
 
   /** The footer's primary button: "Schedule" when the schedule option is on, otherwise "Post". */
   footerPrimary: '[class*="operations-"] button.Button__root--type-primary',
+  /** The footer's other buttons ("Save draft", "Discard"): the draft button is told apart by its words only. */
+  footerNeutral: '[class*="operations-"] button.Button__root--type-neutral',
+  draftWords: ['draft', 'concept'],
   /** Labels the primary button must NEVER have when we click it (publishing right away). */
   postNowTexts: ['post', 'plaatsen', 'posten', 'publiceren', 'nu plaatsen', 'nu posten'],
   /** After scheduling TikTok leaves the upload form (to the content list). */
