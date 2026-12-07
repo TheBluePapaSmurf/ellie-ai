@@ -45,3 +45,27 @@ model StripeEvent {
 
   @@map("stripe_events")
 }
+
+/// Monthly invoice for a custom-plan user's usage (pay-as-you-go at cost). Created pending in the
+/// same transaction that claims the usage charges; the Stripe invoice id is filled in afterwards
+/// (a pending row is retried with the same idempotency key).
+model UsageInvoice {
+  id              String    @id @db.Uuid
+  userId          String    @map("user_id")
+  /// Usage before this moment (start of a UTC month) is on this invoice.
+  periodEnd       DateTime  @map("period_end")
+  /// Excl. VAT, euro cents.
+  amountCents     Int       @map("amount_cents")
+  images          Int
+  /// pending (Stripe call not done yet, retried) | open | paid
+  status          String    @default("pending")
+  stripeInvoiceId String?   @unique @map("stripe_invoice_id")
+  hostedUrl       String?   @map("hosted_url")
+  lastError       String?   @map("last_error")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("usage_invoices")
+}

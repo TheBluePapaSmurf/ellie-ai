@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
+import { CUSTOM_PLAN_API, CUSTOM_PLAN_QUERY_KEY, type CustomPlanUsageDto } from '@ellie/mod-custom-plans/contracts';
 import { batchCreditCost, type AiModelDto, type Delivery } from '@ellie/mod-models/contracts';
 import { TEXT_LIMITS } from '@ellie/mod-prompt-engine/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
@@ -58,6 +59,13 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     return delivery === 'batch' ? batchCreditCost(direct) : direct;
   };
   const costPerImage = costFor(model);
+  const spending = useSpending();
+  /** Custom plan: price per image in euros at the chosen speed (null = no cost price, can't be used). */
+  const eurFor = (m: AiModelDto | undefined): number | null => {
+    const price = m ? spending.prices.get(m.key) : undefined;
+    if (!price) return null;
+    return delivery === 'batch' ? price.batchEur : price.directEur;
+  };
 
   /** The request body part shared by both endpoints. */
   const toSettings = (): GenerationSettings | null => {
@@ -102,6 +110,9 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     setPrompt,
     costPerImage,
     costFor,
+    /** True on a custom plan: pay per use at cost, no credit limit. */
+    custom: spending.custom,
+    eurFor,
     /** Only bulk and carousels can choose Economy (batch). */
     allowsBatch: Boolean(options.batch),
     delivery,
@@ -245,16 +256,36 @@ export function ScenePresetField({
   );
 }
 
-/** Shared credits read (same cache entry as the top-bar badge). */
+/**
+ * Shared credits read (same cache entry as the top-bar badge). On a custom plan there's no credit
+ * limit, so this is Infinity and every "cost > available" check passes (the API checks the cap).
+ */
 export function useAvailableCredits(): number {
   const credits = useQuery({ queryKey: CREDITS_QUERY_KEY, queryFn: () => apiFetch<CreditBalanceDto>(CREDITS_API) });
+  if (credits.data?.funding === 'custom') return Number.POSITIVE_INFINITY;
   return credits.data?.available ?? 0;
+}
+
+/** How the user pays: credits, or a custom plan with euro prices per model. */
+export function useSpending(): { custom: boolean; prices: Map<string, { directEur: number; batchEur: number }> } {
+  const credits = useQuery({ queryKey: CREDITS_QUERY_KEY, queryFn: () => apiFetch<CreditBalanceDto>(CREDITS_API) });
+  const custom = credits.data?.funding === 'custom';
+  const plan = useQuery({
+    queryKey: CUSTOM_PLAN_QUERY_KEY,
+    queryFn: () => apiFetch<CustomPlanUsageDto>(CUSTOM_PLAN_API),
+    enabled: custom,
+    staleTime: 60_000,
+  });
+  const prices = useMemo(() => new Map((plan.data?.prices ?? []).map((p) => [p.modelKey, p])), [plan.data]);
+  return { custom, prices };
 }
 
 /** Maps API errors to the Studio's own wording. */
 export function useSubmitErrorMessage() {
   const t = useTranslations('generation.studio');
   return (error: unknown): string => {
+    // Custom plan over its monthly cap: the server's message names the limit.
+    if (error instanceof ApiError && error.code === 'PAYMENT_REQUIRED' && error.details?.reason === 'monthly_cap') return error.message;
     if (error instanceof ApiError && error.code === 'PAYMENT_REQUIRED') return t('notEnoughCredits');
     if (error instanceof ApiError && error.code === 'RATE_LIMITED') return t('rateLimited');
     return error instanceof Error ? error.message : String(error);

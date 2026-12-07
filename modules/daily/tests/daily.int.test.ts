@@ -8,6 +8,7 @@ import { FakeImageAdapter, FakeTextAdapter, ProviderAdapterRegistry, TextModelRe
 import { InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { CarouselPlanningService, GenerationService } from '@ellie/mod-generation/api';
 import { GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
 import { MediaLibrary, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
@@ -30,6 +31,9 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
   const storage = new InMemoryStorage();
   const user = `test-${newId()}`;
   const poorUser = `test-${newId()}`;
+  /** Custom plan (pay per use) without any credits, and one whose monthly cap is almost used up. */
+  const customUser = `test-${newId()}`;
+  const cappedUser = `test-${newId()}`;
   const seeds = loadSeedModels();
   const model = seeds.find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
   const textModel = seeds.find((m) => m.capabilities.includes('text'))! as ModelSpec;
@@ -54,7 +58,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const presets = loadSeedPresets();
     const urls = new CachedUrlSigner(storage, new InMemoryCache());
     const reader = new PrismaMediaAssetReader(db);
-    const ledger = new PrismaCreditLedger(db, 500);
+    const ledger = new PrismaCreditLedger(db, 500, new PrismaMeteredFunding(db, 0.9));
     const models: ModelSource = {
       get: async (key) => (key === model.key ? model : textModel),
       list: async (o) => (o?.capability === 'text' ? [textModel] : [model]),
@@ -103,11 +107,14 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const schedule = { enabled: true, productCount: 4, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, language: 'nl', templates: ['product-only', 'whatsapp-status', 'product-carousel'] };
     await db.dailySchedule.create({ data: { userId: user, ...schedule } });
     await db.dailySchedule.create({ data: { userId: poorUser, ...schedule } });
+    for (const id of [customUser, cappedUser]) await db.dailySchedule.create({ data: { userId: id, ...schedule } });
+    await db.customPlan.create({ data: { userId: customUser, assignedBy: 'test-admin' } });
+    await db.customPlan.create({ data: { userId: cappedUser, monthlyCapCents: 1, assignedBy: 'test-admin' } });
     await db.dailyPin.create({ data: { id: newId(), userId: user, productId: catalog[5]!.id, offer: { price: { kind: 'percent', percent: 20 } } } });
   });
 
   afterAll(async () => {
-    const users = [user, poorUser];
+    const users = [user, poorUser, customUser, cappedUser];
     const items = await db.generationItem.findMany({ where: { userId: { in: users } }, select: { id: true } });
     await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'itemId' = ANY(${items.map((i) => i.id)}) OR payload->>'userId' = ANY(${users})`;
     await db.dailyRun.deleteMany({ where: { userId: { in: users } } });
@@ -118,6 +125,8 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
     await db.creditReservation.deleteMany({ where: { userId: { in: users } } });
     await db.creditAccount.deleteMany({ where: { userId: { in: users } } });
+    await db.usageCharge.deleteMany({ where: { userId: { in: users } } });
+    await db.customPlan.deleteMany({ where: { userId: { in: users } } });
     await db.$disconnect();
   });
 
@@ -172,6 +181,22 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: poorUser, runDate: '2026-12-06' } } });
     expect([run.status, run.skipReason]).toEqual(['skipped', 'insufficient_credits']);
     expect(await db.generationJob.count({ where: { userId: poorUser } })).toBe(0);
+  });
+
+  it('runs for a custom-plan user without credits (billed at cost) and respects the monthly cap', async () => {
+    await db.creditAccount.create({ data: { userId: customUser, balance: 0, reserved: 0 } });
+    await runner.run(customUser, '2026-12-06');
+    const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: customUser, runDate: '2026-12-06' } } });
+    expect(run.status).toBe('generating');
+    const items = await db.generationItem.count({ where: { userId: customUser } });
+    expect(items).toBeGreaterThan(0);
+    expect(await db.usageCharge.count({ where: { userId: customUser, status: 'held' } })).toBe(items);
+    expect(await db.creditAccount.findUnique({ where: { userId: customUser } })).toMatchObject({ balance: 0, reserved: 0 });
+
+    await runner.run(cappedUser, '2026-12-06'); // €0.01 cap: not even one image fits
+    const capped = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: cappedUser, runDate: '2026-12-06' } } });
+    expect([capped.status, capped.skipReason]).toEqual(['skipped', 'insufficient_credits']);
+    expect(await db.generationJob.count({ where: { userId: cappedUser } })).toBe(0);
   });
 
   it('deletes the drop after 24 hours', async () => {

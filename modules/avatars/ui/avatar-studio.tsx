@@ -53,7 +53,9 @@ export function AvatarStudio() {
   const self = avatars.data?.find((a) => a.kind === 'self');
   const model = sortedModels.find((m) => m.key === modelKey) ?? sortedModels[0];
   const quality = model?.qualityOptions[0];
-  const available = credits.data?.available ?? 0;
+  // Custom plan (pay per use): no credit limit; the API checks the monthly cap.
+  const custom = credits.data?.funding === 'custom';
+  const available = custom ? Number.POSITIVE_INFINITY : (credits.data?.available ?? 0);
 
   async function submit() {
     setError(null);
@@ -64,7 +66,7 @@ export function AvatarStudio() {
       await create.mutateAsync({ name: name.trim() || t('namePlaceholder'), attributes, modelKey: model.key, quality: quality.key });
       setName('');
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'PAYMENT_REQUIRED' ? t('notEnoughCredits') : e instanceof Error ? e.message : String(e));
+      setError(e instanceof ApiError && e.code === 'PAYMENT_REQUIRED' && e.details?.reason !== 'monthly_cap' ? t('notEnoughCredits') : e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -106,7 +108,7 @@ export function AvatarStudio() {
             <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-4 shadow-[0_16px_40px_-20px_rgba(27,29,42,0.35)] ring-1 ring-line">
               <FormError message={error} />
               <div className="flex items-center justify-between gap-4">
-                <p className="text-sm text-ink-muted tabular-nums">{t('cost', { cost: quality?.creditCost ?? 0, available })}</p>
+                <p className="text-sm text-ink-muted tabular-nums">{custom ? t('costCustom') : t('cost', { cost: quality?.creditCost ?? 0, available })}</p>
                 <Button size="lg" disabled={create.isPending || !model} onClick={() => void submit()}>
                   {create.isPending ? t('creating') : t('create')}
                 </Button>

@@ -7,6 +7,7 @@ import { FakeImageAdapter, ProviderAdapterRegistry, type ProviderErrorKind } fro
 import { AppError, InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
@@ -44,7 +45,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
   const seedModel = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')!;
   const model = { ...seedModel, qualityOptions: seedModel.qualityOptions.map((q) => ({ ...q, creditCost: 1 })) };
 
-  const models: ModelSource = {
+  const modelsSource: ModelSource = {
     get: async (key) => {
       if (key !== model.key) throw new Error('unknown model');
       return model as ModelSpec;
@@ -63,8 +64,10 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     }),
   };
 
-  function setup(fake: FakeImageAdapter, limiter = new InMemoryLimiter()) {
-    const ledger = new PrismaCreditLedger(db, 50);
+  function setup(fake: FakeImageAdapter, limiter = new InMemoryLimiter(), sources: { models?: ModelSource } = {}) {
+    // Custom-plan users (custom_plans row) are funded at cost; everyone else by credits.
+    const ledger = new PrismaCreditLedger(db, 50, new PrismaMeteredFunding(db, 0.9));
+    const models = sources.models ?? modelsSource;
     const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
     const presets = loadSeedPresets();
     const service = new GenerationService(
@@ -140,6 +143,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
     await db.creditReservation.deleteMany({ where: { userId: { in: users } } });
     await db.creditAccount.deleteMany({ where: { userId: { in: users } } });
+    await db.usageCharge.deleteMany({ where: { userId: { in: users } } });
+    await db.customPlan.deleteMany({ where: { userId: { in: users } } });
     await db.$disconnect();
   });
 
@@ -664,7 +669,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const ledger = new PrismaCreditLedger(db, 50);
       const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
       const presets = loadSeedPresets();
-      const service = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), avatars);
+      const service = new GenerationService(db, ledger, modelsSource, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), avatars);
       const job = await service.createCarousel(user, { ...carousel(), avatarId: newId() });
       const all = await items(job.id);
       expect(all.map((i) => i.status)).toEqual(['queued', 'queued', 'queued']);
@@ -672,6 +677,105 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       for (const slide of all) await processor.process(slide.id);
       expect((await views.job(user, job.id))!.status).toBe('completed');
       expect(await ledger.balance(user)).toMatchObject({ balance: 47, reserved: 0 });
+    });
+  });
+
+  describe('custom plan (pay-as-you-go at cost)', () => {
+    /** Gemini Flash: $0.09 × 0.9 €/$ × 1.05 cloud overhead = €0.08505 per image. */
+    const FLASH_MICROS = 85_050;
+    const customUser = async (terms: { marginBps?: number; monthlyCapCents?: number | null } = {}) => {
+      const user = newUser();
+      await db.customPlan.create({ data: { userId: user, marginBps: terms.marginBps ?? 0, monthlyCapCents: terms.monthlyCapCents ?? null, assignedBy: 'test-admin' } });
+      return user;
+    };
+    const charges = (user: string) => db.usageCharge.findMany({ where: { userId: user }, orderBy: { createdAt: 'asc' } });
+
+    it('generates without touching credits and bills the image at cost once', async () => {
+      const user = await customUser();
+      const { service, processor, ledger } = setup(new FakeImageAdapter());
+      await ledger.balance(user);
+      await db.creditAccount.update({ where: { userId: user }, data: { balance: 0 } }); // no credits at all
+      const job = await service.create(user, input(2));
+      expect((await charges(user)).map((c) => [c.status, c.priceMicros])).toEqual([
+        ['held', FLASH_MICROS],
+        ['held', FLASH_MICROS],
+      ]);
+      for (const it of job.items) {
+        await processor.process(it.id);
+        await processor.process(it.id); // duplicate delivery: still billed once
+      }
+      expect((await charges(user)).map((c) => c.status)).toEqual(['captured', 'captured']);
+      expect(await ledger.balance(user)).toMatchObject({ balance: 0, reserved: 0, funding: 'custom' });
+      expect(await db.creditReservation.count({ where: { userId: user } })).toBe(0);
+    });
+
+    it('a failed image is never billed; cancelling releases the queued ones', async () => {
+      const user = await customUser();
+      const failed = setup(failing('content_policy', 1));
+      const job = await failed.service.create(user, input());
+      await failed.processor.process(job.items[0]!.id);
+      expect((await charges(user)).map((c) => c.status)).toEqual(['released']);
+
+      const { service } = setup(new FakeImageAdapter());
+      const queued = await service.create(user, input(3));
+      await service.cancel(user, queued.id);
+      expect((await charges(user)).filter((c) => c.status === 'released')).toHaveLength(4);
+    });
+
+    it('applies the margin, and refuses (creating nothing) above the monthly cap', async () => {
+      const user = await customUser({ marginBps: 1000, monthlyCapCents: 20 }); // +10%, €0.20 a month
+      const { service } = setup(new FakeImageAdapter());
+      await service.create(user, input());
+      expect((await charges(user))[0]!.priceMicros).toBe(Math.round(FLASH_MICROS * 1.1));
+      const error = await service.create(user, input(2)).catch((e: unknown) => e);
+      expect((error as AppError).code).toBe('PAYMENT_REQUIRED');
+      expect((error as AppError).details).toMatchObject({ reason: 'monthly_cap' });
+      expect(await db.generationJob.count({ where: { userId: user } })).toBe(1);
+      expect(await charges(user)).toHaveLength(1);
+    });
+
+    it('batch delivery is billed at half the provider cost', async () => {
+      const user = await customUser();
+      const { service } = setup(new FakeImageAdapter());
+      await service.createBulk(user, {
+        templateId: 'product-only',
+        modelKey: model.key,
+        quality: 'standard',
+        aspectRatio: '9:16',
+        text: { mode: 'none' },
+        products: [{ productId, count: 1 }],
+        delivery: 'batch',
+      });
+      expect((await charges(user))[0]).toMatchObject({ priceMicros: Math.round(FLASH_MICROS / 2), providerCostMicroUsd: 45_000 });
+    });
+
+    it('revisions: free for credit users, billed at cost on a custom plan', async () => {
+      const { service, processor, ledger } = setup(new FakeImageAdapter());
+      const creditUser = newUser();
+      const paid = await service.create(creditUser, input());
+      await processor.process(paid.items[0]!.id);
+      const free = await service.revise(creditUser, paid.items[0]!.id, { mode: 'regenerate' });
+      await processor.process(free.items[0]!.versions[0]!.id);
+      expect(await ledger.balance(creditUser)).toMatchObject({ balance: 49, reserved: 0 });
+      expect(await charges(creditUser)).toHaveLength(0);
+
+      const user = await customUser();
+      const job = await service.create(user, input());
+      await processor.process(job.items[0]!.id);
+      const revised = await service.revise(user, job.items[0]!.id, { mode: 'regenerate' });
+      await processor.process(revised.items[0]!.versions[0]!.id);
+      expect((await charges(user)).map((c) => [c.status, c.priceMicros])).toEqual([
+        ['captured', FLASH_MICROS],
+        ['captured', FLASH_MICROS],
+      ]);
+    });
+
+    it('a model without a cost price can’t be used on a custom plan', async () => {
+      const user = await customUser();
+      const unpriced = { ...model, params: { ...model.params, costPerImageUsd: undefined } } as ModelSpec;
+      const { service } = setup(new FakeImageAdapter(), undefined, { models: { get: async () => unpriced, list: async () => [unpriced] } });
+      await expect(service.create(user, input())).rejects.toThrow(/no cost price/);
+      expect(await db.generationJob.count({ where: { userId: user } })).toBe(0);
     });
   });
 });

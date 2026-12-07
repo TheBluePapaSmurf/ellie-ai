@@ -4,6 +4,7 @@ import { AuthApiModule } from '@ellie/mod-auth/api';
 import { AvatarsApiModule } from '@ellie/mod-avatars/api';
 import { BillingApiModule } from '@ellie/mod-billing/api';
 import { CreditsApiModule } from '@ellie/mod-credits/api';
+import { CustomPlansApiModule } from '@ellie/mod-custom-plans/api';
 import { DailyApiModule } from '@ellie/mod-daily/api';
 import { EditorApiModule } from '@ellie/mod-editor/api';
 import { GenerationApiModule } from '@ellie/mod-generation/api';
@@ -60,6 +61,7 @@ export class AppModule {
         TemplatesApiModule,
         PromptEngineApiModule,
         CreditsApiModule,
+        CustomPlansApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         MediaApiModule,
         EditorApiModule,
         AiModule.forRoot(env),

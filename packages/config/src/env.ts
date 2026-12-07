@@ -46,6 +46,13 @@ export const authEnv = z.object({
 export const stripeEnv = z.object({
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  /** Optional Stripe tax rate (e.g. 21% VAT) added to custom-plan usage invoices; usage prices are excl. VAT. */
+  STRIPE_USAGE_TAX_RATE_ID: z.string().optional(),
+});
+
+/** Custom plans (pay-as-you-go at cost): provider prices are in USD, customers pay in EUR. */
+export const usagePricingEnv = z.object({
+  USD_EUR_RATE: z.coerce.number().positive().max(10).default(0.9),
 });
 
 /** TikTok Shop Partner Center app (shop connections). All three or none; none = demo in development, off in production. */

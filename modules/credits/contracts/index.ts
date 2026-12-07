@@ -10,6 +10,9 @@
  * | batch partly succeeded            | per item: only successes are captured |
  * | cancelled before processing       | release the queued items              |
  * | hold stuck (crash/bug)            | reconciler releases after a timeout   |
+ *
+ * Users on a custom plan (pay-as-you-go, see custom-plans) are funded by a `MeteredFunding`
+ * port instead of their balance: the same calls, but a hold becomes a usage charge at cost.
  */
 
 export interface CreditBalanceDto {
@@ -18,6 +21,8 @@ export interface CreditBalanceDto {
   available: number;
   /** Of the balance: credits from the current subscription period (they expire at renewal). */
   fromSubscription: number;
+  /** `custom`: the user is on a custom plan and pays per use; the balance isn't spent. */
+  funding: 'credits' | 'custom';
 }
 
 /**
@@ -29,7 +34,12 @@ export type TransactionHandle = { readonly __brand: 'TransactionHandle' } | obje
 export interface CreditHold {
   /** Reference id, e.g. the generation item id (one hold per reference). */
   referenceId: string;
+  /** Credits. 0 = free for credit users (revisions): no hold is placed on the balance. */
   amount: number;
+  /** What this item costs us at the provider (batch already halved); null = unknown. Custom plans bill this. */
+  providerCostUsd: number | null;
+  /** Model used (shown on usage statements). */
+  modelKey: string;
 }
 
 export interface CreditLedger {
@@ -44,6 +54,8 @@ export interface CreditLedger {
   /** Adds credits once per idempotency key (starter credits, subscription renewals, admin). */
   grant(tx: TransactionHandle, userId: string, amount: number, idempotencyKey: string, note: string): Promise<boolean>;
   balance(userId: string): Promise<CreditBalanceDto>;
+  /** Whether `reserve` would succeed right now (holds nothing). For up-front checks such as Daily Drops. */
+  canCover(userId: string, holds: CreditHold[]): Promise<boolean>;
   /**
    * Subscription period started (or plan changed): unused credits of the previous period expire
    * (never credits that are held for running generations), then the plan's credits are added.
@@ -53,6 +65,25 @@ export interface CreditLedger {
 }
 
 export const CREDIT_LEDGER = Symbol('CREDIT_LEDGER');
+
+/**
+ * Port for users whose generations are NOT paid from their credit balance (custom plan,
+ * implemented by custom-plans). The ledger asks it first; every method says whether it handled
+ * the call, so credit users are unaffected. Runs in the caller's transaction like the ledger.
+ */
+export interface MeteredFunding {
+  isMetered(userId: string): Promise<boolean>;
+  /** Takes the holds for a metered user (or throws PAYMENT_REQUIRED and takes nothing). False = not metered. */
+  reserve(tx: TransactionHandle, userId: string, holds: CreditHold[]): Promise<boolean>;
+  /** Settles a metered hold. Returns 'none' when there is no metered hold with this id. */
+  settle(tx: TransactionHandle, referenceId: string, to: 'captured' | 'released'): Promise<'settled' | 'already' | 'none'>;
+  /** Releases the metered holds among these ids; returns every id it owns (settled now or before). */
+  releaseMany(tx: TransactionHandle, referenceIds: readonly string[]): Promise<{ owned: string[]; released: number }>;
+  /** Null = not metered (credits decide). */
+  canCover(userId: string, holds: CreditHold[]): Promise<boolean | null>;
+}
+
+export const METERED_FUNDING = Symbol('METERED_FUNDING');
 
 /** Credits every new account receives during the alpha (before subscriptions exist). */
 export const ALPHA_STARTER_CREDITS = 300;

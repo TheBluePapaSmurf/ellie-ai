@@ -239,13 +239,19 @@ function RunNow() {
     );
   }
   const p = preview.data;
-  const tooExpensive = p ? p.credits > p.available : false;
+  const tooExpensive = p ? !p.affordable : false;
   return (
     <div className="flex basis-full flex-col gap-2 rounded-[var(--radius-control)] bg-backdrop p-3">
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       {p && !p.canRunToday ? <p className="text-sm">{t('alreadyToday')}</p> : null}
-      {p && p.canRunToday ? <p className="text-sm">{t('preview', { products: p.products, images: p.images, credits: p.credits, available: p.available })}</p> : null}
-      {tooExpensive ? <p className="text-sm text-danger">{t('notEnough')}</p> : null}
+      {p && p.canRunToday ? (
+        <p className="text-sm">
+          {p.funding === 'custom'
+            ? t('previewCustom', { products: p.products, images: p.images })
+            : t('preview', { products: p.products, images: p.images, credits: p.credits, available: p.available })}
+        </p>
+      ) : null}
+      {tooExpensive ? <p className="text-sm text-danger">{t(p?.funding === 'custom' ? 'overCap' : 'notEnough')}</p> : null}
       <div className="flex gap-2">
         <Button
           disabled={!p || !p.canRunToday || tooExpensive || run.isPending}

@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { InvalidWebhookSignatureError, type BillingEvent, type BillingGateway, type PaidInvoice, type SubscriptionState } from '../domain/billing-events';
+import { InvalidWebhookSignatureError, type BillingEvent, type BillingGateway, type PaidInvoice, type SubscriptionState, type UsageInvoiceRequest } from '../domain/billing-events';
 
 const id = (value: string | { id: string } | null | undefined): string | null =>
   value == null ? null : typeof value === 'string' ? value : value.id;
@@ -158,6 +158,40 @@ export class StripeGateway implements BillingGateway {
     return this.portalConfigurationId;
   }
 
+  async createUsageInvoice(input: UsageInvoiceRequest): Promise<{ invoiceId: string; hostedUrl: string | null; paid: boolean }> {
+    const key = `usage-invoice:${input.usageInvoiceId}`;
+    // A retry after Stripe's 24 h idempotency window must not invoice twice: look for an earlier attempt first.
+    const earlier = await this.stripe.invoices.search({ query: `metadata['usageInvoiceId']:'${input.usageInvoiceId}'`, limit: 1 });
+    const found = earlier.data.find((inv) => inv.status !== 'draft' && inv.status !== 'void');
+    if (found) return { invoiceId: found.id!, hostedUrl: found.hosted_invoice_url ?? null, paid: found.status === 'paid' };
+    const customer = await this.stripe.customers.retrieve(input.customerId);
+    const automatic = !customer.deleted && Boolean(customer.invoice_settings?.default_payment_method ?? customer.default_source);
+    const draft = await this.stripe.invoices.create(
+      {
+        customer: input.customerId,
+        currency: 'eur',
+        description: input.description,
+        // Only the lines below: never sweep in other pending invoice items.
+        pending_invoice_items_behavior: 'exclude',
+        collection_method: automatic ? 'charge_automatically' : 'send_invoice',
+        ...(automatic ? {} : { days_until_due: 14 }),
+        ...(input.taxRateId ? { default_tax_rates: [input.taxRateId] } : {}),
+        auto_advance: true,
+        metadata: { usageInvoiceId: input.usageInvoiceId },
+      },
+      { idempotencyKey: key },
+    );
+    for (const [index, line] of input.lines.entries()) {
+      await this.stripe.invoiceItems.create(
+        { customer: input.customerId, invoice: draft.id, currency: 'eur', amount: line.amountCents, description: line.description },
+        { idempotencyKey: `${key}:line:${index}` },
+      );
+    }
+    let invoice = draft.status === 'draft' ? await this.stripe.invoices.finalizeInvoice(draft.id!, {}, { idempotencyKey: `${key}:finalize` }) : draft;
+    if (!automatic && invoice.status === 'open') invoice = await this.stripe.invoices.sendInvoice(invoice.id!, {}, { idempotencyKey: `${key}:send` });
+    return { invoiceId: invoice.id!, hostedUrl: invoice.hosted_invoice_url ?? null, paid: invoice.status === 'paid' };
+  }
+
   async syncPrices(plans: { key: string; name: string; description: string; priceCents: number; currency: string }[]): Promise<Record<string, string>> {
     const result: Record<string, string> = {};
     for (const plan of plans) {
@@ -249,5 +283,6 @@ function paidInvoice(invoice: Stripe.Invoice): PaidInvoice {
     subscriptionId: id(invoice.parent?.subscription_details?.subscription),
     priceId: id(line?.pricing?.price_details?.price),
     billingReason: invoice.billing_reason ?? null,
+    usageInvoiceId: invoice.metadata?.usageInvoiceId ?? null,
   };
 }

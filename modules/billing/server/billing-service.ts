@@ -2,7 +2,7 @@ import { AppError, NotFoundError, ValidationError } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { Logger } from '@ellie/observability';
-import type { AdminPlanDto, BillingOverviewDto, PlanDto, SubscriptionDto, SubscriptionStatus, UpdatePlanInput } from '../contracts';
+import type { AdminPlanDto, BillingOverviewDto, PlanDto, SubscriptionDto, SubscriptionStatus, UpdatePlanInput, UsageInvoiceDto } from '../contracts';
 import type { TxClient } from '@ellie/db';
 import { configurePortal } from './plans';
 import {
@@ -75,9 +75,21 @@ export class BillingService {
     });
   }
 
+  /** Custom-plan usage invoices, newest first. */
+  async usageInvoices(userId: string): Promise<UsageInvoiceDto[]> {
+    const rows = await this.deps.db.usageInvoice.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 24,
+      select: { id: true, periodEnd: true, amountCents: true, images: true, status: true, hostedUrl: true },
+    });
+    return rows.map((r) => ({ ...r, periodEnd: r.periodEnd.toISOString(), status: r.status as UsageInvoiceDto['status'] }));
+  }
+
   async portal(userId: string): Promise<string> {
     const gateway = this.requireGateway();
     const subscription = await this.deps.db.billingSubscription.findUnique({ where: { userId } });
+    // Custom-plan customers get a Stripe customer with their first usage invoice; the portal then shows their invoices.
     if (!subscription) throw new ValidationError('You don’t have a subscription yet.');
     return gateway.createPortal({ customerId: subscription.stripeCustomerId, returnUrl: `${this.deps.appUrl}/account` });
   }
@@ -141,6 +153,10 @@ export class BillingService {
           return;
 
         case 'invoice_paid':
+          if (event.usageInvoiceId) {
+            await tx.usageInvoice.updateMany({ where: { id: event.usageInvoiceId }, data: { status: 'paid', stripeInvoiceId: event.invoiceId } });
+            return;
+          }
           await this.grantForInvoice(tx, event);
           return;
       }

@@ -4,8 +4,8 @@ import { toNodeHandler } from 'better-auth/node';
 import type { Express } from 'express';
 import type { DbClient } from '@ellie/db';
 import { DB, SESSION_RESOLVER, SessionGuard } from '@ellie/nest-kit';
-import { AUTH_BASE_PATH, USER_STATS, type UserStats } from '../contracts';
-import { BetterAuthSessionResolver, createAuth, type Auth } from '../server';
+import { AUTH_BASE_PATH, USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '../contracts';
+import { BetterAuthSessionResolver, PrismaUserDirectory, createAuth, type Auth } from '../server';
 import { AUTH } from './auth.tokens';
 import { MeController } from './me.controller';
 
@@ -54,8 +54,9 @@ export class AuthApiModule {
             },
           }),
         },
+        { provide: USER_DIRECTORY, inject: [DB], useFactory: (db: DbClient): UserDirectory => new PrismaUserDirectory(db) },
       ],
-      exports: [AUTH, SESSION_RESOLVER, USER_STATS],
+      exports: [AUTH, SESSION_RESOLVER, USER_STATS, USER_DIRECTORY],
       global: true,
     };
   }

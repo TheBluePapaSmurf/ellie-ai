@@ -40,6 +40,20 @@ export interface RedirectDto {
 
 export const BILLING_API = '/api/billing';
 
+/** A monthly invoice for custom-plan usage (amounts excl. VAT). */
+export interface UsageInvoiceDto {
+  id: string;
+  /** Usage before this moment (start of a UTC month) is on the invoice. */
+  periodEnd: string;
+  amountCents: number;
+  images: number;
+  status: 'pending' | 'open' | 'paid';
+  /** Stripe's hosted invoice page (pay / download), when created. */
+  hostedUrl: string | null;
+}
+
+export const USAGE_INVOICES_API = '/api/billing/usage-invoices';
+
 /** Subscriptions that grant credits and access. */
 export const ACTIVE_STATUSES: readonly SubscriptionStatus[] = ['active', 'trialing'];
 
@@ -74,6 +88,8 @@ export interface BillingStats {
   subscriptions(): Promise<SubscriptionCount[]>;
   /** Monthly recurring revenue of active/trialing subscriptions, in cents per currency. */
   mrr(): Promise<{ currency: string; cents: number }[]>;
+  /** Current subscription (plan + status) of these users; users without one are left out. */
+  subscriptionsOf(userIds: readonly string[]): Promise<{ userId: string; planKey: string | null; status: SubscriptionStatus }[]>;
 }
 
 export const BILLING_STATS = Symbol('BILLING_STATS');

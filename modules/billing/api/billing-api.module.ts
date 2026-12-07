@@ -5,7 +5,7 @@ import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import type { Logger } from '@ellie/observability';
 import { CurrentUser, DB, LOGGER, Public, RateLimit, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { BILLING_STATS, CheckoutInput, ConfirmCheckoutInput, UpdatePlanInput, type AdminPlanDto, type BillingOverviewDto, type RedirectDto } from '../contracts';
+import { BILLING_STATS, CheckoutInput, ConfirmCheckoutInput, UpdatePlanInput, type AdminPlanDto, type BillingOverviewDto, type RedirectDto, type UsageInvoiceDto } from '../contracts';
 import { PrismaBillingStats } from '../server/billing-stats';
 import { BillingService } from '../server/billing-service';
 import { StripeGateway } from '../server/stripe-gateway';
@@ -25,6 +25,11 @@ class BillingController {
   @Get()
   overview(@CurrentUser() user: RequestUser): Promise<BillingOverviewDto> {
     return this.billing.overview(user.id);
+  }
+
+  @Get('usage-invoices')
+  usageInvoices(@CurrentUser() user: RequestUser): Promise<UsageInvoiceDto[]> {
+    return this.billing.usageInvoices(user.id);
   }
 
   @Post('checkout')

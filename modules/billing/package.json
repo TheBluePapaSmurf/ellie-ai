@@ -2,7 +2,7 @@
   "name": "@ellie/mod-billing",
   "version": "0.0.0",
   "private": true,
-  "description": "Billing: subscription plans, Stripe Checkout / Customer Portal and webhooks that turn paid invoices into credits.",
+  "description": "Billing: subscription plans, Stripe Checkout / Customer Portal, webhooks that turn paid invoices into credits, and monthly usage invoices for custom plans.",
   "exports": {
     "./contracts": "./contracts/index.ts",
     "./api": "./api/index.ts",
@@ -15,7 +15,10 @@
   "dependencies": {
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-custom-plans": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
     "@ellie/ui": "workspace:*",
     "@nestjs/common": "^12.6.3",
