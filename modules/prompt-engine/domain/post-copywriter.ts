@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   CART_CTA,
-  MAX_CAPTION_LENGTH,
   MAX_HASHTAGS,
   type CarouselLanguage,
   type OfferText,
@@ -10,18 +9,21 @@ import {
   type PostCopyInput,
   type PostCopywriter,
   endsWithCartCta,
-  withCartCta,
 } from '../contracts';
 
 const LANGUAGE_NAME: Record<CarouselLanguage, string> = { nl: 'Dutch', en: 'English', de: 'German', fr: 'French' };
 
 /** What each template's post is, so the copy fits the format. Unknown templates read as a product photo. */
 const FORMAT: Record<string, string> = {
-  'product-only': 'a product photo post (Instagram/TikTok feed): 2–4 short sentences, 6–10 hashtags',
-  'person-with-product': 'a lifestyle photo of a person using the product (Instagram/TikTok feed): 2–4 short sentences, personal tone, 6–10 hashtags',
-  'whatsapp-status': 'a WhatsApp Status: 1–2 short, personal sentences like a shop owner talking to customers, at most 3 hashtags',
-  'product-carousel': 'a 3-slide carousel (problem → the product as the solution → why buy now): 3–5 sentences that make people swipe, 6–10 hashtags',
+  'product-only': 'a product photo post (Instagram/TikTok feed), 6–10 hashtags',
+  'person-with-product': 'a lifestyle photo of a person using the product (Instagram/TikTok feed), personal tone, 6–10 hashtags',
+  'whatsapp-status': 'a WhatsApp Status, personal like a shop owner talking to customers, at most 3 hashtags',
+  'product-carousel': 'a 3-slide carousel (problem → the product as the solution → why buy now) that makes people swipe, 6–10 hashtags',
 };
+
+/** A caption is ONE line: a short hook + the cart line. Longer answers are cut before the cart line. */
+export const CAPTION_LINE_MAX = 150;
+const HOOK_MAX = 80;
 
 /** Loose on purpose: parse() repairs overflows instead of failing the whole batch. */
 const Answer = z.object({
@@ -34,15 +36,14 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Answer, { target: 'draft-7', unrepresenta
  * Instructions live here, server-only.
  */
 export class PostCopywriterV1 implements PostCopywriter {
-  readonly version = 'post-copywriter-1.1.0';
+  readonly version = 'post-copywriter-1.2.0';
 
   request(input: PostCopyInput): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
     const system = [
       'You are a social-media copywriter for small webshops. You write the caption and hashtags that go with a product post.',
       `Write every caption in ${language}, in the natural voice of the shop: warm, concrete and benefit-first. No clichés like "game changer", no exaggerated health or medical claims.`,
-      'Open with a hook that stops the scroll. Mention the product by name once. Use at most two emojis per caption.',
-      `End every caption with a short call to action whose last words are exactly "${CART_CTA[input.language]}" (that sentence is always the last line; an emoji after it is fine).`,
+      `Every caption is exactly ONE line, no line breaks: one short hook sentence (at most ${HOOK_MAX} characters) that stops the scroll with the product's main benefit, followed on the same line by "${CART_CTA[input.language]}". Nothing else. At most one emoji.`,
       'Use only the price and deal texts given for a post, exactly as written. Never invent prices, discounts, stock or deadlines.',
       'Hashtags: a mix of product, category and audience tags in the caption language, lowercase, no spaces, each starting with #. Do not put hashtags inside the caption.',
       'Answer with one entry per post, using the post\'s ref exactly.',
@@ -71,11 +72,8 @@ export class PostCopywriterV1 implements PostCopywriter {
     const wanted = new Set(refs);
     for (const post of answer.data.posts) {
       if (!wanted.has(post.ref) || copy.has(post.ref)) continue;
-      const body = post.caption.trim();
-      if (!body) continue;
-      // The cart line is always the last line: a long caption is cut before it, never through it.
-      const fits = body.length <= MAX_CAPTION_LENGTH && endsWithCartCta(body, language);
-      const caption = fits ? body : withCartCta(clip(body, MAX_CAPTION_LENGTH - CART_CTA[language].length - 4), language);
+      const caption = oneLineCaption(post.caption, language);
+      if (!caption) continue;
       copy.set(post.ref, { caption, hashtags: normaliseHashtags(post.hashtags) });
     }
     return copy;
@@ -103,6 +101,23 @@ function describeOffer(offer: OfferText): string {
   ]
     .filter(Boolean)
     .join(', ');
+}
+
+/**
+ * The caption as ONE line ending with the cart line: line breaks become spaces, and a caption that
+ * is too long keeps its first sentence(s) up to the limit, never cutting through the cart line.
+ */
+export function oneLineCaption(text: string, language: CarouselLanguage): string | null {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (!line) return null;
+  if (line.length <= CAPTION_LINE_MAX && endsWithCartCta(line, language)) return line;
+  const cta = CART_CTA[language];
+  const at = endsWithCartCta(line, language) ? line.toLowerCase().lastIndexOf(cta.toLowerCase()) : -1;
+  let hook = clip((at > 0 ? line.slice(0, at) : line).trim(), CAPTION_LINE_MAX - cta.length - 4);
+  if (!hook) return `${cta} 🛒`;
+  // "Stralende huid in één minuut" + cart line reads as two sentences.
+  if (/[\p{L}\p{N}]$/u.test(hook)) hook += '.';
+  return `${hook} ${cta} 🛒`;
 }
 
 /** Cuts at the last sentence or word that fits. */

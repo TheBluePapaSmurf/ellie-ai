@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakePostCopyAnswer } from '../api';
-import { PostCopywriterV1, normaliseHashtags } from '../domain/post-copywriter';
+import { CAPTION_LINE_MAX, PostCopywriterV1, normaliseHashtags, oneLineCaption } from '../domain/post-copywriter';
 
 const writer = new PostCopywriterV1();
 const posts = [
@@ -30,7 +30,7 @@ describe('PostCopywriterV1', () => {
       ['e1', 'e2'],
       'nl',
     );
-    expect(copy.get('e1')!.caption).toBe('Zo fijn! Bestel snel.\n\nNu verkrijgbaar via het winkelmandje 🛒');
+    expect(copy.get('e1')!.caption).toBe('Zo fijn! Bestel snel. Nu verkrijgbaar via het winkelmandje 🛒');
     expect(copy.get('e2')!.caption).toBe('Heerlijk. Nu verkrijgbaar via het winkelmandje! 🛒');
   });
 
@@ -47,9 +47,22 @@ describe('PostCopywriterV1', () => {
       'en',
     );
     expect([...copy.keys()]).toEqual(['e1']);
-    expect(copy.get('e1')!.caption.length).toBeLessThanOrEqual(600);
+    expect(copy.get('e1')!.caption.length).toBeLessThanOrEqual(CAPTION_LINE_MAX);
     expect(copy.get('e1')!.caption.endsWith('Now available via the shopping cart 🛒')).toBe(true);
     expect(copy.get('e1')!.hashtags).toEqual(['#glowskin', '#serum']);
+  });
+
+  it('makes every caption one line and keeps the cart line whole', () => {
+    expect(writer.request({ language: 'nl', posts }).system).toContain('exactly ONE line');
+    expect(oneLineCaption('Stralende huid in één minuut\n\nNu verkrijgbaar via het winkelmandje', 'nl')).toBe(
+      'Stralende huid in één minuut Nu verkrijgbaar via het winkelmandje',
+    );
+    expect(oneLineCaption('Stralende huid in één minuut', 'nl')).toBe('Stralende huid in één minuut. Nu verkrijgbaar via het winkelmandje 🛒');
+    const long = oneLineCaption(`${'Zo zacht en licht. '.repeat(12)}Nu verkrijgbaar via het winkelmandje!`, 'nl')!;
+    expect(long.length).toBeLessThanOrEqual(CAPTION_LINE_MAX);
+    expect(long).not.toContain('\n');
+    expect(long.endsWith('Nu verkrijgbaar via het winkelmandje 🛒')).toBe(true);
+    expect(oneLineCaption('  \n ', 'nl')).toBeNull();
   });
 
   it('answers nothing (instead of throwing) for a malformed answer', () => {

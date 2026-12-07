@@ -4,6 +4,9 @@ import { StepError, byText, click, fileFromBase64, pasteText, pause, pressKey, s
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { STUDIO } from './selectors';
 
+/** How long to wait for TikTok's "photo stored" marker before filling in the form anyway. */
+const UPLOAD_SETTLE_MS = 15_000;
+
 /**
  * Fills in one photo post in TikTok Studio and schedules it. Every step waits for its element and
  * fails with its own name, so a changed page says exactly where it broke. Never clicks "Post".
@@ -14,11 +17,13 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], testM
     await upload(images);
     await step(() => writeDescription(postDescription(task.caption, task.hashtags)));
     await step(markAiGenerated);
-    const productLinked = task.tiktokProductId ? await step(() => linkProduct(task.tiktokProductId!)) : false;
+    const link: LinkOutcome = task.tiktokProductId
+      ? await step(() => linkProduct(task.tiktokProductId!, task.productName))
+      : { linked: false, problem: 'This product has no TikTok product id in Ellie (product page → TikTok Shop link)' };
     await step(() => setSchedule(localSlot(task.scheduledAt)));
-    if (testMode) return { outcome: 'tested', productLinked };
+    if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem };
     await step(confirmSchedule);
-    return { outcome: 'scheduled', productLinked };
+    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem };
   } catch (error) {
     if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message };
     return { outcome: 'failed', step: 'unexpected', error: String(error instanceof Error ? error.message : error) };
@@ -73,9 +78,9 @@ async function upload(images: TaskImage[]): Promise<void> {
     'TikTok didn’t accept the photos',
     90_000,
   );
-  // Then wait until every photo is stored at TikTok (no spinner any more). Touching the form while
-  // photos are still uploading is asking for trouble. If the marker never shows, carry on after
-  // the wait: the Schedule button stays disabled until TikTok is ready anyway.
+  // Give TikTok a moment to store the photos (no spinner any more), but don't sit out a long wait:
+  // in a background tab the marker often shows late or not at all. The Schedule button stays
+  // disabled until TikTok has the photos, and confirmSchedule waits for that.
   await waitFor(
     () => {
       if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
@@ -84,17 +89,17 @@ async function upload(images: TaskImage[]): Promise<void> {
     },
     'upload',
     'The photos are still uploading',
-    120_000,
+    UPLOAD_SETTLE_MS,
   ).catch((error: unknown) => {
     if (error instanceof StepError && error.step === 'studio-crashed') throw error;
   });
-  await pause(1500, 2500);
+  await pause(500, 900);
 }
 
 async function writeDescription(text: string): Promise<void> {
   const editor = await waitFor(() => document.querySelector<HTMLElement>(STUDIO.description), 'description', 'The description field wasn’t found');
   pasteText(editor, text);
-  await pause(800, 1400);
+  await pause(400, 700);
   const typed = (editor.textContent ?? '').replace(/\s+/g, ' ');
   const start = text.slice(0, 30).replace(/\s+/g, ' ');
   if (!typed.includes(start)) throw new StepError('description', 'The caption didn’t end up in the description');
@@ -116,8 +121,14 @@ async function markAiGenerated(): Promise<void> {
   }
 }
 
-/** Add link → Products → this product. Answers false (and closes the dialog) when it can't. */
-async function linkProduct(productId: string): Promise<boolean> {
+export interface LinkOutcome {
+  linked: boolean;
+  /** Why the link wasn't added (shown in the log and stored with the post). */
+  problem: string | null;
+}
+
+/** Add link → Products → this product. Never fails the post: closes the dialog and says why. */
+async function linkProduct(productId: string, productName: string): Promise<LinkOutcome> {
   try {
     const add = await waitFor(() => document.querySelector(STUDIO.addLinkButton), 'product-link', 'No “Add link” button', 10_000);
     click(add);
@@ -126,27 +137,54 @@ async function linkProduct(productId: string): Promise<boolean> {
     const next = await waitFor(() => typeModal.querySelector(STUDIO.modalPrimary), 'product-link', 'No “Next” in the link dialog', 10_000);
     click(next);
     const search = await waitFor(() => topModal(STUDIO.modal)?.querySelector<HTMLInputElement>(STUDIO.productSearch), 'product-link', 'The product list didn’t open', 15_000);
-    setInputValue(search, productId);
-    pressKey(search, 'Enter');
-    const row = await waitFor(
-      () => Array.from(topModal(STUDIO.modal)?.querySelectorAll<HTMLElement>(STUDIO.productRow) ?? []).find((r) => (r.textContent ?? '').includes(productId)),
-      'product-link',
-      'This product isn’t in your TikTok Shop showcase',
-      15_000,
-    );
+    const row = await findProductRow(search, productId, productName);
     click(row.querySelector(STUDIO.productRadio) ?? row);
     await pause();
     click(await waitFor(() => enabled(topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Next” after choosing the product'));
-    await pause(1200, 1800);
+    await pause(600, 1000);
     // The last screen (product name) confirms with its primary button ("Add").
     const addButton = await waitFor(() => enabled(topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Add” for the product name', 10_000);
     click(addButton);
     await waitFor(() => !topModal(STUDIO.modal), 'product-link', 'The product dialog didn’t close', 10_000);
-    return true;
-  } catch {
+    return { linked: true, problem: null };
+  } catch (error) {
     await closeModals();
-    return false;
+    return { linked: false, problem: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * The product's row in TikTok's product list. TikTok's search box may search names only, so: the
+ * list as it opens, then a search by id, then by name. A row is only taken when it shows the
+ * product id, or (when TikTok shows no ids) when exactly one row has the product's exact name.
+ */
+async function findProductRow(search: HTMLInputElement, productId: string, productName: string): Promise<HTMLElement> {
+  const rows = () => Array.from(topModal(STUDIO.modal)?.querySelectorAll<HTMLElement>(STUDIO.productRow) ?? []);
+  const name = productName.trim().toLowerCase();
+  const match = () => {
+    const all = rows();
+    const byId = all.find((r) => (r.textContent ?? '').includes(productId));
+    if (byId) return byId;
+    const byName = all.filter((r) => Array.from(r.querySelectorAll('td, span, p, div')).some((cell) => (cell.textContent ?? '').trim().toLowerCase() === name));
+    return byName.length === 1 ? byName[0]! : null;
+  };
+  const attempt = (timeoutMs: number) => waitFor(match, 'product-link', '', timeoutMs).catch(() => null);
+
+  const listed = await attempt(3_000);
+  if (listed) return listed;
+  for (const query of [productId, productName.slice(0, 60)]) {
+    setInputValue(search, query);
+    pressKey(search, 'Enter');
+    const found = await attempt(8_000);
+    if (found) return found;
+  }
+  const shown = rows().length;
+  throw new StepError(
+    'product-link',
+    shown === 0
+      ? `TikTok found no products for “${productName}” (id ${productId}). Is it in your TikTok Shop / showcase?`
+      : `“${productName}” (id ${productId}) isn’t among the ${shown} products TikTok shows`,
+  );
 }
 
 async function closeModals(): Promise<void> {
@@ -230,8 +268,9 @@ async function pickTime(slot: LocalSlot): Promise<void> {
 }
 
 async function confirmSchedule(): Promise<void> {
-  const button = await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready', 60_000);
-  await pause(800, 1500);
+  // This is also where a still-running photo upload is waited out (the button is disabled until then).
+  const button = await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready (photos still uploading?)', 180_000);
+  await pause(400, 800);
   // Safety: only click when the form is set to "Schedule" and the button isn't a "Post" button.
   const label = (button.textContent ?? '').trim().toLowerCase();
   if (!document.querySelector<HTMLInputElement>(STUDIO.scheduleRadio)?.checked || (STUDIO.postNowTexts as readonly string[]).includes(label)) {

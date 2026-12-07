@@ -17,9 +17,9 @@ export interface ScheduleRequest {
 }
 
 export type StepResult =
-  | { outcome: 'scheduled'; productLinked: boolean }
+  | { outcome: 'scheduled'; productLinked: boolean; linkProblem: string | null }
   | { outcome: 'failed' | 'blocked'; step: string; error: string }
-  | { outcome: 'tested'; productLinked: boolean };
+  | { outcome: 'tested'; productLinked: boolean; linkProblem: string | null };
 
 /** From the connect page's content script. */
 export interface TokenMessage {

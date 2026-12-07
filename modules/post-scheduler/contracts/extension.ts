@@ -103,5 +103,5 @@ export type ExtensionDownloadDto = { available: true; version: string; url: stri
 
 /** What the extension reports for a claimed post (validated by TaskResultInput). */
 export type TaskResult =
-  | { outcome: 'scheduled'; productLinked: boolean }
+  | { outcome: 'scheduled'; productLinked: boolean; /** Why no product link was added. */ linkProblem?: string | null }
   | { outcome: 'failed' | 'blocked'; step: string; error: string };

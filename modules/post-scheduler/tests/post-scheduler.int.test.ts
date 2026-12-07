@@ -101,6 +101,15 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
   });
 
+  it('keeps why a post was scheduled without its product link', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(1));
+    const task = await scheduler.claim(user);
+    if (task.state !== 'task') throw new Error('expected a task');
+    const result = await scheduler.report(user, task.task.id, { outcome: 'scheduled', productLinked: false, linkProblem: 'Not among the 3 products TikTok shows' });
+    expect(result).toMatchObject({ status: 'scheduled', productLinked: false, step: 'product-link', error: 'Not among the 3 products TikTok shows' });
+  });
+
   it('gives a lapsed claim to the next tab and moves a time that has come too close', async () => {
     now = new Date('2026-12-07T05:30:00Z');
     const { user, scheduler } = serviceFor(dropFor(1));
