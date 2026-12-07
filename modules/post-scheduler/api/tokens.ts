@@ -1,0 +1,1 @@
+export const EXTENSION_PACKAGER = Symbol('EXTENSION_PACKAGER');

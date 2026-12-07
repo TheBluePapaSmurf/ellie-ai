@@ -27,7 +27,7 @@ const PHOTO_UPLOADS: PhotoUploadConfig = {
   requestTicket: requestUploadTicket,
 };
 
-type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'priceCents' | 'images', string>>;
+type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'priceCents' | 'tiktokProductId' | 'images', string>>;
 
 /** Create (no id) or edit (id) a product. One form, one validation schema, shared with the API. */
 export function ProductEditor({ productId }: { productId?: string }) {
@@ -67,6 +67,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       brand: form.get('brand'),
       description: form.get('description') ?? '',
       priceCents: parsePriceInput(String(form.get('price') ?? '')),
+      tiktokProductId: String(form.get('tiktokProductId') ?? ''),
       images: photos.toRefs(),
     });
     if (!parsed.success) {
@@ -98,6 +99,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       brand: draft.brand,
       description: draft.description,
       price: draft.priceCents === null ? null : priceInputValue(draft.priceCents),
+      tiktokProductId: draft.tiktokProductId,
     };
     for (const [field, value] of Object.entries(values)) {
       const element = form.elements.namedItem(field);
@@ -152,6 +154,15 @@ export function ProductEditor({ productId }: { productId?: string }) {
             inputMode="decimal"
             defaultValue={priceInputValue(detail?.priceCents)}
             error={errors.priceCents}
+          />
+          <TextField
+            name="tiktokProductId"
+            label={t('tiktokProductId')}
+            placeholder={t('tiktokProductIdPlaceholder')}
+            hint={t('tiktokProductIdHint')}
+            inputMode="numeric"
+            defaultValue={detail?.tiktokProductId ?? ''}
+            error={errors.tiktokProductId}
           />
         </div>
 

@@ -81,6 +81,13 @@ module.exports = {
       to: { path: '^modules/[^/]+/(ui|api)/' },
     },
     {
+      name: 'extension-uses-contracts-only',
+      comment: 'The Chrome extension runs in the browser and talks to the API over HTTP: contracts only.',
+      severity: 'error',
+      from: { path: '^apps/extension/' },
+      to: { path: ['^modules/[^/]+/(api|server|domain|ui)/', '^packages/(?!core/)'] },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

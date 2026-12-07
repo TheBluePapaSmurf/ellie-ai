@@ -45,6 +45,8 @@ export const dailyMessages = {
     run: {
       now: 'Make today’s drop now',
       preview: '{products, plural, one {# product} other {# products}} · {images, plural, one {# image} other {# images}} · {credits} credits (you have {available})',
+      previewCustom: '{products, plural, one {# product} other {# products}} · {images, plural, one {# image} other {# images}} · billed at cost on your custom plan',
+      overCap: 'This drop would go over your monthly limit.',
       confirm: 'Confirm and make it',
       cancel: 'Cancel',
       notEnough: 'Not enough credits for this drop.',
@@ -57,7 +59,7 @@ export const dailyMessages = {
       planning: 'Ellie is picking products and planning the posts…',
       expiresIn: 'Deleted in {hours, plural, one {# hour} other {# hours}} {minutes, plural, one {# minute} other {# minutes}}',
       skipped: {
-        insufficient_credits: 'Today’s drop was skipped: not enough credits.',
+        insufficient_credits: 'Today’s drop was skipped: not enough credits (or your monthly limit was reached).',
         no_products: 'Today’s drop was skipped: add products with photos first.',
         model_unavailable: 'Today’s drop was skipped: the chosen model isn’t available. Choose another model.',
       },

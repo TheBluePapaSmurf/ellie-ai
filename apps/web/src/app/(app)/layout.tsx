@@ -3,13 +3,14 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { QueryProvider } from '@ellie/ui';
 import { TopBar } from '@/components/top-bar';
+import { canUseDailyDrops } from '@/lib/daily-access';
 import { getSessionUser } from '@/lib/session';
 
 /** Signed-in area: one session lookup per request (cached), shared by layout and pages. */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser();
   if (!user) redirect('/login');
-  const t = await getTranslations('shell');
+  const [t, daily] = await Promise.all([getTranslations('shell'), canUseDailyDrops()]);
 
   return (
     <QueryProvider>
@@ -19,7 +20,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         {t('skipToContent')}
       </a>
-      <TopBar user={user} />
+      <TopBar user={user} showDaily={daily} />
       <main id="content" className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         {children}
       </main>

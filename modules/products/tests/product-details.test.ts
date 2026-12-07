@@ -75,7 +75,7 @@ describe('ProductDetailsService', () => {
   it('reads pasted text into form fields', async () => {
     const { service, spy } = setup();
     const draft = await service.read(user, input({ text: 'Lumi Skin Glow Serum 30 ml €24,95' }));
-    expect(draft).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495, photos: [], source: 'page', shopNotice: null });
+    expect(draft).toEqual({ name: 'Glow Serum 30 ml', brand: 'Lumi Skin', description: 'A light vitamin C serum.', priceCents: 2495, photos: [], source: 'page', shopNotice: null, tiktokProductId: null });
     expect(spy.mock.calls[0]![0].prompt).toContain('Lumi Skin Glow Serum 30 ml €24,95');
     expect(spy.mock.calls[0]![0].images).toEqual([]);
   });
@@ -184,6 +184,7 @@ describe('ProductDetailsService', () => {
     expect(catalog.findProduct).toHaveBeenCalledWith(user, '1729384756102938', { maxImages: 4 });
     // The shop's price wins over whatever the model read (24,95 in the fake answer).
     expect(draft).toMatchObject({ priceCents: 2995, source: 'shop', shopNotice: null });
+    expect(draft.tiktokProductId).toMatch(/^\d+$/);
     expect(draft.photos).toHaveLength(3);
     const prompt = spy.mock.calls[0]![0].prompt;
     expect(prompt).toContain("Brand listed in the seller's shop: LUMI");

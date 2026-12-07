@@ -94,6 +94,21 @@ updates the portal (existing subscribers stay on their old price).
 
 Rotating a Stripe key or webhook secret: `gcloud secrets versions add …` and redeploy.
 
+### Custom plans (pay-as-you-go usage invoices)
+
+Custom-plan users (assigned in /admin → Users) are invoiced by the **worker** (BullMQ scheduler `usage-invoice`,
+every 6 h) at the start of each month for the previous UTC month. It needs:
+
+- The same `STRIPE_SECRET_KEY` on the worker (mounted by `deploy.sh`). A restricted key also needs **Write** on
+  Invoices and Invoice Items. Without a key nothing is invoiced; usage keeps waiting.
+- `invoice.paid` in the webhook's events (already in the list above): it marks a usage invoice paid.
+- Optional, non-secret env vars:
+  - `USD_EUR_RATE` (API and worker, default `0.9`): provider prices are in USD, usage is priced in EUR.
+  - `STRIPE_USAGE_TAX_RATE_ID` (`txr_…`, worker): the VAT rate added to usage invoices. Usage prices are excl. VAT.
+  Set them with `gcloud run services update <service> --update-env-vars=…`.
+- Customers with a saved card or SEPA mandate are charged automatically; others get the invoice by email (14 days).
+  Amounts under €0.50 carry over to the next month.
+
 ## TikTok Shop
 
 "Connect TikTok Shop" (a seller links their own shop, so a product link fills in the exact standard price
@@ -119,6 +134,15 @@ shop answers instead. To go live:
 
 Seller tokens are stored encrypted with a key derived from `AUTH_SECRET`: rotating `AUTH_SECRET` means
 every seller connects again.
+
+## Chrome extension (TikTok Studio scheduler)
+
+Nothing to configure. The server image builds `apps/extension` (Dockerfile); the API zips
+`apps/extension/dist/template` with this environment's `APP_URL` filled in the first time an admin
+clicks **Admin → Extension → Download**, stores it under `extension/…zip` (content-hashed) and hands out
+a 10-minute signed link. A new extension version = bump `apps/extension/package.json` `version` and deploy;
+installed copies are updated by loading the new zip (Chrome can't auto-update extensions outside the Web
+Store). Revoke a lost browser's access under **Admin → Extension → Connected browsers**.
 
 ## Not yet set up
 

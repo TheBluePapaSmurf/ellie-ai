@@ -39,6 +39,8 @@ interface Listing {
   photos: StoredPhoto[];
   source: 'shop' | 'link';
   shopNotice: ShopNotice | null;
+  /** The product id from the TikTok link. */
+  tiktokProductId: string;
 }
 
 /**
@@ -96,6 +98,7 @@ export class ProductDetailsService {
         photos: listing?.photos.map((p) => p.dto) ?? [],
         source: listing?.source ?? 'page',
         shopNotice: listing?.shopNotice ?? null,
+        tiktokProductId: listing?.tiktokProductId ?? null,
       };
     } finally {
       // Temporary uploads; the bucket's uploads/ lifecycle rule is the safety net.
@@ -133,13 +136,14 @@ export class ProductDetailsService {
         photos: photos.filter((p): p is StoredPhoto => p !== null),
         source: 'shop',
         shopNotice: null,
+        tiktokProductId: result.productId,
       };
     }
 
     const shopNotice: ShopNotice = lookup.kind === 'not-connected' ? 'connect' : lookup.kind;
     if (!result.title) return unreadable();
     const photo = result.photo ? await this.storePhoto(userId, result.photo.data) : null;
-    return { title: result.title, description: null, brand: null, priceCents: null, photos: photo ? [photo] : [], source: 'link', shopNotice };
+    return { title: result.title, description: null, brand: null, priceCents: null, photos: photo ? [photo] : [], source: 'link', shopNotice, tiktokProductId: result.productId };
   }
 
   /** Stores the listing photo as the user's own upload, so saving the form ingests it like any picked photo. */

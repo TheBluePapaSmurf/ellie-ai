@@ -1,7 +1,7 @@
 import { Controller, Get, Global, Inject, Module } from '@nestjs/common';
 import type { DbClient } from '@ellie/db';
 import { CurrentUser, DB, type RequestUser } from '@ellie/nest-kit';
-import { CREDIT_LEDGER, CREDIT_STATS, type CreditBalanceDto, type CreditLedger } from '../contracts';
+import { CREDIT_LEDGER, CREDIT_STATS, METERED_FUNDING, type CreditBalanceDto, type CreditLedger, type MeteredFunding } from '../contracts';
 import { PrismaCreditStats } from '../server/credit-stats';
 import { PrismaCreditLedger } from '../server/prisma-credit-ledger';
 
@@ -23,7 +23,12 @@ class CreditsController {
 @Module({
   controllers: [CreditsController],
   providers: [
-    { provide: CREDIT_LEDGER, inject: [DB], useFactory: (db: DbClient) => new PrismaCreditLedger(db) },
+    {
+      provide: CREDIT_LEDGER,
+      // Custom plans (pay-as-you-go) plug in through the METERED_FUNDING port when that module is loaded.
+      inject: [DB, { token: METERED_FUNDING, optional: true }],
+      useFactory: (db: DbClient, metered?: MeteredFunding) => new PrismaCreditLedger(db, undefined, metered ?? null),
+    },
     { provide: CREDIT_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaCreditStats(db) },
   ],
   exports: [CREDIT_LEDGER, CREDIT_STATS],

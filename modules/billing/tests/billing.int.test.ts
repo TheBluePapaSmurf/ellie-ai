@@ -110,7 +110,7 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
 
   it('spends subscription credits first and expires only their unused part at renewal', async () => {
     const holdId = newId();
-    await db.$transaction((tx) => ledger.reserve(tx, user, [{ referenceId: holdId, amount: 100 }]));
+    await db.$transaction((tx) => ledger.reserve(tx, user, [{ referenceId: holdId, amount: 100, providerCostUsd: 0.05, modelKey: 'test' }]));
     await db.$transaction((tx) => ledger.capture(tx, holdId));
     expect(await balance()).toMatchObject({ balance: 550, fromSubscription: 500 });
 
@@ -122,7 +122,7 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
 
   it('never expires credits that are held for running generations', async () => {
     const holdId = newId();
-    await db.$transaction((tx) => ledger.reserve(tx, user, [{ referenceId: holdId, amount: 640 }]));
+    await db.$transaction((tx) => ledger.reserve(tx, user, [{ referenceId: holdId, amount: 640, providerCostUsd: 0.05, modelKey: 'test' }]));
     await invoicePaid('subscription_cycle');
     // Only 10 were free to expire (650 − 640 held); the hold stays fully covered.
     expect(await balance()).toMatchObject({ balance: 1240, reserved: 640 });

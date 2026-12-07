@@ -17,6 +17,8 @@ export interface PaidInvoice {
   subscriptionId: string | null;
   priceId: string | null;
   billingReason: string | null;
+  /** Set on custom-plan usage invoices (our usage_invoices id); they never grant credits. */
+  usageInvoiceId: string | null;
 }
 
 export type BillingEvent = { eventId: string; type: string } & (
@@ -66,6 +68,20 @@ export interface BillingGateway {
    * for the period end.
    */
   configurePortal(priceIds: string[]): Promise<void>;
+  /**
+   * One-off invoice for a custom-plan user's usage (lines in euro cents, excl. VAT; optional tax rate).
+   * Charged automatically when the customer has a default payment method, otherwise sent by email.
+   * Idempotent per `usageInvoiceId`.
+   */
+  createUsageInvoice(input: UsageInvoiceRequest): Promise<{ invoiceId: string; hostedUrl: string | null; paid: boolean }>;
+}
+
+export interface UsageInvoiceRequest {
+  customerId: string;
+  usageInvoiceId: string;
+  description: string;
+  lines: { description: string; amountCents: number }[];
+  taxRateId: string | null;
 }
 
 /** Invoices that start a (new) credit period. Other reasons (manual, threshold) don't grant credits. */

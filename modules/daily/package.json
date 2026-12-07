@@ -16,7 +16,9 @@
     "@ellie/ai-providers": "workspace:*",
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
+    "@ellie/mod-custom-plans": "workspace:*",
     "@ellie/mod-generation": "workspace:*",
     "@ellie/mod-media": "workspace:*",
     "@ellie/mod-models": "workspace:*",
@@ -37,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ellie/mod-custom-plans": "workspace:*",
     "@ellie/mod-prompt-library": "workspace:*",
     "@ellie/storage": "workspace:*",
     "@types/react": "^19.3.3"

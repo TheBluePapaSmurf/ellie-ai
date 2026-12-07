@@ -5,6 +5,7 @@ import type { Logger } from '@ellie/observability';
 import { writeOutbox } from '@ellie/queue';
 import { DAILY_TOPIC, type DailyJob } from '../contracts';
 import { isDue } from '../domain/selection';
+import type { DailyAccess } from './daily-access';
 
 /** How long after expiry a drop is swept again (images of items that were still running). */
 const LATE_SWEEP_MS = 24 * 60 * 60 * 1000;
@@ -16,7 +17,15 @@ const SWEEP_BATCH = 100;
  */
 export class DailyMaintenance {
   constructor(
-    private readonly deps: { db: DbClient; jobs: GenerationJobs; retention: MediaRetention; logger: Logger; now?: () => Date },
+    private readonly deps: {
+      db: DbClient;
+      jobs: GenerationJobs;
+      retention: MediaRetention;
+      /** Only admins and custom-plan customers get drops; other schedules wait (settings kept). */
+      access: Pick<DailyAccess, 'allowedUsers'>;
+      logger: Logger;
+      now?: () => Date;
+    },
   ) {}
 
   /**
@@ -29,10 +38,14 @@ export class DailyMaintenance {
       where: { enabled: true },
       select: { userId: true, enabled: true, runHour: true, timezone: true, lastRunDate: true },
     });
-    let started = 0;
-    for (const schedule of schedules) {
+    const due = schedules.flatMap((schedule) => {
       const runDate = isDue(schedule, now);
-      if (!runDate) continue;
+      return runDate ? [{ schedule, runDate }] : [];
+    });
+    const allowed = await this.deps.access.allowedUsers(due.map((d) => d.schedule.userId));
+    let started = 0;
+    for (const { schedule, runDate } of due) {
+      if (!allowed.has(schedule.userId)) continue;
       if (await queueRun(this.deps.db, schedule.userId, runDate, schedule.lastRunDate, false)) started++;
     }
     if (started > 0) this.deps.logger.info({ started }, 'daily drops queued');

@@ -31,7 +31,8 @@ const navItemClass = (active: boolean) =>
     active ? 'bg-backdrop text-ink' : 'text-ink-muted hover:text-ink',
   );
 
-export function TopBar({ user }: { user: SessionUser }) {
+/** `showDaily`: Daily Drops is for admins and custom-plan customers only. */
+export function TopBar({ user, showDaily }: { user: SessionUser; showDaily: boolean }) {
   const t = useTranslations('shell');
   const pathname = usePathname();
   const router = useRouter();
@@ -74,7 +75,7 @@ export function TopBar({ user }: { user: SessionUser }) {
             </MenuContent>
           </Menu>
 
-          {LINKS.map((link) => (
+          {LINKS.filter((link) => link.key !== 'daily' || showDaily).map((link) => (
             <Link key={link.key} href={link.href} className={navItemClass(isActive(link.href))}>
               {t(`nav.${link.key}`)}
             </Link>

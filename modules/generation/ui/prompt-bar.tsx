@@ -1,7 +1,7 @@
 'use client';
 
 import { Loader2, Mic, Sparkles, Square } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, FormError, cn } from '@ellie/ui';
 import { MAX_PROMPT_LENGTH } from '../contracts';
@@ -75,6 +75,9 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
   };
 
   const remaining = available - cost;
+  const format = useFormatter();
+  const eur = (value: number) => format.number(value, { style: 'currency', currency: 'EUR', maximumFractionDigits: value < 1 ? 3 : 2 });
+  const perImageEur = s.eurFor(s.model);
   return (
     <div className="flex flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-4 shadow-[0_16px_40px_-20px_rgba(27,29,42,0.35)] ring-1 ring-line">
       <label htmlFor="studio-prompt" className="text-sm font-semibold">
@@ -141,8 +144,19 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
               </label>
             ) : null}
             <p className="mr-auto text-sm" role="status">
-              <span className="font-semibold">{t('confirmCost', { count: imageCount, cost })}</span>
-              <span className="block text-ink-muted tabular-nums">{t('confirmRemaining', { remaining })}</span>
+              {s.custom ? (
+                <>
+                  <span className="font-semibold">
+                    {t('confirmCostEur', { count: imageCount, eur: perImageEur === null ? '—' : eur(perImageEur * imageCount) })}
+                  </span>
+                  <span className="block text-ink-muted">{t('confirmCustom')}</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold">{t('confirmCost', { count: imageCount, cost })}</span>
+                  <span className="block text-ink-muted tabular-nums">{t('confirmRemaining', { remaining })}</span>
+                </>
+              )}
               {s.allowsBatch && s.delivery === 'batch' ? <span className="block text-ink-muted">{t('batchNote')}</span> : null}
             </p>
             <Button variant="secondary" onClick={() => setConfirming(false)}>
@@ -166,7 +180,8 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
               {s.models.map((m) => (
                 <option key={m.key} value={m.key}>
                   {m.displayName}
-                  {m.badge === 'best-results' ? ` · ★ ${t('badgeBestResults')}` : ''} · {t('perImage', { count: s.costFor(m) })}
+                  {m.badge === 'best-results' ? ` · ★ ${t('badgeBestResults')}` : ''} ·{' '}
+                  {s.custom ? t('perImageEur', { eur: s.eurFor(m) === null ? '—' : eur(s.eurFor(m)!) }) : t('perImage', { count: s.costFor(m) })}
                 </option>
               ))}
             </BarSelect>
@@ -185,7 +200,7 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
             </BarSelect>
             {extraControl}
             <div className="ml-auto flex items-center gap-3">
-              <span className="text-sm text-ink-muted tabular-nums">{t('available', { available })}</span>
+              <span className="text-sm text-ink-muted tabular-nums">{s.custom ? t('customPlan') : t('available', { available })}</span>
               {step ? (
                 <Button onClick={askToConfirm} disabled={step.pending}>
                   {step.pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Sparkles aria-hidden className="size-4" />}

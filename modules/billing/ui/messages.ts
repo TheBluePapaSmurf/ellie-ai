@@ -1,6 +1,16 @@
 export const billingMessages = {
   billing: {
     title: 'Plan and credits',
+    customTitle: 'Plan and usage',
+    customWithSubscription: 'You still have a credit subscription. You don’t need it on the custom plan: cancel it under “Manage subscription” if you like.',
+    usageInvoices: {
+      title: 'Invoices',
+      none: 'No invoices yet. Your first one comes at the start of next month.',
+      images: '{count, plural, one {# image} other {# images}}',
+      status: { pending: 'Being prepared', open: 'Open', paid: 'Paid' },
+      open: 'View invoice',
+      note: 'Amounts excl. VAT. Invoices are created at the start of each month for the month before; amounts under €0.50 move to the next invoice.',
+    },
     intro: 'Credits pay for images: an image costs 20–120 credits, depending on the model.',
     credits: {
       available: '{count, plural, one {# credit available} other {# credits available}}',

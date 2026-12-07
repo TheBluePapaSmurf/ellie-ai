@@ -22,10 +22,14 @@ export interface ProductRecord {
   /** Raw JSON; validated as BrandStyle where it's read. */
   brandStyle: unknown;
   favorite: boolean;
+  tiktokProductId: string | null;
   createdAt: Date;
   updatedAt: Date;
   images: ProductImageRecord[];
 }
+
+/** A product to insert (favourite off; the TikTok Shop id is optional). */
+export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId'> & { tiktokProductId?: string | null };
 
 export interface ProductSummaryRecord {
   id: string;
@@ -49,6 +53,8 @@ export interface ProductFieldChanges {
   /** null clears it. */
   brandStyle?: object | null;
   favorite?: boolean;
+  /** null clears it. */
+  tiktokProductId?: string | null;
 }
 
 export interface ProductImageChanges {
@@ -62,7 +68,7 @@ export interface ProductRepository {
   /** Returns up to `limit + 1` rows (the extra row signals a next page). Newest first. */
   listByUser(userId: string, page: { limit: number; after: CursorPosition | null }): Promise<ProductSummaryRecord[]>;
   findOwned(userId: string, productId: string): Promise<ProductRecord | null>;
-  create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite'>): Promise<ProductRecord>;
+  create(product: NewProductRecord): Promise<ProductRecord>;
   update(productId: string, fields: ProductFieldChanges, images?: ProductImageChanges): Promise<ProductRecord>;
   softDelete(userId: string, productId: string): Promise<boolean>;
   /** Every live product of the user that has at least one photo (Daily Drops picks from these). */
@@ -76,6 +82,7 @@ export interface ProductCatalogEntry {
   description: string | null;
   favorite: boolean;
   priceCents: number | null;
+  tiktokProductId: string | null;
 }
 
 export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');

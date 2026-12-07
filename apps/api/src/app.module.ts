@@ -1,14 +1,17 @@
+import path from 'node:path';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AdminApiModule } from '@ellie/mod-admin/api';
 import { AuthApiModule } from '@ellie/mod-auth/api';
 import { AvatarsApiModule } from '@ellie/mod-avatars/api';
 import { BillingApiModule } from '@ellie/mod-billing/api';
 import { CreditsApiModule } from '@ellie/mod-credits/api';
+import { CustomPlansApiModule } from '@ellie/mod-custom-plans/api';
 import { DailyApiModule } from '@ellie/mod-daily/api';
 import { EditorApiModule } from '@ellie/mod-editor/api';
 import { GenerationApiModule } from '@ellie/mod-generation/api';
 import { MediaApiModule } from '@ellie/mod-media/api';
 import { ModelsApiModule } from '@ellie/mod-models/api';
+import { PostSchedulerApiModule } from '@ellie/mod-post-scheduler/api';
 import { ProductsApiModule } from '@ellie/mod-products/api';
 import { PromptEngineApiModule } from '@ellie/mod-prompt-engine/api';
 import { PromptLibraryApiModule } from '@ellie/mod-prompt-library/api';
@@ -60,12 +63,18 @@ export class AppModule {
         TemplatesApiModule,
         PromptEngineApiModule,
         CreditsApiModule,
+        CustomPlansApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         MediaApiModule,
         EditorApiModule,
         AiModule.forRoot(env),
         GenerationApiModule,
         AvatarsApiModule,
         DailyApiModule,
+        PostSchedulerApiModule.forRoot({
+          appUrl: env.APP_URL,
+          // The built extension (pnpm extension:build); the api runs from apps/api.
+          extensionTemplateDir: path.resolve(process.cwd(), '../extension/dist/template'),
+        }),
         AdminApiModule,
         BillingApiModule.forRoot({
           appUrl: env.APP_URL,

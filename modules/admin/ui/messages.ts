@@ -1,7 +1,7 @@
 export const adminMessages = {
   admin: {
     title: 'Admin',
-    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans' },
+    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users', extension: 'Extension' },
     overview: {
       period: 'Period',
       days: 'Last {days} days',
@@ -67,6 +67,31 @@ export const adminMessages = {
       save: 'Save as new version',
       saved: 'Saved as a new version',
       select: 'Select a preset to edit it.',
+    },
+    users: {
+      intro:
+        'Give a user the custom plan: they generate without a credit limit and pay per image at cost (the model’s API cost converted to euros, plus 5% cloud overhead, plus the margin you set). Usage is invoiced monthly through Stripe.',
+      search: 'Search',
+      searchPlaceholder: 'Email or name',
+      empty: 'No users found.',
+      more: 'Show more',
+      admin: 'admin',
+      custom: 'Custom plan',
+      credits: 'Credits',
+      subscription: 'Credits · {plan}',
+      terms: '{spent} this month · cap {cap} · margin {margin}%',
+      noCap: 'no cap',
+      give: 'Give custom plan',
+      edit: 'Edit',
+      close: 'Close',
+      save: 'Save',
+      remove: 'Remove custom plan',
+      margin: 'Margin (%)',
+      cap: 'Monthly cap (EUR)',
+      explain: 'Leave the cap empty for no monthly limit. Removing the plan switches the user back to credits; usage so far is still invoiced.',
+      subscriptionWarning: 'This user still has an active credit subscription. It isn’t cancelled automatically.',
+      invalidMargin: 'Enter a margin between 0 and 100%.',
+      invalidCap: 'Enter a cap above 0, or leave it empty.',
     },
     plans: {
       intro: 'A new price creates a new Stripe price; existing subscribers keep their current price.',

@@ -1,0 +1,91 @@
+/** Small DOM helpers for driving a React page from a content script. */
+
+export class StepError extends Error {
+  constructor(
+    readonly step: string,
+    message: string,
+    readonly blocked = false,
+  ) {
+    super(message);
+  }
+}
+
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A short, slightly random pause between actions (human pace). */
+export const pause = (min = 400, max = 1100) => sleep(min + Math.random() * (max - min));
+
+export async function waitFor<T>(find: () => T | null | undefined | false, step: string, message: string, timeoutMs = 20_000): Promise<T> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const found = find();
+    if (found) return found;
+    if (Date.now() > until) throw new StepError(step, message);
+    await sleep(250);
+  }
+}
+
+export function visible(el: Element): boolean {
+  const rect = (el as HTMLElement).getBoundingClientRect?.();
+  return !rect || rect.width > 0 || rect.height > 0 || (el as HTMLElement).offsetParent !== null;
+}
+
+/** The element among `selector` whose own text is exactly one of `texts` (trimmed). */
+export function byText<T extends Element = HTMLElement>(root: ParentNode, selector: string, texts: string | readonly string[]): T | null {
+  const wanted = typeof texts === 'string' ? [texts] : texts;
+  return (Array.from(root.querySelectorAll<T>(selector)).find((el) => wanted.includes((el.textContent ?? '').trim())) ?? null) as T | null;
+}
+
+/** A full pointer + mouse click sequence (React listens for different ones). */
+export function click(el: Element): void {
+  const target = el as HTMLElement;
+  target.scrollIntoView?.({ block: 'center' });
+  const options = { bubbles: true, cancelable: true, composed: true, view: window };
+  target.dispatchEvent(new PointerEvent('pointerdown', options));
+  target.dispatchEvent(new MouseEvent('mousedown', options));
+  target.dispatchEvent(new PointerEvent('pointerup', options));
+  target.dispatchEvent(new MouseEvent('mouseup', options));
+  target.click();
+}
+
+/** Sets a React-controlled input's value so React sees the change. */
+export function setInputValue(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  setter?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/**
+ * Puts text into a rich-text editor (TikTok's Draft.js) as a paste: the editor builds its own
+ * blocks from it. Never use execCommand insertText/insertParagraph there: Draft.js loses track of
+ * its DOM and the whole page crashes ("Something went wrong").
+ */
+export function pasteText(editor: HTMLElement, text: string): void {
+  editor.focus();
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  const data = new DataTransfer();
+  data.setData('text/plain', text);
+  editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}
+
+export function pressKey(el: Element, key: string): void {
+  for (const type of ['keydown', 'keyup'] as const) el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+}
+
+/** The top-most open modal. */
+export function topModal(selector: string): HTMLElement | null {
+  const open = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(visible);
+  return open[open.length - 1] ?? null;
+}
+
+export function fileFromBase64(name: string, type: string, base64: string): File {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new File([bytes], name, { type });
+}

@@ -9,6 +9,7 @@ import {
   storageEnv,
   stripeEnv,
   tiktokShopEnv,
+  usagePricingEnv,
 } from '@ellie/config';
 
 const apiEnvSchema = baseEnv
@@ -19,7 +20,8 @@ const apiEnvSchema = baseEnv
   .extend(aiEnv.shape)
   .extend(authEnv.shape)
   .extend(stripeEnv.shape)
-  .extend(tiktokShopEnv.shape);
+  .extend(tiktokShopEnv.shape)
+  .extend(usagePricingEnv.shape);
 
 export type ApiEnv = ReturnType<typeof loadApiEnv>;
 export const loadApiEnv = () => loadEnv(apiEnvSchema);

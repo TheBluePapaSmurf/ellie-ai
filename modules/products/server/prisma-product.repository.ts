@@ -1,6 +1,7 @@
 import type { CursorPosition } from '@ellie/core';
 import { Prisma, type DbClient } from '@ellie/db';
 import type {
+  NewProductRecord,
   ProductCatalogEntry,
   ProductFieldChanges,
   ProductImageChanges,
@@ -29,6 +30,7 @@ const PRODUCT_SELECT = {
   priceCents: true,
   brandStyle: true,
   favorite: true,
+  tiktokProductId: true,
   createdAt: true,
   updatedAt: true,
   images: { select: IMAGE_SELECT, orderBy: { position: 'asc' } },
@@ -87,7 +89,7 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
-  async create(product: Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite'>): Promise<ProductRecord> {
+  async create(product: NewProductRecord): Promise<ProductRecord> {
     return this.db.product.create({
       data: {
         id: product.id,
@@ -96,6 +98,7 @@ export class PrismaProductRepository implements ProductRepository {
         brand: product.brand,
         description: product.description,
         priceCents: product.priceCents,
+        tiktokProductId: product.tiktokProductId ?? null,
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -129,6 +132,7 @@ export class PrismaProductRepository implements ProductRepository {
           description: fields.description,
           priceCents: fields.priceCents,
           favorite: fields.favorite,
+          tiktokProductId: fields.tiktokProductId,
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
@@ -151,7 +155,7 @@ export class PrismaProductRepository implements ProductRepository {
     return this.db.product.findMany({
       where: { userId, deletedAt: null, images: { some: {} } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true, brand: true, description: true, favorite: true, priceCents: true },
+      select: { id: true, name: true, brand: true, description: true, favorite: true, priceCents: true, tiktokProductId: true },
     });
   }
 }

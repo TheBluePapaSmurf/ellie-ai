@@ -3,9 +3,12 @@ import { Redis } from 'ioredis';
 import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/server';
+import { PrismaUserDirectory } from '@ellie/mod-auth/server';
+import { StripeGateway, UsageInvoicer } from '@ellie/mod-billing/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
-import { DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
+import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
 import { CarouselPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
@@ -76,7 +79,8 @@ async function main() {
   const editor = new EditorService({ db, assets: mediaReader, media: mediaWriter, storage, urls, presets });
   const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
   const purge = new MediaPurgeProcessor(db, storage, urls, [new EditorPurgeListener(db)], logger.child({ component: 'media-purge' }));
-  const ledger = new PrismaCreditLedger(db);
+  // Custom-plan users are funded at cost (usage charges) instead of credits.
+  const ledger = new PrismaCreditLedger(db, undefined, new PrismaMeteredFunding(db, env.USD_EUR_RATE));
   const views = new JobViews(db, mediaReader, urls);
   const processor = new GenerationProcessor({
     db,
@@ -121,7 +125,10 @@ async function main() {
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
     logger: dailyLogger,
   });
-  const dailyMaintenance = new DailyMaintenance({ db, jobs: jobCreator, retention: new MediaLibrary(db, storage, urls), logger: dailyLogger });
+  // Drops only for admins and custom-plan customers (same rule as the API).
+  const userDirectory = new PrismaUserDirectory(db);
+  const dailyAccess = new DailyAccess({ users: userDirectory, plans: new CustomPlanService({ db, models, users: userDirectory, fxRate: env.USD_EUR_RATE }) });
+  const dailyMaintenance = new DailyMaintenance({ db, jobs: jobCreator, retention: new MediaLibrary(db, storage, urls), access: dailyAccess, logger: dailyLogger });
 
   const health = await startHealthServer(env.PORT, () => !shutdown.isShuttingDown);
   shutdown.register('health-server', () => new Promise((resolve) => health.close(resolve)));
@@ -164,9 +171,25 @@ async function main() {
   const maintenanceQueue = createQueue(QueueName.Maintenance, connection);
   shutdown.register('maintenance-queue', () => maintenanceQueue.close());
   await maintenanceQueue.upsertJobScheduler('daily-tick', { every: 15 * 60_000 }, { name: 'daily-tick' });
+  // Every 6 hours: invoice custom-plan usage of finished months (idempotent; retries pending invoices).
+  await maintenanceQueue.upsertJobScheduler('usage-invoice', { every: 6 * 60 * 60_000 }, { name: 'usage-invoice' });
+  const users = new PrismaUserDirectory(db);
+  const usageInvoicer = new UsageInvoicer({
+    db,
+    statements: new CustomPlanService({ db, models, users, fxRate: env.USD_EUR_RATE }),
+    users,
+    models,
+    gateway: env.STRIPE_SECRET_KEY ? new StripeGateway(env.STRIPE_SECRET_KEY, undefined) : null,
+    taxRateId: env.STRIPE_USAGE_TAX_RATE_ID ?? null,
+    logger: logger.child({ component: 'usage-invoices' }),
+  });
   const maintenanceWorker = createWorker(
     QueueName.Maintenance,
-    async () => {
+    async (job) => {
+      if (job.name === 'usage-invoice') {
+        await usageInvoicer.run();
+        return;
+      }
       await dailyMaintenance.startDue();
       await dailyMaintenance.sweepExpired();
     },

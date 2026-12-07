@@ -2,7 +2,7 @@ import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { MediaAssetReader } from '@ellie/mod-media/contracts';
-import { assertModelSupports, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import { assertModelSupports, costPerImageUsd, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import { formatOffer, type AvatarSnapshot, type CarouselPlan, type ChatScript, type Offer, type PromptBuilder, type PromptSpec, type SlideTextMode } from '@ellie/mod-prompt-engine/contracts';
 import type { PresetSource, PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import type { ProductForGeneration, ProductReader } from '@ellie/mod-products/contracts';
@@ -35,6 +35,12 @@ import { countsAsRevision } from '../domain/revisions';
 import { staggerOffsetsMs } from '../domain/schedule';
 import type { StoredReference } from './generation-processor';
 import { refreshJobStatus, type JobViews } from './job-views';
+
+/** What one image costs us at the provider (batch = half); null when the model has no cost set. */
+function providerCostFor(model: ModelSpec, delivery: Delivery): number | null {
+  const cost = costPerImageUsd(model);
+  return cost === null ? null : delivery === 'batch' ? cost / 2 : cost;
+}
 
 /** Upper bound on queued + running items per user (protects the queue from runaway batches). */
 const MAX_ACTIVE_ITEMS_PER_USER = 400;
@@ -288,6 +294,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     }
     const delivery: Delivery = job.delivery ?? 'direct';
     const costPerImage = creditCostFor(model, settings.quality, delivery);
+    const providerCostUsd = providerCostFor(model, delivery);
     const total = lines.reduce((sum, line) => sum + line.count, 0);
 
     const [products, presets, active] = await Promise.all([
@@ -323,7 +330,11 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const now = Date.now();
 
     await this.db.$transaction(async (tx) => {
-      await this.ledger.reserve(tx, userId, items.map((item) => ({ referenceId: item.id, amount: costPerImage })));
+      await this.ledger.reserve(
+        tx,
+        userId,
+        items.map((item) => ({ referenceId: item.id, amount: costPerImage, providerCostUsd, modelKey: model.key })),
+      );
       await tx.generationJob.create({
         data: {
           id: jobId,
@@ -445,7 +456,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   /**
    * "Adjust" or "Regenerate" a finished image: a new, FREE item in the same job (so progress
    * events and views just work), at most FREE_REVISIONS_PER_IMAGE per original image. Always a
-   * direct call: the user is waiting for it.
+   * direct call: the user is waiting for it. Free means 0 credits; custom-plan users pay it at
+   * cost like any provider call (the 0-credit hold carries the provider cost).
    */
   async revise(userId: string, itemId: string, input: CreateRevisionInput): Promise<GenerationJobDto> {
     const source = await this.db.generationItem.findFirst({
@@ -501,6 +513,9 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       if (versions.filter((v) => countsAsRevision(v.status as never)).length >= FREE_REVISIONS_PER_IMAGE) {
         throw new ValidationError(`You’ve used the ${FREE_REVISIONS_PER_IMAGE} adjustments for this image`);
       }
+      await this.ledger.reserve(tx, userId, [
+        { referenceId: revisionId, amount: 0, providerCostUsd: providerCostFor(model, 'direct'), modelKey: model.key },
+      ]);
       const last = await tx.generationItem.aggregate({ where: { jobId: source.jobId }, _max: { index: true } });
       await tx.generationItem.create({
         data: {

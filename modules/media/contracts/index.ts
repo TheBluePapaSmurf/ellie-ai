@@ -105,6 +105,8 @@ export interface GeneratedImageInput {
 export interface StoredMediaAsset {
   id: string;
   storageKey: string;
+  /** The edited version shown instead of the original (overlay text), when there is one. */
+  displayKey?: string | null;
   contentType: string;
   variants: MediaVariants;
   width: number;

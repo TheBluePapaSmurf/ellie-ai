@@ -40,13 +40,15 @@ export interface DailyPageProps {
   /** The full deal editor (price action + bundle + free shipping) for one product. */
   renderDealEditor: (productId: string | null, language: CarouselLanguage, onChange: (deal: DealResult) => void) => ReactNode;
   renderAvatarPicker: (value: string | null, onChange: (avatarId: string | null, isSelf?: boolean) => void) => ReactNode;
+  /** Optional: the post's TikTok scheduling status (plugged in by the page). */
+  renderEntryStatus?: (entryId: string) => ReactNode;
 }
 
 const LANGUAGES = ['nl', 'en', 'de', 'fr'] as const;
 const panel = 'flex flex-col gap-5 rounded-[var(--radius-panel)] bg-surface p-6 ring-1 ring-line';
 const selectClass = 'h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] text-ink ring-1 ring-line ring-inset';
 
-export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealEditor }: DailyPageProps) {
+export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealEditor, renderEntryStatus }: DailyPageProps) {
   const t = useTranslations('daily');
   return (
     <div className="flex flex-col gap-10">
@@ -54,7 +56,7 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealE
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('title')}</h1>
         <p className="text-ink-muted">{t('intro')}</p>
       </header>
-      <TodayFeed />
+      <TodayFeed renderEntryStatus={renderEntryStatus} />
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
         <Pins renderProductPicker={renderProductPicker} renderDealEditor={renderDealEditor} />
@@ -239,13 +241,19 @@ function RunNow() {
     );
   }
   const p = preview.data;
-  const tooExpensive = p ? p.credits > p.available : false;
+  const tooExpensive = p ? !p.affordable : false;
   return (
     <div className="flex basis-full flex-col gap-2 rounded-[var(--radius-control)] bg-backdrop p-3">
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       {p && !p.canRunToday ? <p className="text-sm">{t('alreadyToday')}</p> : null}
-      {p && p.canRunToday ? <p className="text-sm">{t('preview', { products: p.products, images: p.images, credits: p.credits, available: p.available })}</p> : null}
-      {tooExpensive ? <p className="text-sm text-danger">{t('notEnough')}</p> : null}
+      {p && p.canRunToday ? (
+        <p className="text-sm">
+          {p.funding === 'custom'
+            ? t('previewCustom', { products: p.products, images: p.images })
+            : t('preview', { products: p.products, images: p.images, credits: p.credits, available: p.available })}
+        </p>
+      ) : null}
+      {tooExpensive ? <p className="text-sm text-danger">{t(p?.funding === 'custom' ? 'overCap' : 'notEnough')}</p> : null}
       <div className="flex gap-2">
         <Button
           disabled={!p || !p.canRunToday || tooExpensive || run.isPending}
@@ -345,7 +353,7 @@ function describeDeal(pin: DailyPinDto, priceCents: number | null, language: Car
 
 // ---------- feed ----------
 
-function TodayFeed() {
+function TodayFeed({ renderEntryStatus }: Pick<DailyPageProps, 'renderEntryStatus'>) {
   const t = useTranslations('daily.feed');
   const today = useDailyToday();
   const run = today.data?.run;
@@ -357,12 +365,12 @@ function TodayFeed() {
       </div>
       {today.isPending ? <p className="text-ink-muted">…</p> : null}
       {today.isSuccess && !run ? <p className="text-ink-muted">{t('none')}</p> : null}
-      {run ? <RunView run={run} /> : null}
+      {run ? <RunView run={run} renderEntryStatus={renderEntryStatus} /> : null}
     </section>
   );
 }
 
-function RunView({ run }: { run: DailyRunDto }) {
+function RunView({ run, renderEntryStatus }: { run: DailyRunDto } & Pick<DailyPageProps, 'renderEntryStatus'>) {
   const t = useTranslations('daily.feed');
   if (run.status === 'skipped') {
     const reason = run.skipReason && ['insufficient_credits', 'no_products', 'model_unavailable'].includes(run.skipReason) ? run.skipReason : 'insufficient_credits';
@@ -373,7 +381,7 @@ function RunView({ run }: { run: DailyRunDto }) {
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {run.entries.map((entry) => (
         <li key={entry.id}>
-          <EntryCard entry={entry} />
+          <EntryCard entry={entry} status={renderEntryStatus?.(entry.id)} />
         </li>
       ))}
     </ul>
@@ -393,7 +401,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
   return <span className="rounded-full bg-softbox/25 px-3 py-1 text-sm font-medium">{t('expiresIn', { hours, minutes })}</span>;
 }
 
-function EntryCard({ entry }: { entry: DailyEntryDto }) {
+function EntryCard({ entry, status }: { entry: DailyEntryDto; status?: ReactNode }) {
   const t = useTranslations('daily');
   const generating = entry.status === 'pending' || (entry.status === 'queued' && entry.images.length === 0 && (entry.jobStatus === 'queued' || entry.jobStatus === 'running' || entry.jobStatus === null));
   const failed = entry.status === 'failed' || (entry.status === 'queued' && entry.images.length === 0 && !generating);
@@ -425,6 +433,7 @@ function EntryCard({ entry }: { entry: DailyEntryDto }) {
         <span className="shrink-0 rounded-full bg-backdrop px-2.5 py-0.5 text-xs font-medium text-ink-muted">{t(`templates.${entry.templateId as (typeof DAILY_TEMPLATES)[number]}`)}</span>
       </div>
       {entry.status === 'queued' ? <Copywriting entry={entry} /> : null}
+      {status ? <div className="px-1">{status}</div> : null}
     </article>
   );
 }

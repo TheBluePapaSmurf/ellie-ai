@@ -13,7 +13,8 @@ WORKDIR /app
 FROM base AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
-RUN pnpm db:generate && sed -i "s/\r$//" docker/start.sh
+# The Chrome extension template is zipped per environment by the API (admin center → Extension).
+RUN pnpm db:generate && pnpm extension:build && sed -i "s/\r$//" docker/start.sh
 
 # ---- web: Next.js standalone ----
 FROM build AS web-build

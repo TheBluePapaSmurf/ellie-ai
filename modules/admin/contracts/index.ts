@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { DailyVolumeRow, ModelUsageRow } from '@ellie/mod-generation/contracts';
-import type { SubscriptionCount } from '@ellie/mod-billing/contracts';
+import type { SubscriptionCount, SubscriptionStatus } from '@ellie/mod-billing/contracts';
+import type { DirectoryUserDto } from '@ellie/mod-auth/contracts';
+import type { AdminCustomPlanDto } from '@ellie/mod-custom-plans/contracts';
 
 /** Public contract of the admin console. */
 
@@ -30,3 +32,25 @@ export interface AdminOverviewDto {
 }
 
 export const ADMIN_API = '/api/admin';
+
+// ---- Users ----
+
+export const AdminUsersQuery = z.object({
+  q: z.string().trim().max(200).optional(),
+  cursor: z.string().max(500).optional(),
+});
+export type AdminUsersQuery = z.infer<typeof AdminUsersQuery>;
+
+export interface AdminUserDto extends DirectoryUserDto {
+  /** Null = pays with credits. */
+  customPlan: AdminCustomPlanDto | null;
+  /** Credit subscription, if any (a custom-plan user keeps paying it until cancelled). */
+  subscription: { planKey: string | null; status: SubscriptionStatus } | null;
+}
+
+export interface AdminUsersPageDto {
+  items: AdminUserDto[];
+  nextCursor: string | null;
+}
+
+export const ADMIN_USERS_API = '/api/admin/users';

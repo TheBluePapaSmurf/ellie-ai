@@ -1,0 +1,13 @@
+import { z } from 'zod';
+
+export * from './extension';
+
+export const TaskResultInput = z.discriminatedUnion('outcome', [
+  /** Scheduled in TikTok Studio. */
+  z.object({ outcome: z.literal('scheduled'), productLinked: z.boolean() }),
+  /** Something went wrong in Studio; counts as an attempt. */
+  z.object({ outcome: z.literal('failed'), step: z.string().trim().max(60), error: z.string().trim().max(500) }),
+  /** The extension couldn't start (logged out of TikTok, tab closed): the claim is given back. */
+  z.object({ outcome: z.literal('blocked'), step: z.string().trim().max(60), error: z.string().trim().max(500) }),
+]);
+export type TaskResultInput = z.infer<typeof TaskResultInput>;

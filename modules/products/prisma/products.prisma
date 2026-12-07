@@ -13,6 +13,8 @@ model Product {
   brandStyle  Json?          @map("brand_style")
   /// Favourites are in every Daily Drop.
   favorite    Boolean        @default(false)
+  /// The product's id in the seller's TikTok Shop (digits); the extension links it to scheduled posts.
+  tiktokProductId String?    @map("tiktok_product_id")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
   /// Soft delete: generations keep referencing the product and its reference photos.

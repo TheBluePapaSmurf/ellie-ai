@@ -1,0 +1,40 @@
+// Owned by modules/custom-plans.
+
+/// A user on a custom plan pays per use at cost instead of spending credits. Assigned by an admin.
+/// Money is stored in integer minor units: cents for the cap, micro-euros (€ × 1e6) for charges.
+model CustomPlan {
+  userId          String   @id @map("user_id")
+  /// Margin on top of cost in basis points (0 = at cost, 500 = 5%).
+  marginBps       Int      @default(0) @map("margin_bps")
+  /// Spending cap per UTC calendar month in euro cents; null = no cap.
+  monthlyCapCents Int?     @map("monthly_cap_cents")
+  assignedBy      String   @map("assigned_by")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("custom_plans")
+}
+
+/// One charge per generation item of a custom-plan user (id = item id = the hold's reference id).
+/// Price is a snapshot at request time; captured charges are invoiced once (invoice_id set by billing).
+model UsageCharge {
+  id                  String    @id @db.Uuid
+  userId              String    @map("user_id")
+  modelKey            String    @map("model_key")
+  /// Provider cost in micro-dollars (batch already halved).
+  providerCostMicroUsd Int      @map("provider_cost_micro_usd")
+  /// What the user pays, excl. VAT, in micro-euros.
+  priceMicros         Int       @map("price_micros")
+  fxRate              Float     @map("fx_rate")
+  marginBps           Int       @map("margin_bps")
+  /// held | captured | released
+  status              String    @default("held")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  settledAt           DateTime? @map("settled_at")
+  /// Billing's usage invoice that charged this (null = not invoiced yet).
+  invoiceId           String?   @map("invoice_id") @db.Uuid
+
+  @@index([userId, createdAt])
+  @@index([status, invoiceId])
+  @@map("usage_charges")
+}

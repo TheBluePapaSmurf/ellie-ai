@@ -69,12 +69,28 @@ export function priceInputValue(cents: number | null | undefined): string {
   return cents % 100 === 0 ? String(cents / 100) : `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
 }
 
+/** TikTok Shop product id (the digits in the product link), or null. Pasting a whole link works too. */
+export const TIKTOK_PRODUCT_ID = /^\d{6,25}$/;
+const tiktokProductId = z
+  .string()
+  .trim()
+  .transform((v) => (v === '' ? null : (/\/(?:product|pdp)\/(?:[^/?#]*\/)?(\d{6,25})/.exec(v)?.[1] ?? v)))
+  .refine((v) => v === null || TIKTOK_PRODUCT_ID.test(v), 'Enter the TikTok Shop product ID (only digits)')
+  .nullable();
+
 const images = z
   .array(ImageRef)
   .min(MIN_PRODUCT_IMAGES, 'Add at least one photo')
   .max(MAX_PRODUCT_IMAGES, `Add at most ${MAX_PRODUCT_IMAGES} photos`);
 
-export const CreateProductInput = z.object({ name, brand, description: description.optional(), priceCents: priceCents.optional(), images });
+export const CreateProductInput = z.object({
+  name,
+  brand,
+  description: description.optional(),
+  priceCents: priceCents.optional(),
+  tiktokProductId: tiktokProductId.optional(),
+  images,
+});
 export type CreateProductInput = z.infer<typeof CreateProductInput>;
 
 /** A house style saved by the user (always marked `edited`, so detection never overwrites it). */
@@ -86,6 +102,7 @@ export const UpdateProductInput = z.object({
   brand: brand.optional(),
   description: description.optional(),
   priceCents: priceCents.optional(),
+  tiktokProductId: tiktokProductId.optional(),
   images: images.optional(),
   /** null = clear it (Ellie detects it again next time). */
   brandStyle: BrandStyleInput.nullable().optional(),
@@ -133,6 +150,8 @@ export interface ProductDetailDto {
   images: ProductImageDto[];
   brandStyle: BrandStyle | null;
   favorite: boolean;
+  /** TikTok Shop product id, or null. */
+  tiktokProductId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -181,6 +200,8 @@ export interface CatalogProduct {
   description: string | null;
   favorite: boolean;
   priceCents: number | null;
+  /** TikTok Shop product id, or null (posts are then scheduled without a product link). */
+  tiktokProductId: string | null;
 }
 
 /** Port for other modules (daily): the user's whole pickable catalogue, oldest first. */
@@ -247,6 +268,8 @@ export interface ProductDetailsDraftDto extends ProductDetailsDraft {
   /** shop = the seller's connected TikTok Shop (exact price, all photos); link = TikTok's link preview; page = text/screenshots only. */
   source: 'shop' | 'link' | 'page';
   shopNotice: ShopNotice | null;
+  /** The TikTok Shop product id from the link, or null. */
+  tiktokProductId: string | null;
 }
 
 export const DetectBrandStyleInput = z.object({

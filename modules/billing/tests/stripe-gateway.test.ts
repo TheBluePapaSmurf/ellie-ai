@@ -167,4 +167,64 @@ describe('StripeGateway', () => {
     expect(create).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledWith('bpc_old', expect.anything());
   });
+
+  describe('usage invoices (custom plan)', () => {
+    const request = {
+      customerId: 'cus_1',
+      usageInvoiceId: 'inv-row-1',
+      description: 'Ellie.ai usage, December 2026',
+      lines: [
+        { description: '100 images · Flare (at cost)', amountCents: 473 },
+        { description: '3 images · Flash (at cost)', amountCents: 26 },
+      ],
+      taxRateId: 'txr_vat21',
+    };
+    const stub = (client: Stripe, customer: object) => {
+      vi.spyOn(client.invoices, 'search').mockResolvedValue({ data: [] } as never);
+      vi.spyOn(client.customers, 'retrieve').mockResolvedValue(customer as never);
+      const create = vi.spyOn(client.invoices, 'create').mockResolvedValue({ id: 'in_1', status: 'draft' } as never);
+      const item = vi.spyOn(client.invoiceItems, 'create').mockResolvedValue({} as never);
+      const finalize = vi.spyOn(client.invoices, 'finalizeInvoice').mockResolvedValue({ id: 'in_1', status: 'open', hosted_invoice_url: 'https://invoice.stripe.test/i' } as never);
+      const send = vi.spyOn(client.invoices, 'sendInvoice').mockResolvedValue({ id: 'in_1', status: 'open', hosted_invoice_url: 'https://invoice.stripe.test/i' } as never);
+      return { create, item, finalize, send };
+    };
+
+    it('charges a saved card automatically: only our lines, VAT rate, idempotent per invoice row', async () => {
+      const { client, gateway } = setup();
+      const { create, item, send } = stub(client, { id: 'cus_1', invoice_settings: { default_payment_method: 'pm_1' } });
+      const result = await gateway.createUsageInvoice(request);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customer: 'cus_1',
+          currency: 'eur',
+          pending_invoice_items_behavior: 'exclude',
+          collection_method: 'charge_automatically',
+          default_tax_rates: ['txr_vat21'],
+          metadata: { usageInvoiceId: 'inv-row-1' },
+        }),
+        { idempotencyKey: 'usage-invoice:inv-row-1' },
+      );
+      expect(item).toHaveBeenCalledTimes(2);
+      expect(item).toHaveBeenCalledWith(expect.objectContaining({ invoice: 'in_1', amount: 473, currency: 'eur' }), { idempotencyKey: 'usage-invoice:inv-row-1:line:0' });
+      expect(send).not.toHaveBeenCalled();
+      expect(result).toEqual({ invoiceId: 'in_1', hostedUrl: 'https://invoice.stripe.test/i', paid: false });
+    });
+
+    it('without a saved payment method the invoice is emailed (14 days)', async () => {
+      const { client, gateway } = setup();
+      const { create, send } = stub(client, { id: 'cus_1', invoice_settings: { default_payment_method: null } });
+      await gateway.createUsageInvoice({ ...request, taxRateId: null });
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ collection_method: 'send_invoice', days_until_due: 14 }), expect.anything());
+      expect(create.mock.calls[0]![0]).not.toHaveProperty('default_tax_rates');
+      expect(send).toHaveBeenCalled();
+    });
+
+    it('a retry finds the earlier invoice instead of invoicing twice', async () => {
+      const { client, gateway } = setup();
+      const { create } = stub(client, {});
+      vi.spyOn(client.invoices, 'search').mockResolvedValue({ data: [{ id: 'in_old', status: 'paid', hosted_invoice_url: null }] } as never);
+      expect(await gateway.createUsageInvoice(request)).toEqual({ invoiceId: 'in_old', hostedUrl: null, paid: true });
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
 });

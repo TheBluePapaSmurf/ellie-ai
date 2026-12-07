@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import {
@@ -9,10 +9,13 @@ import {
   type DailyScheduleDto,
   type DailyTodayDto,
 } from '../contracts';
+import { DailyAccessGuard } from './daily-access';
 import { DailyService } from './daily.service';
 
 const Id = z.uuid();
 
+/** Admins and custom-plan customers only (DailyAccessGuard). */
+@UseGuards(DailyAccessGuard)
 @Controller('daily')
 export class DailyController {
   constructor(private readonly daily: DailyService) {}

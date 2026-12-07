@@ -1,14 +1,15 @@
 import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
 import { ValidationError } from '@ellie/core';
-import { USER_STATS, type UserStats } from '@ellie/mod-auth/contracts';
+import { USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '@ellie/mod-auth/contracts';
 import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
 import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
+import { CUSTOM_PLAN_DIRECTORY, type CustomPlanDirectory } from '@ellie/mod-custom-plans/contracts';
 import { GENERATION_STATS, type GenerationStats } from '@ellie/mod-generation/contracts';
 import { MODEL_SOURCE, costPerImageUsd, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
-import { OverviewQuery, type AdminOverviewDto } from '../contracts';
+import { AdminUsersQuery, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto } from '../contracts';
 import { fillDays, periodStart, presetsUsedByTemplates, sumCost, toModelOverview } from '../domain/overview';
 
 /** Admin console API. Reads other modules only through their stats/admin ports. */
@@ -24,7 +25,26 @@ class AdminController {
     @Inject(USER_STATS) private readonly users: UserStats,
     @Inject(MODEL_SOURCE) private readonly models: ModelSource,
     @Inject(PRESET_ADMIN) private readonly presets: PresetAdmin,
+    @Inject(USER_DIRECTORY) private readonly directory: UserDirectory,
+    @Inject(CUSTOM_PLAN_DIRECTORY) private readonly customPlans: CustomPlanDirectory,
   ) {}
+
+  /** Registered users with their plan (custom plan terms, credit subscription). Writes go to the owner modules. */
+  @Get('users')
+  async listUsers(@Query(new ZodPipe(AdminUsersQuery)) query: AdminUsersQuery): Promise<AdminUsersPageDto> {
+    const page = await this.directory.search({ text: query.q, cursor: query.cursor, limit: 30 });
+    const ids = page.items.map((u) => u.id);
+    const [plans, subscriptions] = await Promise.all([this.customPlans.forUsers(ids), this.billing.subscriptionsOf(ids)]);
+    const planBy = new Map(plans.map((p) => [p.userId, p]));
+    const subBy = new Map(subscriptions.map((s) => [s.userId, s]));
+    return {
+      items: page.items.map((u) => {
+        const sub = subBy.get(u.id);
+        return { ...u, customPlan: planBy.get(u.id) ?? null, subscription: sub ? { planKey: sub.planKey, status: sub.status } : null };
+      }),
+      nextCursor: page.nextCursor,
+    };
+  }
 
   @Get('overview')
   async overview(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<AdminOverviewDto> {
