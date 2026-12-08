@@ -44,7 +44,8 @@ export function postLayers(
   const ratio = imageRatio(aspectRatio);
   const look = colours(palette);
   const texts = content.texts.map(cleanText).filter(Boolean);
-  const cta = content.cta?.trim();
+  // The button has its own arrows: a pointing emoji in its text only wraps onto a line of its own.
+  const cta = content.cta?.replace(/\s*(?:👇|⬇️|⬇|↓|👉|➡️|➡|→)+\s*$/u, '').trim();
   // With a call to action, the copy stays above it.
   // With a swipe arrow, the copy keeps the right edge free for it (and stays centred).
   const sides = content.swipeArrow ? SWIPE_SIDES : REGION;

@@ -103,6 +103,11 @@ describe('postLayers', () => {
     expect(cta.x + 0.25).toBeLessThan(0.64);
   });
 
+  it('drops a pointing emoji from the call to action (the button has arrows)', () => {
+    const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Nooit meer koude tenen'], cta: 'Scoor ze snel hieronder 👇', swipeArrow: false }, '9:16');
+    expect(layers.find((l) => l.role === 'cta')!.text).toBe('Scoor ze snel hieronder');
+  });
+
   it('shows the offer as a corner label and nothing else when there are no texts', () => {
     const { layers } = postLayers({ layout: 'corner-label', texts: [], swipeArrow: false, offer: { price: '€ 24,99', wasPrice: '€ 32,97', bundle: '1+1 GRATIS' } }, '9:16');
     expect(layers).toHaveLength(1);
