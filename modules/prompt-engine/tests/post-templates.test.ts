@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_POST_SLIDES,
+  POST_TEMPLATE_IDS,
+  POST_TEMPLATE_SHAPES,
+  checkPostPlan,
+  choosePost,
+  parseChatLine,
+  type PostChoice,
+  type PostPlanInput,
+  type PostTemplateId,
+} from '../contracts';
+import { similarHook } from '../domain/copy-check';
+import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan } from '../domain/post-planner';
+
+/** Deterministic rng for the tests. */
+function rngFrom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ALL = [...POST_TEMPLATE_IDS];
+
+describe('choosePost (random choices by the code)', () => {
+  it('gives every active template an equal chance', () => {
+    const rng = rngFrom(1);
+    const counts = new Map<string, number>();
+    const draws = 7000;
+    for (let i = 0; i < draws; i++) {
+      const { templateId } = choosePost({ active: ALL, rng });
+      counts.set(templateId, (counts.get(templateId) ?? 0) + 1);
+    }
+    expect(counts.size).toBe(7);
+    for (const count of counts.values()) expect(Math.abs(count - draws / 7)).toBeLessThan(draws / 7 * 0.15);
+  });
+
+  it('never repeats the product\'s previous template when another is active', () => {
+    const rng = rngFrom(2);
+    let previous: PostTemplateId | null = null;
+    for (let i = 0; i < 500; i++) {
+      const { templateId } = choosePost({ active: ALL, previous, rng });
+      expect(templateId).not.toBe(previous);
+      previous = templateId;
+    }
+  });
+
+  it('repeats when only one template is active', () => {
+    const rng = rngFrom(3);
+    for (let i = 0; i < 20; i++) expect(choosePost({ active: ['meme'], previous: 'meme', rng }).templateId).toBe('meme');
+  });
+
+  it('never picks a template that is switched off', () => {
+    const rng = rngFrom(4);
+    const active: PostTemplateId[] = ['meme', 'verhaal'];
+    for (let i = 0; i < 300; i++) expect(active).toContain(choosePost({ active, rng }).templateId);
+  });
+
+  it('lets the user\'s template win, even when it was the previous one', () => {
+    const rng = rngFrom(5);
+    expect(choosePost({ active: ['meme'], previous: 'verhaal', requested: { templateId: 'verhaal' }, rng }).templateId).toBe('verhaal');
+  });
+
+  it('always picks 2 or 3 slides, both of them, and every product shot', () => {
+    const rng = rngFrom(6);
+    const slides = new Set<number>();
+    const shots = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const choice = choosePost({ active: ALL, rng });
+      expect([2, 3]).toContain(choice.slideCount);
+      slides.add(choice.slideCount);
+      shots.add(choice.productShot);
+    }
+    expect([...slides].sort()).toEqual([2, 3]);
+    expect([...shots].sort()).toEqual(['display', 'man', 'woman']);
+  });
+
+  it('uses WhatsApp variant A for 2 slides and B for 3', () => {
+    expect(choosePost({ active: ALL, requested: { templateId: 'whatsapp', slideCount: 2 }, rng: rngFrom(7) }).variant).toBe('A');
+    expect(choosePost({ active: ALL, requested: { templateId: 'whatsapp', slideCount: 3 }, rng: rngFrom(7) }).variant).toBe('B');
+    expect(choosePost({ active: ALL, requested: { templateId: 'meme' }, rng: rngFrom(7) }).variant).toBeNull();
+  });
+
+  it('refuses when nothing is active', () => {
+    expect(() => choosePost({ active: [], rng: rngFrom(8) })).toThrow();
+  });
+});
+
+describe('template shapes', () => {
+  it('has 2 and 3 slides for every template, hook first and the product on the last slide', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const shapes = POST_TEMPLATE_SHAPES[id].slides[count];
+        expect(shapes).toHaveLength(count);
+        expect(shapes.length).toBeLessThanOrEqual(MAX_POST_SLIDES);
+        expect(shapes[0]!.role).toBe('hook');
+        expect(shapes.at(-1)!.product).toBe('yes');
+      }
+    }
+  });
+});
+
+const choice = (templateId: PostTemplateId, slideCount: 2 | 3): PostChoice => ({
+  templateId,
+  slideCount,
+  productShot: 'woman',
+  variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null,
+});
+
+describe('checkPostPlan (JSON check)', () => {
+  it('accepts the sample plan of every template and slide count', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        expect(checkPostPlan(samplePostPlan(c, { name: 'Fleece longsleeve' }), c), `${id}/${count}`).toEqual([]);
+      }
+    }
+  });
+
+  it('refuses 1 slide and a wrong slide count', () => {
+    const c = choice('verhaal', 3);
+    const plan = samplePostPlan(choice('verhaal', 2), { name: 'Longsleeve' });
+    expect(checkPostPlan(plan, c).join(' ')).toMatch(/expected 3 slides/);
+    expect(checkPostPlan({ ...plan, slides: plan.slides.slice(0, 1) }, choice('verhaal', 2)).join(' ')).toMatch(/2 or 3 slides/);
+  });
+
+  it('refuses 4 slides', () => {
+    const c = choice('verhaal', 3);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    const four = { ...plan, slides: [...plan.slides, { ...plan.slides[2]!, nummer: 4 }] };
+    expect(checkPostPlan(four, c).join(' ')).toMatch(/2 or 3 slides/);
+  });
+
+  it('refuses a first slide that is not the hook, and a last slide without the product', () => {
+    const c = choice('meme', 2);
+    const plan = samplePostPlan(c, { name: 'Lash serum' });
+    const wrongRole = { ...plan, slides: [{ ...plan.slides[0]!, rol: 'product' as const }, plan.slides[1]!] };
+    expect(checkPostPlan(wrongRole, c).join(' ')).toMatch(/slide 1: rol must be "hook"/);
+    const hidden = { ...plan, slides: [plan.slides[0]!, { ...plan.slides[1]!, toont_product: false }] };
+    expect(checkPostPlan(hidden, c).join(' ')).toMatch(/last slide must show the product/);
+  });
+
+  it('refuses another template, chats without A/B and too many words', () => {
+    const c = choice('whatsapp', 2);
+    const plan = samplePostPlan(c, { name: 'Winterjas' });
+    expect(checkPostPlan({ ...plan, template: 'meme' }, c).join(' ')).toMatch(/template must be "whatsapp"/);
+    const badChat = { ...plan, slides: [{ ...plan.slides[0]!, tekst: ['Hoi', 'Hallo'] }, plan.slides[1]!] };
+    expect(checkPostPlan(badChat, c).join(' ')).toMatch(/must start with "A:" or "B:"/);
+    const v = choice('verhaal', 2);
+    const wordy = samplePostPlan(v, { name: 'Longsleeve' });
+    wordy.slides[0]!.tekst = ['een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien'];
+    expect(checkPostPlan(wordy, v).join(' ')).toMatch(/more than 15 words/);
+  });
+
+  it('requires the call to action where the template asks for one', () => {
+    const c = choice('slechte_goede_rij', 2);
+    const plan = samplePostPlan(c, { name: 'Airfryer' });
+    const { oproep: _o, ...last } = plan.slides[1]!;
+    expect(checkPostPlan({ ...plan, slides: [plan.slides[0]!, last] }, c).join(' ')).toMatch(/call to action/);
+  });
+});
+
+describe('parseChatLine', () => {
+  it('reads sender, text and attachments', () => {
+    expect(parseChatLine('A: Ik kan geen jas betalen 😂')).toEqual({ from: 'a', text: 'Ik kan geen jas betalen 😂', attachment: false });
+    expect(parseChatLine('b:  [bijlage] Saldo € 3,12')).toEqual({ from: 'b', text: 'Saldo € 3,12', attachment: true });
+    expect(parseChatLine('Hoi')).toBeNull();
+  });
+});
+
+const input = (c: PostChoice, extra: Partial<PostPlanInput> = {}): PostPlanInput => ({
+  choice: c,
+  templatePrompt: 'TEMPLATE: test',
+  product: { name: 'Fleece longsleeve', brand: 'Cosy', description: 'Zachte fleece, 3 kleuren.' },
+  price: '€24,95',
+  offer: null,
+  language: 'nl',
+  recentHooks: [],
+  photoCount: 2,
+  ...extra,
+});
+
+describe('PostPlannerV1', () => {
+  const planner = new PostPlannerV1();
+
+  it('puts the code\'s choice, the template brief and the recent hooks in the request', () => {
+    const c = choice('whatsapp', 3);
+    const request = planner.request(input(c, { recentHooks: ['Omg jongens in deze longsleeve'] }));
+    expect(request.system).toContain('TEMPLATE: test');
+    expect(request.system).toContain('precies 3');
+    expect(request.prompt).toContain('Template: whatsapp (variant B)');
+    expect(request.prompt).toContain('Aantal slides: 3');
+    expect(request.prompt).toContain('"Omg jongens in deze longsleeve"');
+    expect(request.prompt).toMatch(/Aanbieding:  \(leeg/);
+  });
+
+  it('writes English for what_do_you_mean', () => {
+    expect(planner.request(input(choice('what_do_you_mean', 2))).system).toContain('in het Engels');
+  });
+
+  it('parses the fake answer and drops the hidden hook ideas', () => {
+    const c = choice('probleem_oplossing', 3);
+    const plan = planner.parse(fakePostPlanAnswer(planner.request(input(c))), input(c));
+    expect(plan.slides).toHaveLength(3);
+    expect('hook_ideeen' in plan).toBe(false);
+  });
+
+  it('throws on an answer that breaks the template, so the caller generates once more', () => {
+    const c = choice('verhaal', 3);
+    const wrong = samplePostPlan(choice('verhaal', 2), { name: 'Longsleeve' });
+    expect(() => planner.parse(wrong, input(c))).toThrow(/doesn't fit the template/);
+    expect(() => planner.parse({ slides: [] }, input(c))).toThrow(/incomplete/);
+  });
+
+  it('reviews deals without an offer, too many emojis and repeated hooks', () => {
+    const c = choice('verhaal', 2);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    plan.slides[1]!.tekst = ['Nu met 20% korting 😍😍😍😍'];
+    plan.hook = 'Omg jongens in deze longsleeve';
+    const notes = planner.review(plan, input(c, { recentHooks: ['Omg jongens in deze trui'] }));
+    expect(notes.join(' ')).toMatch(/no offer/);
+    expect(notes.join(' ')).toMatch(/4 emojis/);
+    expect(notes.join(' ')).toMatch(/too close to a recent hook/);
+  });
+});
+
+describe('similarHook', () => {
+  it('matches the same opening and mostly the same words', () => {
+    expect(similarHook('Omg jongens in deze longsleeve', 'Omg jongens in deze trui')).toBe(true);
+    expect(similarHook('Mijn reactie als het in de aanbieding is', 'Je zoekt een cadeautje voor je moeder')).toBe(false);
+  });
+});

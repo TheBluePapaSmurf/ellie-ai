@@ -1,4 +1,4 @@
-import type { CarouselPlan, ChatScript, OfferText, ProductSnapshot } from '../contracts';
+import type { CarouselPlan, ChatScript, OfferText, PostPlan, ProductSnapshot } from '../contracts';
 
 /**
  * Cheap, deterministic checks on copy a text model wrote. They return review notes (English,
@@ -192,4 +192,55 @@ function mentions(text: string, product: CopySource): boolean {
 function includesWord(text: string, phrase: string): boolean {
   const escaped = phrase.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+}
+
+const DEAL_WORDS = /\b(korting|actie|aanbieding|sale|uitverkoop|discount|deal|rabatt|angebot|promo|soldes|réduction)\b|%|\d\s*\+\s*\d\s*(gratis|free|offert)/i;
+const MAX_POST_EMOJIS = 3;
+
+/**
+ * Post plans (the seven post templates): soft checks that drive ONE rewrite. Hard rules (slide
+ * count, roles, product on the last slide) are `checkPostPlan`'s job.
+ */
+export function reviewPostPlan(
+  plan: PostPlan,
+  input: { product: CopySource; offer: OfferText | null; price: string | null; recentHooks: readonly string[]; direction?: string },
+): string[] {
+  const notes: string[] = [];
+  const texts = (slide: PostPlan['slides'][number]) => [...slide.tekst, ...(slide.oproep ? [slide.oproep] : [])];
+  const all = plan.slides.flatMap(texts);
+  const chats = new Set(plan.slides.filter((s) => s.rol === 'chat' || s.tekst.some((t) => /^\s*[AB]\s*:/.test(t))).flatMap((s) => s.tekst));
+  // The hook slide and chats may joke with numbers ("saldo € 3,12"); product slides may not invent them.
+  const productCopy = plan.slides.slice(1).flatMap(texts).filter((t) => !chats.has(t));
+  const known = `${input.offer ? Object.values(input.offer).join(' ') : ''} ${input.price ?? ''}`;
+  notes.push(...inventedNumbers(productCopy, { ...input.product, description: `${input.product.description ?? ''} ${known}` }));
+  notes.push(...inventedUrgency([...all, plan.caption], input.direction));
+  if (!input.offer) {
+    const deal = [...all, plan.caption].find((t) => DEAL_WORDS.test(t));
+    if (deal) notes.push(`"${deal}" mentions a deal or discount, but there is no offer. Leave deals and discounts out.`);
+  }
+  if (!input.price && !input.offer) {
+    const priced = [...all, plan.caption].find((t) => /[€$£]\s*\d|\d\s*(euro|eur)\b/i.test(t) && !chats.has(t));
+    if (priced) notes.push(`"${priced}" names a price, but the product has none. Leave prices out.`);
+  }
+  plan.slides.forEach((slide, i) => {
+    const count = texts(slide).join(' ').match(EMOJI)?.length ?? 0;
+    if (count > MAX_POST_EMOJIS) notes.push(`Slide ${i + 1} has ${count} emojis. Use ${MAX_POST_EMOJIS} at most per slide.`);
+  });
+  const twin = input.recentHooks.find((h) => similarHook(h, plan.hook));
+  if (twin) notes.push(`The hook "${plan.hook}" is too close to a recent hook ("${twin}"). Pick a different opening, angle and joke.`);
+  notes.push(...emptyPraise(all));
+  return notes.slice(0, MAX_NOTES);
+}
+
+/** Two hooks feel the same when they open with the same three words or share most of their words. */
+export function similarHook(a: string, b: string): boolean {
+  const tokens = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const x = tokens(a);
+  const y = tokens(b);
+  if (x.length === 0 || y.length === 0) return false;
+  if (x.length >= 3 && y.length >= 3 && x.slice(0, 3).join(' ') === y.slice(0, 3).join(' ')) return true;
+  const setX = new Set(x);
+  const setY = new Set(y);
+  const shared = [...setX].filter((w) => setY.has(w)).length;
+  return shared / new Set([...setX, ...setY]).size >= 0.6;
 }
