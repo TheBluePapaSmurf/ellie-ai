@@ -235,3 +235,61 @@ describe('similarHook', () => {
     expect(similarHook('Mijn reactie als het in de aanbieding is', 'Je zoekt een cadeautje voor je moeder')).toBe(false);
   });
 });
+
+describe('PostSlideLayer (image prompts)', async () => {
+  const { loadSeedModels } = await import('@ellie/mod-models/server');
+  const { loadSeedPresets } = await import('@ellie/mod-prompt-library/server');
+  const { findTemplate } = await import('@ellie/mod-templates/contracts');
+  const { PromptEngine } = await import('../domain/prompt-engine');
+  const presets = loadSeedPresets();
+  const models = loadSeedModels();
+  const OPENAI = models.find((m) => m.key === 'openai-gpt-image-2')!;
+  const template = findTemplate('post-slide')!;
+  const engine = new PromptEngine();
+  const product = { name: 'Fleece longsleeve', brand: 'Cosy', description: 'Zachte fleece.', priceCents: 2495, referenceImageIds: ['p1', 'p2'] };
+
+  const build = (c: PostChoice, index: number, extra: Partial<NonNullable<import('../contracts').PromptInput['post']>> = {}) =>
+    engine.build(
+      {
+        template,
+        model: OPENAI as never,
+        product,
+        aspectRatio: '9:16',
+        quality: 'medium',
+        text: { mode: 'none' },
+        post: { plan: samplePostPlan(c, product), choice: c, index, language: 'nl', seed: 'post-1', slideOneRef: 'post-slide-1', ...extra },
+      },
+      presets,
+    );
+
+  it('matches the snapshot for every template and slide', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        for (let i = 0; i < count; i++) {
+          const spec = build(c, i);
+          expect({ positive: spec.positive, references: spec.references, postOverlay: spec.postOverlay, rendered: spec.rendered }).toMatchSnapshot(`${id}/${count}/slide ${i + 1}`);
+        }
+      }
+    }
+  });
+
+  it('sends product photos only to slides that show the product', () => {
+    const c = choice('meme', 2);
+    expect(build(c, 0).references.filter((r) => r.role === 'PRODUCT_REFERENCE')).toHaveLength(0);
+    expect(build(c, 1).references.filter((r) => r.role === 'PRODUCT_REFERENCE').length).toBeGreaterThan(0);
+  });
+
+  it('makes slide 2 of probleem_oplossing an edit of slide 1 (first reference)', () => {
+    const spec = build(choice('probleem_oplossing', 2), 1);
+    expect(spec.references[0]).toEqual({ role: 'EDIT_SOURCE', imageId: 'post-slide-1' });
+  });
+
+  it('draws chat slides in code and resolves the offer for the corner label', () => {
+    const chat = build(choice('whatsapp', 3), 1);
+    expect(chat.rendered).toBe('chat');
+    expect(chat.postOverlay?.chat?.messages.length).toBeGreaterThanOrEqual(4);
+    const label = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 } } });
+    expect(label.postOverlay?.offer?.deal).toBe('-20%');
+  });
+});

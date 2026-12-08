@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.15.0';
+export const ENGINE_VERSION = '1.16.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -354,6 +354,12 @@ export interface PromptInput {
    * for the product card. The image model draws the whole screen, copy included.
    */
   chat?: { script: ChatScript; offer?: Offer };
+  /**
+   * Post templates: the post's plan, the code's choice, which slide this is (0-based = item
+   * index), the post's language, an optional offer, the placeholder for slide 1's image (chained
+   * slides; replaced when slide 1 is done) and a seed for small random picks (chat name, theme).
+   */
+  post?: { plan: PostPlan; choice: PostChoice; index: number; language: CarouselLanguage; offer?: Offer; slideOneRef?: string; seed: string };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -388,6 +394,26 @@ export interface PromptSpec {
   overlayText?: OverlayText;
   /** Carousel slide in "overlay" text mode: the slide's copy, laid out by Ellie's editor after generation. */
   slideOverlay?: SlideOverlay;
+  /** Post-template slide: everything Ellie's editor sets on it (the image itself is text-free). */
+  postOverlay?: PostOverlay;
+  /** Post-template chat slide: drawn entirely by Ellie's editor, no image model call. */
+  rendered?: 'chat';
+}
+
+/** What Ellie's editor sets on a post slide (texts, icons, call to action, arrows, offer label, chat screen). */
+export interface PostOverlay {
+  templateId: PostTemplateId;
+  layout: PostLayout;
+  texts: string[];
+  icons?: BenefitIcon[];
+  /** Short call to action; drawn with arrows pointing down. */
+  cta?: string;
+  swipeArrow: boolean;
+  /** The resolved offer (corner label), only where the layout shows it. */
+  offer?: OverlayText;
+  language: CarouselLanguage;
+  /** Chat slides: the screen Ellie draws. */
+  chat?: { messages: PostChatMessage[]; contactName: string; theme: 'light' | 'dark'; time: string; battery: number };
 }
 
 /** Texts per overlay role (headline, price, crossed-out old price, discount and bundle badges, free shipping, call to action). */
@@ -1025,3 +1051,8 @@ export interface PostPlanner {
 }
 
 export const POST_PLANNER = Symbol('POST_PLANNER');
+
+/** The prompt-library key of a post template (preset keys are kebab-case). */
+export function postTemplatePresetKey(id: PostTemplateId): string {
+  return id.replace(/_/g, '-');
+}

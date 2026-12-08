@@ -1,0 +1,86 @@
+[
+  {
+    "category": "post-templates",
+    "key": "verhaal",
+    "version": 1,
+    "label": "Verhaal",
+    "description": "Post-template verhaal: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: verhaal\nSlide 1: een aantrekkelijk persoon draagt of gebruikt het product in een sfeervol huis. De tekst is een spontane reactie.\nSlide 2: het product in een nieuwe situatie, bijvoorbeeld een stel samen, met een korte grappige reactie of een feitje.\nSlide 3 (bij 3 slides): een andere persoon, kleur of variant, met het sterkste koopargument.\nStijlvoorbeeld: \"Omg jongens in deze longsleeve\", dan \"Veeg me op aub\", dan een prijsargument.\nBeeld: warm lamplicht, slaapkamer of woonkamer, van heup tot hoofd. Het product is op elke slide goed zichtbaar.\nTekst: wit, zonder rand, op het onderste derde deel.\nVariatie: begin niet steeds met \"Omg jongens in...\". Wissel van verteller, situatie en soort reactie.",
+    "data": {
+      "templateId": "verhaal"
+    },
+    "sortOrder": 10
+  },
+  {
+    "category": "post-templates",
+    "key": "meme",
+    "version": 1,
+    "label": "Meme",
+    "description": "Post-template meme: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: meme\nSlide 1: een fotorealistisch dier of persoon in een overdreven grappige pose, met een tekst in de vorm \"Mijn reactie als...\". Een rode pijl wijst naar rechts om te swipen.\nSlide 2: een verzorgd advertentiebeeld. Het product staat groot vooraan, eventueel met een persoon die het gebruikt. Toon 2 of 3 voordelen met een icoon en een korte \"Shop nu\" met pijl.\nSlide 3 (bij 3 slides): het product in gebruik. \"Shop nu\" verhuist dan naar deze slide.\nStijlvoorbeeld: een springende eekhoorn met \"Mijn reactie want dit is nu in de aanbieding\". Gebruik deze grap alleen als Aanbieding is ingevuld.\nBeeld: het contrast is de grap. Slide 1 is absurd, slide 2 ziet er netjes uit.\nBedenk een eigen meme-beeld. Gebruik geen bekende personen of bestaande figuren.\nTekst: wit met zwarte rand, midden in beeld.\nVariatie: wissel van dier, pose, situatie en soort grap.",
+    "data": {
+      "templateId": "meme"
+    },
+    "sortOrder": 20
+  },
+  {
+    "category": "post-templates",
+    "key": "persoon-vraag",
+    "version": 1,
+    "label": "Persoon met een vraag",
+    "description": "Post-template persoon_vraag: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: persoon_vraag\nSlide 1: een persoon die zichtbaar nadenkt, bijvoorbeeld met een hand aan de kin. De tekst beschrijft een herkenbaar dilemma.\nSlide 2: het product als antwoord, rustig en groot in beeld, met een enthousiaste reactie of de prijs.\nSlide 3 (bij 3 slides): het product in een vrolijke, getekende stijl, met een oproep en een pijl naar beneden.\nStijlvoorbeelden: \"Je zoekt een cadeautje voor je lieve moeder, maar je hebt weinig budget\", \"Had ik dit maar eerder voor een vriendin gehad\", \"Wauw, deze zijn zo leuk\"\nBeeld: de omgeving op slide 1 past bij het moment, zoals een kerstmarkt in december.\nTekst: wit, midden in beeld. Op slide 2 bovenaan met zwarte rand.\nVariatie: wissel van persoon, gelegenheid en ontvanger. Het hoeft niet altijd om een cadeau te gaan.",
+    "data": {
+      "templateId": "persoon_vraag"
+    },
+    "sortOrder": 30
+  },
+  {
+    "category": "post-templates",
+    "key": "whatsapp",
+    "version": 1,
+    "label": "Chatgesprek",
+    "description": "Post-template whatsapp: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: whatsapp\n\nVARIANT A (2 slides)\nSlide 1: een chat van 2 tot 5 korte berichten. Het laatste bericht maakt nieuwsgierig.\nSlide 2: het product. Gebruik één foto, of een collage van 3 foto's: het geheel, de varianten en een detail, elk met een tekst van maximaal 5 woorden.\nStijlvoorbeeld:\nA: \"Ik kan geen jas betalen 😂\" (met een grappige bijlage, zoals een bijna leeg saldo)\nB: \"Maar ze zijn nu zo goedkoop, dat kan je niet laten lopen 😂\"\n\nVARIANT B (3 slides)\nSlide 1: een foto van een herkenbaar moment, zoals iemand 's avonds in de auto. De tekst bouwt spanning op en eindigt met een pijl naar rechts.\nSlide 2: de chat van 4 tot 6 berichten waarin het product ter sprake komt.\nSlide 3: het product in een hand, als een gewone telefoonfoto. Staat er een Aanbieding, zet die dan in een label in de hoek.\nStijlvoorbeeld slide 1: \"Ik heb haar net thuisgebracht. Stuurt ze me dit ➡️\"\n\nBeeld van de chat: een geloofwaardig chatscherm met naam, profielfoto, tijd en batterij. Wissel tussen licht en donker. Gebruik verzonnen voornamen en geen logo's van banken of apps.\nTekstveld: zet elk bericht als apart item in \"tekst\", met \"A:\" of \"B:\" ervoor.\nVariatie: wissel van relatie (vrienden, stel, broer en zus, collega's), aanleiding en toon.",
+    "data": {
+      "templateId": "whatsapp"
+    },
+    "sortOrder": 40
+  },
+  {
+    "category": "post-templates",
+    "key": "what-do-you-mean",
+    "version": 1,
+    "label": "What do you mean",
+    "description": "Post-template what_do_you_mean: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: what_do_you_mean\nSlide 1: een selfie van dichtbij, recht in de camera, met een verontwaardigde of verleidelijke blik. Het product is nog niet te zien.\nSlide 2: het product alleen en groot in beeld, schuin van boven op een mooi oppervlak. Bovenaan staat een overdreven enthousiaste reactie, met eronder een kleine grappige tweede zin.\nSlide 3 (bij 3 slides): het product in gebruik, met een feitje.\nStijlvoorbeelden: \"WDYM my boyfriend won't buy me this\", dan \"It's so CUTEEEE\" met eronder \"(I even sent him the link. No excuses.)\"\nTaal: alle tekst op de slides is Engels. Geen voluit geschreven scheldwoorden.\nTekst slide 1: grote gele hoofdletters, gecentreerd, over 3 of 4 regels.\nTekst slide 2: wit met zwarte rand, bovenaan.\nVariatie: houd de vorm \"What do you mean\" of \"WDYM\" vast, maar wissel wie er weigert en waarom dat onbegrijpelijk is.",
+    "data": {
+      "templateId": "what_do_you_mean"
+    },
+    "sortOrder": 50
+  },
+  {
+    "category": "post-templates",
+    "key": "probleem-oplossing",
+    "version": 1,
+    "label": "Probleem en oplossing",
+    "description": "Post-template probleem_oplossing: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: probleem_oplossing\nSlide 1: het probleem, of de slechte variant. Een rommelige, herkenbare situatie in een gewoon huis. Tekst: alleen \"The problem:\" of \"Het probleem:\".\nSlide 2: precies dezelfde plek, nu opgelost met het product. Tekst: alleen \"The solution\" of \"De oplossing\", met één emoji.\nSlide 3 (bij 3 slides): het product in een mooiere, opgeruimde ruimte of andere kleur, met een oproep en pijlen naar beneden. Noem een actie alleen als Aanbieding is ingevuld.\nBeeld: slide 1 en 2 hebben dezelfde ruimte, spullen, camerahoek en belichting. Maak slide 2 daarom als bewerking van het beeld van slide 1.\nBeeld: slide 1 en 2 lijken op gewone telefoonfoto's. Perfectie haalt de herkenning weg.\nTekst: wit met zwarte rand. Kies Nederlands of Engels en houd dat op alle slides aan.\nRegel: het product moet het probleem echt oplossen volgens de productgegevens.\nVariatie: kies steeds een ander probleem, een andere ruimte of een ander moment van de dag.\nHook: de vaste tekst \"Het probleem:\" mag terugkomen. Zet daarom in \"hook\" een korte omschrijving van het probleem (niet de vaste tekst), zodat de controle op herhaling naar het probleem kijkt.",
+    "data": {
+      "templateId": "probleem_oplossing"
+    },
+    "sortOrder": 60
+  },
+  {
+    "category": "post-templates",
+    "key": "slechte-goede-rij",
+    "version": 1,
+    "label": "Slechte rij, goede rij",
+    "description": "Post-template slechte_goede_rij: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: slechte_goede_rij\nSlide 1: een kleurrijke cartoon met twee kraampjes naast elkaar. \"Rij\" betekent hier wachtrij.\n- Links: een overvolle, chaotische wachtrij van identieke grijze poppetjes. Het bord toont de slechte of dure keuze.\n- Rechts: een rustige, mooi verlichte kraam met één blije klant. Het bord toont de goede of goedkope keuze: dit product.\nSlide 2: een realistische foto van het product in een mooie omgeving, met een korte oproep en pijlen naar beneden.\nSlide 3 (bij 3 slides): het product bij een man of vrouw in gebruik, met een feitje. De oproep verhuist dan naar deze slide.\nTekst slide 1: alleen op de twee borden, maximaal 6 woorden per bord.\nStijlvoorbeeld: links \"Airfryer in de winkel\", rechts \"Deze airfryer\" met {{prijs}}.\nRegel: de grap is het contrast tussen de twee wachtrijen, niet de korting. Zet links alleen een prijs als die in de productgegevens staat.\nRegel: de slechte keuze is algemeen en merkloos.\nVariatie: wissel het contrast (duur/goedkoop, slecht/goed, saai/leuk) en de plek, zoals een kermis, vliegveld, club of kassa.\nBeeld slide 1: de borden boven de kraampjes zijn leeg (effen kleur, geen letters); Ellie zet de tekst er zelf op.",
+    "data": {
+      "templateId": "slechte_goede_rij"
+    },
+    "sortOrder": 70
+  }
+]

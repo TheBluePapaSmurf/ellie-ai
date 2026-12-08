@@ -21,7 +21,7 @@ export class SubjectLayer implements PromptLayer {
       addAppealFor(draft, this.name, input.avatar);
       return;
     }
-    if (!input.product || template.subject === 'carousel-slide' || template.subject === 'chat-screenshot') return; // CarouselSlideLayer, ChatScreenLayer
+    if (!input.product || template.subject === 'carousel-slide' || template.subject === 'chat-screenshot' || template.subject === 'post-slide') return; // CarouselSlideLayer, ChatScreenLayer, PostSlideLayer
     const product = `the ${input.product.brand} ${input.product.name}`;
     if (template.subject === 'product-only') {
       draft.add('subject', this.name, `A commercial product photo for a TikTok Shop listing, showing ${product} as the hero of the image.`);

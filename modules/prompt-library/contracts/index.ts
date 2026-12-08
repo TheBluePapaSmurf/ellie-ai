@@ -17,6 +17,8 @@ export const PresetCategory = z.enum([
   'typography',
   'safe-areas',
   'negative-prompts',
+  /** Briefs of the post templates (key = template id in kebab-case, data.templateId = id). */
+  'post-templates',
 ]);
 export type PresetCategory = z.infer<typeof PresetCategory>;
 

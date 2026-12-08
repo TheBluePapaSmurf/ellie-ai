@@ -10,8 +10,9 @@ import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/
 /**
  * `carousel-slide`: one slide of a planned carousel; the slide role and plan come with the request.
  * `chat-screenshot`: a WhatsApp-style chat screenshot; the conversation comes with the request.
+ * `post-slide`: one slide of a post template (2–3 slides); the plan and the slide come with the request.
  */
-export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide', 'chat-screenshot']);
+export const SubjectMode = z.enum(['product-only', 'person-with-product', 'avatar-portrait', 'carousel-slide', 'chat-screenshot', 'post-slide']);
 export type SubjectMode = z.infer<typeof SubjectMode>;
 
 const sceneShape = Object.fromEntries(SCENE_CATEGORIES.map((c) => [c, z.string().optional()])) as Record<
@@ -198,8 +199,30 @@ const whatsappChat: TemplateConfig = {
   listed: false,
 };
 
+/**
+ * Internal: one slide of a post template (verhaal, meme, …; the template brief lives in the prompt
+ * library, category `post-templates`). The plan and the template's image kind (phone photo, meme,
+ * ad, cartoon) describe every image, so no scene presets apply. Images are text-free: Ellie's
+ * editor sets the copy.
+ */
+const postSlide: TemplateConfig = {
+  id: 'post-slide',
+  version: '1.0.0',
+  name: 'Post slide',
+  description: 'One slide of a post template (2 or 3 slides).',
+  subject: 'post-slide',
+  acceptsAvatar: true,
+  defaults: {},
+  overridable: [],
+  negativePresets: ['general'],
+  variation: {},
+  recommendedAspectRatio: '9:16',
+  sortOrder: 130,
+  listed: false,
+};
+
 /** All templates, ordered for display. */
-export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, whatsappStatus, avatarPortrait, productCarousel, whatsappChat];
+export const TEMPLATES: readonly TemplateConfig[] = [productOnly, personWithProduct, whatsappStatus, avatarPortrait, productCarousel, whatsappChat, postSlide];
 
 /** Templates users can pick in the Studio. */
 export const LISTED_TEMPLATES: readonly TemplateConfig[] = TEMPLATES.filter((t) => t.listed);
@@ -208,6 +231,7 @@ export const AVATAR_PORTRAIT_TEMPLATE_ID = avatarPortrait.id;
 export const PRODUCT_CAROUSEL_TEMPLATE_ID = productCarousel.id;
 export const WHATSAPP_STATUS_TEMPLATE_ID = whatsappStatus.id;
 export const WHATSAPP_CHAT_TEMPLATE_ID = whatsappChat.id;
+export const POST_SLIDE_TEMPLATE_ID = postSlide.id;
 
 export function findTemplate(id: string): TemplateConfig | undefined {
   return TEMPLATES.find((t) => t.id === id);

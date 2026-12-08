@@ -1,4 +1,10 @@
+import { postSlideShapes, type PromptInput } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
+
+/** Post slides show the saved avatar only where the template puts a person with the product. */
+function postSlideHasPerson(post: NonNullable<PromptInput['post']>): boolean {
+  return Boolean(postSlideShapes(post.choice.templateId, post.choice.slideCount)[post.index]?.usesShot);
+}
 
 /**
  * Reference images first claim avatar identity, then products fill what the model allows. Identity:
@@ -7,8 +13,9 @@ import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
  */
 function identityReferences(context: LayerContext): string[] {
   const { input, template, model } = context;
+  if (input.post && !postSlideHasPerson(input.post)) return [];
   const usable =
-    (template.subject === 'person-with-product' || template.subject === 'carousel-slide') &&
+    (template.subject === 'person-with-product' || template.subject === 'carousel-slide' || template.subject === 'post-slide') &&
     input.avatar?.referenceImageId &&
     model.referenceRoles.includes('AVATAR_IDENTITY_REFERENCE') &&
     model.maxReferenceImages > 1;
@@ -32,7 +39,9 @@ export class ProductConsistencyLayer implements PromptLayer {
     const { input, model } = context;
     if (!input.product) return;
     if (input.slide?.role === 'problem') return; // the problem slide never shows the product
-    const room = model.maxReferenceImages - identityReferences(context).length;
+    if (input.post && !input.post.plan.slides[input.post.index]?.toont_product) return; // post slides without the product
+    // Room left after references other layers already claimed (a post slide's slide-1 image) and the avatar's.
+    const room = model.maxReferenceImages - draft.references.length - identityReferences(context).length;
     const ids = input.product.referenceImageIds.slice(0, Math.max(0, Math.min(room, MAX_PRODUCT_REFERENCES)));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });
 
@@ -55,7 +64,8 @@ export class AvatarConsistencyLayer implements PromptLayer {
 
   apply(context: LayerContext, draft: PromptDraft): void {
     const { input, template, presets, scene } = context;
-    if (template.subject !== 'person-with-product' && template.subject !== 'carousel-slide') return;
+    if (template.subject !== 'person-with-product' && template.subject !== 'carousel-slide' && template.subject !== 'post-slide') return;
+    if (template.subject === 'post-slide' && (!input.avatar || !input.post || !postSlideHasPerson(input.post))) return; // the plan describes who is in a post slide
 
     const identity = identityReferences(context);
     if (identity.length > 0) {

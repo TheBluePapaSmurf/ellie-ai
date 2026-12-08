@@ -6,6 +6,7 @@ import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } fr
 import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
 import { ChatScreenLayer } from './layers/chat-screen.layer';
+import { PostSlideLayer, postOverlay } from './layers/post-slide.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
 import { ArtDirectionLayer, CompositionLayer, SceneLayer } from './layers/scene.layers';
@@ -22,6 +23,7 @@ export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SubjectLayer(),
   new CarouselSlideLayer(),
   new ChatScreenLayer(),
+  new PostSlideLayer(),
   new ProductConsistencyLayer(),
   new AvatarConsistencyLayer(),
   new CompositionLayer(),
@@ -64,6 +66,9 @@ export class PromptEngine implements PromptBuilder {
     if ((input.template.subject === 'chat-screenshot') !== Boolean(input.chat)) {
       throw new ValidationError('A chat screenshot needs the chat template and a conversation');
     }
+    if ((input.template.subject === 'post-slide') !== Boolean(input.post)) {
+      throw new ValidationError('A post slide needs the post-slide template and a post plan');
+    }
     if (input.avatar && !input.template.acceptsAvatar) {
       throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
     }
@@ -81,7 +86,11 @@ export class PromptEngine implements PromptBuilder {
         ? input.chat.offer
           ? resolveOffer(input.chat.offer, price, input.chat.script.language)
           : {}
-        : resolveTextContent(text.data, price);
+        : input.post
+          ? input.post.offer
+            ? resolveOffer(input.post.offer, price, input.post.language)
+            : {}
+          : resolveTextContent(text.data, price);
     const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
     const auto = autoCategories(input.template, scene);
     const context: LayerContext = {
@@ -115,10 +124,18 @@ export class PromptEngine implements PromptBuilder {
       ...(input.product?.brandStyle ? { brandPalette: input.product.brandStyle.palette } : {}),
       ...(text.data.mode === 'overlay' && Object.keys(texts).length > 0 ? { overlayText: texts } : {}),
       ...(input.slide?.textMode === 'overlay' ? { slideOverlay: slideOverlay(input.slide.role, input.slide.plan, texts) } : {}),
+      ...(input.post ? postSpec(input.post, texts) : {}),
     };
   }
 
   revise(source: PromptSpec, revision: RevisionInput, model: Parameters<PromptBuilder['revise']>[2]): PromptSpec {
     return revisePromptSpec(source, revision, model);
   }
+}
+
+/** Post slides: the editor's copy, and whether Ellie draws the whole slide herself (chats). */
+function postSpec(post: NonNullable<PromptInput['post']>, texts: PromptSpec['overlayText']): Pick<PromptSpec, 'postOverlay' | 'rendered'> {
+  const overlay = postOverlay(post, texts ?? {});
+  if (!overlay) return {};
+  return { postOverlay: overlay, ...(overlay.layout === 'chat' ? { rendered: 'chat' as const } : {}) };
 }

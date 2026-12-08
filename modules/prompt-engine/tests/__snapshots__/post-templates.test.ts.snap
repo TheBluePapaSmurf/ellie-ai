@@ -1,0 +1,1182 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > meme/2/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A photorealistic, absurdly funny meme photo: an exaggerated pose and expression, sharp and well lit, like a viral reaction image. Never a famous person or an existing character. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, celebrity, famous person, cartoon character, mascot, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": true,
+    "templateId": "meme",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > meme/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A polished product advertisement image: the product large in the foreground on a clean, styled background, soft even light, premium and tidy, with calm space on one side. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Short benefit texts are added later on one side: keep a calm, plain area along the left side. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "cta": "Haal hem nu",
+    "icons": [
+      "sparkle",
+      "heart",
+    ],
+    "language": "nl",
+    "layout": "ad-benefits",
+    "swipeArrow": false,
+    "templateId": "meme",
+    "texts": [
+      "Ziet er top uit",
+      "Voelt heerlijk",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > meme/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A photorealistic, absurdly funny meme photo: an exaggerated pose and expression, sharp and well lit, like a viral reaction image. Never a famous person or an existing character. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, celebrity, famous person, cartoon character, mascot, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": true,
+    "templateId": "meme",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > meme/3/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A polished product advertisement image: the product large in the foreground on a clean, styled background, soft even light, premium and tidy, with calm space on one side. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Short benefit texts are added later on one side: keep a calm, plain area along the left side. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "icons": [
+      "sparkle",
+      "heart",
+    ],
+    "language": "nl",
+    "layout": "ad-benefits",
+    "swipeArrow": false,
+    "templateId": "meme",
+    "texts": [
+      "Ziet er top uit",
+      "Voelt heerlijk",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > meme/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "cta": "Haal hem nu",
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": false,
+    "templateId": "meme",
+    "texts": [
+      "Deze dus 👌",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/2/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later across the middle: keep the subject slightly above or below the centre, with calm background around it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-center",
+    "swipeArrow": false,
+    "templateId": "persoon_vraag",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later at the top: keep the top quarter calm, the product in the middle. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "top-outline",
+    "swipeArrow": false,
+    "templateId": "persoon_vraag",
+    "texts": [
+      "Hoe leuk is deze 😍",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later across the middle: keep the subject slightly above or below the centre, with calm background around it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-center",
+    "swipeArrow": false,
+    "templateId": "persoon_vraag",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later at the top: keep the top quarter calm, the product in the middle. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "top-outline",
+    "swipeArrow": false,
+    "templateId": "persoon_vraag",
+    "texts": [
+      "Hoe leuk is deze 😍",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later across the middle: keep the subject slightly above or below the centre, with calm background around it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "cta": "Haal hem nu",
+    "language": "nl",
+    "layout": "caption-center",
+    "swipeArrow": false,
+    "templateId": "persoon_vraag",
+    "texts": [
+      "Deze dus 👌",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/2/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": false,
+    "templateId": "probleem_oplossing",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: image 1 shows the image to edit; images 2–3 show the product (reproduce it exactly). Edit the first image: keep exactly the same room, objects, camera angle, framing and light, as an ordinary phone photo; only change what the scene describes (the problem is now solved with the product).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": false,
+    "templateId": "probleem_oplossing",
+    "texts": [
+      "Deze dus 👌",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "post-slide-1",
+      "role": "EDIT_SOURCE",
+    },
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": false,
+    "templateId": "probleem_oplossing",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/3/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: image 1 shows the image to edit; images 2–3 show the product (reproduce it exactly). Edit the first image: keep exactly the same room, objects, camera angle, framing and light, as an ordinary phone photo; only change what the scene describes (the problem is now solved with the product).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": false,
+    "templateId": "probleem_oplossing",
+    "texts": [
+      "Deze dus 👌",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "post-slide-1",
+      "role": "EDIT_SOURCE",
+    },
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the calm part of the image: leave some plain background (wall, floor, sky) beside the subject. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "cta": "Haal hem nu",
+    "language": "nl",
+    "layout": "caption-outline",
+    "swipeArrow": false,
+    "templateId": "probleem_oplossing",
+    "texts": [
+      "Deze dus 👌",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/2/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Above each booth hangs a large blank sign in a plain colour, with no letters on it (text is added later). The left booth is on the left half, the right booth on the right half. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "two-boards",
+    "swipeArrow": false,
+    "templateId": "slechte_goede_rij",
+    "texts": [
+      "In de winkel",
+      "Deze hier",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "cta": "Haal hem nu",
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "slechte_goede_rij",
+    "texts": [
+      "Gemaakt voor elke dag",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Above each booth hangs a large blank sign in a plain colour, with no letters on it (text is added later). The left booth is on the left half, the right booth on the right half. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "two-boards",
+    "swipeArrow": false,
+    "templateId": "slechte_goede_rij",
+    "texts": [
+      "In de winkel",
+      "Deze hier",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/3/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "slechte_goede_rij",
+    "texts": [
+      "Gemaakt voor elke dag",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "cta": "Haal hem nu",
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "slechte_goede_rij",
+    "texts": [
+      "Gemaakt voor elke dag",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/2/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "verhaal",
+    "texts": [
+      "Oké wacht, kijk nou",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "verhaal",
+    "texts": [
+      "Gemaakt voor elke dag",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "verhaal",
+    "texts": [
+      "Oké wacht, kijk nou",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/3/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "verhaal",
+    "texts": [
+      "Gemaakt voor elke dag",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "verhaal",
+    "texts": [
+      "Gemaakt voor elke dag",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/2/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Big text is added later in the lower middle: frame the face in the upper half of the image. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "yellow-caps",
+    "swipeArrow": false,
+    "templateId": "what_do_you_mean",
+    "texts": [
+      "What do you mean you won't buy me this",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later at the top: keep the top quarter calm, the product in the middle. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "top-outline",
+    "swipeArrow": false,
+    "templateId": "what_do_you_mean",
+    "texts": [
+      "It's so CUTEEEE",
+      "(I even sent the link)",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Big text is added later in the lower middle: frame the face in the upper half of the image. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "yellow-caps",
+    "swipeArrow": false,
+    "templateId": "what_do_you_mean",
+    "texts": [
+      "What do you mean you won't buy me this",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/3/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later at the top: keep the top quarter calm, the product in the middle. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "top-outline",
+    "swipeArrow": false,
+    "templateId": "what_do_you_mean",
+    "texts": [
+      "It's so CUTEEEE",
+      "(I even sent the link)",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later in the lower third: keep that area calm, with faces and the product above it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-bottom",
+    "swipeArrow": false,
+    "templateId": "what_do_you_mean",
+    "texts": [
+      "Made for every day",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/2/slide 1 1`] = `
+{
+  "positive": "A chat screen drawn by Ellie (no image model).
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Avoid: phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "chat": {
+      "battery": 13,
+      "contactName": "Jesse",
+      "messages": [
+        {
+          "attachment": false,
+          "from": "a",
+          "text": "Ik kan dit niet betalen 😂",
+        },
+        {
+          "attachment": false,
+          "from": "b",
+          "text": "Maar Fleece longsleeve is echt de moeite",
+        },
+      ],
+      "theme": "dark",
+      "time": "09:24",
+    },
+    "language": "nl",
+    "layout": "chat",
+    "swipeArrow": false,
+    "templateId": "whatsapp",
+    "texts": [],
+  },
+  "references": [],
+  "rendered": "chat",
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/2/slide 2 1`] = `
+{
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Short labels are added later on each photo: keep a calm strip at the bottom of each panel. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "collage-labels",
+    "swipeArrow": false,
+    "templateId": "whatsapp",
+    "texts": [
+      "Deze dus 👌",
+    ],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/3/slide 1 1`] = `
+{
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Text is added later across the middle: keep the subject slightly above or below the centre, with calm background around it. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "caption-center",
+    "swipeArrow": true,
+    "templateId": "whatsapp",
+    "texts": [
+      "Wie herkent dit?",
+    ],
+  },
+  "references": [],
+  "rendered": undefined,
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/3/slide 2 1`] = `
+{
+  "positive": "A chat screen drawn by Ellie (no image model).
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Avoid: phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "chat": {
+      "battery": 13,
+      "contactName": "Jesse",
+      "messages": [
+        {
+          "attachment": false,
+          "from": "a",
+          "text": "Heb je even?",
+        },
+        {
+          "attachment": false,
+          "from": "b",
+          "text": "Altijd, wat is er?",
+        },
+        {
+          "attachment": false,
+          "from": "a",
+          "text": "Ik heb Fleece longsleeve gevonden",
+        },
+        {
+          "attachment": false,
+          "from": "b",
+          "text": "Stuur de link 😂",
+        },
+      ],
+      "theme": "dark",
+      "time": "09:24",
+    },
+    "language": "nl",
+    "layout": "chat",
+    "swipeArrow": false,
+    "templateId": "whatsapp",
+    "texts": [],
+  },
+  "references": [],
+  "rendered": "chat",
+}
+`;
+
+exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/3/slide 3 1`] = `
+{
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+A small label is added later in the top-left corner: keep that corner calm. The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
+
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "postOverlay": {
+    "language": "nl",
+    "layout": "corner-label",
+    "swipeArrow": false,
+    "templateId": "whatsapp",
+    "texts": [],
+  },
+  "references": [
+    {
+      "imageId": "p1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "p2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "rendered": undefined,
+}
+`;
