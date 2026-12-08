@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import type { TextModelRegistry } from '@ellie/ai-providers';
 import type { DbClient } from '@ellie/db';
-import { USER_DIRECTORY, type UserDirectory } from '@ellie/mod-auth/contracts';
+import { EXTENSION_ACCESS_POLICY, USER_DIRECTORY, type UserDirectory } from '@ellie/mod-auth/contracts';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
 import { CUSTOM_PLAN_MEMBERS, type CustomPlanMembers } from '@ellie/mod-custom-plans/contracts';
 import { GENERATION_JOBS, GENERATION_REQUESTER, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
@@ -22,7 +22,8 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
  * Daily Drops in the API (admins and custom-plan customers only): settings, pins, the feed, and
  * "Run now" (an outbox message). The
  * runner is here only to draft previews; drops themselves are made by the worker. Global: exposes
- * DAILY_POSTS (complete drops) to the TikTok scheduler through the contract.
+ * DAILY_POSTS (complete drops) to the TikTok scheduler through the contract, and
+ * EXTENSION_ACCESS_POLICY (who may use the Chrome extension).
  */
 @Global()
 @Module({
@@ -35,6 +36,8 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
       inject: [USER_DIRECTORY, CUSTOM_PLAN_MEMBERS],
       useFactory: (users: UserDirectory, plans: CustomPlanMembers) => new DailyAccess({ users, plans }),
     },
+    // The Chrome extension starts and schedules Daily Drops: same audience.
+    { provide: EXTENSION_ACCESS_POLICY, useExisting: DAILY_ACCESS },
     { provide: DAILY_POSTS, useClass: DailyPostsReader },
     {
       provide: DAILY_RUNNER,
@@ -55,6 +58,6 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
       },
     },
   ],
-  exports: [DAILY_POSTS],
+  exports: [DAILY_POSTS, EXTENSION_ACCESS_POLICY],
 })
 export class DailyApiModule {}

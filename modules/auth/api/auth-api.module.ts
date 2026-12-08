@@ -7,6 +7,7 @@ import { ACCESS_TOKEN_RESOLVER, DB, SESSION_RESOLVER, SessionGuard } from '@elli
 import { AUTH_BASE_PATH, USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '../contracts';
 import { BetterAuthSessionResolver, ExtensionTokens, PrismaUserDirectory, createAuth, type Auth } from '../server';
 import { AUTH, EXTENSION_TOKENS } from './auth.tokens';
+import { ExtensionUserGuard } from './extension-access.guard';
 import { ExtensionTokensController } from './extension-tokens.controller';
 import { MeController } from './me.controller';
 
@@ -44,6 +45,7 @@ export class AuthApiModule {
           inject: [AUTH],
           useFactory: (auth: Auth) => new BetterAuthSessionResolver(auth),
         },
+        ExtensionUserGuard,
         { provide: EXTENSION_TOKENS, inject: [DB], useFactory: (db: DbClient) => new ExtensionTokens(db) },
         { provide: ACCESS_TOKEN_RESOLVER, useExisting: EXTENSION_TOKENS },
         { provide: APP_GUARD, useClass: SessionGuard },

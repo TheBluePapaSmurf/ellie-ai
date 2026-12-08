@@ -5,19 +5,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
 import { EXTENSION_TOKENS_API, type ExtensionTokenDto } from '@ellie/mod-auth/contracts';
 import { ApiError, Button, apiFetch } from '@ellie/ui';
-import { ADMIN_EXTENSION_API, EXTENSION_CONNECT_PATH, type ExtensionDownloadDto } from '../contracts';
+import { EXTENSION_DOWNLOAD_API, EXTENSION_CONNECT_PATH, type ExtensionDownloadDto } from '../contracts';
 
 const TOKENS_KEY = ['extension', 'tokens'] as const;
 
-/** Admin center → Extension: download the zip, install steps, connected browsers. */
-export function AdminExtension() {
-  const t = useTranslations('postScheduler.admin');
-  const download = useMutation({ mutationFn: () => apiFetch<ExtensionDownloadDto>(ADMIN_EXTENSION_API) });
-
-  async function onDownload() {
+/** Asks for a short-lived signed link to this environment's zip and starts the download. */
+export function useExtensionDownload() {
+  const download = useMutation({ mutationFn: () => apiFetch<ExtensionDownloadDto>(EXTENSION_DOWNLOAD_API) });
+  async function start() {
     const result = await download.mutateAsync();
     if (result.available) window.location.href = result.url;
   }
+  return { download, start };
+}
+
+/** The extension page (/extension and Admin → Extension): download the zip, install steps, connected browsers. */
+export function ExtensionSetup() {
+  const t = useTranslations('postScheduler.setup');
+  const { download, start: onDownload } = useExtensionDownload();
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
@@ -55,7 +60,7 @@ export function AdminExtension() {
 }
 
 function ConnectedBrowsers() {
-  const t = useTranslations('postScheduler.admin');
+  const t = useTranslations('postScheduler.setup');
   const format = useFormatter();
   const queryClient = useQueryClient();
   const tokens = useQuery({ queryKey: TOKENS_KEY, queryFn: () => apiFetch<ExtensionTokenDto[]>(EXTENSION_TOKENS_API) });

@@ -13,13 +13,21 @@ export const postSchedulerMessages = {
     connect: {
       title: 'Connect the Chrome extension',
       intro: 'The Ellie extension schedules your finished Daily Drops in TikTok Studio, in your own Chrome. Connect it once to your Ellie account.',
-      notInstalled: 'The extension isn’t found in this browser. Install it from the admin center (Extension) and reload this page.',
+      notInstalled: 'The extension isn’t found in this browser. Install it first (Daily Drops → Chrome extension) and reload this page.',
       connect: 'Connect extension',
       connecting: 'Connecting…',
       connected: 'Connected. You can close this page; the extension takes over from here.',
       tokenName: 'Chrome extension',
     },
-    admin: {
+    account: {
+      title: 'Chrome extension',
+      intro: 'Schedules your finished Daily Drops in TikTok Studio, in your own Chrome. Download it here; the install steps and the connect page are on the extension page.',
+      download: 'Download extension (.zip)',
+      preparing: 'Preparing…',
+      notBuilt: 'The extension isn’t available on this server yet.',
+      setupLink: 'Install steps and connected browsers →',
+    },
+    setup: {
       title: 'Chrome extension',
       intro: 'Schedules every finished Daily Drop in TikTok Studio: all images, the caption, the hashtags and the TikTok Shop product link, at random times between 07:00 and 23:00. It only schedules; nothing is posted right away.',
       download: 'Download extension (.zip)',

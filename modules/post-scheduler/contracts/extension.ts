@@ -95,11 +95,15 @@ export const EXTENSION_READY_MESSAGE = 'ellie-extension:ready';
 export const EXTENSION_TOKEN_MESSAGE = 'ellie-extension:token';
 /** The extension confirms it stored the token. */
 export const EXTENSION_CONNECTED_MESSAGE = 'ellie-extension:connected';
-export const EXTENSION_CONNECT_PATH = '/admin/extension/connect';
+export const EXTENSION_CONNECT_PATH = '/extension/connect';
+/** Where extensions built before 2026-12-08 open the connect page; the web app still serves it. */
+export const LEGACY_EXTENSION_CONNECT_PATH = '/admin/extension/connect';
+/** The extension's own page in the web app: download, install steps, connected browsers. */
+export const EXTENSION_PAGE_PATH = '/extension';
 
-// ---- Admin: download the extension ----
+// ---- Download the extension (admins and custom-plan customers) ----
 
-export const ADMIN_EXTENSION_API = '/api/admin/extension';
+export const EXTENSION_DOWNLOAD_API = '/api/extension/download';
 
 /** available false = the extension isn't built on this server (run `pnpm extension:build`). */
 export type ExtensionDownloadDto = { available: true; version: string; url: string; fileName: string } | { available: false };

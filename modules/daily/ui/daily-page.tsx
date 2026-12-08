@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, Copy, Download, X } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, Button, FormError, cn } from '@ellie/ui';
@@ -56,6 +57,10 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealE
       <header className="flex max-w-2xl flex-col gap-2">
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('title')}</h1>
         <p className="text-ink-muted">{t('intro')}</p>
+        {/* The post-scheduler's /extension page (EXTENSION_PAGE_PATH; daily can't import that module: it depends on daily). */}
+        <Link className="self-start text-sm font-medium text-cyc-strong underline" href="/extension">
+          {t('extensionLink')}
+        </Link>
       </header>
       {/* Settings and "extra in the next drop" first: they're what you change; the drop follows below. */}
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">

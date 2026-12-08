@@ -72,6 +72,17 @@ export const USER_DIRECTORY = Symbol('USER_DIRECTORY');
 export const EXTENSION_TOKEN_PREFIX = 'ellie_ext_';
 export const EXTENSION_TOKENS_API = '/api/extension/tokens';
 
+/**
+ * Who may use the Chrome extension (download, connect, connected browsers). Declared here so the
+ * auth module can guard its token routes; the daily module implements it (admins and custom-plan
+ * customers, the same rule as Daily Drops).
+ */
+export interface ExtensionAccessPolicy {
+  allows(user: { id: string; role: UserRole }): Promise<boolean>;
+}
+
+export const EXTENSION_ACCESS_POLICY = Symbol('EXTENSION_ACCESS_POLICY');
+
 export const CreateExtensionTokenInput = z.object({
   /** Shown in the list ("Chrome on laptop"); the extension sends its own description. */
   name: z.string().trim().min(1).max(80).default('Chrome extension'),

@@ -3,6 +3,7 @@ export const dailyMessages = {
     title: 'Daily Drops',
     intro:
       'Every day Ellie picks products, gives each one a different template than last time, and makes the posts with a caption and hashtags. Each drop stays here for 24 hours and is then deleted.',
+    extensionLink: 'Chrome extension: download, connect and schedule in TikTok Studio →',
     loading: 'Loading…',
     error: 'Something went wrong. Refresh the page to try again.',
     templates: {

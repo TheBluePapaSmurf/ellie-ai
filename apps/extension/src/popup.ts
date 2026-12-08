@@ -1,3 +1,4 @@
+import { EXTENSION_CONNECT_PATH } from '@ellie/mod-post-scheduler/contracts/extension';
 import type { PopupMessage, PopupState, PostMode, ShopState } from './messages';
 import { isRunning, shopBlockHtml } from './shop-view';
 
@@ -29,9 +30,9 @@ function render(state: PopupState) {
   if (!state.connected) {
     app.innerHTML = `
       <p>Niet gekoppeld aan Ellie.</p>
-      <p class="muted">Open de koppelpagina, terwijl je in Ellie bent ingelogd als admin.</p>
+      <p class="muted">Open de koppelpagina, terwijl je in Ellie bent ingelogd.</p>
       <button class="primary" id="connect">Koppelen</button>`;
-    document.getElementById('connect')!.onclick = () => void chrome.tabs.create({ url: `${state.appUrl}/admin/extension/connect` });
+    document.getElementById('connect')!.onclick = () => void chrome.tabs.create({ url: `${state.appUrl}${EXTENSION_CONNECT_PATH}` });
     shopSection.innerHTML = '';
     shopShown = false;
     return;
