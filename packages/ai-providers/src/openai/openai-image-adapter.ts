@@ -8,13 +8,17 @@ import type {
 } from '../provider-adapter';
 import { ProviderError, type ProviderErrorKind } from '../provider-error';
 
-/** Default output sizes per aspect ratio; a registry entry can override via params.sizes. */
+/**
+ * Default output sizes per aspect ratio (≈ 1K: about one megapixel, edges multiples of 16, exact ratios);
+ * a registry entry can override via params.sizes. Output tokens grow with the pixel count, and a TikTok
+ * post doesn't need more.
+ */
 const DEFAULT_SIZES: Record<string, string> = {
-  '9:16': '1024x1536',
-  '3:4': '1024x1536',
-  '4:5': '1024x1536',
+  '9:16': '720x1280',
+  '3:4': '864x1152',
+  '4:5': '896x1120',
   '1:1': '1024x1024',
-  '16:9': '1536x1024',
+  '16:9': '1280x720',
 };
 
 const QUALITY: Record<string, 'medium' | 'high'> = { standard: 'medium', high: 'high' };
