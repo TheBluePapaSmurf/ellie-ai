@@ -116,12 +116,26 @@ function normalizeWeight(weight: number): TextLayer['weight'] {
   return allowed.reduce((best, w) => (Math.abs(w - weight) < Math.abs(best - weight) ? w : best), 700);
 }
 
-/** Greedy word wrap with a pluggable measure function (canvas on the server, tests in memory). */
+/** A word without letters or digits (an emoji, "!"): it stays on the line of the word before it. */
+const isLoose = (word: string) => !/[\p{L}\p{N}]/u.test(word);
+
+/**
+ * Greedy word wrap with a pluggable measure function (canvas on the server, tests in memory). An
+ * emoji never starts a line on its own ("winkelmandje 🛒" moves down together).
+ */
 export function wrapText(text: string, maxWidth: number, measure: (s: string) => number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     let line = '';
-    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+    const words = paragraph
+      .split(/\s+/)
+      .filter(Boolean)
+      .reduce<string[]>((out, word) => {
+        if (out.length > 0 && isLoose(word)) out[out.length - 1] += ` ${word}`;
+        else out.push(word);
+        return out;
+      }, []);
+    for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
       if (line && measure(candidate) > maxWidth) {
         lines.push(line);
