@@ -110,7 +110,7 @@ describe('renderChatScreen', () => {
   const samples = process.env.CHAT_SAMPLES_DIR;
 
   it.each(['light', 'dark'] as const)('renders a %s chat screenshot as PNG', async (theme) => {
-    const png = renderChatScreen({ ...base, theme }, W, H);
+    const png = await renderChatScreen({ ...base, theme }, W, H);
     const meta = await sharp(png).metadata();
     expect(meta).toMatchObject({ format: 'png', width: W, height: H });
     const stats = await sharp(png).stats();
@@ -119,7 +119,7 @@ describe('renderChatScreen', () => {
     if (samples) {
       mkdirSync(samples, { recursive: true });
       writeFileSync(join(samples, `chat-${theme}.png`), png);
-      writeFileSync(join(samples, `chat-${theme}-six-long.png`), renderChatScreen({ ...sixLong, theme }, W, H));
+      writeFileSync(join(samples, `chat-${theme}-six-long.png`), await renderChatScreen({ ...sixLong, theme }, W, H));
     }
   });
 
@@ -128,5 +128,20 @@ describe('renderChatScreen', () => {
     const { data } = await renderEdit(original, { version: 1, layers: [], chat: base }, 'image/png');
     const { data: pixel } = await sharp(data).extract({ left: 270, top: 500, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
     expect(pixel[1]).toBeGreaterThan(100); // the red photo is covered by the chat
+  });
+
+  it('draws a shared photo inside its bubble, the picture cropped to fill it', async () => {
+    const red = await sharp({ create: { width: 900, height: 1600, channels: 3, background: '#E02020' } }).png().toBuffer();
+    const layer: ChatLayer = { ...base, messages: [{ from: 'a', text: 'Kijk wat ik zag' }, { from: 'a', kind: 'photo' }, { from: 'b', text: 'Haha nee' }] };
+    const drawing = layoutChat(layer, W, H, () => 0.5);
+    const photo = drawing.shapes.find((s) => s.kind === 'photo');
+    expect(photo).toBeDefined();
+    const box = photo as Extract<typeof photo, { kind: 'photo' }>;
+    expect(box.h / box.w).toBeCloseTo(4 / 3, 2);
+    const png = await renderChatScreen(layer, W, H, red);
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => data[(Math.round(y) * info.width + Math.round(x)) * info.channels]!;
+    expect(at(box.x + box.w / 2, box.y + box.h / 3)).toBeGreaterThan(200);
+    if (samples) writeFileSync(join(samples, 'chat-photo.png'), png);
   });
 });

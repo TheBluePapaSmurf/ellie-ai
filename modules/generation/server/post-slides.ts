@@ -1,9 +1,9 @@
 import type { ChatItem, ChatLayer, OverlayApplier, PostTextLayout } from '@ellie/mod-editor/contracts';
-import { CHAT_UI_WORDS, type PostOverlay } from '@ellie/mod-prompt-engine/contracts';
+import { CHAT_UI_WORDS, chatPhotoMessage, type PostOverlay } from '@ellie/mod-prompt-engine/contracts';
 import type { PostOverlayApplier, PostSlideRenderer } from '../contracts';
 
-/** Draws a chat layer as a PNG (the editor's server renderer, composed in by the worker). */
-export type ChatScreenDrawer = (layer: ChatLayer, width: number, height: number) => Buffer;
+/** Draws a chat layer as a PNG, with the shared photo if any (the editor's server renderer, composed in by the worker). */
+export type ChatScreenDrawer = (layer: ChatLayer, width: number, height: number, photo?: Buffer) => Promise<Buffer>;
 
 /** What a funny attachment shows under its title, per language. */
 const ATTACHMENT: Record<string, string> = { nl: 'Foto', en: 'Photo', de: 'Foto', fr: 'Photo' };
@@ -21,7 +21,8 @@ export class EditorPostSlides implements PostSlideRenderer, PostOverlayApplier {
   ) {}
 
   async renderChat(input: Parameters<PostSlideRenderer['renderChat']>[0]): Promise<{ mimeType: string; data: Buffer }> {
-    return { mimeType: 'image/png', data: this.drawChat(chatLayer(input.overlay), input.width, input.height) };
+    const layer = chatLayer(input.overlay, Boolean(input.photo));
+    return { mimeType: 'image/png', data: await this.drawChat(layer, input.width, input.height, input.photo) };
   }
 
   async applyPostOverlay(input: Parameters<PostOverlayApplier['applyPostOverlay']>[0]): Promise<void> {
@@ -45,16 +46,21 @@ export class EditorPostSlides implements PostSlideRenderer, PostOverlayApplier {
   }
 }
 
-/** The editor's chat layer for a chat slide (contact, theme, clock and battery were seeded by the engine). */
-export function chatLayer(overlay: PostOverlay): ChatLayer {
+/**
+ * The editor's chat layer for a chat slide (contact, theme, clock and battery were seeded by the
+ * engine). With `withPhoto`, the photo attachment is a shared photo (the image model made it);
+ * without, or for any further attachment, a card with the description as title.
+ */
+export function chatLayer(overlay: PostOverlay, withPhoto = false): ChatLayer {
   const chat = overlay.chat;
   if (!chat || chat.messages.length < 2) throw new Error('A chat slide needs at least two messages');
   const name = chat.contactName.slice(0, 20);
-  const messages: ChatItem[] = chat.messages.slice(0, 6).map((m) =>
-    m.attachment
-      ? { from: m.from, kind: 'attachment' as const, title: m.text.slice(0, 40), value: ATTACHMENT[overlay.language] ?? 'Photo' }
-      : { from: m.from, text: m.text.slice(0, 110) },
-  );
+  const photo = withPhoto ? chatPhotoMessage(chat.messages) : null;
+  const messages: ChatItem[] = chat.messages.slice(0, 6).map((m): ChatItem => {
+    if (m === photo) return { from: m.from, kind: 'photo' };
+    if (m.attachment) return { from: m.from, kind: 'attachment', title: m.text.slice(0, 40), value: ATTACHMENT[overlay.language] ?? 'Photo' };
+    return { from: m.from, text: m.text.slice(0, 110) };
+  });
   return {
     type: 'chat',
     theme: chat.theme,

@@ -4,6 +4,7 @@ import {
   ICON_PATHS,
   TEXT_LAYOUT,
   layoutChat,
+  roundedRectPath,
   type ChatLayer,
   type ChatWeight,
   type EditDocument,
@@ -62,7 +63,7 @@ export async function renderEdit(
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0);
-  if (document.chat) drawChat(ctx, document.chat, width, height);
+  if (document.chat) drawChat(ctx, document.chat, width, height, null);
   // Stickers first, so text always stays on top and readable.
   for (const sticker of document.stickers ?? []) drawSticker(ctx, sticker, width, height);
   for (const layer of document.layers) drawLayer(ctx, layer, width, height);
@@ -77,15 +78,15 @@ export const measureChatEm = (text: string, weight: ChatWeight): number => measu
  * A complete chat screenshot from a blank canvas (no image model, no credits): the layout from
  * contracts/chat.ts drawn at width × height, as PNG.
  */
-export function renderChatScreen(layer: ChatLayer, width: number, height: number): Buffer {
+export async function renderChatScreen(layer: ChatLayer, width: number, height: number, photo?: Buffer): Promise<Buffer> {
   ensureFonts();
   const canvas = createCanvas(Math.round(width), Math.round(height));
-  drawChat(canvas.getContext('2d'), layer, canvas.width, canvas.height);
+  drawChat(canvas.getContext('2d'), layer, canvas.width, canvas.height, photo ? await loadImage(photo) : null);
   return canvas.toBuffer('image/png');
 }
 
 /** Draws the shared chat layout: the browser editor draws the same shapes as SVG. */
-function drawChat(ctx: SKRSContext2D, layer: ChatLayer, width: number, height: number): void {
+function drawChat(ctx: SKRSContext2D, layer: ChatLayer, width: number, height: number, photo: Awaited<ReturnType<typeof loadImage>> | null): void {
   const drawing = layoutChat(layer, width, height, measureChatEm);
   ctx.save();
   for (const shape of drawing.shapes) {
@@ -108,6 +109,20 @@ function drawChat(ctx: SKRSContext2D, layer: ChatLayer, width: number, height: n
       ctx.textAlign = shape.align;
       ctx.fillStyle = shape.color;
       ctx.fillText(shape.text, shape.x, shape.y);
+    } else if (shape.kind === 'photo') {
+      ctx.save();
+      ctx.clip(new Path2D(roundedRectPath(shape.x, shape.y, shape.w, shape.h, shape.radius)));
+      if (photo) {
+        // Cover: fill the box, crop the overflow around the centre.
+        const scale = Math.max(shape.w / photo.width, shape.h / photo.height);
+        const w = photo.width * scale;
+        const h = photo.height * scale;
+        ctx.drawImage(photo, shape.x + (shape.w - w) / 2, shape.y + (shape.h - h) / 2, w, h);
+      } else {
+        ctx.fillStyle = '#C9CED3';
+        ctx.fillRect(shape.x, shape.y, shape.w, shape.h);
+      }
+      ctx.restore();
     } else {
       drawIcon(ctx, shape.name, { x: shape.x, y: shape.y, size: shape.size, rotation: 0 }, shape.color, false, null, 0);
     }

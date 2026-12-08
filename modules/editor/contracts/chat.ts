@@ -37,7 +37,18 @@ export const ChatAttachment = z.object({
 });
 export type ChatAttachment = z.infer<typeof ChatAttachment>;
 
-export const ChatItem = z.union([ChatAttachment, ChatTextMessage]);
+/**
+ * A shared photo, as the app shows it: the picture in a bubble with the time on it. The picture
+ * itself is passed to the renderer apart from the layer (the browser draws a placeholder).
+ */
+export const ChatPhoto = z.object({
+  from: ChatSide,
+  kind: z.literal('photo'),
+  time: clock.optional(),
+});
+export type ChatPhoto = z.infer<typeof ChatPhoto>;
+
+export const ChatItem = z.union([ChatAttachment, ChatPhoto, ChatTextMessage]);
 export type ChatItem = z.infer<typeof ChatItem>;
 
 export const CHAT_MESSAGES = { min: 2, max: 6 } as const;
@@ -77,7 +88,9 @@ export type ChatShape =
   /** `y` is the vertical centre of the line (canvas textBaseline "middle" / SVG "central"). */
   | { kind: 'text'; text: string; x: number; y: number; size: number; weight: ChatWeight; color: string; align: 'left' | 'center' | 'right' }
   /** A shared Lucide icon (contracts/icons.ts) centred on (x, y), stroke width TEXT_LAYOUT.iconStroke. */
-  | { kind: 'icon'; name: IconName; x: number; y: number; size: number; color: string };
+  | { kind: 'icon'; name: IconName; x: number; y: number; size: number; color: string }
+  /** The shared photo, cover-cropped into a rounded box (no photo given = a plain grey box). */
+  | { kind: 'photo'; x: number; y: number; w: number; h: number; radius: number };
 
 export interface ChatBox {
   x: number;
@@ -172,6 +185,8 @@ const P = {
   tile: 46,
   titleFont: 15,
   valueFont: 15.5,
+  photoW: 230,
+  photoPad: 3,
 } as const;
 
 const r1 = (n: number) => Math.round(n * 100) / 100;
@@ -364,6 +379,36 @@ function planMessages(
       }
       out.push({ kind: 'text', text: time, x: right, y: cy, size: timeFont, weight: 400, color: mine && layer.theme === 'dark' ? '#A9C9C1' : t.time, align: 'right' });
     };
+
+    if (item.kind === 'photo') {
+      const pad = P.photoPad * s;
+      const photoW = Math.min(P.photoW * s, maxBubble - 2 * pad);
+      const photoH = (photoW * 4) / 3;
+      const w = photoW + 2 * pad;
+      const h = photoH + 2 * pad;
+      return {
+        item,
+        w,
+        h,
+        draw: (x, y, out) => {
+          out.push({ kind: 'path', d: bubblePath({ x, y, w, h }, radius, tail, tailSide), fill });
+          out.push({ kind: 'photo', x: r1(x + pad), y: r1(y + pad), w: r1(photoW), h: r1(photoH), radius: r1(radius * 0.8) });
+          // The time sits on the photo in white, on a soft dark chip (as messaging apps do).
+          const chipW = metaW + 12 * s;
+          const chipH = timeFont * 1.7;
+          const right = x + pad + photoW - 6 * s;
+          const bottom = y + pad + photoH - 6 * s;
+          out.push({ kind: 'path', d: roundedRectPath(right - chipW, bottom - chipH, chipW, chipH, chipH / 2), fill: 'rgba(0,0,0,0.38)' });
+          const cy = bottom - chipH / 2;
+          let tx = right - 6 * s;
+          if (mine) {
+            out.push({ kind: 'path', d: ticksPath(tx - (P.tickW * s) / 2, cy, P.tickW * s), stroke: '#FFFFFF', lineWidth: 1.5 * s });
+            tx -= P.tickW * s + 3 * s;
+          }
+          out.push({ kind: 'text', text: time, x: tx, y: cy, size: timeFont, weight: 400, color: '#FFFFFF', align: 'right' });
+        },
+      };
+    }
 
     if (item.kind === 'attachment') {
       const cardPad = P.cardPad * s;

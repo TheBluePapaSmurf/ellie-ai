@@ -14,6 +14,7 @@ import {
   type PostPlanInput,
   type PostPlanner,
   type PostSlideShape,
+  type ProductAudience,
   type ProductShot,
 } from '../contracts';
 import { reviewPostPlan } from './copy-check';
@@ -21,6 +22,21 @@ import { feedbackBlock } from './copy-principles';
 
 const LANGUAGE_NL: Record<CarouselLanguage, string> = { nl: 'Nederlands', en: 'Engels', de: 'Duits', fr: 'Frans' };
 const SHOT_NL: Record<ProductShot, string> = { woman: 'vrouw met product', man: 'man met product', display: 'display (het product alleen, mooi neergezet)' };
+const AUDIENCE_NL: Record<Exclude<ProductAudience, 'all'>, { for: string; user: string; other: string; gift: string }> = {
+  women: { for: 'vrouwen', user: 'een vrouw', other: 'een man', gift: 'een man die het aan zijn vriendin of vrouw cadeau geeft' },
+  men: { for: 'mannen', user: 'een man', other: 'een vrouw', gift: 'een vrouw die het aan haar vriend of man cadeau geeft' },
+};
+
+/** The audience rule for the planner: who may wear or use the product on every slide. */
+export function audienceRule(audience: ProductAudience | null | undefined): string | null {
+  if (!audience || audience === 'all') return null;
+  const a = AUDIENCE_NL[audience];
+  return `Doelgroep: dit product is voor ${a.for}. Op ELKE slide (ook het probleem en de hook) draagt of gebruikt alleen ${a.user} dit product of iets vergelijkbaars. ${capitalise(a.other)} mag alleen in beeld als iemand anders (vriend, partner, collega) of als ${a.gift}; nooit draagt of gebruikt ${a.other} het zelf.`;
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /**
  * The model first writes five hook ideas (hidden, dropped when parsing): JSON is written in schema
@@ -39,7 +55,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.0.0';
+  readonly version = 'post-planner-1.1.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -68,6 +84,7 @@ export class PostPlannerV1 implements PostPlanner {
         '- Foto\'s lijken met een telefoon gemaakt: warm licht, een echt huis of een echte straat, geen studio. Alleen waar het template dat zegt, maak je een cartoon, meme of advertentiebeeld.',
         '- Het product ziet er precies zo uit als op de productfoto\'s: zelfde vorm, kleur en logo.',
         '- Maak het productbeeld volgens de instelling, tenzij het template iets anders voorschrijft.',
+        '- Staat er een doelgroep bij de instellingen, dan draagt of gebruikt alleen iemand uit die doelgroep het product, op elke slide. Een vrouw draagt geen mannenproduct en een man geen vrouwenproduct (hakken, make-up, jurken); de ander mag het wel cadeau geven.',
         '- Beeldformaat is 9:16 voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste 20%.',
         '- Schrijf elke "beeldprompt" in het Engels: wat de camera ziet (plek, persoon, actie, licht, sfeer), in één tot drie zinnen, zonder tekst, borden met woorden of logo\'s van andere merken.',
         '- Zet "toont_product" op true als het product op dat beeld te zien is.',
@@ -126,13 +143,22 @@ function settingsBlock(input: PostPlanInput): string {
     'INSTELLINGEN VOOR DEZE POST',
     `Template: ${choice.templateId}${choice.variant ? ` (variant ${choice.variant})` : ''}`,
     `Aantal slides: ${choice.slideCount} (2 of 3, nooit 1 en nooit meer dan 3)`,
-    `Productbeeld: ${SHOT_NL[choice.productShot]}`,
+    `Productbeeld: ${shotNl(choice)}`,
+    audienceRule(choice.audience),
     `Recent gebruikte hooks: ${input.recentHooks.length ? input.recentHooks.map((h) => `"${h}"`).join('; ') : '(nog geen)'}`,
     input.avatar ? `De persoon op de slides moet zijn: ${input.avatar}` : null,
     input.direction?.trim() ? `Extra richting van de verkoper: ${input.direction.trim()}` : null,
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** The product shot in words; a shot of the other gender (chosen by the user) becomes a gift. */
+function shotNl(choice: PostChoice): string {
+  const audience = choice.audience;
+  if (audience === 'women' && choice.productShot === 'man') return `man die het product aan zijn vriendin geeft (zij draagt of gebruikt het)`;
+  if (audience === 'men' && choice.productShot === 'woman') return `vrouw die het product aan haar vriend geeft (hij draagt of gebruikt het)`;
+  return SHOT_NL[choice.productShot];
 }
 
 /** What each slide must contain, generated from the template's shape so the model and the checks agree. */
@@ -151,7 +177,7 @@ function slidesBlock(choice: PostChoice, language: CarouselLanguage): string {
 function textRule(shape: PostSlideShape, choice: PostChoice): string {
   if (shape.layout === 'chat') {
     const limits = CHAT_MESSAGES[choice.variant ?? 'A'];
-    return `"tekst" is de chat: ${limits.min} tot ${limits.max} berichten, elk als apart item dat begint met "A: " of "B: " (een grappige bijlage schrijf je als "A: [bijlage] korte omschrijving"), maximaal ${POST_LIMITS.textChars} tekens per bericht; "beeldprompt" beschrijft alleen de sfeer, Ellie tekent het chatscherm`;
+    return `"tekst" is de chat: ${limits.min} tot ${limits.max} berichten, elk als apart item dat begint met "A: " of "B: " (een grappige foto als bijlage schrijf je als "A: [bijlage] korte omschrijving van wat er op de foto te zien is"; hooguit één bijlage per chat, Ellie laat die foto maken en zet hem in de chat), maximaal ${POST_LIMITS.textChars} tekens per bericht; "beeldprompt" beschrijft alleen de sfeer, Ellie tekent het chatscherm`;
   }
   const limits = LAYOUT_TEXTS[shape.layout as Exclude<typeof shape.layout, 'chat'>];
   const count = limits.min === limits.max ? `precies ${limits.min}` : `${limits.min} tot ${limits.max}`;

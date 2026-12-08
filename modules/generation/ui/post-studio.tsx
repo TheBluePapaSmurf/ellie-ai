@@ -38,7 +38,7 @@ export interface PostStudioProps {
  * One post of the post templates (verhaal, meme, chat, …) in two steps: Ellie chooses what the
  * user left on "Automatic" (template, 2 or 3 slides, product shot) and writes the post for free;
  * the user adjusts the words, then the slides are made with a credit preview. Ellie sets all
- * text on the images; a chat slide is drawn by Ellie and costs nothing.
+ * text on the images; a chat slide is drawn by Ellie and costs nothing (unless it shares a photo).
  */
 export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTemplate }: PostStudioProps) {
   const t = useTranslations('generation.post');
@@ -68,7 +68,7 @@ export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTem
   // Posts are TikTok photo posts: always 9:16.
   useEffect(() => setAspectRatio('9:16'), [setAspectRatio]);
 
-  const slides = post ? paidPostSlides(post.choice.templateId, post.choice.slideCount) : MAX_PAID_POST_SLIDES;
+  const slides = post ? paidPostSlides(post.choice.templateId, post.choice.slideCount, post.plan) : MAX_PAID_POST_SLIDES;
   const cost = settings.costPerImage * slides;
 
   const planning = useMutation({

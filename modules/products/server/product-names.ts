@@ -11,9 +11,10 @@ const BATCH = 25;
 const MAX_PER_RUN = 500;
 
 /**
- * Gives products a short spoken name (and the real brand) for images and copy. Short names stay
- * as they are; shop titles (long, keyword-stuffed, often cut off) go to the text model in
- * batches. Best effort: a failed batch leaves its products unnamed, so they're tried next time.
+ * Gives products a short spoken name (and the real brand) for images and copy, and their audience
+ * (women | men | all: who wears or uses it). Short names stay as they are; shop titles (long,
+ * keyword-stuffed, often cut off) are shortened by the text model, which also answers the audience,
+ * in batches. Best effort: a failed batch leaves its products as they were, so they're tried next time.
  */
 export class PrismaProductNames implements ProductNames {
   constructor(
@@ -24,26 +25,27 @@ export class PrismaProductNames implements ProductNames {
     const { db, logger } = this.deps;
     try {
       const rows = await db.product.findMany({
-        where: { userId, deletedAt: null, shortName: null, ...(productIds ? { id: { in: [...productIds] } } : {}) },
+        where: { userId, deletedAt: null, OR: [{ shortName: null }, { audience: null }], ...(productIds ? { id: { in: [...productIds] } } : {}) },
         orderBy: { id: 'asc' },
         take: MAX_PER_RUN,
-        select: { id: true, name: true, brand: true, tiktokProductId: true },
+        select: { id: true, name: true, brand: true, tiktokProductId: true, shortName: true },
       });
       // A short name the seller typed is already how they say it.
-      const plain = rows.filter((r) => !needsNaming(r));
+      const plain = rows.filter((r) => r.shortName === null && !needsNaming(r));
       if (plain.length > 0) {
         await db.$transaction(plain.map((r) => db.product.update({ where: { id: r.id }, data: { shortName: r.name } })));
       }
-      const titles = rows.filter(needsNaming);
-      for (let i = 0; i < titles.length; i += BATCH) await this.nameBatch(titles.slice(i, i + BATCH));
+      // Every row still asks the model: for its short name (shop titles) and/or its audience.
+      for (let i = 0; i < rows.length; i += BATCH) await this.nameBatch(rows.slice(i, i + BATCH));
     } catch (error) {
       logger.warn({ err: error, userId }, 'product short names not made');
     }
   }
 
-  private async nameBatch(rows: { id: string; name: string; brand: string }[]): Promise<void> {
+  private async nameBatch(rows: { id: string; name: string; brand: string; tiktokProductId: string | null; shortName: string | null }[]): Promise<void> {
     const { db, models, textModels, namer, logger } = this.deps;
     const refs = rows.map((r) => r.id);
+    const byId = new Map(rows.map((r) => [r.id, r]));
     try {
       const names = await askTextModel(models, textModels, {
         request: namer.request({ products: rows.map((r) => ({ ref: r.id, title: r.name, brand: r.brand })) }),
@@ -54,7 +56,15 @@ export class PrismaProductNames implements ProductNames {
       });
       if (names.size === 0) return;
       await db.$transaction(
-        [...names].map(([id, naming]) => db.product.update({ where: { id }, data: { shortName: naming.name, shortBrand: naming.brand } })),
+        [...names].map(([id, naming]) => {
+          const row = byId.get(id)!;
+          // Only unnamed shop titles take the model's name; named and hand-typed ones keep theirs.
+          const rename = row.shortName === null && needsNaming(row);
+          return db.product.update({
+            where: { id },
+            data: { audience: naming.audience, ...(rename ? { shortName: naming.name, shortBrand: naming.brand } : {}) },
+          });
+        }),
       );
     } catch (error) {
       logger.warn({ err: error, products: rows.length }, 'product short names batch failed');

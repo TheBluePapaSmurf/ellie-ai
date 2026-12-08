@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BrandStyle, Offer, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
+import { BrandStyle, Offer, type ProductAudience, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
 import { IMPORT_FIELDS, MAX_SHOWCASE_BATCH, type ShowcaseBatch } from './extension';
 
 export * from './extension';
@@ -199,6 +199,8 @@ export interface ProductForGeneration {
    * a pinned or Studio deal replaces it. The reader always sets it; absent (test doubles) = no offer.
    */
   offer?: Offer | null;
+  /** Who wears or uses the product (women | men | all); null = not known yet (ProductNames fills it). */
+  audience?: ProductAudience | null;
 }
 
 /** Port for other modules (generation). Owner-scoped: returns null for someone else's product. */

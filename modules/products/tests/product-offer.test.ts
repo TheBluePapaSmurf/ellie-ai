@@ -76,7 +76,7 @@ describe('product inputs', () => {
 describe('ProductsService.update keeps offer and price consistent', () => {
   const record = (fields: { priceCents: number | null; offer: unknown }): ProductRecord => ({
     id: 'p1', userId: 'u1', name: 'Serum', brand: 'Lumi', description: null, brandStyle: null, favorite: false,
-    tiktokProductId: null, shortName: null, shortBrand: null, shopSnapshot: null, importedAt: null,
+    tiktokProductId: null, shortName: null, shortBrand: null, audience: null, shopSnapshot: null, importedAt: null,
     createdAt: new Date(0), updatedAt: new Date(0), images: [], ...fields,
   });
 

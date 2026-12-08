@@ -33,8 +33,10 @@ describe('post slides through the editor', () => {
   it('draws the chat as a PNG and sends image slides to the editor with their focus', async () => {
     const calls: unknown[] = [];
     const editor = { applyPostOverlay: async (input: unknown) => void calls.push(input) } as unknown as OverlayApplier;
-    const slides = new EditorPostSlides(editor, (layer, w, h) => Buffer.from(`${layer.contactName}:${w}x${h}`));
-    expect(await slides.renderChat({ overlay: chat, width: 1080, height: 1920 })).toEqual({ mimeType: 'image/png', data: Buffer.from('Sanne:1080x1920') });
+    const slides = new EditorPostSlides(editor, async (layer, w, h, photo) => Buffer.from(`${layer.contactName}:${w}x${h}:${layer.messages.map((m) => m.kind ?? 'text').join(',')}:${photo ? 'photo' : '-'}`));
+    expect(await slides.renderChat({ overlay: chat, width: 1080, height: 1920 })).toEqual({ mimeType: 'image/png', data: Buffer.from('Sanne:1080x1920:text,attachment,text:-') });
+    // With the generated photo, the attachment becomes a shared photo in the chat.
+    expect(String((await slides.renderChat({ overlay: chat, width: 1080, height: 1920, photo: Buffer.from('jpg') })).data)).toBe('Sanne:1080x1920:text,photo,text:photo');
 
     const focus = [{ label: 'head', x: 0.3, y: 0.2, w: 0.3, h: 0.2 }];
     await slides.applyPostOverlay({

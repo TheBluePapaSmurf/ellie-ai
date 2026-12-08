@@ -12,6 +12,9 @@ model Product {
   shortName   String?        @map("short_name")
   /// The real brand found with the short name; '' = no brand (a shop name isn't one). Null = use `brand`.
   shortBrand  String?        @map("short_brand")
+  /// Who wears or uses the product: women | men | all (ProductAudience, set with the short name by
+  /// ProductNames). Post images never show the other gender using it. Null = not known yet; cleared on rename.
+  audience    String?
   /// Standard selling price in euro cents (used for price text and offers on images).
   priceCents  Int?           @map("price_cents")
   /// House style (BrandStyle from prompt-engine contracts): palette, typography, graphic style, mood.

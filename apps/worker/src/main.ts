@@ -120,6 +120,8 @@ async function main() {
   // Daily Drops: jobs are created by the same JobCreator the API uses (one creation path).
   const productPorts = createPrismaProductPorts(db);
   const avatarSource = new PrismaAvatarSource(db, mediaReader);
+  // Short spoken names for long shop titles and the audience (images and copy); filled after imports and before a drop.
+  const productNames = new PrismaProductNames({ db, models, textModels, namer: new ProductNamerV1(), logger: logger.child({ component: 'product-names' }) });
   const jobCreator = new JobCreator({
     db,
     ledger,
@@ -132,12 +134,10 @@ async function main() {
     avatars: avatarSource,
     carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
     chatPlanner: new ChatPlanning(productPorts.reader, models, new ChatWriterV1(), textModels, storage),
-    postPlanner: new PostPlanning(db, productPorts.reader, models, new PostPlannerV1(), textModels, storage, presets, avatarSource),
+    postPlanner: new PostPlanning(db, productPorts.reader, models, new PostPlannerV1(), textModels, storage, presets, avatarSource, productNames),
   });
   const postBatches = new PostBatchRunner(db, jobCreator, logger.child({ component: 'post-batches' }));
   const dailyLogger = logger.child({ component: 'daily' });
-  // Short spoken names for long shop titles (images and copy); filled after imports and before a drop.
-  const productNames = new PrismaProductNames({ db, models, textModels, namer: new ProductNamerV1(), logger: logger.child({ component: 'product-names' }) });
   const dailyRunner = new DailyRunner({
     db,
     catalog: productPorts.catalog,

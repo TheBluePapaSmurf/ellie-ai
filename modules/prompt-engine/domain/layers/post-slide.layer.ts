@@ -1,12 +1,15 @@
 import { supportsReferenceRole } from '@ellie/mod-models/contracts';
 import {
+  chatPhotoMessage,
   parseChatLine,
   postSlideShapes,
   type OverlayText,
   type PostChatMessage,
   type PostImageKind,
   type PostLayout,
+  type PostChoice,
   type PostOverlay,
+  type ProductAudience,
   type ProductShot,
   type PromptInput,
 } from '../../contracts';
@@ -27,6 +30,24 @@ const SHOT: Record<ProductShot, string> = {
   man: 'A man holds, wears or uses the product naturally.',
   display: 'The product on its own, nicely placed on a real surface, no person.',
 };
+
+/** A user-chosen shot of the other gender: they give it, the audience wears or uses it. */
+const GIFT: Record<Exclude<ProductAudience, 'all'>, string> = {
+  women: 'A man hands the product to his girlfriend as a gift; she holds, wears or uses it.',
+  men: 'A woman hands the product to her boyfriend as a gift; he holds, wears or uses it.',
+};
+
+/** Who may wear or use the product, on every photo slide (heels and eyeliner on a woman, a beard trimmer on a man). */
+const AUDIENCE: Record<Exclude<ProductAudience, 'all'>, string> = {
+  women: 'This is a product for women: whoever wears or uses it (or anything like it) is a woman. A man may appear only as someone else in the scene or giving it as a gift, never wearing or using it himself.',
+  men: 'This is a product for men: whoever wears or uses it (or anything like it) is a man. A woman may appear only as someone else in the scene or giving it as a gift, never wearing or using it herself.',
+};
+
+function shotLine(choice: PostChoice): string {
+  const audience = choice.audience;
+  if ((audience === 'women' && choice.productShot === 'man') || (audience === 'men' && choice.productShot === 'woman')) return GIFT[audience];
+  return SHOT[choice.productShot];
+}
 
 /** Where Ellie's editor will put the text: the image keeps that part calm. */
 const SPACE: Record<Exclude<PostLayout, 'chat'>, string> = {
@@ -71,17 +92,39 @@ export class PostSlideLayer implements PromptLayer {
     const slide = post.plan.slides[post.index];
     if (!shape || !slide) return;
 
+    const audienceRule = post.choice.audience && post.choice.audience !== 'all' ? AUDIENCE[post.choice.audience] : null;
     if (shape.layout === 'chat') {
-      draft.add('subject', this.name, 'A chat screen drawn by Ellie (no image model).');
+      const photo = chatPhotoMessage(slide.tekst.map(parseChatLine).filter((m): m is PostChatMessage => m !== null));
+      if (!photo) {
+        draft.add('subject', this.name, 'A chat screen drawn by Ellie (no image model).');
+        return;
+      }
+      // Only the shared photo comes from the image model; Ellie draws the chat around it.
+      draft.add(
+        'subject',
+        this.name,
+        [
+          'A funny, believable photo that a friend just took with their phone and sends in a chat:',
+          `${photo.text.trim()}.`,
+          'An ordinary phone snapshot, slightly imperfect, natural light, the subject large and centred (the picture is cropped to 3:4 in the chat).',
+          slide.toont_product ? null : 'No product shot.',
+          audienceRule,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      draft.add('text', this.name, NO_TEXT);
+      draft.addNegative('text, letters, captions, watermark, logos, chat bubbles, phone screen, user interface, screenshot');
       return;
     }
 
     const product = `the ${input.product.brand} ${input.product.name}`.replace(/\s+/g, ' ');
     const intro = `Slide ${post.index + 1} of a ${shapes.length}-slide TikTok Shop photo carousel (9:16).`;
     const kind = shape.image === 'collage' && slide.tekst.length < 3 ? IMAGE_KIND.photo : IMAGE_KIND[shape.image];
-    const shot = shape.usesShot && slide.toont_product && !input.avatar ? SHOT[post.choice.productShot] : null;
+    const shot = shape.usesShot && slide.toont_product && !input.avatar ? shotLine(post.choice) : null;
+    const audience = shape.image !== 'collage' ? audienceRule : null;
     const shows = slide.toont_product ? `${capitalise(product)} is clearly visible and looks exactly like the product photos.` : `${capitalise(product)} is not in this image.`;
-    draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, shot, shows].filter(Boolean).join(' '));
+    draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, shot, shows, audience].filter(Boolean).join(' '));
 
     if (input.avatar && shape.usesShot && Object.keys(input.avatar.attributes).length > 0) {
       draft.add('subject', this.name, `The person: ${describePerson(input.avatar, presets, provider, draft).trim()}.`);

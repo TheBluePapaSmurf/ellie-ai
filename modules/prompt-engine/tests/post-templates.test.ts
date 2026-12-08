@@ -89,6 +89,17 @@ describe('choosePost (random choices by the code)', () => {
   it('refuses when nothing is active', () => {
     expect(() => choosePost({ active: [], rng: rngFrom(8) })).toThrow();
   });
+
+  it("never picks the other gender for a women's or a men's product", () => {
+    const rng = rngFrom(9);
+    for (let i = 0; i < 300; i++) {
+      expect(choosePost({ active: ALL, audience: 'women', rng }).productShot).not.toBe('man');
+      expect(choosePost({ active: ALL, audience: 'men', rng }).productShot).not.toBe('woman');
+    }
+    const shots = new Set(Array.from({ length: 300 }, () => choosePost({ active: ALL, audience: 'all', rng }).productShot));
+    expect([...shots].sort()).toEqual(['display', 'man', 'woman']);
+    expect(choosePost({ active: ALL, audience: 'women', rng }).audience).toBe('women');
+  });
 });
 
 describe('template shapes', () => {
@@ -199,6 +210,13 @@ describe('PostPlannerV1', () => {
     expect(request.prompt).toMatch(/Aanbieding: {2}\(leeg/);
   });
 
+  it("tells who may wear or use a women's product, and turns a chosen man into a gift giver", () => {
+    const request = planner.request(input({ ...choice('probleem_oplossing', 3), productShot: 'man', audience: 'women' }));
+    expect(request.prompt).toContain('Doelgroep: dit product is voor vrouwen');
+    expect(request.prompt).toContain('Productbeeld: man die het product aan zijn vriendin geeft');
+    expect(planner.request(input(choice('meme', 2))).prompt).not.toContain('Doelgroep:');
+  });
+
   it('writes English for what_do_you_mean', () => {
     expect(planner.request(input(choice('what_do_you_mean', 2))).system).toContain('in het Engels');
   });
@@ -291,5 +309,23 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(chat.postOverlay?.chat?.messages.length).toBeGreaterThanOrEqual(4);
     const label = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 } } });
     expect(label.postOverlay?.offer?.deal).toBe('-20%');
+  });
+
+  it('has the image model make a chat attachment as a real photo, Ellie draws the chat around it', () => {
+    const c = choice('whatsapp', 2);
+    const plan = samplePostPlan(c, product);
+    plan.slides[0]!.tekst = ['A: Ik kan geen jas betalen 😂', 'A: [bijlage] haar bankapp met een saldo van 3 euro', 'B: Deze is nu zo goedkoop'];
+    const spec = build(c, 0, { plan });
+    expect(spec.rendered).toBeUndefined();
+    expect(spec.positive).toContain('haar bankapp met een saldo van 3 euro');
+    expect(spec.postOverlay?.chat?.messages[1]).toMatchObject({ attachment: true });
+  });
+
+  it("shows a women's product only on a woman (a man may give it as a gift)", () => {
+    const c = { ...choice('verhaal', 2), productShot: 'man' as const, audience: 'women' as const };
+    const spec = build(c, 1);
+    expect(spec.positive).toContain('This is a product for women');
+    expect(spec.positive).toContain('A man hands the product to his girlfriend as a gift');
+    expect(build(choice('meme', 2), 1).positive).not.toContain('product for women');
   });
 });

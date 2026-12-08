@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.16.0';
+export const ENGINE_VERSION = '1.17.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -291,6 +291,8 @@ export interface ProductNaming {
   name: string;
   /** The real brand as written on the product, or '' when there is none (a shop name is not a brand). */
   brand: string;
+  /** Who the product is for: worn/used by women, by men, or by anyone. */
+  audience: ProductAudience;
 }
 
 /** Port: writes the "shorten these product titles" request and cleans the answer (server-side only). */
@@ -690,6 +692,21 @@ export const PRODUCT_SHOTS = ['woman', 'man', 'display'] as const;
 export const ProductShot = z.enum(PRODUCT_SHOTS);
 export type ProductShot = z.infer<typeof ProductShot>;
 
+/**
+ * Who a product is made for (set per product by the ProductNamer): heels and eyeliner are worn by
+ * a woman, a beard trimmer is used by a man. The other gender only appears as someone who GIVES it.
+ */
+export const PRODUCT_AUDIENCES = ['women', 'men', 'all'] as const;
+export const ProductAudience = z.enum(PRODUCT_AUDIENCES);
+export type ProductAudience = z.infer<typeof ProductAudience>;
+
+/** Product shots the code may pick for an audience (a man never wears a women's product, and the reverse). */
+export function shotsFor(audience: ProductAudience | null | undefined): readonly ProductShot[] {
+  if (audience === 'women') return ['woman', 'display'];
+  if (audience === 'men') return ['man', 'display'];
+  return PRODUCT_SHOTS;
+}
+
 /** WhatsApp template: variant A = chat + product (2 slides), B = moment + chat + product (3 slides). */
 export type PostVariant = 'A' | 'B';
 
@@ -903,6 +920,8 @@ export interface PostChoice {
   productShot: ProductShot;
   /** WhatsApp only: A for 2 slides, B for 3. */
   variant: PostVariant | null;
+  /** Who the product is for; the person using or wearing it matches (absent/null = anyone). */
+  audience?: ProductAudience | null;
 }
 
 /**
@@ -910,11 +929,13 @@ export interface PostChoice {
  * - template: the user's choice wins; otherwise an equal chance among the active templates,
  *   never the product's previous template unless only one is active;
  * - slides: 2 or 3 (a user choice wins);
- * - WhatsApp: variant A for 2 slides, B for 3.
+ * - WhatsApp: variant A for 2 slides, B for 3;
+ * - product shot: a woman or a man only when the product's audience allows it (a user choice wins).
  */
 export function choosePost(input: {
   active: readonly PostTemplateId[];
   previous?: PostTemplateId | string | null;
+  audience?: ProductAudience | null;
   requested?: { templateId?: PostTemplateId | null; slideCount?: PostSlideCount | null; productShot?: ProductShot | null };
   rng: () => number;
 }): PostChoice {
@@ -926,8 +947,14 @@ export function choosePost(input: {
     templateId = pick(fresh.length > 0 ? fresh : input.active);
   }
   const slideCount: PostSlideCount = input.requested?.slideCount ?? (input.rng() < 0.5 ? 2 : 3);
-  const productShot = input.requested?.productShot ?? pick(PRODUCT_SHOTS);
-  return { templateId, slideCount, productShot, variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null };
+  const productShot = input.requested?.productShot ?? pick(shotsFor(input.audience));
+  return {
+    templateId,
+    slideCount,
+    productShot,
+    variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null,
+    ...(input.audience ? { audience: input.audience } : {}),
+  };
 }
 
 const postText = z.string().trim().min(1).max(POST_LIMITS.textChars);
@@ -973,6 +1000,15 @@ export function parseChatLine(line: string): PostChatMessage | null {
   const text = attachment ? body.slice(attachment[0].length).trim() : body;
   if (!text) return null;
   return { from: match[1]!.toLowerCase() as 'a' | 'b', text, attachment: Boolean(attachment) };
+}
+
+/**
+ * The chat line whose attachment becomes a real photo (the first one): the image model draws the
+ * picture from its description and Ellie puts it in the chat as a shared photo. Null = the chat is
+ * drawn by Ellie alone (no image model, no credits).
+ */
+export function chatPhotoMessage(messages: readonly PostChatMessage[] | undefined): PostChatMessage | null {
+  return messages?.find((m) => m.attachment) ?? null;
 }
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
@@ -1081,9 +1117,17 @@ export function seededChoiceRng(seed: string): () => number {
   };
 }
 
-/** Images the image model makes for a post (chat slides are drawn by Ellie for free). */
-export function paidPostSlides(templateId: PostTemplateId, slideCount: PostSlideCount): number {
-  return postSlideShapes(templateId, slideCount).filter((shape) => shape.layout !== 'chat').length;
+/**
+ * Images the image model makes for a post. A chat slide is drawn by Ellie for free, unless its chat
+ * shares a photo (the image model makes that photo). Without a plan: the most it can cost.
+ */
+export function paidPostSlides(templateId: PostTemplateId, slideCount: PostSlideCount, plan?: Pick<PostPlan, 'slides'> | null): number {
+  return postSlideShapes(templateId, slideCount).filter((shape, i) => {
+    if (shape.layout !== 'chat') return true;
+    if (!plan) return true;
+    const lines = plan.slides[i]?.tekst ?? [];
+    return chatPhotoMessage(lines.map(parseChatLine).filter((m): m is PostChatMessage => m !== null)) !== null;
+  }).length;
 }
 
 /** The most a post can cost in images (3 slides, none drawn by Ellie): for up-front credit checks. */

@@ -9,6 +9,7 @@ import {
   PostPlan,
   PostSlideCount,
   PostTemplateId,
+  ProductAudience,
   ProductShot,
   SlideTextMode,
   TextSettings,
@@ -153,6 +154,8 @@ export const PostChoiceSchema = z
     slideCount: PostSlideCount,
     productShot: ProductShot,
     variant: z.enum(['A', 'B']).nullable(),
+    /** Who the product is for (the person using or wearing it matches); absent = anyone. */
+    audience: ProductAudience.nullable().optional(),
   })
   .refine((c) => (c.templateId === 'whatsapp' ? c.variant === (c.slideCount === 2 ? 'A' : 'B') : c.variant === null), 'WhatsApp uses variant A for 2 slides and B for 3');
 
@@ -247,7 +250,8 @@ export const POST_BATCH_TOPIC = 'post-batch';
 
 /** Draws a post slide Ellie makes herself (the chat screen). Implemented by the editor module. */
 export interface PostSlideRenderer {
-  renderChat(input: { overlay: PostOverlay; width: number; height: number }): Promise<{ mimeType: string; data: Buffer }>;
+  /** `photo`: the picture the image model made for the chat's attachment (shown as a shared photo). */
+  renderChat(input: { overlay: PostOverlay; width: number; height: number; photo?: Buffer }): Promise<{ mimeType: string; data: Buffer }>;
 }
 export const POST_SLIDE_RENDERER = Symbol('POST_SLIDE_RENDERER');
 

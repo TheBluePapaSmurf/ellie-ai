@@ -34,6 +34,7 @@ const PRODUCT_SELECT = {
   tiktokProductId: true,
   shortName: true,
   shortBrand: true,
+  audience: true,
   shopSnapshot: true,
   importedAt: true,
   createdAt: true,
@@ -173,7 +174,7 @@ export class PrismaProductRepository implements ProductRepository {
           favorite: fields.favorite,
           tiktokProductId: fields.tiktokProductId,
           importedAt: fields.importedAt,
-          ...(resetShort ? { shortName: null, shortBrand: null } : {}),
+          ...(resetShort ? { shortName: null, shortBrand: null, audience: null } : {}),
           ...(fields.shopSnapshot === undefined ? {} : { shopSnapshot: fields.shopSnapshot as Prisma.InputJsonValue }),
           ...(fields.brandStyle === undefined
             ? {}

@@ -64,6 +64,9 @@ export function ChatPreview({ layer, width, height }: { layer: ChatLayer; width:
             />
           );
         }
+        if (shape.kind === 'photo') {
+          return <rect key={i} x={shape.x} y={shape.y} width={shape.w} height={shape.h} rx={shape.radius} fill="#C9CED3" />;
+        }
         if (shape.kind === 'text') {
           return (
             <text

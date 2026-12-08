@@ -23,7 +23,7 @@ import {
   type ProductShot,
 } from '@ellie/mod-prompt-engine/contracts';
 import { avatarOptionKeys, type PresetSource, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
-import type { ProductReader } from '@ellie/mod-products/contracts';
+import type { ProductNames, ProductReader } from '@ellie/mod-products/contracts';
 import type { StoragePort } from '@ellie/storage';
 import type { AvatarSource, PostTemplateDto } from '../contracts';
 import { draftWithReview } from './text-draft';
@@ -75,6 +75,8 @@ export class PostPlanning {
     protected readonly storage: StoragePort,
     protected readonly presets: PresetSource,
     protected readonly avatars?: AvatarSource,
+    /** Fills a product's audience (and short name) when it isn't known yet. */
+    protected readonly names?: ProductNames,
   ) {}
 
   /** Post templates that are switched on (prompt library), in display order. */
@@ -83,8 +85,13 @@ export class PostPlanning {
   }
 
   async plan(userId: string, request: PostPlanRequest): Promise<PlannedPost> {
-    const product = await this.products.getForGeneration(userId, request.productId);
+    let product = await this.products.getForGeneration(userId, request.productId);
     if (!product) throw new NotFoundError('Product', request.productId);
+    // Who wears or uses it decides who may be shown with it; ask once when it isn't known yet.
+    if (product.audience === null && this.names) {
+      await this.names.ensure(userId, [product.id]);
+      product = (await this.products.getForGeneration(userId, request.productId)) ?? product;
+    }
     if (product.images.length === 0) throw new ValidationError(`Add at least one photo to “${product.name}” first`);
     const [model] = await this.models.list({ capability: 'text' });
     if (!model) throw new AppError('UNAVAILABLE', 'Post planning isn’t set up yet. Ask an admin to enable a text model.');
@@ -101,6 +108,7 @@ export class PostPlanning {
     const choice = choosePost({
       active,
       previous: previous?.templateId ?? null,
+      audience: product.audience ?? null,
       requested: { templateId: request.templateId ?? null, slideCount: request.slideCount ?? null, productShot: request.productShot ?? null },
       rng: request.rng ?? Math.random,
     });

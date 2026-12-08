@@ -28,6 +28,8 @@ export interface ProductRecord {
   /** Short spoken name / real brand (ProductNames); null = not named yet. */
   shortName: string | null;
   shortBrand: string | null;
+  /** women | men | all (ProductNames); null = not known yet. */
+  audience: string | null;
   /** Raw JSON; read with `readSnapshot` (domain/shop-import.ts). */
   shopSnapshot: unknown;
   importedAt: Date | null;
@@ -37,7 +39,7 @@ export interface ProductRecord {
 }
 
 /** A product to insert (favourite off; the TikTok Shop id and import fields are optional). */
-export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt' | 'shortName' | 'shortBrand' | 'offer'> & {
+export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt' | 'shortName' | 'shortBrand' | 'audience' | 'offer'> & {
   tiktokProductId?: string | null;
   offer?: object | null;
   shopSnapshot?: object | null;

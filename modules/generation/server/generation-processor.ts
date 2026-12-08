@@ -261,7 +261,7 @@ export class GenerationProcessor {
   private async complete(item: RunItem, model: ModelSpec, spec: PromptSpec, attemptId: string | null, startedAt: number, result: ImageGenerationResult): Promise<void> {
     const { db, logger } = this.deps;
     const itemId = item.id;
-    const image = result.images[0]!;
+    let image = result.images[0]!;
     if (attemptId) {
       await db.generationAttempt.update({
         where: { id: attemptId },
@@ -277,6 +277,9 @@ export class GenerationProcessor {
       });
     }
 
+    // A chat slide with a photo attachment: the provider made the photo, Ellie draws the chat around it.
+    if (spec.postOverlay?.layout === 'chat' && !spec.rendered) image = await this.chatWithPhoto(spec, image);
+
     const asset = await this.deps.media.saveGeneratedImage({
       userId: item.userId,
       generationItemId: itemId,
@@ -289,7 +292,7 @@ export class GenerationProcessor {
     });
 
     if (spec.slideOverlay) await this.applySlideOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
-    else if (spec.postOverlay && !spec.rendered) await this.applyPostOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
+    else if (spec.postOverlay && !spec.rendered && spec.postOverlay.layout !== 'chat') await this.applyPostOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
     else if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
 
     await db.$transaction(async (tx) => {
@@ -521,9 +524,7 @@ export class GenerationProcessor {
     const startedAt = Date.now();
     try {
       if (!this.deps.postRenderer || !spec.postOverlay) throw new Error('Chat screens can’t be drawn on this worker');
-      const [w, h] = spec.params.aspectRatio.split(':').map(Number);
-      const width = 1080;
-      const height = Math.round((width * (h || 16)) / (w || 9));
+      const { width, height } = chatSize(spec.params.aspectRatio);
       const image = await this.deps.postRenderer.renderChat({ overlay: spec.postOverlay, width, height });
       await this.setStatus(item.id, 'storing');
       await this.complete(item, model, spec, null, startedAt, { images: [image] });
@@ -533,6 +534,13 @@ export class GenerationProcessor {
     } finally {
       await this.notify(item.userId, item.id, item.jobId);
     }
+  }
+
+  /** The chat screen with the generated photo as its shared photo; a rendering error fails the item (it is the slide). */
+  private async chatWithPhoto(spec: PromptSpec, photo: BinaryImage): Promise<BinaryImage> {
+    if (!this.deps.postRenderer || !spec.postOverlay) throw new Error('Chat screens can’t be drawn on this worker');
+    const { width, height } = chatSize(spec.params.aspectRatio);
+    return this.deps.postRenderer.renderChat({ overlay: spec.postOverlay, width, height, photo: photo.data });
   }
 
   /** Post slide: the editor sets its copy around the measured focus. Never fails the item. */
@@ -638,4 +646,11 @@ export async function requeue(tx: TxClient, itemId: string, attempt: number, del
       availableAt: new Date(Date.now() + delayMs),
     },
   ]);
+}
+
+/** Chat screens are drawn 1080 px wide in the slide's shape. */
+function chatSize(aspectRatio: string): { width: number; height: number } {
+  const [w, h] = aspectRatio.split(':').map(Number);
+  const width = 1080;
+  return { width, height: Math.round((width * (h || 16)) / (w || 9)) };
 }

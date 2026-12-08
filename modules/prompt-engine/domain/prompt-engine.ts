@@ -1,7 +1,7 @@
 import { ValidationError } from '@ellie/core';
 import { providerParams, type ModelProvider } from '@ellie/mod-models/contracts';
 import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
-import { ENGINE_VERSION, TextSettings, type PromptBuilder, type PromptInput, type PromptSpec, type RevisionInput } from '../contracts';
+import { ENGINE_VERSION, TextSettings, chatPhotoMessage, type PromptBuilder, type PromptInput, type PromptSpec, type RevisionInput } from '../contracts';
 import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
@@ -133,9 +133,11 @@ export class PromptEngine implements PromptBuilder {
   }
 }
 
-/** Post slides: the editor's copy, and whether Ellie draws the whole slide herself (chats). */
+/** Post slides: the editor's copy, and whether Ellie draws the whole slide herself (chats without a photo). */
 function postSpec(post: NonNullable<PromptInput['post']>, texts: PromptSpec['overlayText']): Pick<PromptSpec, 'postOverlay' | 'rendered'> {
   const overlay = postOverlay(post, texts ?? {});
   if (!overlay) return {};
-  return { postOverlay: overlay, ...(overlay.layout === 'chat' ? { rendered: 'chat' as const } : {}) };
+  // A chat with a photo attachment needs the image model for that photo; otherwise Ellie draws it all.
+  const drawnByEllie = overlay.layout === 'chat' && !chatPhotoMessage(overlay.chat?.messages);
+  return { postOverlay: overlay, ...(drawnByEllie ? { rendered: 'chat' as const } : {}) };
 }
