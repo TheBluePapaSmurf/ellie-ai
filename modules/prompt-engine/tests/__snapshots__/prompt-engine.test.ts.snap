@@ -2,7 +2,7 @@
 
 exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
 {
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "composition",
@@ -58,6 +58,70 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 }
 `;
 
+exports[`PromptEngine behaviour > with a product look: only the cover as reference, the look in the prompt 1`] = `
+{
+  "autoScene": [
+    "lighting",
+    "camera",
+    "lenses",
+    "composition",
+    "environments",
+  ],
+  "engineVersion": "1.16.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "scene",
+    "art-direction",
+    "safe-area",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: image 1 shows the product (reproduce it exactly).
+
+What the product looks like (from all of the seller's photos): An amber glass dropper bottle with a gold cap and a white label reading "GLOW"; the back label lists ingredients in small black text. The product must match the product reference photo and this description exactly: same shape, proportions, colours, materials, label text and logo placement. Sides not visible in the photo follow the description. Do not redesign, rename or add anything to the product.
+
+Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 2,
+    "styles/ugc": 2,
+  },
+  "references": [
+    {
+      "imageId": "img-0",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "styles": "ugc",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.2.0",
+}
+`;
+
 exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
 {
   "autoScene": [
@@ -67,7 +131,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -150,7 +214,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -228,7 +292,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -312,7 +376,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -397,7 +461,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -477,7 +541,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -563,7 +627,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -634,7 +698,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -700,7 +764,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -772,7 +836,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -849,7 +913,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -921,7 +985,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.15.0",
+  "engineVersion": "1.16.0",
   "layerTrace": [
     "subject",
     "product-consistency",

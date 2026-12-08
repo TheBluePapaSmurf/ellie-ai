@@ -452,6 +452,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
               description: product.description,
               brandStyle: product.brandStyle,
               priceCents: product.priceCents,
+              look: product.look,
               referenceImageIds: product.images.map((img) => img.id),
             }
           : null,

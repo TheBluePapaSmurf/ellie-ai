@@ -3,7 +3,7 @@ import type { DbClient } from '@ellie/db';
 import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
 import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
 import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
-import type { CatalogProduct, ProductCatalog, ProductNames } from '@ellie/mod-products/contracts';
+import type { CatalogProduct, ProductCatalog, ProductLooks, ProductNames } from '@ellie/mod-products/contracts';
 import { CART_CTA, CarouselLanguage, Offer, formatOffer, type PostCopyInput, type TextSettings } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { DAILY_LIFETIME_MS, DAILY_TEMPLATES, MAX_DAILY_PRODUCTS } from '../contracts';
@@ -21,6 +21,8 @@ export interface DailyRunnerDeps {
   copy: DailyCopy;
   /** Short spoken names for the picked products, before copy and images (long shop titles read badly). */
   names?: ProductNames;
+  /** Product looks (one photo + text instead of up to 4 photos per image), before the jobs start. */
+  looks?: ProductLooks;
   logger: Logger;
   now?: () => Date;
 }
@@ -46,9 +48,11 @@ export class DailyRunner {
     if (run.status !== 'planning') return;
 
     // Names, then copy: both are painted into the image, so they must exist before the job starts.
-    if (this.deps.names) {
+    if (this.deps.names || this.deps.looks) {
       const picked = await db.dailyEntry.findMany({ where: { runId: run.id }, select: { productId: true } });
-      await this.deps.names.ensure(userId, [...new Set(picked.map((e) => e.productId))]);
+      const productIds = [...new Set(picked.map((e) => e.productId))];
+      await this.deps.names?.ensure(userId, productIds);
+      await this.deps.looks?.ensure(userId, productIds);
     }
     await this.writeCopy(userId, language, run.id);
     const entries: EntryRow[] = await db.dailyEntry.findMany({

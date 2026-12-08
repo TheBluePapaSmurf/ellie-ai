@@ -10,7 +10,7 @@ import { InMemoryStorage } from '@ellie/storage';
 import { CarouselPlanningService } from '../api/carousel-planning.service';
 
 const textModel = loadSeedModels().find((m) => m.capabilities.includes('text'))! as ModelSpec;
-const product = { id: 'p1', name: 'Matcha Whisk Set', brand: 'Kiyomi Tea', description: null, priceCents: null, brandStyle: null, images: [{ id: 'i1', storageKey: 'p/1.png', contentType: 'image/png' }] };
+const product = { id: 'p1', name: 'Matcha Whisk Set', brand: 'Kiyomi Tea', description: null, priceCents: null, brandStyle: null, look: null, images: [{ id: 'i1', storageKey: 'p/1.png', contentType: 'image/png' }] };
 
 function service(adapter: TextModelAdapter, models: ModelSpec[] = [textModel], planner: CarouselPlanner = new CarouselPlannerV1()) {
   const storage = new InMemoryStorage();
