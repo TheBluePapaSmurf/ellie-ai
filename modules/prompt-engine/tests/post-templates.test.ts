@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CONTENT_RULES_TEXT } from '../domain/content-rules';
 import {
   MAX_POST_SLIDES,
   POST_TEMPLATE_IDS,
@@ -230,6 +231,10 @@ const input = (c: PostChoice, extra: Partial<PostPlanInput> = {}): PostPlanInput
 
 describe('PostPlannerV1', () => {
   const planner = new PostPlannerV1();
+
+  it('carries the content rules (adults only, nothing suggestive)', () => {
+    expect(planner.request(input(choice('meme', 2))).system).toContain(CONTENT_RULES_TEXT);
+  });
 
   it('puts the code\'s choice, the template brief and the recent hooks in the request', () => {
     const c = choice('whatsapp', 3);

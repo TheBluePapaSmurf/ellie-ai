@@ -5,7 +5,7 @@ import type { OverlayText, PromptInput, PromptReference } from '../contracts';
 import { negativeFragment, promptFragment, type PresetIndex } from './preset-index';
 
 /** Where a section belongs in the final prompt; formatters order by this, not by layer order. */
-export type SectionKind = 'subject' | 'references' | 'consistency' | 'composition' | 'scene' | 'brief' | 'safe-area' | 'text' | 'variation';
+export type SectionKind = 'subject' | 'references' | 'consistency' | 'composition' | 'scene' | 'brief' | 'safe-area' | 'text' | 'variation' | 'rules';
 
 export interface PromptSection {
   kind: SectionKind;

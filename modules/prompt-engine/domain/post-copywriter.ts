@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_RULES_TEXT } from './content-rules';
 import {
   CART_CTA,
   MAX_HASHTAGS,
@@ -38,7 +39,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Answer, { target: 'draft-7', unrepresenta
  * Instructions live here, server-only.
  */
 export class PostCopywriterV1 implements PostCopywriter {
-  readonly version = 'post-copywriter-1.4.0';
+  readonly version = 'post-copywriter-1.5.0';
 
   request(input: PostCopyInput): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -50,6 +51,7 @@ export class PostCopywriterV1 implements PostCopywriter {
       'Use only the price and deal texts given for a post, exactly as written. Never invent prices, discounts, stock or deadlines.',
       `Hashtags: exactly ${MAX_HASHTAGS} hashtags per post, broad and popular ones that many people search and follow (for sportswear: #sportschool, #gymlifestyle, #fitness), broadest first. In the caption language where such a tag is common, otherwise the common English one. Lowercase, no spaces, each starting with #. Short words: no long compounds or product names glued together, no brand names, no shop names. Do not put hashtags inside the caption.`,
       'Answer with one entry per post, using the post\'s ref exactly.',
+      CONTENT_RULES_TEXT,
     ].join('\n');
     const prompt = input.posts
       .map((post) =>

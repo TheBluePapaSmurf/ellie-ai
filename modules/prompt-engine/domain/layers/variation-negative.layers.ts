@@ -1,4 +1,5 @@
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
+import { CONTENT_RULES_IMAGE, CONTENT_RULES_NEGATIVE } from '../content-rules';
 import { hash } from '../scene';
 
 /** Directions for later images of a set when the scene is automatic (where the model picks the rest). */
@@ -28,6 +29,16 @@ export class VariationLayer implements PromptLayer {
       const idea = SHOT_IDEAS[hash(`${variation.seed}:${variation.index}:auto`) % SHOT_IDEAS.length];
       draft.add('variation', this.name, `For this one, ${idea}.`);
     }
+  }
+}
+
+/** Content rules (content-rules.ts): adults only, nothing suggestive. In every image prompt, last. */
+export class ContentRulesLayer implements PromptLayer {
+  readonly name = 'content-rules';
+
+  apply(_context: LayerContext, draft: PromptDraft): void {
+    draft.add('rules', this.name, CONTENT_RULES_IMAGE);
+    draft.addNegative(CONTENT_RULES_NEGATIVE);
   }
 }
 
