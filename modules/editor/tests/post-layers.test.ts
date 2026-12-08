@@ -107,12 +107,34 @@ describe('postLayers', () => {
     expect(layers[0]!.size).toBeGreaterThanOrEqual(0.034 * 0.85);
   });
 
-  it('moves the call to action to the free side when the product stands in the middle of its band', () => {
-    const focus = [{ label: 'product', x: 0.64, y: 0.55, w: 0.28, h: 0.25 }];
-    const { layers } = postLayers({ layout: 'caption-outline', texts: ['De oplossing'], cta: 'Scoor hem nu', swipeArrow: false, focus }, '9:16');
+  /** The button's box including its arrows (estimate measure, as the layout uses by default). */
+  function buttonReach(layers: TextLayer[], stickers: { id: string; x: number; y: number }[]) {
     const cta = layers.find((l) => l.role === 'cta')!;
-    expect(cta.x).toBeLessThan(0.5);
-    expect(cta.x + 0.25).toBeLessThan(0.64);
+    const arrows = stickers.filter((s) => s.id.startsWith('cta-arrow'));
+    const { top, bottom } = box(cta);
+    return { left: Math.min(...arrows.map((a) => a.x - 0.025)), right: Math.max(...arrows.map((a) => a.x + 0.025)), top, bottom, cta };
+  }
+  const covers = (r: { left: number; right: number; top: number; bottom: number }, f: { x: number; y: number; w: number; h: number }) =>
+    r.left < f.x + f.w && f.x < r.right && r.top < f.y + f.h && f.y < r.bottom;
+
+  it('keeps the call to action and its arrows off a product beside the middle of its band', () => {
+    const focus = [{ label: 'product', x: 0.64, y: 0.55, w: 0.28, h: 0.25 }];
+    const { layers, stickers } = postLayers({ layout: 'caption-outline', texts: ['De oplossing'], cta: 'Scoor hem nu', swipeArrow: false, focus }, '9:16');
+    expect(covers(buttonReach(layers, stickers), focus[0]!)).toBe(false);
+  });
+
+  it('moves the call to action above shoes that fill the bottom of the photo, with the copy above it', () => {
+    const focus = [
+      { label: 'head', x: 0.4, y: 0.05, w: 0.2, h: 0.12 },
+      { label: 'other', x: 0.3, y: 0.15, w: 0.4, h: 0.6 },
+      { label: 'product', x: 0.36, y: 0.72, w: 0.3, h: 0.09 },
+    ];
+    const texts = ['Glanzende lak, stevige blokhak en een schattig strikje ✨', 'In TikTok Shop is deze nu veel voordeliger!'];
+    const { layers, stickers } = postLayers({ layout: 'caption-bottom', texts, cta: 'Tik snel op het winkelmandje 🛒', swipeArrow: false, focus }, '9:16');
+    const reach = buttonReach(layers, stickers);
+    expect(covers(reach, focus[2]!)).toBe(false);
+    expect(covers(reach, focus[0]!)).toBe(false);
+    for (const layer of layers.filter((l) => l.role !== 'cta')) expect(box(layer).bottom).toBeLessThanOrEqual(reach.top + 0.001);
   });
 
   it('drops a pointing emoji from the call to action (the button has arrows)', () => {

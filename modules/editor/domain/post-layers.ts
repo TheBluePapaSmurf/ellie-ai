@@ -1,4 +1,4 @@
-import type { BrandPalette, PostSlideContent, StickerLayer, TextLayer } from '../contracts';
+import type { BrandPalette, FocusBox, PostSlideContent, StickerLayer, TextLayer } from '../contracts';
 import {
   BODY,
   CLEARANCE,
@@ -49,7 +49,10 @@ export function postLayers(
   // With a call to action, the copy stays above it.
   // With a swipe arrow, the copy keeps the right edge free for it (and stays centred).
   const sides = content.swipeArrow ? SWIPE_SIDES : REGION;
-  const region: Rect = { ...REGION, x: sides.x, w: sides.w, h: (cta ? CTA_TOP : SAFE_BOTTOM) - REGION.y };
+  // The button picks its spot first (never on the product or a face); the copy stays above it.
+  const button = cta ? placeButton(cta, content.focus ?? [], ratio, measure, look.button) : null;
+  const copyBottom = button ? Math.min(CTA_TOP, button.top - BUTTON_GAP) : SAFE_BOTTOM;
+  const region: Rect = { ...REGION, x: sides.x, w: sides.w, h: copyBottom - REGION.y };
   const fit = new Fitter(region, ratio, measure);
   const layers: TextLayer[] = [];
   const stickers: StickerLayer[] = [];
@@ -144,19 +147,10 @@ export function postLayers(
     }
   }
 
-  if (cta) {
-    const bar = new Fitter({ x: 0.15, y: CTA_TOP, w: 0.7, h: SAFE_BOTTOM - CTA_TOP }, ratio, measure);
-    const [button] = bar.stackBetween([[bar.layer('cta', 'cta', cta, { ...HEADING, size: 0.036 }, look.button)]], CTA_TOP + 0.01, SAFE_BOTTOM - 0.01, 'center');
-    if (button) {
-      // Centred, unless the product or a face fills the middle of the band: then the free side.
-      const half = bar.width(button) / 2;
-      const clear = (x: number) => !(content.focus ?? []).some((f) => overlaps({ x: x - half, y: CTA_TOP, w: 2 * half, h: SAFE_BOTTOM - CTA_TOP }, f));
-      const side = [0.5, 0.05 + half + 0.06, 0.95 - half - 0.06].find((x) => clear(x));
-      if (side !== undefined && side !== 0.5 && half < 0.3) button.x = side;
-      layers.push(button);
-      for (const [i, x] of [button.x - half - 0.07, button.x + half + 0.07].entries()) {
-        stickers.push({ id: `cta-arrow-${i + 1}`, shape: 'arrow-down', x: clamp(x, 0.05, 0.95), y: button.y, size: 0.05, rotation: 0, color: '#FFFFFF', shadow: true });
-      }
+  if (button) {
+    layers.push(button.layer);
+    for (const [i, x] of [button.layer.x - button.half - 0.07, button.layer.x + button.half + 0.07].entries()) {
+      stickers.push({ id: `cta-arrow-${i + 1}`, shape: 'arrow-down', x: clamp(x, 0.05, 0.95), y: button.layer.y, size: 0.05, rotation: 0, color: '#FFFFFF', shadow: true });
     }
   }
   if (content.swipeArrow) {
@@ -219,6 +213,44 @@ function around(content: PostSlideContent, block: Block, region: Rect, ratio: nu
     }
   }
   return null;
+}
+
+/** Parts the call to action may never cover: the product and faces (and a close-up inset). */
+const BUTTON_KEEPS_CLEAR = new Set(['product', 'head', 'inset']);
+/** The button may move up to here (its centre) when the product fills the band above the caption zone. */
+const BUTTON_HIGHEST = 0.42;
+const BUTTON_GAP = 0.015;
+
+/**
+ * Where the call to action goes, in this order: the band just above TikTok's caption zone, centred
+ * or on a side, clear of everything measured (the old rule); then the band clear of the product and
+ * faces only (it may sit on a body or background); then higher up, step by step, clear of the
+ * product and faces. Without a free spot it stays centred in the band.
+ */
+function placeButton(text: string, focus: readonly FocusBox[], ratio: number, measure: MeasureEm, fill: Fill): { layer: TextLayer; half: number; top: number } | null {
+  const bar = new Fitter({ x: 0.15, y: CTA_TOP, w: 0.7, h: SAFE_BOTTOM - CTA_TOP }, ratio, measure);
+  const [layer] = bar.stackBetween([[bar.layer('cta', 'cta', text, { ...HEADING, size: 0.036 }, fill)]], CTA_TOP + 0.01, SAFE_BOTTOM - 0.01, 'center');
+  if (!layer) return null;
+  const half = bar.width(layer) / 2;
+  const h = bar.height(layer);
+  const pad = (f: Rect): Rect => ({ x: f.x - CLEARANCE, y: f.y - CLEARANCE, w: f.w + 2 * CLEARANCE, h: f.h + 2 * CLEARANCE });
+  const all = focus.map(pad);
+  const essential = focus.filter((f) => BUTTON_KEEPS_CLEAR.has(f.label ?? '')).map(pad);
+  const xs = half < 0.3 ? [0.5, 0.05 + half + 0.06, 0.95 - half - 0.06] : [0.5];
+  const band = layer.y;
+  const higher: number[] = [];
+  for (let y = band - 0.02; y >= BUTTON_HIGHEST; y -= 0.02) higher.push(y);
+  // The arrows beside the button (0.07 out, 0.05 wide) count as part of it.
+  const reach = half + 0.07 + 0.025;
+  const clear = (boxes: readonly Rect[]) => (x: number, y: number) => !boxes.some((b) => overlaps({ x: x - reach, y: y - h / 2, w: 2 * reach, h }, b));
+  const spot =
+    xs.map((x) => [x, band] as const).find(([x, y]) => clear(all)(x, y)) ??
+    xs.map((x) => [x, band] as const).find(([x, y]) => clear(essential)(x, y)) ??
+    higher.flatMap((y) => xs.map((x) => [x, y] as const)).find(([x, y]) => clear(essential)(x, y)) ??
+    ([0.5, band] as const);
+  layer.x = spot[0];
+  layer.y = spot[1];
+  return { layer, half, top: spot[1] - h / 2 };
 }
 
 /** Text placed around the focus never shrinks below this share of its size. */
