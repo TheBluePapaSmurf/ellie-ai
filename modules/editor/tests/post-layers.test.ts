@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { EditDocument, POST_TEXT_LAYOUTS, TEXT_LAYOUT, type PostSlideContent, type TextLayer } from '../contracts';
+import { postLayers } from '../domain/post-layers';
+
+const RATIO = 9 / 16;
+/** Rough box of a laid-out layer (the estimate measure: 0.5–0.6 em per character). */
+function box(layer: TextLayer) {
+  const em = layer.text.length * (layer.font === 'display' ? 0.6 : 0.5);
+  const lines = Math.max(1, Math.ceil(((em * layer.size) / RATIO) / layer.width));
+  const h = layer.size * (lines * TEXT_LAYOUT.lineHeight + (layer.background ? TEXT_LAYOUT.padY * 2 : 0));
+  return { top: layer.y - h / 2, bottom: layer.y + h / 2 };
+}
+
+const TEXTS: Record<(typeof POST_TEXT_LAYOUTS)[number], string[]> = {
+  'caption-bottom': ['Toen ik dacht dat mijn huid nooit meer goed kwam', 'tot deze duo'],
+  'caption-center': ['Niemand: ik om 2 uur ’s nachts'],
+  'caption-outline': ['Mijn moeder toen ze mijn badkamer zag'],
+  'top-outline': ['Waarom zegt niemand dit?', 'serieus'],
+  'yellow-caps': ['Dit had ik veel eerder moeten weten'],
+  'two-boards': ['Tien losse flessen', 'Eén duo voor alles'],
+  'ad-benefits': ['Mild voor elke huid', 'Gezicht én lichaam', 'Zichtbaar effect'],
+  'corner-label': ['Nu in het winkelmandje'],
+  'collage-labels': ['Het hele pakket', 'Twee varianten', 'Zachte textuur'],
+};
+
+describe('postLayers', () => {
+  it.each(POST_TEXT_LAYOUTS)('%s: a valid document, nothing in the caption zone (bottom fifth)', (layout) => {
+    const content: PostSlideContent = { layout, texts: TEXTS[layout], icons: ['leaf', 'heart', 'sparkle'], cta: 'Haal hem nu', swipeArrow: true, offer: { deal: '-20%' } };
+    const { layers, stickers } = postLayers(content, '9:16');
+    expect(() => EditDocument.parse({ version: 1, layers, stickers })).not.toThrow();
+    expect(layers.length).toBeGreaterThan(0);
+    for (const layer of layers) {
+      // Collage labels sit on each photo; everything else stays above the caption zone.
+      expect(box(layer).bottom).toBeLessThanOrEqual(0.81);
+      expect(box(layer).top).toBeGreaterThanOrEqual(0);
+    }
+    expect(stickers.filter((s) => s.shape === 'arrow-down')).toHaveLength(2);
+    expect(stickers.some((s) => s.shape === 'arrow-right')).toBe(true);
+  });
+
+  it('puts the two sign texts above the left and the right booth', () => {
+    const { layers } = postLayers({ layout: 'two-boards', texts: TEXTS['two-boards'], swipeArrow: false }, '9:16');
+    expect(layers.map((l) => l.text)).toEqual(TEXTS['two-boards']);
+    expect(layers[0]!.x).toBeLessThan(0.5);
+    expect(layers[1]!.x).toBeGreaterThan(0.5);
+  });
+
+  it('writes yellow capitals with a black outline', () => {
+    const { layers } = postLayers({ layout: 'yellow-caps', texts: ['dit wist ik niet'], swipeArrow: false }, '9:16');
+    expect(layers[0]).toMatchObject({ text: 'DIT WIST IK NIET', color: '#FFE14D', outline: '#000000' });
+  });
+
+  it('keeps captions clear of the measured focus', () => {
+    // A person filling the lower middle: the caption goes above or beside it, never over it.
+    const focus = [{ label: 'head', x: 0.3, y: 0.35, w: 0.4, h: 0.2 }, { label: 'product', x: 0.3, y: 0.55, w: 0.4, h: 0.22 }];
+    const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Dit is de enige die echt werkt'], swipeArrow: false, focus }, '9:16');
+    const b = box(layers[0]!);
+    const overlaps = (f: (typeof focus)[number]) => b.bottom > f.y && b.top < f.y + f.h && layers[0]!.x + layers[0]!.width / 2 > f.x && layers[0]!.x - layers[0]!.width / 2 < f.x + f.w;
+    expect(focus.some(overlaps)).toBe(false);
+  });
+
+  it('shows the offer as a corner label and nothing else when there are no texts', () => {
+    const { layers } = postLayers({ layout: 'corner-label', texts: [], swipeArrow: false, offer: { price: '€ 24,99', wasPrice: '€ 32,97', bundle: '1+1 GRATIS' } }, '9:16');
+    expect(layers).toHaveLength(1);
+    expect(layers[0]).toMatchObject({ role: 'deal', text: '€ 24,99 (€ 32,97) · 1+1 GRATIS' });
+    expect(layers[0]!.x).toBeLessThan(0.5);
+  });
+
+  it('gives each collage photo its own label', () => {
+    const { layers } = postLayers({ layout: 'collage-labels', texts: TEXTS['collage-labels'], swipeArrow: false }, '9:16');
+    expect(layers.map((l) => Math.floor(l.y * 3))).toEqual([0, 1, 2]);
+  });
+});

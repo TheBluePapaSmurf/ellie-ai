@@ -9,10 +9,11 @@ import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
-import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
+import { EditorPurgeListener, EditorService, renderChatScreen } from '@ellie/mod-editor/server';
 import { GENERATION_TOPIC, POST_BATCH_TOPIC } from '@ellie/mod-generation/contracts';
 import {
   CarouselPlanning,
+  EditorPostSlides,
   ChatPlanning,
   GenerationEventPublisher,
   GenerationProcessor,
@@ -95,11 +96,15 @@ async function main() {
   // Custom-plan users are funded at cost (usage charges) instead of credits.
   const ledger = new PrismaCreditLedger(db, undefined, new PrismaMeteredFunding(db, env.USD_EUR_RATE));
   const views = new JobViews(db, mediaReader, urls);
+  // Post slides: the editor sets the copy and draws chat screens (no image model).
+  const postSlides = new EditorPostSlides(editor, renderChatScreen);
   const processor = new GenerationProcessor({
     db,
     ledger,
     media: mediaWriter,
     overlay: editor,
+    postOverlay: postSlides,
+    postRenderer: postSlides,
     focus: new TextModelFocusLocator({ models, textModels, finder: new FocusFinderV1(), logger: logger.child({ component: 'focus' }) }),
     limiter: new RedisLimiter(redis),
     listeners: [new AvatarPortraitListener(db)],

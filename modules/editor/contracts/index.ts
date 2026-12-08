@@ -153,6 +153,41 @@ export interface OverlayApplier {
     content: SlideOverlayContent;
     palette?: BrandPalette;
   }): Promise<void>;
+  /** A post-template slide's copy, laid out per layout (domain/post-layers.ts). */
+  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; content: PostSlideContent; palette?: BrandPalette }): Promise<void>;
+}
+
+/**
+ * Where Ellie sets a post slide's words (same names as prompt-engine `POST_LAYOUTS`, minus `chat`,
+ * which is a whole chat screen: `ChatLayer`).
+ */
+export const POST_TEXT_LAYOUTS = [
+  'caption-bottom',
+  'caption-center',
+  'caption-outline',
+  'top-outline',
+  'yellow-caps',
+  'two-boards',
+  'ad-benefits',
+  'corner-label',
+  'collage-labels',
+] as const;
+export type PostTextLayout = (typeof POST_TEXT_LAYOUTS)[number];
+
+/** A post slide's copy for the editor (texts already final; the offer already resolved). */
+export interface PostSlideContent {
+  layout: PostTextLayout;
+  texts: string[];
+  /** Benefit icon per text (prompt-engine icon names, mapped by the editor), ad-benefits only. */
+  icons?: string[];
+  /** Call to action, drawn with arrows pointing down. */
+  cta?: string;
+  /** An arrow to the right ("swipe"). */
+  swipeArrow: boolean;
+  /** The corner label's offer texts. */
+  offer?: OverlayContent;
+  /** Parts of the photo text must not cover (as for carousel slides). */
+  focus?: FocusBox[];
 }
 
 /**

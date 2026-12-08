@@ -1,0 +1,192 @@
+import type { BrandPalette, PostSlideContent, StickerLayer, TextLayer } from '../contracts';
+import {
+  BODY,
+  CLEARANCE,
+  Fitter,
+  HEADING,
+  benefitIcon,
+  colours,
+  estimateEm,
+  focusStages,
+  imageRatio,
+  placeBlock,
+  type Block,
+  type Fill,
+  type Font,
+  type MeasureEm,
+  type Rect,
+} from './carousel-layers';
+
+/**
+ * Text, labels and arrows for a post-template slide, set by Ellie on the text-free image (the
+ * image model never draws text). One layout per slide (prompt-engine POST_LAYOUTS):
+ *
+ *   caption-bottom   white text with a soft shadow, low (above the app's caption zone)
+ *   caption-center   white text with a soft shadow, in the middle
+ *   caption-outline  white with a black outline, in the calmest free spot
+ *   top-outline      white with a black outline at the top; a second, smaller line under it
+ *   yellow-caps      big yellow capitals with a black outline, lower middle
+ *   two-boards       the words of the two signs, above the left and the right booth
+ *   ad-benefits      benefits with icons on panels, along the left side
+ *   corner-label     the offer as a label top left, plus an optional caption
+ *   collage-labels   one caption, or a label on each of the three photos
+ *
+ * A call to action sits above the caption zone with arrows pointing down; a swipe arrow on the
+ * right edge where the template asks for one. Nothing goes in the bottom fifth (TikTok's caption).
+ * Where the worker measured the photo's focus (faces, product), free-placed text goes around it.
+ */
+export function postLayers(
+  content: PostSlideContent,
+  aspectRatio: string,
+  palette?: BrandPalette | null,
+  measure: MeasureEm = estimateEm,
+): { layers: TextLayer[]; stickers: StickerLayer[] } {
+  const ratio = imageRatio(aspectRatio);
+  const look = colours(palette);
+  const texts = content.texts.map((t) => t.trim()).filter(Boolean);
+  const cta = content.cta?.trim();
+  // With a call to action, the copy stays above it.
+  const region: Rect = { ...REGION, h: (cta ? CTA_TOP : SAFE_BOTTOM) - REGION.y };
+  const fit = new Fitter(region, ratio, measure);
+  const layers: TextLayer[] = [];
+  const stickers: StickerLayer[] = [];
+
+  switch (content.layout) {
+    case 'caption-bottom':
+      layers.push(...around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), region, ratio, measure) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region)));
+      break;
+    case 'caption-center': {
+      const rows = texts.map((t, i) => [fit.layer(`text-${i + 1}`, 'custom', t, { ...BODY_POST, size: 0.04 }, SHADOW)]);
+      const h = fit.total(rows);
+      layers.push(...fit.stackDown(rows, Math.min(0.5 - h / 2, bottomOf(region) - h)));
+      break;
+    }
+    case 'caption-outline':
+      layers.push(...around(content, plainBlock('top', texts, OUTLINE_FONT, OUTLINE), region, ratio, measure) ?? fit.stackDown(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, OUTLINE_FONT, OUTLINE)), region.y));
+      break;
+    case 'top-outline': {
+      const [first, second] = texts;
+      const rows = [
+        ...(first ? [fit.layer('text-1', 'headline', first, { ...HEADING, size: 0.048 }, OUTLINE)] : []),
+        ...(second ? [fit.layer('text-2', 'custom', second, { ...BODY, size: 0.032 }, OUTLINE)] : []),
+      ];
+      layers.push(...fit.stackDown(rows, region.y));
+      break;
+    }
+    case 'yellow-caps': {
+      const caps = new Fitter({ ...region, x: 0.07, w: 0.86 }, ratio, measure);
+      const rows = texts.map((t, i) => [caps.layer(`text-${i + 1}`, 'headline', t.toLocaleUpperCase(), { font: 'display', weight: 800, size: 0.068 }, YELLOW)]);
+      // Lower middle: the face is in the upper half.
+      layers.push(...caps.stackBetween(rows, 0.44, bottomOf(region), 'center'));
+      break;
+    }
+    case 'two-boards': {
+      // The sign texts above each booth: left = the bad choice, right = this product.
+      texts.slice(0, 2).forEach((text, i) => {
+        const side = new Fitter({ x: i === 0 ? 0.05 : 0.53, y: region.y, w: 0.42, h: 0.3 }, ratio, measure);
+        layers.push(...side.stackBetween([[side.layer(`board-${i + 1}`, 'headline', text, { ...HEADING, size: 0.036 }, SIGN)]], 0.07, 0.2, 'center'));
+      });
+      break;
+    }
+    case 'ad-benefits': {
+      const benefit = (f: Fitter, t: string, i: number, size: number) =>
+        f.layer(`benefit-${i + 1}`, 'custom', t, { ...BODY, size }, look.panel, { align: 'left', icon: { name: benefitIcon(content.icons?.[i] ?? 'check'), position: 'before' } });
+      // Beside (or above) the product where it was measured; else the calm left side the image keeps free.
+      const block: Block = { from: 'top', maxWidth: 0.7, minWidth: 0.34, build: (f, scale) => texts.map((t, i) => [benefit(f, t, i, 0.03 * scale)]) };
+      const placed = around(content, block, { ...region, y: 0.16, h: bottomOf(region) - 0.16 }, ratio, measure);
+      if (placed) {
+        layers.push(...placed);
+      } else {
+        const column = new Fitter({ x: 0.05, y: region.y, w: 0.7, h: region.h }, ratio, measure);
+        layers.push(...column.stackBetween(texts.map((t, i) => [benefit(column, t, i, 0.03)]), 0.22, bottomOf(region), 'center'));
+      }
+      break;
+    }
+    case 'corner-label': {
+      const label = offerLabel(content.offer);
+      if (label) {
+        const corner = new Fitter({ x: 0.05, y: region.y, w: 0.6, h: 0.2 }, ratio, measure);
+        layers.push(...corner.stackDown([[corner.layer('offer', 'deal', label, { ...HEADING, size: 0.042 }, look.deal, { align: 'left' })]], region.y));
+      }
+      if (texts.length) {
+        layers.push(...(around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), { ...region, y: 0.2, h: bottomOf(region) - 0.2 }, ratio, measure) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region))));
+      }
+      break;
+    }
+    case 'collage-labels': {
+      if (texts.length >= 3) {
+        // A label at the top of each of the three stacked photos.
+        texts.slice(0, 3).forEach((text, i) => {
+          const panel = new Fitter({ x: 0.1, y: i / 3, w: 0.8, h: 1 / 3 }, ratio, measure);
+          layers.push(...panel.stackDown([[panel.layer(`label-${i + 1}`, 'custom', text, { ...BODY, size: 0.03 }, look.badge)]], i / 3 + 0.04));
+        });
+      } else {
+        layers.push(...fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region)));
+      }
+      break;
+    }
+  }
+
+  if (cta) {
+    const bar = new Fitter({ x: 0.15, y: CTA_TOP, w: 0.7, h: SAFE_BOTTOM - CTA_TOP }, ratio, measure);
+    const [button] = bar.stackBetween([[bar.layer('cta', 'cta', cta, { ...HEADING, size: 0.036 }, look.button)]], CTA_TOP + 0.01, SAFE_BOTTOM - 0.01, 'center');
+    if (button) {
+      layers.push(button);
+      const half = bar.width(button) / 2;
+      for (const [i, x] of [button.x - half - 0.07, button.x + half + 0.07].entries()) {
+        stickers.push({ id: `cta-arrow-${i + 1}`, shape: 'arrow-down', x: clamp(x, 0.05, 0.95), y: button.y, size: 0.05, rotation: 0, color: '#FFFFFF', shadow: true });
+      }
+    }
+  }
+  if (content.swipeArrow) {
+    stickers.push({ id: 'swipe', shape: 'arrow-right', x: 0.92, y: 0.5, size: 0.07, rotation: 0, color: '#FFFFFF', shadow: true });
+  }
+  return { layers: layers.slice(0, 16), stickers };
+}
+
+/** Where copy may go: below TikTok's top bar, above its caption zone (the bottom fifth). */
+const REGION: Rect = { x: 0.05, y: 0.06, w: 0.9, h: 0.74 };
+const SAFE_BOTTOM = 0.8;
+/** A call to action takes the band just above the caption zone. */
+const CTA_TOP = 0.7;
+
+const BODY_POST: Font = { ...BODY, size: 0.034 };
+const OUTLINE_FONT: Font = { ...HEADING, size: 0.042 };
+const SHADOW: Fill = { color: '#FFFFFF', background: null, shadow: true };
+const OUTLINE: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFFFFF', background: null, shadow: false, outline: '#000000', outlineWidth: 0.16 };
+const YELLOW: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFE14D', background: null, shadow: false, outline: '#000000', outlineWidth: 0.14 };
+const SIGN: Fill = { color: '#111827', background: '#FFFFFF' };
+
+const bottomOf = (r: Rect) => r.y + r.h;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** One block of plain lines that stays together. */
+function plainBlock(from: Block['from'], texts: readonly string[], font: Font, fill: Fill & Partial<TextLayer>): Block {
+  return {
+    from,
+    maxWidth: 0.88,
+    minWidth: 0.3,
+    build: (fit, scale) => texts.map((text, i) => [fit.layer(`text-${i + 1}`, 'custom', text, { ...font, size: font.size * scale }, fill)]),
+  };
+}
+
+/** The block in the first free spot around the measured focus, inside the region; null = no focus or no room. */
+function around(content: PostSlideContent, block: Block, region: Rect, ratio: number, measure: MeasureEm): TextLayer[] | null {
+  if (!content.focus?.length || block.build(new Fitter(region, ratio, measure), 1).length === 0) return null;
+  for (const stage of focusStages(content.focus)) {
+    const obstacles = stage.map((f) => ({ x: f.x - CLEARANCE, y: f.y - CLEARANCE, w: f.w + 2 * CLEARANCE, h: f.h + 2 * CLEARANCE }));
+    const placed = placeBlock(block, obstacles, ratio, measure, region);
+    if (placed) return placed.layers;
+  }
+  return null;
+}
+
+/** The corner label: the deal, else the price (and the old price), else the bundle or free shipping. */
+function offerLabel(offer: PostSlideContent['offer']): string | null {
+  if (!offer) return null;
+  const price = offer.price?.trim();
+  const was = offer.wasPrice?.trim();
+  const parts = [offer.deal?.trim(), price && was ? `${price} (${was})` : price, offer.bundle?.trim()].filter((p): p is string => Boolean(p));
+  const label = parts.length ? parts.join(' · ') : (offer.shipping?.trim() ?? '');
+  return label ? label.slice(0, 120) : null;
+}

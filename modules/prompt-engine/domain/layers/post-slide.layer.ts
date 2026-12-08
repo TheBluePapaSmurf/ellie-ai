@@ -38,7 +38,7 @@ const SPACE: Record<Exclude<PostLayout, 'chat'>, string> = {
   'two-boards': 'Above each booth hangs a large blank sign in a plain colour, with no letters on it (text is added later). The left booth is on the left half, the right booth on the right half.',
   'ad-benefits': 'Short benefit texts are added later on one side: keep a calm, plain area along the left side.',
   'corner-label': 'A small label is added later in the top-left corner: keep that corner calm.',
-  'collage-labels': 'Short labels are added later on each photo: keep a calm strip at the bottom of each panel.',
+  'collage-labels': 'Short labels are added later on each photo: keep a calm strip at the top of each panel.',
 };
 
 const NO_TEXT =
