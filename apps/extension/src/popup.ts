@@ -1,5 +1,5 @@
 import { EXTENSION_CONNECT_PATH } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { PopupMessage, PopupState, PostMode, ShopState } from './messages';
+import type { MusicSource, PopupMessage, PopupState, PostMode, ShopState } from './messages';
 import { isRunning, shopBlockHtml } from './shop-view';
 
 /** The toolbar popup: connection, on/off, test mode, "check now", the recent log and the TikTok Shop import. */
@@ -24,6 +24,12 @@ const MODES: [PostMode, string][] = [
   ['off', 'Uit (niets inplannen)'],
   ['schedule', 'Automatisch inplannen'],
   ['draft', 'Automatisch als concept opslaan (eerst zelf controleren)'],
+];
+
+/** Where the sound comes from; only tracks TikTok marks as royalty-free for commercial use. */
+const MUSIC_SOURCES: [MusicSource, string][] = [
+  ['recommended', 'Aanbevolen (anders top 50 royaltyvrij)'],
+  ['library', 'Top 50 royaltyvrij'],
 ];
 
 function render(state: PopupState) {
@@ -51,6 +57,19 @@ function render(state: PopupState) {
       <legend>Klaar zijnde posts</legend>
       ${MODES.map(([mode, label]) => `<label><input type="radio" name="mode" value="${mode}" ${state.postMode === mode ? 'checked' : ''}/> ${label}</label>`).join('')}
     </fieldset>
+    <fieldset>
+      <legend>Muziek</legend>
+      <label><input type="checkbox" id="music" ${state.music ? 'checked' : ''}/> Voeg een royaltyvrij nummer toe (vrij voor commercieel gebruik)</label>
+      ${MUSIC_SOURCES.map(([source, label]) => `<label><input type="radio" name="music-source" value="${source}" ${state.musicSource === source ? 'checked' : ''} ${state.music ? '' : 'disabled'}/> ${label}</label>`).join('')}
+    </fieldset>
+    <fieldset>
+      <legend>Laatste Daily Drop</legend>
+      <div class="row">
+        <button class="primary" id="plan-now" ${state.busy ? 'disabled' : ''}>Drop nu inplannen</button>
+        <button id="draft-now" ${state.busy ? 'disabled' : ''}>Drop nu als concept</button>
+      </div>
+      <p class="muted">Plant de klaar zijnde posts van de laatst gemaakte drop direct in (voor morgen), ook als nog niet alles klaar is. De rest volgt vanzelf.</p>
+    </fieldset>
     <label><input type="checkbox" id="test" ${state.testMode ? 'checked' : ''}/> Testmodus (stopt vóór “Schedule”)</label>
     <div class="row">
       <button class="primary" id="run" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Bezig…' : 'Nu controleren'}</button>
@@ -62,8 +81,16 @@ function render(state: PopupState) {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
     input.onchange = () => void send({ type: 'set-post-mode', postMode: input.value as PostMode }).then(render);
   }
+  const musicSource = () => (document.querySelector<HTMLInputElement>('input[name="music-source"]:checked')?.value as MusicSource | undefined) ?? state.musicSource;
+  const music = document.getElementById('music') as HTMLInputElement;
+  music.onchange = () => void send({ type: 'set-music', music: music.checked, musicSource: musicSource() }).then(render);
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="music-source"]')) {
+    input.onchange = () => void send({ type: 'set-music', music: music.checked, musicSource: input.value as MusicSource }).then(render);
+  }
   (document.getElementById('test') as HTMLInputElement).onchange = (e) => void send({ type: 'set-test-mode', testMode: (e.target as HTMLInputElement).checked }).then(render);
   document.getElementById('run')!.onclick = () => void send({ type: 'run-now' }).then(render);
+  document.getElementById('plan-now')!.onclick = () => void send({ type: 'plan-now', postMode: 'schedule' }).then(render);
+  document.getElementById('draft-now')!.onclick = () => void send({ type: 'plan-now', postMode: 'draft' }).then(render);
   document.getElementById('showcase')!.onclick = () => void send({ type: 'showcase-sync' }).then(render);
   document.getElementById('disconnect')!.onclick = () => void send({ type: 'disconnect' }).then(render);
 }

@@ -33,6 +33,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
         images: [{ url: `https://storage.example/${i}.png`, contentType: 'image/png', width: 1080, height: 1440 }],
       })),
       unusable: [{ entryId: newId(), productName: 'Broken', reason: 'images missing' }],
+      inProgress: 0,
     };
   }
 
@@ -120,6 +121,19 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
   });
 
+  it('keeps the sound the extension added, or why it has none', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(2));
+    const first = await scheduler.claim(user);
+    if (first.state !== 'task') throw new Error('expected a task');
+    const withSound = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled', music: 'Baby Face – Official Sound Studio', musicProblem: 'ignored' });
+    expect(withSound).toMatchObject({ status: 'scheduled', music: 'Baby Face – Official Sound Studio', musicProblem: null, error: null });
+    const second = await scheduler.claim(user);
+    if (second.state !== 'task') throw new Error('expected a task');
+    const silent = await scheduler.report(user, second.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'draft', music: null, musicProblem: 'No sound added: none royalty-free' });
+    expect(silent).toMatchObject({ status: 'draft', music: null, musicProblem: 'No sound added: none royalty-free', error: null });
+  });
+
   it('plans the whole drop on the next local day', async () => {
     now = new Date('2026-12-07T05:30:00Z');
     const { user, scheduler } = serviceFor(dropFor(3));
@@ -174,6 +188,52 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const third = await scheduler.claim(user);
     if (third.state !== 'task') throw new Error('expected today’s post');
     expect((await db.scheduledPost.findUniqueOrThrow({ where: { id: third.task.id } })).runId).toBe(today.runId);
+  });
+
+  it('"now" plans the finished posts of a drop still being made; the rest join later beside them', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const full = dropFor(4);
+    const partial: CompleteDailyDrop = { ...full, posts: full.posts.slice(0, 2), unusable: [], inProgress: 3 };
+    let complete = false;
+    const user = `test-${newId()}`;
+    users.push(user);
+    const calls: { runId?: string; partial?: boolean }[] = [];
+    const daily: DailyPosts = {
+      completeDrop: async (_user, runId, options) => {
+        calls.push({ runId, partial: options?.partial });
+        if (complete) return full;
+        return options?.partial ? partial : null;
+      },
+    };
+    const scheduler = new PostSchedulerService(db, daily, clock);
+
+    // A normal check waits for the whole drop.
+    expect(await scheduler.claim(user)).toEqual({ state: 'idle', task: null });
+
+    // "Drop nu inplannen": the two finished posts get tasks and are handed out.
+    const first = await scheduler.claim(user, { now: true });
+    if (first.state !== 'task') throw new Error('expected a task');
+    expect(await db.scheduledPost.count({ where: { userId: user } })).toBe(2);
+    await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+
+    // The next automatic tick continues with the drop's other task (read partially).
+    const second = await scheduler.claim(user);
+    if (second.state !== 'task') throw new Error('expected the second finished post');
+    expect(calls.at(-1)).toEqual({ runId: full.runId, partial: true });
+    await scheduler.report(user, second.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+    // Still generating: not "done".
+    expect(await scheduler.claim(user, { now: true })).toEqual({ state: 'idle', task: null });
+
+    // The drop is finished: the other posts get tasks once, at times apart from the planned ones.
+    complete = true;
+    const third = await scheduler.claim(user);
+    if (third.state !== 'task') throw new Error('expected a later post');
+    const rows = await db.scheduledPost.findMany({ where: { userId: user }, orderBy: { scheduledAt: 'asc' } });
+    expect(rows).toHaveLength(5); // 4 posts + 1 unusable
+    const times = rows.filter((r) => r.status !== 'skipped').map((r) => r.scheduledAt.getTime());
+    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(20 * 60_000);
+    const dates = rows.filter((r) => r.status !== 'skipped').map((r) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(r.scheduledAt));
+    expect(new Set(dates)).toEqual(new Set(['2026-12-08']));
   });
 
   it('shows unscheduled posts as expired once the drop’s images are gone', async () => {

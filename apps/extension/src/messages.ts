@@ -19,12 +19,23 @@ export interface ScheduleRequest {
   testMode: boolean;
   /** Save as a TikTok draft instead of scheduling (everything filled in, product link included). */
   asDraft: boolean;
+  /** Which sound to add; 'off' = none. */
+  music: 'off' | MusicSource;
+}
+
+/** recommended: a royalty-free sound from TikTok's "For you" list, else from the royalty-free top 50; library: only the top 50. */
+export type MusicSource = 'recommended' | 'library';
+
+/** The sound added to a post ("Title – Artist"), or why none was (null + null = music off). */
+export interface MusicResult {
+  music: string | null;
+  musicProblem: string | null;
 }
 
 export type StepResult =
-  | { outcome: 'scheduled'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' }
+  | ({ outcome: 'scheduled'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult)
   | { outcome: 'failed' | 'blocked'; step: string; error: string }
-  | { outcome: 'tested'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' };
+  | ({ outcome: 'tested'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult);
 
 /** From the connect page's content script. */
 export interface TokenMessage {
@@ -37,8 +48,11 @@ export interface TokenMessage {
 export type PopupMessage =
   | { type: 'state' }
   | { type: 'run-now' }
+  /** "Plan the drop now": switches to this mode and plans the newest drop's finished posts at once. */
+  | { type: 'plan-now'; postMode: Exclude<PostMode, 'off'> }
   | { type: 'set-post-mode'; postMode: PostMode }
   | { type: 'set-test-mode'; testMode: boolean }
+  | { type: 'set-music'; music: boolean; musicSource: MusicSource }
   | { type: 'disconnect' }
   | { type: 'shop-state' }
   | { type: 'shop-import' }
@@ -60,6 +74,8 @@ export interface PopupState {
   appUrl: string;
   postMode: PostMode;
   testMode: boolean;
+  music: boolean;
+  musicSource: MusicSource;
   busy: boolean;
   log: LogLine[];
 }

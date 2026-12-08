@@ -69,10 +69,8 @@ export function ProductEditor({ productId, renderDealEditor }: { productId?: str
       setFormError(t('waitForUploads'));
       return;
     }
-    if (offerDraft?.problem) {
-      setErrors({ offer: offerDraft.problem });
-      return;
-    }
+    // The deal editor already shows why its offer can't be saved yet.
+    if (offerDraft?.problem) return;
     const form = new FormData(event.currentTarget);
     const parsed = CreateProductInput.safeParse({
       name: form.get('name'),

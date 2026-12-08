@@ -12,6 +12,7 @@ import {
   SCHEDULE_DAY_OFFSET,
   SCHEDULE_WINDOW,
   SLOT_STEP_MINUTES,
+  type ClaimInput,
   type ClaimResultDto,
   type ScheduledPostDto,
   type SchedulerStatusDto,
@@ -39,6 +40,8 @@ const ROW_SELECT = {
   leaseUntil: true,
   expiresAt: true,
   productLinked: true,
+  music: true,
+  musicProblem: true,
   step: true,
   error: true,
 } as const;
@@ -60,8 +63,10 @@ export class PostSchedulerService {
    * Unfinished posts of an earlier drop go first: the next day's drop starts just after midnight
    * (extension) and may still be generating, but yesterday's posts stay claimable until their drop
    * expires. Then the newest complete drop.
+   * `now` ("Plan the drop now" in the extension): the newest drop also while it is still being
+   * made, with the posts that are finished; the rest get their tasks once they are done.
    */
-  async claim(userId: string): Promise<ClaimResultDto> {
+  async claim(userId: string, options: ClaimInput = {}): Promise<ClaimResultDto> {
     const now = this.clock.now();
     const leftovers = await this.db.scheduledPost.findMany({
       where: { userId, expiresAt: { gt: now }, ...claimable(now) },
@@ -70,19 +75,20 @@ export class PostSchedulerService {
       select: { runId: true },
     });
     for (const { runId } of leftovers) {
-      const drop = await this.daily.completeDrop(userId, runId);
+      // Its tasks exist already (maybe from a "now" claim while it was still being made).
+      const drop = await this.daily.completeDrop(userId, runId, { partial: true });
       if (!drop || drop.expiresAt <= now) continue;
       const task = await this.claimFrom(userId, drop, now);
       if (task) return { state: 'task', task };
     }
 
-    const drop = await this.daily.completeDrop(userId);
+    const drop = await this.daily.completeDrop(userId, undefined, { partial: options.now === true });
     if (!drop || drop.expiresAt <= now) return { state: 'idle', task: null };
     await this.ensureTasks(userId, drop, now);
     const task = await this.claimFrom(userId, drop, now);
     if (task) return { state: 'task', task };
     const open = await this.db.scheduledPost.count({ where: { userId, runId: drop.runId, ...claimable(now) } });
-    return open > 0 ? { state: 'idle', task: null } : { state: 'done', task: null };
+    return open > 0 || drop.inProgress > 0 ? { state: 'idle', task: null } : { state: 'done', task: null };
   }
 
   /** Leases the drop's next task, or null when it has none left (or lost every race). */
@@ -133,6 +139,8 @@ export class PostSchedulerService {
         ? {
             status: input.savedAs === 'draft' ? 'draft' : 'scheduled',
             productLinked: input.productLinked,
+            music: input.music || null,
+            musicProblem: input.music ? null : (input.musicProblem ?? null),
             leaseUntil: null,
             // Scheduled without a product link: keep why, so it shows with the post.
             step: input.productLinked || !input.linkProblem ? null : 'product-link',
@@ -153,17 +161,25 @@ export class PostSchedulerService {
     return { runId: latest.runId, posts: rows.map((row) => this.toDto(row, now)) };
   }
 
-  /** Creates the drop's tasks once (unique entry id: concurrent claims can't duplicate them). */
+  /**
+   * Creates a task for every post of the drop that has none yet (unique entry id: concurrent claims
+   * can't duplicate them). Normally all at once; after a "now" claim on an unfinished drop, the
+   * posts finished later are added beside the times already planned.
+   */
   private async ensureTasks(userId: string, drop: CompleteDailyDrop, now: Date): Promise<void> {
-    const existing = await this.db.scheduledPost.count({ where: { userId, runId: drop.runId } });
-    if (existing > 0) return;
+    const existing = await this.db.scheduledPost.findMany({ where: { userId, runId: drop.runId }, select: { entryId: true } });
+    const known = new Set(existing.map((t) => t.entryId));
+    const posts = drop.posts.filter((p) => !known.has(p.entryId));
+    const unusable = drop.unusable.filter((u) => !known.has(u.entryId));
+    if (posts.length === 0 && unusable.length === 0) return;
     // The whole drop goes on the next local day. A time that later slips (nextFreeSlot) moves to the
     // earliest free moment from then on: it is already on or after that day.
-    const times = planSlots(drop.posts.length, now, drop.runId, { ...this.rules(drop.timezone), startDay: SCHEDULE_DAY_OFFSET });
+    const rules = { ...this.rules(drop.timezone), startDay: SCHEDULE_DAY_OFFSET };
+    const times = existing.length === 0 ? planSlots(posts.length, now, drop.runId, rules) : await this.slotsBeside(userId, posts.length, drop.runId, existing.length, now, rules);
     await this.db.scheduledPost.createMany({
       skipDuplicates: true,
       data: [
-        ...drop.posts.map((post, i) => ({
+        ...posts.map((post, i) => ({
           id: newId(),
           userId,
           runId: drop.runId,
@@ -173,7 +189,7 @@ export class PostSchedulerService {
           scheduledAt: times[i]!,
           expiresAt: drop.expiresAt,
         })),
-        ...drop.unusable.map((entry) => ({
+        ...unusable.map((entry) => ({
           id: newId(),
           userId,
           runId: drop.runId,
@@ -185,6 +201,25 @@ export class PostSchedulerService {
           error: entry.reason,
         })),
       ],
+    });
+  }
+
+  /**
+   * Times for posts added to a drop that already has tasks: random like the rest, but a time too
+   * close to a planned post (of any drop) moves to the earliest free one.
+   */
+  private async slotsBeside(userId: string, count: number, runId: string, round: number, now: Date, rules: SlotRules): Promise<Date[]> {
+    const planned = await this.db.scheduledPost.findMany({
+      where: { userId, status: { in: ['waiting', 'claimed', 'scheduled', 'draft'] }, scheduledAt: { gte: new Date(now.getTime() - MIN_GAP_MINUTES * MINUTE) } },
+      select: { scheduledAt: true },
+    });
+    const taken = planned.map((p) => p.scheduledAt);
+    const gapMs = MIN_GAP_MINUTES * MINUTE;
+    return planSlots(count, now, `${runId}:${round}`, rules).map((wanted) => {
+      const free = taken.every((t) => Math.abs(t.getTime() - wanted.getTime()) >= gapMs);
+      const at = free ? wanted : (nextFreeSlot(taken, now, rules) ?? wanted);
+      taken.push(at);
+      return at;
     });
   }
 
@@ -223,7 +258,7 @@ export class PostSchedulerService {
   }
 
   private toDto(
-    row: { id: string; entryId: string; productName: string; status: string; scheduledAt: Date; attempts: number; expiresAt: Date; productLinked: boolean | null; step: string | null; error: string | null },
+    row: { id: string; entryId: string; productName: string; status: string; scheduledAt: Date; attempts: number; expiresAt: Date; productLinked: boolean | null; music: string | null; musicProblem: string | null; step: string | null; error: string | null },
     now: Date,
   ): ScheduledPostDto {
     return {
@@ -233,6 +268,8 @@ export class PostSchedulerService {
       status: shownStatus(row.status, row.expiresAt, now),
       scheduledAt: row.scheduledAt.toISOString(),
       productLinked: row.productLinked,
+      music: row.music,
+      musicProblem: row.musicProblem,
       attempts: row.attempts,
       step: row.step,
       error: row.error,

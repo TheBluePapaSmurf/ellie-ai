@@ -20,6 +20,10 @@ model ScheduledPost {
   /// The drop's images are deleted at this moment: unscheduled tasks then count as expired.
   expiresAt     DateTime  @map("expires_at")
   productLinked Boolean?  @map("product_linked")
+  /// The sound the extension added in TikTok Studio ("Title – Artist"), royalty-free only.
+  music         String?
+  /// Why the post has no sound (null when it has one or music was off).
+  musicProblem  String?   @map("music_problem")
   /// Last failure: the extension's step and message.
   step          String?
   error         String?

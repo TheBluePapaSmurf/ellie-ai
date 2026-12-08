@@ -4,7 +4,7 @@ import { MEDIA_ASSET_READER, type MediaAssetReader } from '@ellie/mod-media/cont
 import { PRODUCT_CATALOG, type ProductCatalog } from '@ellie/mod-products/contracts';
 import { DB, URL_SIGNER } from '@ellie/nest-kit';
 import type { CachedUrlSigner } from '@ellie/storage';
-import { dropInProgress, type CompleteDailyDrop, type DailyPost, type DailyPosts } from '../contracts';
+import { dropInProgress, entryInProgress, type CompleteDailyDrop, type DailyPost, type DailyPosts } from '../contracts';
 import { DailyService } from './daily.service';
 
 const DEFAULT_TIMEZONE = 'Europe/Amsterdam';
@@ -23,14 +23,17 @@ export class DailyPostsReader implements DailyPosts {
     private readonly daily: DailyService,
   ) {}
 
-  async completeDrop(userId: string, runId?: string): Promise<CompleteDailyDrop | null> {
+  async completeDrop(userId: string, runId?: string, options: { partial?: boolean } = {}): Promise<CompleteDailyDrop | null> {
     const { run } = runId ? await this.daily.runById(userId, runId) : await this.daily.today(userId);
-    if (!run || run.status !== 'generating' || dropInProgress(run)) return null;
+    if (!run || run.status !== 'generating') return null;
+    if (!options.partial && dropInProgress(run)) return null;
+    // Partial: what is finished now; posts still being made are added by a later claim.
+    const entries = options.partial ? run.entries.filter((e) => !entryInProgress(e)) : run.entries;
 
     const [schedule, catalog, assets] = await Promise.all([
       this.db.dailySchedule.findUnique({ where: { userId }, select: { timezone: true } }),
       this.catalog.listForDaily(userId),
-      this.assets.findMany(userId, run.entries.flatMap((e) => e.images.map((i) => i.assetId))),
+      this.assets.findMany(userId, entries.flatMap((e) => e.images.map((i) => i.assetId))),
     ]);
     const tiktokIds = new Map(catalog.map((p) => [p.id, p.tiktokProductId]));
     const assetById = new Map(assets.map((a) => [a.id, a]));
@@ -40,7 +43,7 @@ export class DailyPostsReader implements DailyPosts {
 
     const posts: DailyPost[] = [];
     const unusable: CompleteDailyDrop['unusable'] = [];
-    for (const entry of run.entries) {
+    for (const entry of entries) {
       const images = entry.images.flatMap((image) => {
         const asset = assetById.get(image.assetId);
         if (!asset) return [];
@@ -70,7 +73,7 @@ export class DailyPostsReader implements DailyPosts {
         images,
       });
     }
-    return { runId: run.id, runDate: run.runDate, timezone: schedule?.timezone ?? DEFAULT_TIMEZONE, expiresAt: new Date(run.expiresAt), posts, unusable };
+    return { runId: run.id, runDate: run.runDate, timezone: schedule?.timezone ?? DEFAULT_TIMEZONE, expiresAt: new Date(run.expiresAt), posts, unusable, inProgress: run.entries.length - entries.length };
   }
 }
 

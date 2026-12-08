@@ -76,6 +76,10 @@ export interface ScheduledPostDto {
   status: ScheduledPostStatus;
   scheduledAt: string;
   productLinked: boolean | null;
+  /** The sound added in TikTok Studio ("Title – Artist"), or null. */
+  music: string | null;
+  /** Why no sound was added (null = it has one, or music was off). */
+  musicProblem: string | null;
   attempts: number;
   step: string | null;
   error: string | null;
@@ -110,5 +114,16 @@ export type ExtensionDownloadDto = { available: true; version: string; url: stri
 
 /** What the extension reports for a claimed post (validated by TaskResultInput). */
 export type TaskResult =
-  | { outcome: 'scheduled'; productLinked: boolean; /** Why no product link was added. */ linkProblem?: string | null; /** Default scheduled. */ savedAs?: 'scheduled' | 'draft' }
+  | {
+      outcome: 'scheduled';
+      productLinked: boolean;
+      /** Why no product link was added. */
+      linkProblem?: string | null;
+      /** Default scheduled. */
+      savedAs?: 'scheduled' | 'draft';
+      /** The royalty-free sound added ("Title – Artist"); null/absent = none. */
+      music?: string | null;
+      /** Why no sound was added (absent = music off). */
+      musicProblem?: string | null;
+    }
   | { outcome: 'failed' | 'blocked'; step: string; error: string };

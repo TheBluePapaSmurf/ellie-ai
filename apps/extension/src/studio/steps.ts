@@ -1,7 +1,8 @@
 import { postDescription, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { StepResult, TaskImage } from '../messages';
+import type { ScheduleRequest, StepResult, TaskImage } from '../messages';
 import { StepError, byText, click, fileFromBase64, pasteText, pause, pressKey, setInputValue, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
+import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { STUDIO } from './selectors';
 
 /** How long to wait for TikTok's "photo stored" marker before filling in the form anyway. */
@@ -11,12 +12,13 @@ const UPLOAD_SETTLE_MS = 15_000;
  * Fills in one photo post in TikTok Studio and schedules it. Every step waits for its element and
  * fails with its own name, so a changed page says exactly where it broke. Never clicks "Post".
  */
-export async function schedulePost(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean): Promise<StepResult> {
+export async function schedulePost(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean, music: MusicChoice = 'off'): Promise<StepResult> {
   try {
     await ensureLoggedIn();
     await upload(images);
     await step(() => writeDescription(postDescription(task.caption, task.hashtags)));
     await step(markAiGenerated);
+    const sound: MusicOutcome = music === 'off' ? { track: null, problem: null } : await step(() => chooseMusic(music));
     const link: LinkOutcome = task.tiktokProductId
       ? await step(() => linkProduct(task.tiktokProductId!, task.productName))
       : { linked: false, problem: 'This product has no TikTok product id in Ellie (product page → TikTok Shop link)' };
@@ -24,9 +26,10 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], testM
     // Draft mode saves every post as a draft (planned time already set) for the seller to check.
     // Without its product link a post is always a draft (the seller adds the link and schedules it).
     const savedAs = asDraft || !link.linked ? 'draft' : 'scheduled';
-    if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs };
+    const musicResult = { music: sound.track ? trackLabel(sound.track) : null, musicProblem: sound.problem };
+    if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
     await step(savedAs === 'scheduled' ? confirmSchedule : saveDraft);
-    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs };
+    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
   } catch (error) {
     if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message };
     return { outcome: 'failed', step: 'unexpected', error: String(error instanceof Error ? error.message : error) };
@@ -122,6 +125,169 @@ async function markAiGenerated(): Promise<void> {
     click(confirm);
     await pause();
   }
+}
+
+export type MusicChoice = ScheduleRequest['music'];
+
+export interface MusicOutcome {
+  track: Track | null;
+  /** Why no sound was added (null when the music setting is off). */
+  problem: string | null;
+}
+
+/**
+ * Picks a sound in TikTok Studio's own sound picker: a random commercially usable track from the
+ * "For you" list, otherwise (or with `library`) from the royalty-free library's top 50. A track is
+ * only taken when TikTok's own data marks it as royalty-free for commercial use (music-source.ts).
+ * Never fails the post: closes the picker and says why.
+ */
+export async function chooseMusic(choice: Exclude<MusicChoice, 'off'>): Promise<MusicOutcome> {
+  const recommendUrls = watchRequests(RECOMMEND_PATH);
+  const tried: string[] = [];
+  try {
+    const field = soundField();
+    if (!field) throw new StepError('music', 'The “Sound” field wasn’t found');
+    const add = field.querySelector(STUDIO.soundAddButton);
+    if (!add) throw new StepError('music', 'The “Add sound” button wasn’t found (a sound is already set?)');
+    click(add);
+    await waitFor(() => document.querySelector(STUDIO.musicPicker), 'music', 'The sound picker didn’t open', 10_000);
+    await pause(600, 1000);
+
+    if (choice === 'recommended') {
+      const recommended = await recommendedTracks(recommendUrls);
+      if (!recommended.ok) tried.push(recommended.error);
+      else if (recommended.tracks.length === 0) tried.push('none of TikTok’s recommended sounds is royalty-free for commercial use');
+      else {
+        const picked = await pickFirst(recommended.tracks);
+        if (picked) return { track: picked, problem: null };
+        tried.push('the recommended royalty-free sounds couldn’t be selected');
+      }
+    }
+    const top = await libraryTracks();
+    if (!top.ok) tried.push(top.error);
+    else if (top.tracks.length === 0) tried.push('the royalty-free top list had no usable sounds');
+    else {
+      const picked = await pickFirst(top.tracks);
+      if (picked) return { track: picked, problem: null };
+      tried.push('no track of the royalty-free top list could be selected');
+    }
+    throw new StepError('music', `No sound added: ${tried.join('; ')}`);
+  } catch (error) {
+    await closeMusicPicker();
+    await closeModals();
+    return { track: null, problem: (error instanceof Error ? error.message : String(error)).slice(0, 300) };
+  } finally {
+    recommendUrls.stop();
+  }
+}
+
+/** The form item labelled "Sound" / "Geluid". */
+function soundField(): HTMLElement | null {
+  const labels = STUDIO.soundLabels as readonly string[];
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>(STUDIO.formItem)).find((item) => {
+      const label = item.querySelector(STUDIO.formItemLabel);
+      return !!label && labels.includes((label.textContent ?? '').trim()) && !item.querySelector(STUDIO.formItem);
+    }) ?? null
+  );
+}
+
+/** The track's title as the Sound field shows it once chosen. */
+function chosenSound(): string | null {
+  return soundField()?.querySelector(STUDIO.soundChosenTitle)?.textContent?.trim() || null;
+}
+
+/**
+ * Remembers the URLs the page loads that contain `path` (TikTok's own requests: their query holds
+ * the upload's ids, so we can ask the same question). PerformanceObserver sees new requests even
+ * when the page's resource-timing buffer is full.
+ */
+function watchRequests(path: string): { latest: () => string | null; stop: () => void } {
+  let latest: string | null = null;
+  const take = (name: string) => {
+    if (name.includes(path)) latest = name;
+  };
+  for (const entry of performance.getEntriesByType?.('resource') ?? []) take(entry.name);
+  let observer: PerformanceObserver | null = null;
+  try {
+    observer = new PerformanceObserver((list) => list.getEntries().forEach((entry) => take(entry.name)));
+    observer.observe({ type: 'resource' });
+  } catch {
+    observer = null;
+  }
+  return { latest: () => latest, stop: () => observer?.disconnect() };
+}
+
+async function fetchJson(url: string, init: RequestInit = { credentials: 'include', headers: { accept: 'application/json' } }): Promise<unknown> {
+  const response = await fetch(url, init);
+  if (!response.ok) throw new Error(`TikTok answered ${response.status}`);
+  return response.json();
+}
+
+/** The "For you" list, asked again with the URL the picker itself just used. */
+async function recommendedTracks(urls: { latest: () => string | null }): Promise<TrackList> {
+  const url = await waitFor(urls.latest, 'music', '', 10_000).catch(() => null);
+  if (!url) return { ok: false, error: 'the recommended sounds didn’t load' };
+  try {
+    const list = parseRecommended(await fetchJson(url));
+    return list.ok ? { ok: true, tracks: shuffled(list.tracks) } : list;
+  } catch (error) {
+    return { ok: false, error: `the recommended sounds didn’t load (${error instanceof Error ? error.message : String(error)})` };
+  }
+}
+
+/** The royalty-free library's top 50 (its "Trending" playlist), in random order. */
+async function libraryTracks(): Promise<TrackList> {
+  try {
+    const playlistId = parsePlaylists(await fetchJson(LIBRARY_PLAYLISTS_URL));
+    if (!playlistId) return { ok: false, error: 'the royalty-free library’s playlists didn’t load' };
+    const list = parsePlaylist(await fetchJson(LIBRARY_PLAYLIST_URL, playlistRequest(playlistId)));
+    return list.ok ? { ok: true, tracks: shuffled(list.tracks) } : list;
+  } catch (error) {
+    return { ok: false, error: `the royalty-free library didn’t load (${error instanceof Error ? error.message : String(error)})` };
+  }
+}
+
+/** Tries a few tracks in turn; the first one that ends up in the Sound field wins. */
+async function pickFirst(tracks: Track[]): Promise<Track | null> {
+  for (const track of tracks.slice(0, 3)) {
+    if (await pickTrack(track)) return track;
+    if (!document.querySelector(STUDIO.musicPicker)) return null;
+  }
+  return null;
+}
+
+/**
+ * Selects exactly this track (by TikTok's music id, never by title alone): from the "For you" list
+ * when it is shown there, otherwise via the picker's search box.
+ */
+async function pickTrack(track: Track): Promise<boolean> {
+  const picker = document.querySelector<HTMLElement>(STUDIO.musicPicker);
+  if (!picker) return false;
+  const rowIn = (root: Element | null) => root?.querySelector<HTMLElement>(`${STUDIO.musicRow}[data-item-id="${track.id}"]`) ?? null;
+  let row = rowIn(picker.querySelector(STUDIO.musicForYouPanel));
+  if (!row) {
+    const search = picker.querySelector<HTMLInputElement>(STUDIO.musicSearch);
+    if (!search) return false;
+    search.focus();
+    setInputValue(search, searchQuery(track));
+    pressKey(search, 'Enter');
+    row = await waitFor(() => rowIn(picker.querySelector(STUDIO.musicSearchResults)), 'music', '', 8_000).catch(() => null);
+  }
+  const use = row?.querySelector(STUDIO.musicUseButton);
+  if (!use) return false;
+  click(use);
+  // "Use" closes the picker and shows the track in the Sound field.
+  // The row was found by id, so whatever title the field shows is this track.
+  const chosen = await waitFor(() => !document.querySelector(STUDIO.musicPicker) && chosenSound(), 'music', '', 10_000).catch(() => null);
+  return Boolean(chosen);
+}
+
+async function closeMusicPicker(): Promise<void> {
+  const close = document.querySelector(STUDIO.musicPickerClose);
+  if (!close) return;
+  click(close);
+  await pause();
 }
 
 export interface LinkOutcome {

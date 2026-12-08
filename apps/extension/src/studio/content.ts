@@ -16,7 +16,7 @@ chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadReq
     return false;
   }
   running = true;
-  void schedulePost(message.task, message.images, message.testMode, message.asDraft)
+  void schedulePost(message.task, message.images, message.testMode, message.asDraft, message.music ?? 'off')
     .then(sendResponse)
     .finally(() => {
       running = false;
