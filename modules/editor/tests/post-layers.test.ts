@@ -83,6 +83,26 @@ describe('postLayers', () => {
     expect(Math.max(...layers.map((l) => box(l).bottom))).toBeLessThan(0.4);
   });
 
+  it('moves a bottom caption to the top when the product fills the lower half', () => {
+    const focus = [{ label: 'head', x: 0.3, y: 0.15, w: 0.4, h: 0.15 }, { label: 'product', x: 0.1, y: 0.4, w: 0.8, h: 0.38 }];
+    const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Alles tegelijk klaar dankzij de dubbele lades'], swipeArrow: false, focus }, '9:16');
+    expect(box(layers[0]!).bottom).toBeLessThanOrEqual(0.4);
+  });
+
+  it('never shrinks a caption to an unreadable size to squeeze it beside the focus', () => {
+    const focus = [{ label: 'person', x: 0.05, y: 0.08, w: 0.9, h: 0.62 }];
+    const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Ik trok deze kicks aan en ineens klopt alles'], swipeArrow: false, focus }, '9:16');
+    expect(layers[0]!.size).toBeGreaterThanOrEqual(0.034 * 0.85);
+  });
+
+  it('moves the call to action to the free side when the product stands in the middle of its band', () => {
+    const focus = [{ label: 'product', x: 0.64, y: 0.55, w: 0.28, h: 0.25 }];
+    const { layers } = postLayers({ layout: 'caption-outline', texts: ['De oplossing'], cta: 'Scoor hem nu', swipeArrow: false, focus }, '9:16');
+    const cta = layers.find((l) => l.role === 'cta')!;
+    expect(cta.x).toBeLessThan(0.5);
+    expect(cta.x + 0.25).toBeLessThan(0.64);
+  });
+
   it('shows the offer as a corner label and nothing else when there are no texts', () => {
     const { layers } = postLayers({ layout: 'corner-label', texts: [], swipeArrow: false, offer: { price: '€ 24,99', wasPrice: '€ 32,97', bundle: '1+1 GRATIS' } }, '9:16');
     expect(layers).toHaveLength(1);

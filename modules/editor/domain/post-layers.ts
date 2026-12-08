@@ -55,7 +55,7 @@ export function postLayers(
 
   switch (content.layout) {
     case 'caption-bottom':
-      layers.push(...around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), region, ratio, measure) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region)));
+      layers.push(...around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), region, ratio, measure, { flip: true }) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region)));
       break;
     case 'caption-center': {
       // In the middle, unless that's where the face or the product is: then the first free spot around it.
@@ -70,7 +70,7 @@ export function postLayers(
       break;
     }
     case 'caption-outline':
-      layers.push(...around(content, plainBlock('top', texts, OUTLINE_FONT, OUTLINE), region, ratio, measure) ?? fit.stackDown(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, OUTLINE_FONT, OUTLINE)), region.y));
+      layers.push(...around(content, plainBlock('top', texts, OUTLINE_FONT, OUTLINE), region, ratio, measure, { flip: true }) ?? fit.stackDown(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, OUTLINE_FONT, OUTLINE)), region.y));
       break;
     case 'top-outline': {
       const [first, second] = texts;
@@ -100,7 +100,8 @@ export function postLayers(
       const benefit = (f: Fitter, t: string, i: number, size: number) =>
         f.layer(`benefit-${i + 1}`, 'custom', t, { ...BODY, size }, look.panel, { align: 'left', icon: { name: benefitIcon(content.icons?.[i] ?? 'check'), position: 'before' } });
       // Beside (or above) the product where it was measured; else the calm left side the image keeps free.
-      const block: Block = { from: 'top', maxWidth: 0.7, minWidth: 0.34, build: (f, scale) => texts.map((t, i) => [benefit(f, t, i, 0.03 * scale)]) };
+      // Narrower panels wrap every benefit over three lines.
+      const block: Block = { from: 'top', maxWidth: 0.7, minWidth: 0.42, build: (f, scale) => texts.map((t, i) => [benefit(f, t, i, 0.03 * scale)]) };
       const placed = around(content, block, { ...region, y: 0.16, h: bottomOf(region) - 0.16 }, ratio, measure);
       if (placed) {
         layers.push(...placed);
@@ -118,7 +119,7 @@ export function postLayers(
         layers.push(...corner.stackDown([[corner.layer('offer', 'deal', label, { ...HEADING, size: 0.042 }, look.deal, { align: 'left' })]], region.y));
       }
       if (texts.length) {
-        layers.push(...(around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), { ...region, y: 0.2, h: bottomOf(region) - 0.2 }, ratio, measure) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region))));
+        layers.push(...(around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), { ...region, y: 0.2, h: bottomOf(region) - 0.2 }, ratio, measure, { flip: true }) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region))));
       }
       break;
     }
@@ -130,7 +131,8 @@ export function postLayers(
           layers.push(...panel.stackDown([[panel.layer(`label-${i + 1}`, 'custom', text, { ...BODY, size: 0.03 }, look.badge)]], i / 3 + 0.04));
         });
       } else {
-        layers.push(...fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region)));
+        // One photo after all: a caption around its focus, like caption-bottom.
+        layers.push(...(around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), region, ratio, measure, { flip: true }) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region))));
       }
       break;
     }
@@ -140,8 +142,12 @@ export function postLayers(
     const bar = new Fitter({ x: 0.15, y: CTA_TOP, w: 0.7, h: SAFE_BOTTOM - CTA_TOP }, ratio, measure);
     const [button] = bar.stackBetween([[bar.layer('cta', 'cta', cta, { ...HEADING, size: 0.036 }, look.button)]], CTA_TOP + 0.01, SAFE_BOTTOM - 0.01, 'center');
     if (button) {
-      layers.push(button);
+      // Centred, unless the product or a face fills the middle of the band: then the free side.
       const half = bar.width(button) / 2;
+      const clear = (x: number) => !(content.focus ?? []).some((f) => overlaps({ x: x - half, y: CTA_TOP, w: 2 * half, h: SAFE_BOTTOM - CTA_TOP }, f));
+      const side = [0.5, 0.05 + half + 0.06, 0.95 - half - 0.06].find((x) => clear(x));
+      if (side !== undefined && side !== 0.5 && half < 0.3) button.x = side;
+      layers.push(button);
       for (const [i, x] of [button.x - half - 0.07, button.x + half + 0.07].entries()) {
         stickers.push({ id: `cta-arrow-${i + 1}`, shape: 'arrow-down', x: clamp(x, 0.05, 0.95), y: button.y, size: 0.05, rotation: 0, color: '#FFFFFF', shadow: true });
       }
@@ -185,15 +191,32 @@ function plainBlock(from: Block['from'], texts: readonly string[], font: Font, f
   };
 }
 
-/** The block in the first free spot around the measured focus, inside the region; null = no focus or no room. */
-function around(content: PostSlideContent, block: Block, region: Rect, ratio: number, measure: MeasureEm): TextLayer[] | null {
-  if (!content.focus?.length || block.build(new Fitter(region, ratio, measure), 1).length === 0) return null;
+/**
+ * The block in the first free spot around the measured focus, inside the region; with `flip`, the
+ * other end of the region is tried too. A spot where the text would shrink below 85% of
+ * its size doesn't count (unreadable on a phone). Null = no focus or no room.
+ */
+function around(content: PostSlideContent, block: Block, region: Rect, ratio: number, measure: MeasureEm, options: { flip?: boolean } = {}): TextLayer[] | null {
+  const full = block.build(new Fitter(region, ratio, measure), 1).flat();
+  if (!content.focus?.length || full.length === 0) return null;
+  const smallest = Math.min(...full.map((l) => l.size));
+  const blocks = options.flip ? [block, { ...block, from: block.from === 'top' ? ('bottom' as const) : ('top' as const) }] : [block];
+  // Both ends at each stage before a looser stage lets text onto the product.
   for (const stage of focusStages(content.focus)) {
     const obstacles = stage.map((f) => ({ x: f.x - CLEARANCE, y: f.y - CLEARANCE, w: f.w + 2 * CLEARANCE, h: f.h + 2 * CLEARANCE }));
-    const placed = placeBlock(block, obstacles, ratio, measure, region);
-    if (placed) return placed.layers;
+    for (const candidate of blocks) {
+      const placed = placeBlock(candidate, obstacles, ratio, measure, region);
+      if (placed && Math.min(...placed.layers.map((l) => l.size)) >= smallest * MIN_SCALE) return placed.layers;
+    }
   }
   return null;
+}
+
+/** Text placed around the focus never shrinks below this share of its size. */
+const MIN_SCALE = 0.85;
+
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 /** The corner label: the deal, else the price (and the old price), else the bundle or free shipping. */
