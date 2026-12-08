@@ -15,3 +15,4 @@ export { ProductDetailsReaderV1, fakeProductDetailsAnswer } from '../domain/prod
 export { brandLook } from '../domain/brand-look';
 export { fakeTextModelAnswer } from '../domain/fake-answers';
 export { FocusFinderV1 } from '../domain/focus-finder';
+export { PostPlannerV1, samplePostPlan, fakePostPlanAnswer } from '../domain/post-planner';

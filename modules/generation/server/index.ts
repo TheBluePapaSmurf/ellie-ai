@@ -7,3 +7,5 @@ export { CarouselPlanning } from './carousel-planning';
 export { ChatPlanning } from './chat-planning';
 export { draftWithReview, type DraftSteps } from './text-draft';
 export { TextModelFocusLocator, type FocusLocator } from './focus-locator';
+export { PostPlanning, type PlannedPost, type PostPlanRequest } from './post-planning';
+export { PostBatches, PostBatchRunner, type PostBatchJob } from './post-batches';

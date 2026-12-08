@@ -18,7 +18,7 @@ import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { writeOutbox, type Limiter } from '@ellie/queue';
 import type { StoragePort } from '@ellie/storage';
-import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus } from '../contracts';
+import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus, type PostOverlayApplier, type PostSlideRenderer } from '../contracts';
 import { resolveSlideOne } from '../domain/carousel';
 import { decideFailure, isTerminal, type FailureKind } from '../domain/lifecycle';
 import type { GenerationEventPublisher } from './events';
@@ -95,6 +95,10 @@ export interface GenerationProcessorDeps {
   overlay?: OverlayApplier;
   /** Measures where a carousel photo's focus is, so the slide copy goes around it. */
   focus?: FocusLocator;
+  /** Draws the post slides Ellie makes herself (chat screens; editor module). */
+  postRenderer?: PostSlideRenderer;
+  /** Sets a post slide's copy on its image (editor module). */
+  postOverlay?: PostOverlayApplier;
   /** Shared limits across all workers (Redis in production). */
   limiter: Limiter;
   /** Max items of ONE user generating at the same time, so big batches can't starve others. */
@@ -182,6 +186,10 @@ export class GenerationProcessor {
     const model = await this.deps.models.get(item.job.modelKey);
     const spec = item.promptSpec as unknown as PromptSpec;
     const references = item.references as unknown as StoredReference[];
+    if (spec.rendered) {
+      await this.renderPostSlide(item, model, spec);
+      return;
+    }
     const attemptId = newId();
     const startedAt = Date.now();
     await db.generationAttempt.create({
@@ -281,6 +289,7 @@ export class GenerationProcessor {
     });
 
     if (spec.slideOverlay) await this.applySlideOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
+    else if (spec.postOverlay && !spec.rendered) await this.applyPostOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
     else if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
 
     await db.$transaction(async (tx) => {
@@ -290,7 +299,7 @@ export class GenerationProcessor {
       });
       if (done.count > 0) await this.deps.ledger.capture(tx, itemId);
       // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
-      if (done.count > 0 && item.job.type === 'carousel' && item.index === 0 && !item.revisionRootId) {
+      if (done.count > 0 && (item.job.type === 'carousel' || item.job.type === 'post') && item.index === 0 && !item.revisionRootId) {
         await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });
       }
       await refreshJobStatus(tx, item.jobId);
@@ -414,7 +423,7 @@ export class GenerationProcessor {
   /** Carousel slide 1 failed for good: the slides waiting for it can't be made; return their credits. */
   private async failBlockedSlides(tx: TxClient, itemId: string, jobId: string): Promise<void> {
     const failed = await tx.generationItem.findUnique({ where: { id: itemId }, select: { index: true, job: { select: { type: true } } } });
-    if (failed?.job.type !== 'carousel' || failed.index !== 0) return;
+    if ((failed?.job.type !== 'carousel' && failed?.job.type !== 'post') || failed.index !== 0) return;
     const dependents = await tx.$queryRaw<{ id: string }[]>`
       UPDATE generation_items
       SET status = 'failed', error_code = 'CAROUSEL_SLIDE_1_FAILED',
@@ -501,6 +510,46 @@ export class GenerationProcessor {
       await this.deps.overlay.applyTextOverlay({ userId, assetId, aspectRatio: job.aspectRatio, content, ...(palette ? { palette } : {}) });
     } catch (error) {
       this.deps.logger.warn({ err: error, assetId }, 'text overlay failed; original image kept');
+    }
+  }
+
+  /**
+   * A post slide Ellie draws herself (the chat screen): no provider call and no credits (its hold
+   * is 0). Stored and finished like any generated image; a rendering error fails the item.
+   */
+  private async renderPostSlide(item: RunItem, model: ModelSpec, spec: PromptSpec): Promise<void> {
+    const startedAt = Date.now();
+    try {
+      if (!this.deps.postRenderer || !spec.postOverlay) throw new Error('Chat screens can’t be drawn on this worker');
+      const [w, h] = spec.params.aspectRatio.split(':').map(Number);
+      const width = 1080;
+      const height = Math.round((width * (h || 16)) / (w || 9));
+      const image = await this.deps.postRenderer.renderChat({ overlay: spec.postOverlay, width, height });
+      await this.setStatus(item.id, 'storing');
+      await this.complete(item, model, spec, null, startedAt, { images: [image] });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.handleFailure(item, 'internal', message);
+    } finally {
+      await this.notify(item.userId, item.id, item.jobId);
+    }
+  }
+
+  /** Post slide: the editor sets its copy around the measured focus. Never fails the item. */
+  private async applyPostOverlay(userId: string, assetId: string, aspectRatio: string, spec: Pick<PromptSpec, 'brandPalette' | 'postOverlay'>, image: BinaryImage): Promise<void> {
+    if (!this.deps.postOverlay || !spec.postOverlay) return;
+    try {
+      const focus = await this.deps.focus?.locate(image);
+      await this.deps.postOverlay.applyPostOverlay({
+        userId,
+        assetId,
+        aspectRatio,
+        overlay: spec.postOverlay,
+        ...(focus?.length ? { focus } : {}),
+        ...(spec.brandPalette ? { palette: spec.brandPalette } : {}),
+      });
+    } catch (error) {
+      this.deps.logger.warn({ err: error, assetId }, 'post overlay failed; original image kept');
     }
   }
 

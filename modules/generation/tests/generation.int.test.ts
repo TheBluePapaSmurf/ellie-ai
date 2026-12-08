@@ -60,6 +60,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       description: null,
       priceCents: 2000,
       brandStyle: id === brandedProductId ? brandStyle : null,
+      offer: null,
       images: [{ id: imageId, storageKey: 'refs/serum.png', contentType: 'image/png' }],
     }),
   };

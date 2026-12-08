@@ -17,15 +17,18 @@ import { ChatController } from './chat.controller';
 import { ChatPlanningService } from './chat-planning.service';
 import { CopyController } from './copy.controller';
 import { HeadlineService } from './headline.service';
+import { PostPlanningService } from './post-planning.service';
+import { PostsController } from './posts.controller';
 
 /** Global: other modules start generations through the GENERATION_REQUESTER contract token. */
 @Global()
 @Module({
-  controllers: [GenerationController, CarouselController, ChatController, CopyController],
+  controllers: [GenerationController, CarouselController, ChatController, CopyController, PostsController],
   providers: [
     GenerationService,
     CarouselPlanningService,
     ChatPlanningService,
+    PostPlanningService,
     HeadlineService,
     { provide: GENERATION_REQUESTER, useExisting: GenerationService },
     { provide: GENERATION_JOBS, useExisting: GenerationService },

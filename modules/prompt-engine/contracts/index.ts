@@ -1056,3 +1056,35 @@ export const POST_PLANNER = Symbol('POST_PLANNER');
 export function postTemplatePresetKey(id: PostTemplateId): string {
   return id.replace(/_/g, '-');
 }
+
+/** A post's caption as stored: the text with the cart line last, and its hashtags apart (normalised, unique). */
+export function splitPostCaption(caption: string, language: CarouselLanguage): { caption: string; hashtags: string[] } {
+  const tags = [...caption.matchAll(/#[\p{L}\p{N}_]+/gu)].map((m) => m[0].toLowerCase());
+  const text = caption.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[ \t]+/g, ' ').replace(/\s+\n/g, '\n').trim();
+  return { caption: withCartCta(text, language), hashtags: [...new Set(tags)].slice(0, MAX_HASHTAGS) };
+}
+
+/** Seeded random source for `choosePost` (FNV-1a + mulberry32): the same seed always makes the same choice. */
+export function seededChoiceRng(seed: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let state = h >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Images the image model makes for a post (chat slides are drawn by Ellie for free). */
+export function paidPostSlides(templateId: PostTemplateId, slideCount: PostSlideCount): number {
+  return postSlideShapes(templateId, slideCount).filter((shape) => shape.layout !== 'chat').length;
+}
+
+/** The most a post can cost in images (3 slides, none drawn by Ellie): for up-front credit checks. */
+export const MAX_PAID_POST_SLIDES = MAX_POST_SLIDES;
