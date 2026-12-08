@@ -1,6 +1,6 @@
 'use client';
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@ellie/ui';
 import {
   PRODUCTS_API,
@@ -18,15 +18,22 @@ export const productKeys = {
   detail: (id: string) => [...productKeys.all, 'detail', id] as const,
 };
 
-export function useProductList(pageSize = 24) {
+/** Pages of the user's products, newest first; `search` filters on name, brand and TikTok id. */
+export function useProductList(pageSize = 24, search = '') {
+  const q = search.trim();
   return useInfiniteQuery({
-    queryKey: productKeys.list(),
+    // The list key stays a prefix, so invalidating productKeys.list() also refreshes searches.
+    queryKey: q ? [...productKeys.list(), { q }] : productKeys.list(),
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
-      apiFetch<ProductPageDto>(
-        `${PRODUCTS_API}?limit=${pageSize}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
-      ),
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(pageSize) });
+      if (pageParam) params.set('cursor', pageParam);
+      if (q) params.set('q', q);
+      return apiFetch<ProductPageDto>(`${PRODUCTS_API}?${params}`);
+    },
     getNextPageParam: (last) => last.nextCursor,
+    // Keep the previous results on screen while a new search loads.
+    placeholderData: keepPreviousData,
   });
 }
 

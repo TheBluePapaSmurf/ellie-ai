@@ -28,11 +28,19 @@ interface CommonProps {
   /** Extra content at the bottom of the pop-up (e.g. a "manage" link). */
   footer?: ReactNode;
   closeLabel?: string;
+  /** Shown above the tiles (e.g. a search field). */
+  toolbar?: ReactNode;
+  /** Shown under the tiles, inside the scroll area (e.g. a "load more" button). */
+  more?: ReactNode;
+  /** Shown instead of the tiles when there are no options (e.g. "nothing found"). */
+  emptyText?: string;
 }
 
 export interface PickerFieldProps extends CommonProps {
   value: string | null;
   onChange: (value: string) => void;
+  /** The chosen option when it isn't among `options` (e.g. filtered out by a search). */
+  selectedOption?: PickerOption | null;
 }
 
 export interface MultiPickerFieldProps extends CommonProps {
@@ -50,9 +58,10 @@ export interface MultiPickerFieldProps extends CommonProps {
  * a click on the dimmed background, Escape, or by choosing a tile. Uses the native modal dialog,
  * so focus stays inside while it is open and returns to the field afterwards.
  */
-export function PickerField({ value, onChange, ...props }: PickerFieldProps) {
+export function PickerField({ value, onChange, selectedOption, ...props }: PickerFieldProps) {
   const [open, setOpen] = useState(false);
-  const selected = props.options.find((o) => o.value === value) ?? null;
+  const selected =
+    props.options.find((o) => o.value === value) ?? (selectedOption && selectedOption.value === value ? selectedOption : null);
   return (
     <PickerShell {...props} open={open} setOpen={setOpen} chosen={selected ? [selected] : []}>
       {(withImage) =>
@@ -115,6 +124,9 @@ function PickerShell({
   hint,
   footer,
   closeLabel = 'Close',
+  toolbar,
+  more,
+  emptyText,
   open,
   setOpen,
   chosen,
@@ -195,8 +207,16 @@ function PickerShell({
                 </button>
               </div>
             </header>
-            <div role={doneLabel ? 'group' : 'radiogroup'} aria-labelledby={titleId} className="grid grid-cols-2 gap-3 overflow-y-auto p-5 sm:grid-cols-3 md:grid-cols-4">
-              {children(withImage)}
+            {toolbar ? <div className="border-b border-line px-5 py-3">{toolbar}</div> : null}
+            <div className="flex flex-col gap-4 overflow-y-auto p-5">
+              {options.length === 0 && emptyText ? (
+                <p className="py-6 text-center text-sm text-ink-muted">{emptyText}</p>
+              ) : (
+                <div role={doneLabel ? 'group' : 'radiogroup'} aria-labelledby={titleId} className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  {children(withImage)}
+                </div>
+              )}
+              {more}
             </div>
             {footer ? <footer className="border-t border-line px-5 py-3">{footer}</footer> : null}
           </div>

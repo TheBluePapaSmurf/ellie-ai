@@ -191,6 +191,11 @@ export const productsMessages = {
       fewer: 'Fewer images',
       more: 'More images',
       imagesFor: 'Number of images for {name}',
+      search: 'Search products',
+      searchPlaceholder: 'Search by name, brand or TikTok product id',
+      noResults: 'No products match your search.',
+      loadMore: 'Load more',
+      loading: 'Loading…',
     },
   },
 } as const;

@@ -121,6 +121,8 @@ export type UpdateProductInput = z.infer<typeof UpdateProductInput>;
 export const ListProductsQuery = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  /** Part of the name, short name, brand or TikTok product id (case-insensitive). */
+  q: z.string().trim().max(100).optional(),
 });
 export type ListProductsQuery = z.infer<typeof ListProductsQuery>;
 
