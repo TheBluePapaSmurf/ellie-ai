@@ -73,7 +73,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const products: ProductReader = {
       getForGeneration: async (_u, id) => {
         const p = catalog.find((c) => c.id === id);
-        return p ? { ...p, brandStyle: null, offer: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] } : null;
+        return p ? { ...p, brandStyle: null, offer: null, look: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] } : null;
       },
     };
     const productCatalog: ProductCatalog = { listForDaily: async () => catalog };

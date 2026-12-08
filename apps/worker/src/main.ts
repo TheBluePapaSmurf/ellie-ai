@@ -28,8 +28,8 @@ import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
 import { MediaExportProcessor, MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
 import { PRODUCTS_TOPIC, type ProductsJob } from '@ellie/mod-products/contracts';
-import { PrismaProductNames, PrismaProductRepository, ShopImportRunner, ShopImportStore, ShopProductSync, ShowcaseCatalog, createPrismaProductPorts } from '@ellie/mod-products/server';
-import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostPlannerV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
+import { PrismaProductLooks, PrismaProductNames, PrismaProductRepository, ShopImportRunner, ShopImportStore, ShopProductSync, ShowcaseCatalog, createPrismaProductPorts } from '@ellie/mod-products/server';
+import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostPlannerV1, ProductLookWriterV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
 import { createLogger } from '@ellie/observability';
@@ -138,6 +138,8 @@ async function main() {
   });
   const postBatches = new PostBatchRunner(db, jobCreator, logger.child({ component: 'post-batches' }));
   const dailyLogger = logger.child({ component: 'daily' });
+  // Product looks: one photo + a written description per image instead of up to 4 photos (input tokens).
+  const productLooks = new PrismaProductLooks({ db, storage, models, textModels, writer: new ProductLookWriterV1(), logger: logger.child({ component: 'product-looks' }) });
   const dailyRunner = new DailyRunner({
     db,
     catalog: productPorts.catalog,
@@ -147,6 +149,7 @@ async function main() {
     models,
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
     names: productNames,
+    looks: productLooks,
     logger: dailyLogger,
   });
   // Drops only for admins and custom-plan customers (same rule as the API).
@@ -179,7 +182,12 @@ async function main() {
       showcase: { sync: importSync(showcaseCatalog), catalog: showcaseCatalog },
     },
     logger: importLogger,
-    onFinished: (userId) => productNames.ensure(userId),
+    onFinished: async (userId) => {
+      await productNames.ensure(userId);
+      // Not awaited: one text-model call per new product would hold the import (and the drop waiting for it);
+      // the Daily runner writes any that are still missing before its jobs.
+      void productLooks.ensure(userId);
+    },
   });
 
   const health = await startHealthServer(env.PORT, () => !shutdown.isShuttingDown);

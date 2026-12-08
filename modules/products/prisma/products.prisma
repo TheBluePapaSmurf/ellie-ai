@@ -15,6 +15,12 @@ model Product {
   /// Who wears or uses the product: women | men | all (ProductAudience, set with the short name by
   /// ProductNames). Post images never show the other gender using it. Null = not known yet; cleared on rename.
   audience    String?
+  /// What the product looks like, written by a text model from its photos (ProductLooks). Generation
+  /// then sends one product photo + this text instead of up to 4 photos. Null = not written yet.
+  look        String?
+  /// Ids of the photos (cover first, ≤ PRODUCT_LOOK_PHOTOS) the look was written from; when the
+  /// product's photos no longer start with these, the look is stale (unused and written again).
+  lookSource  String?        @map("look_source")
   /// Standard selling price in euro cents (used for price text and offers on images).
   priceCents  Int?           @map("price_cents")
   /// House style (BrandStyle from prompt-engine contracts): palette, typography, graphic style, mood.

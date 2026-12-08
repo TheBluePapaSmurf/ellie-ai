@@ -17,6 +17,8 @@ pnpm quality:compare --a=baseline --b=candidate
 - Testing an engine **code** change? Make the baseline from the previous commit (for example in a git worktree), with the same label rules.
 - Product photos are optional. Put them in `products/<id>/` (cover first, sorted by file name) and they become product references, just like in the app. `products/` and `runs/` are git-ignored.
 - `AI_FAKE_PROVIDERS=true` runs offline with placeholder images. That is only useful to test the script.
+- `--set=runs/my-set.json` uses another set (path from `eval/`); put a set with real product data in `runs/` (git-ignored) and its photos in `products/<id>/`.
+- `--looks` gives every product with photos a product look (the app's ProductLookWriter + text model, cached in the run's manifest) and the engine then sends that text plus only the cover. Compare a run with `--looks` against one without, same set. The manifest records `inputTokens`/`outputTokens` per case.
 
 Score per case: product fidelity, real / TikTok feel, hands and anatomy, and overall. "Reveal" shows which run won. "Export votes" saves the result as JSON. Keep that file together with the engine version and pins (they are in the manifest).
 

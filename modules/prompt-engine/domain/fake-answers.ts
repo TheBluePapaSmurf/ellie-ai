@@ -3,6 +3,7 @@ import { sampleChatScript } from './chat-writer';
 import { fakeFocusAnswer } from './focus-finder';
 import { sampleHeadlines } from './headline-writer';
 import { fakeProductDetailsAnswer } from './product-details-reader';
+import { fakeLookAnswer } from './product-look-writer';
 import { fakeNamingAnswer } from './product-namer';
 import { fakePostPlanAnswer } from './post-planner';
 
@@ -56,6 +57,7 @@ export function fakeTextModelAnswer(request: { system?: string; prompt: string; 
   if ('contactName' in properties) return fakeChatScriptAnswer(request);
   if ('posts' in properties) return fakePostCopyAnswer(request);
   if ('products' in properties) return fakeNamingAnswer(request);
+  if ('look' in properties) return fakeLookAnswer(request);
   if ('headlines' in properties) return { headlines: sampleHeadlines(/in Dutch/.test(request.system ?? '') ? 'nl' : 'en') };
   return 'palette' in properties ? fakeBrandStyleAnswer() : fakeCarouselPlanAnswer(request);
 }

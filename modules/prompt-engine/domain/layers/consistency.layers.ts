@@ -31,6 +31,12 @@ function identityReferences(context: LayerContext): string[] {
  */
 export const MAX_PRODUCT_REFERENCES = 4;
 
+/**
+ * With a product look (a written visual description from all photos) only the cover goes along:
+ * each extra product photo costs more input tokens than the whole description.
+ */
+export const MAX_PRODUCT_REFERENCES_WITH_LOOK = 1;
+
 /** Keeps the product identical to the seller's real product. */
 export class ProductConsistencyLayer implements PromptLayer {
   readonly name = 'product-consistency';
@@ -41,12 +47,23 @@ export class ProductConsistencyLayer implements PromptLayer {
     if (input.slide?.role === 'problem') return; // the problem slide never shows the product
     // Post slides without the product (a chat's photo attachment is always the product).
     if (input.post && !input.post.plan.slides[input.post.index]?.toont_product && !postChatPhoto(input.post)) return;
+    const look = input.product.look?.trim() || null;
     // Room left after references other layers already claimed (a post slide's slide-1 image) and the avatar's.
     const room = model.maxReferenceImages - draft.references.length - identityReferences(context).length;
-    const ids = input.product.referenceImageIds.slice(0, Math.max(0, Math.min(room, MAX_PRODUCT_REFERENCES)));
+    const wanted = look ? MAX_PRODUCT_REFERENCES_WITH_LOOK : MAX_PRODUCT_REFERENCES;
+    const ids = input.product.referenceImageIds.slice(0, Math.max(0, Math.min(room, wanted)));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });
 
-    if (ids.length > 0) {
+    if (look) {
+      draft.add('consistency', this.name, `What the product looks like (from all of the seller's photos): ${look}`);
+      draft.add(
+        'consistency',
+        this.name,
+        ids.length > 0
+          ? 'The product must match the product reference photo and this description exactly: same shape, proportions, colours, materials, label text and logo placement. Sides not visible in the photo follow the description. Do not redesign, rename or add anything to the product.'
+          : 'The product must match this description exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.',
+      );
+    } else if (ids.length > 0) {
       draft.add(
         'consistency',
         this.name,

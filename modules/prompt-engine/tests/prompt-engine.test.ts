@@ -134,6 +134,35 @@ describe('PromptEngine behaviour', () => {
     expect(spec.references.map((r) => r.imageId)).toEqual(['img-0', 'img-1', 'img-2', 'img-3']);
   });
 
+  it('with a product look: only the cover as reference, the look in the prompt', () => {
+    const look = 'An amber glass dropper bottle with a gold cap and a white label reading "GLOW"; the back label lists ingredients in small black text.';
+    const nine = Array.from({ length: 9 }, (_, i) => `img-${i}`);
+    const spec = engine.build(
+      base({ model: { ...OPENAI, maxReferenceImages: 16 }, product: { ...base().product!, referenceImageIds: nine, look } }),
+      presets,
+    );
+    expect(spec.references).toEqual([{ role: 'PRODUCT_REFERENCE', imageId: 'img-0' }]);
+    expect(spec.positive).toContain(look);
+    expect(spec.positive).toContain('Sides not visible in the photo follow the description');
+    expect(spec).toMatchSnapshot();
+  });
+
+  it('with a product look but no photo: the description alone keeps the product', () => {
+    const look = 'A matte white tin with a green lid and a small leaf logo on the front, filled with bright green powder.';
+    const spec = engine.build(base({ product: { ...base().product!, referenceImageIds: [], look } }), presets);
+    expect(spec.references).toEqual([]);
+    expect(spec.positive).toContain(look);
+    expect(spec.positive).toContain('The product must match this description exactly');
+  });
+
+  it('keeps the person and product references together: avatar portrait + the cover', () => {
+    const spec = engine.build(
+      base({ template: person, model: FLARE, avatar, product: { ...base().product!, look: 'A small amber bottle with a gold cap and a white label.' } }),
+      presets,
+    );
+    expect(spec.references.map((r) => r.role).sort()).toEqual(['AVATAR_IDENTITY_REFERENCE', 'PRODUCT_REFERENCE']);
+  });
+
   it('keeps the product-only template free of people', () => {
     const spec = engine.build(base(), presets);
     expect(spec.negative).toContain('people');

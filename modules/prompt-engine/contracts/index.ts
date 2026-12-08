@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.21.0';
+export const ENGINE_VERSION = '1.22.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -305,6 +305,36 @@ export interface ProductNamer {
 
 export const PRODUCT_NAMER = Symbol('PRODUCT_NAMER');
 
+/** Longest product look description kept (characters). */
+export const PRODUCT_LOOK_MAX = 900;
+
+/** Photos (cover first) a product look is written from; the look is redone when these change. */
+export const PRODUCT_LOOK_PHOTOS = 6;
+
+export interface ProductLookInput {
+  /** Short spoken name and brand when the product has them. */
+  name: string;
+  brand: string;
+  /** Seller's text (data, may be keyword-stuffed). */
+  description: string | null;
+  /** Number of photos sent with the request (cover first). */
+  photoCount: number;
+}
+
+/**
+ * Port: writes the request that turns a product's photos into one fixed visual description (shape,
+ * colours, materials, label text) and cleans the answer. With it, generation sends ONE product photo
+ * plus this text instead of up to 4 photos (input image tokens are the largest part of the cost).
+ */
+export interface ProductLookWriter {
+  readonly version: string;
+  request(input: ProductLookInput): PlannerRequest;
+  /** The cleaned description; throws ValidationError on an unusable answer. */
+  parse(output: unknown): string;
+}
+
+export const PRODUCT_LOOK_WRITER = Symbol('PRODUCT_LOOK_WRITER');
+
 export interface ProductSnapshot {
   name: string;
   brand: string;
@@ -313,6 +343,11 @@ export interface ProductSnapshot {
   priceCents?: number | null;
   /** The product's house style; null = Ellie's neutral look. */
   brandStyle?: BrandStyle | null;
+  /**
+   * Visual description written from the product's photos (ProductLookWriter). When set, only the
+   * cover goes along as product reference and this text carries the rest; null = up to 4 photos.
+   */
+  look?: string | null;
   /** Ordered: the cover first. */
   referenceImageIds: string[];
 }

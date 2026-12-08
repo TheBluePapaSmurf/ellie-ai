@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { createProviderRegistry, type BinaryImage } from '@ellie/ai-providers';
+import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, createProviderRegistry, type BinaryImage, type ProviderId } from '@ellie/ai-providers';
+import { createThumbnail } from '@ellie/imaging';
 import { aiEnv, baseEnv, loadEnv } from '@ellie/config';
 import { costPerImageUsd, providerParams, type ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
-import { ENGINE_VERSION, type PromptInput } from '@ellie/mod-prompt-engine/contracts';
-import { PromptEngine } from '@ellie/mod-prompt-engine/server';
+import { ENGINE_VERSION, PRODUCT_LOOK_PHOTOS, type PromptInput } from '@ellie/mod-prompt-engine/contracts';
+import { ProductLookWriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { findTemplate } from '@ellie/mod-templates/contracts';
@@ -20,6 +21,9 @@ import { z } from 'zod';
  *   --models=key,…         limit to these Model Registry keys (default: the set's models)
  *   --only=serum,person    limit to product and/or scenario ids
  *   --force                regenerate images that already exist (default: resume, skip existing)
+ *   --set=file.json        another evaluation set (path from eval/, e.g. runs/look-set.json)
+ *   --looks                product looks: a text model describes each product from its photos once
+ *                          (cached in the run folder), and the engine sends that text + only the cover
  *   --dry-run              print cases, prompts and the estimated cost; call nothing
  *
  * Seed data only (presets, models): no database, no credits, nothing stored outside eval/runs.
@@ -62,6 +66,9 @@ interface CaseResult {
   scene: Record<string, string | undefined>;
   presetVersions: Record<string, number>;
   references: number;
+  /** Provider-reported tokens for the image (when the provider reports them). */
+  inputTokens?: number;
+  outputTokens?: number;
 }
 
 interface Manifest {
@@ -70,6 +77,8 @@ interface Manifest {
   engineVersion: string;
   pins: Record<string, number>;
   fake: boolean;
+  /** Product looks used (--looks), per product id. */
+  looks?: Record<string, string>;
   cases: Record<string, CaseResult>;
 }
 
@@ -116,7 +125,8 @@ async function main() {
   const force = args.includes('--force');
   const env = loadEnv(baseEnv.extend(aiEnv.shape));
 
-  const set = EvalSet.parse(JSON.parse(readFileSync(join(EVAL_DIR, 'quality-set.json'), 'utf8')));
+  const set = EvalSet.parse(JSON.parse(readFileSync(join(EVAL_DIR, arg('set') ?? 'quality-set.json'), 'utf8')));
+  const useLooks = args.includes('--looks');
   const allPresets = loadSeedPresets();
   const pins = parsePins(allPresets);
   const presets = presetsAsOf(allPresets, pins);
@@ -131,12 +141,15 @@ async function main() {
   if (previous && JSON.stringify(previous.pins) !== JSON.stringify(Object.fromEntries(pins))) {
     throw new Error(`Run '${label}' was made with other pins (${JSON.stringify(previous.pins)}). Use another --label.`);
   }
+  if (previous && Boolean(previous.looks) !== useLooks) throw new Error(`Run '${label}' was made ${useLooks ? 'without' : 'with'} --looks. Use another --label.`);
+  const looks = useLooks ? await productLooks(set.products, previous?.looks ?? {}, env, dryRun) : null;
   const manifest: Manifest = {
     label,
     updatedAt: new Date().toISOString(),
     engineVersion: ENGINE_VERSION,
     pins: Object.fromEntries(pins),
     fake: env.AI_FAKE_PROVIDERS,
+    ...(looks ? { looks } : {}),
     cases: previous?.cases ?? {},
   };
 
@@ -155,7 +168,7 @@ async function main() {
         const input: PromptInput = {
           template,
           model,
-          product: { ...product, priceCents: null, brandStyle: null, referenceImageIds: [...photos.keys()] },
+          product: { ...product, priceCents: null, brandStyle: null, look: looks?.[product.id] ?? null, referenceImageIds: [...photos.keys()] },
           avatar: null,
           aspectRatio: set.aspectRatio,
           quality: model.qualityOptions[0]!.key,
@@ -230,7 +243,7 @@ async function main() {
         if (!image) throw new Error('no image returned');
         const file = `${result.id}.${EXT[image.mimeType] ?? 'png'}`;
         writeFileSync(join(runDir, file), image.data);
-        manifest.cases[result.id] = { ...result, file };
+        manifest.cases[result.id] = { ...result, file, inputTokens: output.usage?.inputTokens, outputTokens: output.usage?.outputTokens };
         console.warn(`  ✓ ${result.id}`);
       } catch (error) {
         failed += 1;
@@ -245,6 +258,42 @@ async function main() {
   save();
   console.warn(`[eval] done: ${todo.length - failed} saved in eval/runs/${label}${failed ? `, ${failed} failed (run again to retry)` : ''}.`);
   if (failed) process.exitCode = 1;
+}
+
+/**
+ * One look per product (with photos), written like the app does (ProductLookWriterV1, first text
+ * model, 512 px copies of up to PRODUCT_LOOK_PHOTOS photos). Earlier looks of this run are reused.
+ */
+async function productLooks(
+  products: readonly { id: string; brand: string; name: string; description: string | null }[],
+  cached: Record<string, string>,
+  env: { AI_FAKE_PROVIDERS: boolean; GOOGLE_AI_API_KEY?: string },
+  dryRun: boolean,
+): Promise<Record<string, string>> {
+  const looks: Record<string, string> = { ...cached };
+  const todo = products.filter((p) => !looks[p.id] && productPhotos(p.id).size > 0);
+  if (todo.length === 0) return looks;
+  if (dryRun) {
+    console.warn(`[eval] --looks: ${todo.length} product looks to write (text model, a few cents); not written in a dry run.`);
+    return looks;
+  }
+  const model = loadSeedModels().find((m) => m.capabilities.includes('text'));
+  if (!model) throw new Error('No text model in the seed models');
+  const registry = env.AI_FAKE_PROVIDERS
+    ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
+    : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY! })]);
+  const writer = new ProductLookWriterV1();
+  for (const product of todo) {
+    const photos = [...productPhotos(product.id).values()].slice(0, PRODUCT_LOOK_PHOTOS);
+    const images = await Promise.all(photos.map(async (photo) => ({ mimeType: 'image/webp', data: await createThumbnail(photo.data, 512) })));
+    const request = writer.request({ name: product.name, brand: product.brand, description: product.description, photoCount: images.length });
+    const answer = await registry
+      .get(model.provider as ProviderId)
+      .generateJson({ providerModelId: model.providerModelId, ...request, images, temperature: 0.2 }, { signal: AbortSignal.timeout(model.timeoutMs) });
+    looks[product.id] = writer.parse(answer.json);
+    console.warn(`  look ${product.id}: ${looks[product.id]}`);
+  }
+  return looks;
 }
 
 main().catch((error: unknown) => {

@@ -35,6 +35,8 @@ const PRODUCT_SELECT = {
   shortName: true,
   shortBrand: true,
   audience: true,
+  look: true,
+  lookSource: true,
   shopSnapshot: true,
   importedAt: true,
   createdAt: true,

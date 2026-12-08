@@ -11,6 +11,7 @@ export { BrandStyleAnalystV1, ensureReadable } from '../domain/brand-style-analy
 export { PostCopywriterV1 } from '../domain/post-copywriter';
 export { ChatWriterV1, sampleChatScript } from '../domain/chat-writer';
 export { NAMING_BATCH, ProductNamerV1 } from '../domain/product-namer';
+export { ProductLookWriterV1 } from '../domain/product-look-writer';
 export { ProductDetailsReaderV1, fakeProductDetailsAnswer } from '../domain/product-details-reader';
 export { brandLook } from '../domain/brand-look';
 export { fakeTextModelAnswer } from '../domain/fake-answers';

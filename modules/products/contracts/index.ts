@@ -201,6 +201,8 @@ export interface ProductForGeneration {
   offer?: Offer | null;
   /** Who wears or uses the product (women | men | all); null = not known yet (ProductNames fills it). */
   audience?: ProductAudience | null;
+  /** Visual description from the current photos (ProductLooks); null = none yet or outdated. */
+  look: string | null;
 }
 
 /** Port for other modules (generation). Owner-scoped: returns null for someone else's product. */
@@ -253,6 +255,17 @@ export interface ProductNames {
 }
 
 export const PRODUCT_NAMES = Symbol('PRODUCT_NAMES');
+
+/**
+ * Port: writes the product look (a visual description from the photos, prompt-engine
+ * ProductLookWriter) for products that have none or whose photos changed. Best effort: a product
+ * without a look is generated with its photos as before.
+ */
+export interface ProductLooks {
+  ensure(userId: string, productIds?: readonly string[]): Promise<void>;
+}
+
+export const PRODUCT_LOOKS = Symbol('PRODUCT_LOOKS');
 
 /**
  * Name, brand and description as images and writers should see them: the short name and real
