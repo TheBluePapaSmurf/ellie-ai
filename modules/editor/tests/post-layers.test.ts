@@ -59,6 +59,30 @@ describe('postLayers', () => {
     expect(focus.some(overlaps)).toBe(false);
   });
 
+  it('moves a centred caption off a face in the middle', () => {
+    const focus = [{ label: 'face', x: 0.25, y: 0.3, w: 0.5, h: 0.4 }];
+    const { layers } = postLayers({ layout: 'caption-center', texts: ['Wanneer je badkamer vol staat met flesjes'], swipeArrow: false, focus }, '9:16');
+    const b = box(layers[0]!);
+    expect(b.bottom <= 0.3 || b.top >= 0.7).toBe(true);
+  });
+
+  it('never squeezes a caption into a narrow column', () => {
+    const focus = [{ label: 'animal', x: 0.15, y: 0.15, w: 0.5, h: 0.75 }];
+    const { layers } = postLayers({ layout: 'caption-outline', texts: ['Mijn reactie als ik ontdek dat dit voor gezicht én lichaam werkt'], swipeArrow: true, focus }, '9:16');
+    for (const layer of layers) expect(layer.width).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('keeps the right edge free for the swipe arrow and drops an arrow emoji from the copy', () => {
+    const { layers } = postLayers({ layout: 'caption-center', texts: ['Ze liep mijn badkamer in en kwam niet meer terug ➡️'], swipeArrow: true }, '9:16');
+    expect(layers[0]!.text).toBe('Ze liep mijn badkamer in en kwam niet meer terug');
+    expect(layers[0]!.x + layers[0]!.width / 2).toBeLessThanOrEqual(0.885);
+  });
+
+  it('puts benefits above the product when there is no measured spot', () => {
+    const { layers } = postLayers({ layout: 'ad-benefits', texts: TEXTS['ad-benefits'], swipeArrow: false }, '9:16');
+    expect(Math.max(...layers.map((l) => box(l).bottom))).toBeLessThan(0.4);
+  });
+
   it('shows the offer as a corner label and nothing else when there are no texts', () => {
     const { layers } = postLayers({ layout: 'corner-label', texts: [], swipeArrow: false, offer: { price: '€ 24,99', wasPrice: '€ 32,97', bundle: '1+1 GRATIS' } }, '9:16');
     expect(layers).toHaveLength(1);

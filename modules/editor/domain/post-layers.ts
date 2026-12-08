@@ -43,10 +43,12 @@ export function postLayers(
 ): { layers: TextLayer[]; stickers: StickerLayer[] } {
   const ratio = imageRatio(aspectRatio);
   const look = colours(palette);
-  const texts = content.texts.map((t) => t.trim()).filter(Boolean);
+  const texts = content.texts.map(cleanText).filter(Boolean);
   const cta = content.cta?.trim();
   // With a call to action, the copy stays above it.
-  const region: Rect = { ...REGION, h: (cta ? CTA_TOP : SAFE_BOTTOM) - REGION.y };
+  // With a swipe arrow, the copy keeps the right edge free for it (and stays centred).
+  const sides = content.swipeArrow ? SWIPE_SIDES : REGION;
+  const region: Rect = { ...REGION, x: sides.x, w: sides.w, h: (cta ? CTA_TOP : SAFE_BOTTOM) - REGION.y };
   const fit = new Fitter(region, ratio, measure);
   const layers: TextLayer[] = [];
   const stickers: StickerLayer[] = [];
@@ -56,6 +58,12 @@ export function postLayers(
       layers.push(...around(content, plainBlock('bottom', texts, BODY_POST, SHADOW), region, ratio, measure) ?? fit.stackUp(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, BODY_POST, SHADOW)), bottomOf(region)));
       break;
     case 'caption-center': {
+      // In the middle, unless that's where the face or the product is: then the first free spot around it.
+      const placed = around(content, plainBlock('top', texts, { ...BODY_POST, size: 0.04 }, SHADOW), region, ratio, measure);
+      if (placed) {
+        layers.push(...placed);
+        break;
+      }
       const rows = texts.map((t, i) => [fit.layer(`text-${i + 1}`, 'custom', t, { ...BODY_POST, size: 0.04 }, SHADOW)]);
       const h = fit.total(rows);
       layers.push(...fit.stackDown(rows, Math.min(0.5 - h / 2, bottomOf(region) - h)));
@@ -97,8 +105,9 @@ export function postLayers(
       if (placed) {
         layers.push(...placed);
       } else {
-        const column = new Fitter({ x: 0.05, y: region.y, w: 0.7, h: region.h }, ratio, measure);
-        layers.push(...column.stackBetween(texts.map((t, i) => [benefit(column, t, i, 0.03)]), 0.22, bottomOf(region), 'center'));
+        const column = new Fitter({ x: region.x, y: region.y, w: 0.7, h: region.h }, ratio, measure);
+        // From the top: product shots keep the product in the middle and lower half.
+        layers.push(...column.stackDown(texts.map((t, i) => [benefit(column, t, i, 0.03)]), region.y + 0.04));
       }
       break;
     }
@@ -146,18 +155,23 @@ export function postLayers(
 
 /** Where copy may go: below TikTok's top bar, above its caption zone (the bottom fifth). */
 const REGION: Rect = { x: 0.05, y: 0.06, w: 0.9, h: 0.74 };
+/** Left and right edge of the copy when the swipe arrow (x 0.92) is on the slide. */
+const SWIPE_SIDES = { x: 0.08, w: 0.8 };
 const SAFE_BOTTOM = 0.8;
 /** A call to action takes the band just above the caption zone. */
 const CTA_TOP = 0.7;
 
 const BODY_POST: Font = { ...BODY, size: 0.034 };
 const OUTLINE_FONT: Font = { ...HEADING, size: 0.042 };
-const SHADOW: Fill = { color: '#FFFFFF', background: null, shadow: true };
+// A thin dark edge on top of the shadow keeps white captions readable on light photos.
+const SHADOW: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFFFFF', background: null, shadow: true, outline: '#000000', outlineWidth: 0.06 };
 const OUTLINE: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFFFFF', background: null, shadow: false, outline: '#000000', outlineWidth: 0.16 };
 const YELLOW: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFE14D', background: null, shadow: false, outline: '#000000', outlineWidth: 0.14 };
 const SIGN: Fill = { color: '#111827', background: '#FFFFFF' };
 
 const bottomOf = (r: Rect) => r.y + r.h;
+/** Trimmed, without a trailing arrow emoji (the slide has its own swipe arrow). */
+const cleanText = (t: string) => t.replace(/\s*(?:➡️|➡|→|👉)\s*$/u, '').trim();
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** One block of plain lines that stays together. */
@@ -165,7 +179,8 @@ function plainBlock(from: Block['from'], texts: readonly string[], font: Font, f
   return {
     from,
     maxWidth: 0.88,
-    minWidth: 0.3,
+    // Narrower columns break a caption into one word per line.
+    minWidth: 0.5,
     build: (fit, scale) => texts.map((text, i) => [fit.layer(`text-${i + 1}`, 'custom', text, { ...font, size: font.size * scale }, fill)]),
   };
 }
