@@ -151,7 +151,7 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
           </select>
         </Field>
         <Field label={t('settings.runHour')}>
-          <select className={selectClass} value={form.runHour} onChange={(e) => set('runHour', Number(e.target.value))}>
+          <select className={selectClass} value={form.runHour} disabled={form.startBy === 'extension'} onChange={(e) => set('runHour', Number(e.target.value))}>
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
             ))}

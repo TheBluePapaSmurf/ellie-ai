@@ -166,9 +166,9 @@ async function tick(manual: boolean): Promise<void> {
 }
 
 /**
- * Once per local day, in this order: showcase check, then the drop. Not before the drop's time in
- * Ellie ("Ready from"): until then each tick only asks Ellie (cheap) and waits. Ellie only starts
- * the drop when the extension asks (after the check), so new and changed products are in it.
+ * Once per local day, with the first check of the day (just after midnight, or when Chrome opens),
+ * in this order: showcase check, then the drop. Ellie only starts the drop when the extension
+ * asks (after the check), so new and changed products are in it.
  * A manual check later that day asks for the drop again without re-reading the showcase (e.g.
  * after "Clear today's drop" in Ellie; "Showcase ophalen" reads the showcase on its own).
  */
@@ -184,14 +184,6 @@ async function startDay(startedOn: string | null, manual: boolean): Promise<void
     await saveSettings({ dayStartedOn: today });
     return;
   }
-  if (status.state === 'waiting') {
-    const settings = await loadSettings();
-    if (manual || settings.waitLoggedOn !== today) {
-      await saveSettings({ waitLoggedOn: today });
-      await addLog(`Today’s Daily Drop starts from ${String(status.runHour ?? 0).padStart(2, '0')}:00 (time set in Ellie). The extension starts it then, if Chrome is on.`, 'info');
-    }
-    return;
-  }
   let result = status;
   if (status.state === 'due') {
     // First the showcase, so new and changed products are in today's drop. A failed read never
@@ -201,16 +193,15 @@ async function startDay(startedOn: string | null, manual: boolean): Promise<void
       await saveSettings({ showcaseSyncedOn: today });
     }
     result = await ellie.startDaily();
-    if (result.state === 'waiting') return;
   }
   await saveSettings({ dayStartedOn: today });
-  const messages: Record<Exclude<typeof result.state, 'waiting' | 'due'>, [string, 'ok' | 'info' | 'bad']> = {
+  const messages: Record<Exclude<typeof result.state, 'due'>, [string, 'ok' | 'info' | 'bad']> = {
     started: ['Today’s Daily Drop is being made. Its posts are scheduled for tomorrow once it’s ready.', 'ok'],
     already: ['Today’s Daily Drop was already made.', 'info'],
     disabled: ['Daily Drops are switched off in Ellie.', 'info'],
     'not-set-up': ['Set up Daily Drops in Ellie first.', 'bad'],
   };
-  if (result.state === 'waiting' || result.state === 'due') return;
+  if (result.state === 'due') return;
   const [text, tone] = messages[result.state];
   await addLog(text, tone);
 }

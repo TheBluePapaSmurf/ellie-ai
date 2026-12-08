@@ -15,12 +15,10 @@ export interface Settings {
   dayStartedOn: string | null;
   /** Local date on which the showcase was last read for a drop (a re-start that day skips it). */
   showcaseSyncedOn: string | null;
-  /** Local date on which "waiting for the run hour" was last logged (once a day). */
-  waitLoggedOn: string | null;
 }
 
 // postMode replaced `enabled` (on by default): every install starts with posting off.
-const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, log: [], dayStartedOn: null, showcaseSyncedOn: null, waitLoggedOn: null };
+const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, log: [], dayStartedOn: null, showcaseSyncedOn: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {

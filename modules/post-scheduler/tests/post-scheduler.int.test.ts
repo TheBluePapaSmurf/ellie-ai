@@ -143,6 +143,39 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(new Date(retried.task.scheduledAt).getTime()).toBeGreaterThanOrEqual(now.getTime() + 20 * 60_000);
   });
 
+  it('finishes an earlier drop first, also while the next day’s drop is still being made', async () => {
+    now = new Date('2026-12-07T22:15:00Z'); // 23:15 in Amsterdam
+    const yesterday = dropFor(2, new Date('2026-12-08T22:15:00Z'));
+    const drops = new Map([[yesterday.runId, yesterday]]);
+    let newest: CompleteDailyDrop | null = yesterday;
+    const user = `test-${newId()}`;
+    users.push(user);
+    const daily: DailyPosts = { completeDrop: async (_user, runId) => (runId ? drops.get(runId) ?? null : newest) };
+    const scheduler = new PostSchedulerService(db, daily, clock);
+
+    const first = await scheduler.claim(user);
+    if (first.state !== 'task') throw new Error('expected a task');
+    await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'draft' });
+
+    // Just after midnight the extension started today's drop: it is still being made.
+    now = new Date('2026-12-07T23:05:00Z');
+    newest = null;
+    const second = await scheduler.claim(user);
+    if (second.state !== 'task') throw new Error('expected yesterday’s remaining post');
+    expect(second.task.id).not.toBe(first.task.id);
+    expect((await db.scheduledPost.findUniqueOrThrow({ where: { id: second.task.id } })).runId).toBe(yesterday.runId);
+    await scheduler.report(user, second.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'draft' });
+    expect(await scheduler.claim(user)).toEqual({ state: 'idle', task: null });
+
+    // Today's drop is ready: its posts follow, never yesterday's again.
+    const today = { ...dropFor(1, new Date('2026-12-08T23:05:00Z')), runDate: '2026-12-08' };
+    drops.set(today.runId, today);
+    newest = today;
+    const third = await scheduler.claim(user);
+    if (third.state !== 'task') throw new Error('expected today’s post');
+    expect((await db.scheduledPost.findUniqueOrThrow({ where: { id: third.task.id } })).runId).toBe(today.runId);
+  });
+
   it('shows unscheduled posts as expired once the drop’s images are gone', async () => {
     now = new Date('2026-12-07T05:30:00Z');
     const { user, scheduler } = serviceFor(dropFor(1));

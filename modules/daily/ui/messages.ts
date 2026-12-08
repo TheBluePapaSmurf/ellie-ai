@@ -29,7 +29,7 @@ export const dailyMessages = {
       startByOptions: { hour: 'At the time below', extension: 'By the Chrome extension' },
       startByHint: {
         hour: 'Ellie starts the drop at this hour.',
-        extension: 'From the time below, the extension first checks your showcase for new or changed products, then starts the drop. Chrome off at that time = the drop starts as soon as Chrome is on again that day.',
+        extension: 'Right after midnight (or when you open Chrome), the extension first checks your showcase for new or changed products, then starts the drop. Chrome off all day = no drop that day.',
       },
       model: 'Model',
       language: 'Language of captions and price text',
