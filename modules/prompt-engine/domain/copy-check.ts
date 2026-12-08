@@ -119,6 +119,19 @@ function emptyPraise(texts: readonly string[]): string[] {
     .map((text) => `"${text}" is empty praise that fits any product. Replace it with a concrete benefit of this product.`);
 }
 
+/**
+ * Absolute promises about comfort, pain or the body ("nul pijn", "geen blaren meer", "ultiem
+ * comfort"): nobody can guarantee them for every buyer, and they read as false claims.
+ */
+const COMFORT_PROMISE =
+  /\b(nul|geen|zonder|nooit\s+meer|niet\s+meer)\s+(\w+\s+)?(pijn|pijnlijke|blaren|blaar|knellen|knelt|drukplekken|rugpijn|hoofdpijn|klachten)\b|\bpijn(vrij|loos)\b|\b(ultiem|100\s*%|totaal|perfect)\s+(comfort|comfortabel)|\b(no|zero|without)\s+(more\s+)?(pain|blisters)\b|\bpain[-\s]?free\b|\b(kein|keine|ohne)\s+(schmerz|schmerzen|blasen)\b|\bschmerzfrei\b|\b(sans|aucune?|zéro)\s+(douleur|ampoules?)\b/i;
+
+export function promisedComfort(texts: readonly string[]): string[] {
+  return texts
+    .filter((text) => COMFORT_PROMISE.test(text))
+    .map((text) => `"${text}" promises comfort or no pain. Nobody can guarantee that for every buyer: describe what the product has (a block heel, a soft lining) and how it looks, without promising how it feels.`);
+}
+
 function tooLong(texts: readonly string[], max: number): string[] {
   return texts
     .filter((text) => text.split(/\s+/).filter(Boolean).length > max)
@@ -228,6 +241,7 @@ export function reviewPostPlan(
   const twin = input.recentHooks.find((h) => similarHook(h, plan.hook));
   if (twin) notes.push(`The hook "${plan.hook}" is too close to a recent hook ("${twin}"). Pick a different opening, angle and joke.`);
   notes.push(...emptyPraise(all));
+  notes.push(...promisedComfort([...all, plan.caption]));
   return notes.slice(0, MAX_NOTES);
 }
 

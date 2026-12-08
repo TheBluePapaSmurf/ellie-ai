@@ -57,7 +57,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.3.0';
+  readonly version = 'post-planner-1.4.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -102,6 +102,7 @@ export class PostPlannerV1 implements PostPlanner {
         '- Noem een korting, actie of "alleen vandaag" alleen als dat letterlijk in Aanbieding staat.',
         '- Verzin geen reviews, resultaten of vergelijkingen met bestaande merken.',
         '- Beloof bij supplementen en cosmetica geen effect op gezondheid, lichaam of prestaties, ook niet in een chat of grap.',
+        '- Beloof nooit hoe iets voelt: geen "nul pijn", "geen blaren meer", "pijnvrij", "ultiem comfort" of "de hele dag zonder klachten". Beschrijf wat het product heeft (blokhak, zachte voering, bandje) en hoe het eruitziet.',
       ].join('\n'),
       [
         'UITVOER',

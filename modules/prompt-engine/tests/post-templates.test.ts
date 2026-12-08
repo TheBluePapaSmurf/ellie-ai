@@ -12,7 +12,16 @@ import {
   type PostPlanInput,
   type PostTemplateId,
 } from '../contracts';
-import { similarHook } from '../domain/copy-check';
+import { promisedComfort, similarHook } from '../domain/copy-check';
+
+describe('promisedComfort (review)', () => {
+  it('flags promises about pain or comfort, not plain features', () => {
+    for (const text of ['Lief strikje en nul pijn aan je voeten', 'Nooit meer blaren!', 'Pijnvrij de hele dag', 'Ultiem comfort', 'Geen drukplekken meer', 'Zero pain all day'])
+      expect(promisedComfort([text]), text).toHaveLength(1);
+    for (const text of ['Stevige blokhak met een zacht bandje', 'Pumps die bij elke stap van je hiel glijden', 'Glanzende lak en een lief strikje'])
+      expect(promisedComfort([text]), text).toEqual([]);
+  });
+});
 import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan, withCartClick } from '../domain/post-planner';
 
 /** Deterministic rng for the tests. */
