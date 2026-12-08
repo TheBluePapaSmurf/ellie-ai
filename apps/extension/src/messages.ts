@@ -37,6 +37,27 @@ export type StepResult =
   | { outcome: 'failed' | 'blocked'; step: string; error: string }
   | ({ outcome: 'tested'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult);
 
+/** Service worker → Studio tab: is the content script there, and what does the page show? */
+export interface PingRequest {
+  type: 'ping';
+}
+
+/** form: the filled-in (or filling) post form; empty-upload: a fresh upload page; other: anything else. */
+export type StudioPage = 'form' | 'empty-upload' | 'other';
+
+export interface PingAnswer {
+  page: StudioPage;
+}
+
+/** What would be reported once the final click saves the post (sent right before that click). */
+export type FinalClick = Omit<Extract<StepResult, { outcome: 'scheduled' }>, 'outcome'>;
+
+/** Studio tab → service worker, right before the final Schedule / Save draft click. */
+export interface FinalClickMessage extends FinalClick {
+  type: 'final-click';
+  taskId: string;
+}
+
 /** From the connect page's content script. */
 export interface TokenMessage {
   type: 'token';

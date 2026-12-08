@@ -1,11 +1,29 @@
-import type { ScheduleRequest, ShowcaseReadRequest, StepResult } from '../messages';
+import type { FinalClick, FinalClickMessage, PingAnswer, PingRequest, ScheduleRequest, ShowcaseReadRequest, StepResult, StudioPage } from '../messages';
 import { readShowcase, type ShowcaseRead } from '../showcase/reader';
+import { STUDIO } from './selectors';
 import { schedulePost } from './steps';
 
-/** Content script on TikTok Studio: waits for one schedule request from the service worker. */
+/** Content script on TikTok Studio: answers pings and handles one schedule request from the service worker. */
 let running = false;
 
-chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadRequest, _sender, sendResponse: (result: StepResult | ShowcaseRead) => void) => {
+/** What the page shows: the post form, a fresh upload page (e.g. after saving), or something else. */
+function studioPage(): StudioPage {
+  if (document.querySelector(STUDIO.form)) return 'form';
+  if (document.querySelector(STUDIO.fileInput)) return 'empty-upload';
+  return 'other';
+}
+
+/** Tells the service worker, right before the final click, what the post will be once it is saved. */
+async function announceFinalClick(taskId: string, click: FinalClick): Promise<void> {
+  const message: FinalClickMessage = { type: 'final-click', taskId, ...click };
+  await chrome.runtime.sendMessage(message);
+}
+
+chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadRequest | PingRequest, _sender, sendResponse: (result: StepResult | ShowcaseRead | PingAnswer) => void) => {
+  if (message?.type === 'ping') {
+    sendResponse({ page: running ? 'form' : studioPage() });
+    return false;
+  }
   if (message?.type === 'read-showcase') {
     void readShowcase().then(sendResponse);
     return true;
@@ -16,7 +34,7 @@ chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadReq
     return false;
   }
   running = true;
-  void schedulePost(message.task, message.images, message.testMode, message.asDraft, message.music ?? 'off')
+  void schedulePost(message.task, message.images, message.testMode, message.asDraft, message.music ?? 'off', (click) => announceFinalClick(message.task.id, click))
     .then(sendResponse)
     .finally(() => {
       running = false;

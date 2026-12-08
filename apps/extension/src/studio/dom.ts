@@ -73,6 +73,36 @@ export function pasteText(editor: HTMLElement, text: string): void {
   editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 }
 
+/**
+ * Pastes text at the END of a Draft.js editor, with the cursor right behind it. The cursor is moved
+ * first and Draft.js gets a moment to take in the new selection (it reads it on selectionchange);
+ * a paste right away would land where Draft.js still thinks the cursor is. No execCommand (dom.ts
+ * pasteText says why).
+ */
+export async function pasteAtEnd(editor: HTMLElement, text: string): Promise<void> {
+  editor.focus();
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  let last: Text | null = null;
+  while (walker.nextNode()) last = walker.currentNode as Text;
+  const range = document.createRange();
+  if (last) range.setStart(last, last.length);
+  else {
+    range.selectNodeContents(editor);
+    range.collapse(false);
+  }
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));
+  editor.dispatchEvent(new KeyboardEvent('keyup', { key: 'End', bubbles: true }));
+  await sleep(150);
+  const data = new DataTransfer();
+  data.setData('text/plain', text);
+  editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  await sleep(150);
+}
+
 export function pressKey(el: Element, key: string): void {
   for (const type of ['keydown', 'keyup'] as const) el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
 }

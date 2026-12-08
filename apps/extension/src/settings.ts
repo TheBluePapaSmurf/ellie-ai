@@ -1,4 +1,4 @@
-import type { LogLine, MusicSource, PostMode } from './messages';
+import type { FinalClick, LogLine, MusicSource, PostMode, StepResult } from './messages';
 
 /** What the extension remembers (chrome.storage.local). The access token never leaves this store and the API calls. */
 export interface Settings {
@@ -22,10 +22,36 @@ export interface Settings {
   dayStartedOn: string | null;
   /** Local date on which the showcase was last read for a drop (a re-start that day skips it). */
   showcaseSyncedOn: string | null;
+  /**
+   * The post being handled right now, with its final-click announcement once the content script
+   * sent it. Left behind when the service worker stopped mid-post: the next tick reports it
+   * (unconfirmed after a final click, otherwise given back) instead of losing it.
+   */
+  inFlight: InFlight | null;
+  /** A result Ellie hasn't received yet: sent before the next claim. */
+  pendingReport: PendingReport | null;
+}
+
+export interface PostRef {
+  id: string;
+  productName: string;
+  scheduledAt: string;
+}
+
+export interface InFlight {
+  task: PostRef;
+  startedAt: number;
+  finalClick: FinalClick | null;
+}
+
+export interface PendingReport {
+  task: PostRef;
+  result: StepResult;
+  seconds: number;
 }
 
 // postMode replaced `enabled` (on by default): every install starts with posting off.
-const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, music: true, musicSource: 'recommended', log: [], dayStartedOn: null, showcaseSyncedOn: null };
+const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, music: true, musicSource: 'recommended', log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {

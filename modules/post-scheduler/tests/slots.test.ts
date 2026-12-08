@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DESCRIPTION, postDescription } from '../contracts';
+import { MAX_DESCRIPTION, postDescription, postHashtags } from '../contracts';
 import { nextFreeSlot, planSlots, zonedTime, type SlotRules } from '../domain/slots';
 import { afterFailure, shownStatus } from '../domain/tasks';
 
@@ -96,8 +96,19 @@ describe('tasks and post text', () => {
     expect(afterFailure(1, 3)).toBe('waiting');
   });
 
+  it('never hands out a post whose last click may have saved it (unconfirmed)', () => {
+    expect(afterFailure(1, 3, 'unconfirmed')).toBe('unconfirmed');
+    expect(afterFailure(3, 3, 'unconfirmed')).toBe('unconfirmed');
+    expect(afterFailure(1, 3, 'upload')).toBe('waiting');
+  });
+
   it('writes the description as caption + clean hashtags, within TikTok’s limit', () => {
     expect(postDescription('Zo fijn!', ['#glow', 'skin care', 'huid'])).toBe('Zo fijn!\n\n#glow #huid');
     expect(postDescription('x'.repeat(5000), [])).toHaveLength(MAX_DESCRIPTION);
+  });
+
+  it('puts at most 3 hashtags in a post, also for posts written with more', () => {
+    expect(postHashtags(['#a', 'b', '#a', 'c', 'd', 'e'])).toEqual(['#a', '#b', '#c']);
+    expect(postDescription('Hoi', ['a', 'b', 'c', 'd'])).toBe('Hoi\n\n#a #b #c');
   });
 });

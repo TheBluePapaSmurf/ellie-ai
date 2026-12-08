@@ -1,22 +1,39 @@
-import { postDescription, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { ScheduleRequest, StepResult, TaskImage } from '../messages';
-import { StepError, byText, click, fileFromBase64, pasteText, pause, pressKey, setInputValue, topModal, visible, waitFor } from './dom';
+import { postCaption, postHashtags, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import type { FinalClick, ScheduleRequest, StepResult, TaskImage } from '../messages';
+import { descriptionComplete, missingFromDescription } from './description';
+import { StepError, byText, click, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, sleep, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { STUDIO } from './selectors';
 
-/** How long to wait for TikTok's "photo stored" marker before filling in the form anyway. */
-const UPLOAD_SETTLE_MS = 15_000;
+/** Fixed time TikTok gets per photo to store it, before the form is filled in. */
+export const UPLOAD_WAIT_PER_IMAGE_MS = 30_000;
+/** After that, at most this long for TikTok's "photo stored" marker (a background tab may never show it). */
+export const UPLOAD_MARKER_MAX_MS = 60_000;
+/** Times the description is written again when TikTok lost (part of) it. */
+const DESCRIPTION_ATTEMPTS = 3;
+
+/** Called right before the final Schedule / Save draft click (the service worker keeps it). */
+export type AnnounceFinalClick = (click: FinalClick) => Promise<void>;
 
 /**
  * Fills in one photo post in TikTok Studio and schedules it. Every step waits for its element and
  * fails with its own name, so a changed page says exactly where it broke. Never clicks "Post".
  */
-export async function schedulePost(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean, music: MusicChoice = 'off'): Promise<StepResult> {
+export async function schedulePost(
+  task: PostTaskDto,
+  images: TaskImage[],
+  testMode: boolean,
+  asDraft: boolean,
+  music: MusicChoice = 'off',
+  announce: AnnounceFinalClick = async () => undefined,
+): Promise<StepResult> {
+  const caption = postCaption(task.caption);
+  const hashtags = postHashtags(task.hashtags);
   try {
     await ensureLoggedIn();
     await upload(images);
-    await step(() => writeDescription(postDescription(task.caption, task.hashtags)));
+    await step(() => ensureDescription(caption, hashtags));
     await step(markAiGenerated);
     const sound: MusicOutcome = music === 'off' ? { track: null, problem: null } : await step(() => chooseMusic(music));
     const link: LinkOutcome = task.tiktokProductId
@@ -27,8 +44,15 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], testM
     // Without its product link a post is always a draft (the seller adds the link and schedules it).
     const savedAs = asDraft || !link.linked ? 'draft' : 'scheduled';
     const musicResult = { music: sound.track ? trackLabel(sound.track) : null, musicProblem: sound.problem };
-    if (testMode) return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
-    await step(savedAs === 'scheduled' ? confirmSchedule : saveDraft);
+    if (testMode) {
+      await step(() => ensureDescription(caption, hashtags));
+      return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
+    }
+    // Right before the click: the description is checked once more (TikTok may have redrawn the
+    // form and lost it), then the service worker hears that the post is about to be saved.
+    const finalClick: FinalClick = { productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
+    const final: FinalStep = { prepare: () => ensureDescription(caption, hashtags), announce: () => announce(finalClick) };
+    await step(() => (savedAs === 'scheduled' ? confirmSchedule(final) : saveDraft(final)));
     return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
   } catch (error) {
     if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message };
@@ -84,9 +108,15 @@ async function upload(images: TaskImage[]): Promise<void> {
     'TikTok didn’t accept the photos',
     90_000,
   );
-  // Give TikTok a moment to store the photos (no spinner any more), but don't sit out a long wait:
-  // in a background tab the marker often shows late or not at all. The Schedule button stays
-  // disabled until TikTok has the photos, and confirmSchedule waits for that.
+  // TikTok stores the photos after the form appears; filling in too early loses work (TikTok redraws
+  // the form). A fixed wait per photo, then a while longer for the "stored" marker, which in a
+  // background tab often shows late or not at all, so after that we go on. The Schedule button
+  // stays disabled until TikTok has the photos, and confirmSchedule waits for that too.
+  const settled = Date.now() + UPLOAD_WAIT_PER_IMAGE_MS * images.length;
+  while (Date.now() < settled) {
+    if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
+    await sleep(1000);
+  }
   await waitFor(
     () => {
       if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
@@ -95,20 +125,55 @@ async function upload(images: TaskImage[]): Promise<void> {
     },
     'upload',
     'The photos are still uploading',
-    UPLOAD_SETTLE_MS,
+    UPLOAD_MARKER_MAX_MS,
   ).catch((error: unknown) => {
     if (error instanceof StepError && error.step === 'studio-crashed') throw error;
   });
   await pause(500, 900);
 }
 
-async function writeDescription(text: string): Promise<void> {
-  const editor = await waitFor(() => document.querySelector<HTMLElement>(STUDIO.description), 'description', 'The description field wasn’t found');
-  pasteText(editor, text);
+function descriptionEditor(): Promise<HTMLElement> {
+  return waitFor(() => document.querySelector<HTMLElement>(STUDIO.description), 'description', 'The description field wasn’t found');
+}
+
+/**
+ * Makes sure the whole caption and every hashtag are in the description: writes it when it isn't
+ * (also when TikTok redrew the form and wiped it), at most DESCRIPTION_ATTEMPTS times. A post is
+ * never saved without its description: after that the post fails.
+ */
+async function ensureDescription(caption: string, hashtags: readonly string[]): Promise<void> {
+  for (let attempt = 0; attempt < DESCRIPTION_ATTEMPTS; attempt++) {
+    const editor = await descriptionEditor();
+    if (descriptionComplete(editor.textContent ?? '', caption, hashtags)) return;
+    await writeDescription(editor, caption, hashtags);
+    await pause(600, 900);
+    if (descriptionComplete((await descriptionEditor()).textContent ?? '', caption, hashtags)) return;
+  }
+  const missing = missingFromDescription((document.querySelector(STUDIO.description)?.textContent ?? ''), caption, hashtags);
+  throw new StepError('description', `The description stayed incomplete after ${DESCRIPTION_ATTEMPTS} tries (missing: ${missing.join(', ').slice(0, 200)})`);
+}
+
+/**
+ * The caption first (replacing whatever is there), then each hashtag on its own with the cursor
+ * right behind it: TikTok only looks up a hashtag while the cursor stands after it.
+ */
+async function writeDescription(editor: HTMLElement, caption: string, hashtags: readonly string[]): Promise<void> {
+  pasteText(editor, caption);
   await pause(400, 700);
-  const typed = (editor.textContent ?? '').replace(/\s+/g, ' ');
-  const start = text.slice(0, 30).replace(/\s+/g, ' ');
-  if (!typed.includes(start)) throw new StepError('description', 'The caption didn’t end up in the description');
+  for (const [i, tag] of hashtags.entries()) {
+    await pasteAtEnd(await descriptionEditor(), `${i === 0 ? '\n\n' : ' '}${tag}`);
+    await chooseHashtagSuggestion(tag);
+  }
+}
+
+/**
+ * Picks TikTok's suggestion for the hashtag just typed (so it becomes a real hashtag), only when it
+ * is that hashtag or the same word with ≤ 2 more letters (pickHashtag). No fitting suggestion =
+ * the text stays as it is.
+ */
+async function chooseHashtagSuggestion(_tag: string): Promise<void> {
+  // Filled in once the suggestion list's HTML is captured (selectors.ts + fixture).
+  await pause(300, 500);
 }
 
 /** TikTok's "AI-generated content" label (required for AI images). Best effort. */
@@ -446,11 +511,24 @@ function draftButton(): HTMLElement | null {
 }
 
 /** Saves the filled-in post as a draft in TikTok Studio. Never posts or schedules it. */
-async function saveDraft(): Promise<void> {
+/**
+ * The last moment before saving: `prepare` checks the form once more (description), `announce`
+ * tells the service worker the click comes now. Between announce and click nothing may fail: after
+ * an announced click the post is never tried again.
+ */
+interface FinalStep {
+  prepare: () => Promise<void>;
+  announce: () => Promise<void>;
+}
+
+async function saveDraft(final: FinalStep): Promise<void> {
   // Like Schedule, the button waits until TikTok has the photos.
-  const button = await waitFor(draftButton, 'draft', 'The “Save draft” button isn’t ready (photos still uploading?)', 180_000);
+  await waitFor(draftButton, 'draft', 'The “Save draft” button isn’t ready (photos still uploading?)', 180_000);
   await pause(400, 800);
+  await final.prepare();
+  const button = await waitFor(draftButton, 'draft', 'The “Save draft” button isn’t ready', 10_000);
   const before = location.href;
+  await final.announce();
   click(button);
   let confirmed = false;
   await waitFor(
@@ -470,16 +548,19 @@ async function saveDraft(): Promise<void> {
   );
 }
 
-async function confirmSchedule(): Promise<void> {
+async function confirmSchedule(final: FinalStep): Promise<void> {
   // This is also where a still-running photo upload is waited out (the button is disabled until then).
-  const button = await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready (photos still uploading?)', 180_000);
+  await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready (photos still uploading?)', 180_000);
   await pause(400, 800);
+  await final.prepare();
+  const button = await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready', 10_000);
   // Safety: only click when the form is set to "Schedule" and the button isn't a "Post" button.
   const label = (button.textContent ?? '').trim().toLowerCase();
   if (!document.querySelector<HTMLInputElement>(STUDIO.scheduleRadio)?.checked || (STUDIO.postNowTexts as readonly string[]).includes(label)) {
     throw new StepError('confirm', `Refused to click “${button.textContent?.trim()}”: the post isn’t set to Schedule`);
   }
   const before = location.href;
+  await final.announce();
   click(button);
   let confirmed = false;
   await waitFor(

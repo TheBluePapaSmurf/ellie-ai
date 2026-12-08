@@ -22,6 +22,8 @@ import { nextFreeSlot, planSlots, type SlotRules } from '../domain/slots';
 import { afterFailure, shownStatus } from '../domain/tasks';
 
 const MINUTE = 60_000;
+/** Posts that hold (or may hold) a time in TikTok: new times keep their distance from these. */
+const PLANNED_STATUSES = ['waiting', 'claimed', 'scheduled', 'draft', 'unconfirmed'];
 
 type ClaimedTask = NonNullable<ClaimResultDto['task']>;
 
@@ -148,7 +150,7 @@ export class PostSchedulerService {
           }
         : input.outcome === 'blocked'
           ? { status: 'waiting', attempts: Math.max(0, row.attempts - 1), leaseUntil: null, step: input.step, error: input.error }
-          : { status: afterFailure(row.attempts, MAX_ATTEMPTS), leaseUntil: null, step: input.step, error: input.error };
+          : { status: afterFailure(row.attempts, MAX_ATTEMPTS, input.step), leaseUntil: null, step: input.step, error: input.error };
     const updated = await this.db.scheduledPost.update({ where: { id: row.id }, data, select: ROW_SELECT });
     return this.toDto(updated, this.clock.now());
   }
@@ -210,7 +212,7 @@ export class PostSchedulerService {
    */
   private async slotsBeside(userId: string, count: number, runId: string, round: number, now: Date, rules: SlotRules): Promise<Date[]> {
     const planned = await this.db.scheduledPost.findMany({
-      where: { userId, status: { in: ['waiting', 'claimed', 'scheduled', 'draft'] }, scheduledAt: { gte: new Date(now.getTime() - MIN_GAP_MINUTES * MINUTE) } },
+      where: { userId, status: { in: PLANNED_STATUSES }, scheduledAt: { gte: new Date(now.getTime() - MIN_GAP_MINUTES * MINUTE) } },
       select: { scheduledAt: true },
     });
     const taken = planned.map((p) => p.scheduledAt);
@@ -233,7 +235,7 @@ export class PostSchedulerService {
       where: {
         userId,
         id: { not: taskId },
-        status: { in: ['waiting', 'claimed', 'scheduled', 'draft'] },
+        status: { in: PLANNED_STATUSES },
         scheduledAt: { gte: new Date(now.getTime() - MIN_GAP_MINUTES * MINUTE) },
       },
       select: { scheduledAt: true },

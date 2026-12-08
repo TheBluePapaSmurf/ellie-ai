@@ -102,6 +102,17 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
   });
 
+  it('never hands out an unconfirmed post again (the last click may have saved it)', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(1));
+    const task = await scheduler.claim(user);
+    if (task.state !== 'task') throw new Error('expected a task');
+    const result = await scheduler.report(user, task.task.id, { outcome: 'failed', step: 'unconfirmed', error: 'Contact lost after the last click' });
+    expect(result).toMatchObject({ status: 'unconfirmed', step: 'unconfirmed' });
+    now = new Date('2026-12-07T07:30:00Z'); // also after the lease would have run out
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+  });
+
   it('keeps why a post was scheduled without its product link', async () => {
     now = new Date('2026-12-07T05:30:00Z');
     const { user, scheduler } = serviceFor(dropFor(1));

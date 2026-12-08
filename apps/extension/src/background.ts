@@ -1,9 +1,10 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import { ApiFailure, ellie } from './api';
 import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
-import type { MusicResult, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, TaskImage, TokenMessage } from './messages';
+import { LOST_CONTACT_WAIT_MS, leftForm, onUploadForm, outcomeAfterLostContact } from './delivery';
+import type { FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
 import type { ShowcaseRead } from './showcase/reader';
-import { addLog, appUrl, loadSettings, saveSettings } from './settings';
+import { addLog, appUrl, loadSettings, saveSettings, type PendingReport, type PostRef } from './settings';
 
 /**
  * Service worker. Once a day, first: check the showcase (new/changed products go to Ellie), then
@@ -14,7 +15,13 @@ import { addLog, appUrl, loadSettings, saveSettings } from './settings';
 
 const TICK_MINUTES = 5;
 const STUDIO_URL = 'https://www.tiktok.com/tiktokstudio/upload?tab=photo';
-const TASK_TIMEOUT_MS = 6 * 60_000;
+/** One post may take this long in Studio (uploads wait 30 s per photo plus up to 60 s; see steps.ts). */
+const TASK_TIMEOUT_MS = 12 * 60_000;
+/** Chrome stops an idle service worker after ~30 s: an extension API call every 20 s keeps it up during a post. */
+const KEEP_ALIVE_MS = 20_000;
+/** The content script may need a moment after the page completes: pings until it answers. */
+const PING_ATTEMPTS = 20;
+const PING_INTERVAL_MS = 1500;
 /** Pause between two posts of a drop (seconds). */
 const PAUSE_BETWEEN_POSTS: [number, number] = [5, 15];
 
@@ -26,13 +33,25 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'tick' || alarm.name === 'next') void tick(false);
 });
 
-chrome.runtime.onMessage.addListener((message: TokenMessage | PopupMessage, sender, sendResponse) => {
+/** Final-click announcements of the post in progress, by task id. */
+const finalClicks = new Map<string, FinalClick>();
+
+chrome.runtime.onMessage.addListener((message: TokenMessage | PopupMessage | FinalClickMessage, sender, sendResponse) => {
   void handle(message, sender).then(sendResponse, (error: unknown) => sendResponse({ error: String(error) }));
   return true;
 });
 
-async function handle(message: TokenMessage | PopupMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
+async function handle(message: TokenMessage | PopupMessage | FinalClickMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
   switch (message.type) {
+    case 'final-click': {
+      // Only a TikTok Studio tab speaks for a post; the announcement is kept before the click happens.
+      if (!sender.tab || !onUploadForm(sender.tab.url ?? sender.url)) throw new Error('Not a TikTok Studio tab');
+      const { type: _type, taskId, ...click } = message;
+      finalClicks.set(taskId, click);
+      const { inFlight } = await loadSettings();
+      if (inFlight?.task.id === taskId) await saveSettings({ inFlight: { ...inFlight, finalClick: click } });
+      return { ok: true };
+    }
     case 'token': {
       // Only the connect page of this build's own Ellie environment may hand over a token.
       const expected = await appUrl();
@@ -142,6 +161,9 @@ async function tick(manual: boolean, now = false): Promise<void> {
   if (busy || !settings.token) return;
   busy = true;
   try {
+    // A post the previous run couldn't finish or report goes to Ellie first, so it is never made twice.
+    await settleInFlight();
+    await sendPendingReport();
     await startDay(settings.dayStartedOn, manual);
     if (settings.postMode === 'off') {
       if (manual) await addLog('Automatic scheduling is off: choose “Schedule” or “Save as draft” to handle the drop’s posts.', 'info');
@@ -161,8 +183,13 @@ async function tick(manual: boolean, now = false): Promise<void> {
       return;
     }
     const started = Date.now();
-    const result = await scheduleInStudio(claim.task, settings.testMode, settings.postMode === 'draft', settings.music ? settings.musicSource : 'off');
-    await report(claim.task, result, Math.round((Date.now() - started) / 1000));
+    const ref: PostRef = { id: claim.task.id, productName: claim.task.productName, scheduledAt: claim.task.scheduledAt };
+    await saveSettings({ inFlight: { task: ref, startedAt: started, finalClick: null } });
+    const result = await keepingAwake(() => scheduleInStudio(claim.task, settings.testMode, settings.postMode === 'draft', settings.music ? settings.musicSource : 'off'));
+    // Stored first: when Ellie can't be reached now, the result goes before the next claim.
+    await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null });
+    finalClicks.delete(claim.task.id);
+    await sendPendingReport();
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
       await saveSettings({ postMode: 'off', testMode: false });
@@ -283,8 +310,9 @@ async function readShowcaseInStudio(): Promise<ShowcaseRead> {
   const tabId = tab.id!;
   try {
     await waitForTab(tabId);
+    await pingTab(tabId);
     const request: ShowcaseReadRequest = { type: 'read-showcase' };
-    return ((await withTimeout(sendToTab(tabId, request), TASK_TIMEOUT_MS)) as ShowcaseRead | null) ?? { ok: false, error: 'TikTok Studio didn’t answer in time' };
+    return ((await withTimeout(chrome.tabs.sendMessage(tabId, request) as Promise<ShowcaseRead>, TASK_TIMEOUT_MS)) as ShowcaseRead | null) ?? { ok: false, error: 'TikTok Studio didn’t answer in time' };
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   } finally {
@@ -318,7 +346,48 @@ async function runExclusive(job: () => Promise<void>): Promise<void> {
   }
 }
 
-async function report(task: PostTaskDto, result: StepResult, seconds: number): Promise<void> {
+/** Runs a long job while keeping the service worker alive (Chrome ends idle ones after ~30 s). */
+async function keepingAwake<T>(job: () => Promise<T>): Promise<T> {
+  const timer = setInterval(() => void chrome.runtime.getPlatformInfo(), KEEP_ALIVE_MS);
+  try {
+    return await job();
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+/**
+ * The service worker stopped in the middle of a post (Chrome, a crash): that post is reported as
+ * unconfirmed when its final click was announced (it may be in TikTok), otherwise given back.
+ */
+async function settleInFlight(): Promise<void> {
+  const { inFlight, pendingReport } = await loadSettings();
+  if (!inFlight || pendingReport) return;
+  const result = outcomeAfterLostContact(inFlight.finalClick, false, 'The extension stopped while this post was being filled in');
+  await saveSettings({ pendingReport: { task: inFlight.task, result, seconds: Math.round((Date.now() - inFlight.startedAt) / 1000) }, inFlight: null });
+}
+
+/**
+ * Sends the stored result. Ellie not reachable = kept for the next tick (the error stops this tick,
+ * so nothing new is claimed); 404/409 = Ellie no longer handles this post: dropped.
+ */
+async function sendPendingReport(): Promise<void> {
+  const { pendingReport } = await loadSettings();
+  if (!pendingReport) return;
+  try {
+    await report(pendingReport);
+  } catch (failure) {
+    if (failure instanceof ApiFailure && (failure.status === 404 || failure.status === 409)) {
+      await saveSettings({ pendingReport: null });
+      await addLog(`${pendingReport.task.productName}: Ellie had already closed this post (${failure.message})`, 'info');
+      return;
+    }
+    throw failure;
+  }
+  await saveSettings({ pendingReport: null });
+}
+
+async function report({ task, result, seconds }: PendingReport): Promise<void> {
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
     await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem });
@@ -343,7 +412,7 @@ async function report(task: PostTaskDto, result: StepResult, seconds: number): P
 }
 
 /** The post's sound, or why it has none (nothing when music is off). */
-async function logMusic(task: PostTaskDto, result: MusicResult): Promise<void> {
+async function logMusic(task: { productName: string }, result: MusicResult): Promise<void> {
   if (result.music) await addLog(`${task.productName}: sound “${result.music}”`, 'ok');
   else if (result.musicProblem) await addLog(`${task.productName}: no sound – ${result.musicProblem}`, 'bad');
 }
@@ -370,12 +439,15 @@ async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode:
   const tabId = tab.id!;
   let result: StepResult | undefined;
   try {
-    await waitForTab(tabId);
-    const request: ScheduleRequest = { type: 'schedule', task, images, testMode, asDraft, music };
-    result = ((await withTimeout(sendToTab(tabId, request), TASK_TIMEOUT_MS)) as StepResult | null) ?? { outcome: 'failed', step: 'timeout', error: 'TikTok Studio didn’t finish in time' };
-    return result;
-  } catch (error) {
-    result = { outcome: 'blocked', step: 'tab', error: String(error instanceof Error ? error.message : error) };
+    try {
+      await waitForTab(tabId);
+      await pingTab(tabId);
+    } catch (error) {
+      // Nothing was sent yet: safe to try again later.
+      result = { outcome: 'blocked', step: 'tab', error: messageOf(error) };
+      return result;
+    }
+    result = await sendScheduleOnce(tabId, { type: 'schedule', task, images, testMode, asDraft, music });
     return result;
   } finally {
     // Test mode leaves the tab open to check it; a crashed page is closed before the retry.
@@ -411,17 +483,59 @@ function waitForTab(tabId: number): Promise<void> {
   });
 }
 
-/** The content script may need a moment to load after the page completes. */
-async function sendToTab(tabId: number, request: ScheduleRequest | ShowcaseReadRequest): Promise<StepResult | ShowcaseRead> {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    try {
-      return (await chrome.tabs.sendMessage(tabId, request)) as StepResult | ShowcaseRead;
-    } catch {
-      await new Promise((r) => setTimeout(r, 1500));
-    }
+/** Waits until the tab's content script answers a ping (it loads a moment after the page). Never sends work. */
+async function pingTab(tabId: number): Promise<StudioPage> {
+  for (let attempt = 0; attempt < PING_ATTEMPTS; attempt++) {
+    const page = await pingOnce(tabId);
+    if (page) return page;
+    await sleep(PING_INTERVAL_MS);
   }
   throw new Error('The Studio page didn’t answer (is the extension allowed on tiktok.com?)');
 }
+
+async function pingOnce(tabId: number): Promise<StudioPage | null> {
+  const request: PingRequest = { type: 'ping' };
+  try {
+    const answer = (await withTimeout(chrome.tabs.sendMessage(tabId, request) as Promise<PingAnswer>, 3000)) as PingAnswer | null;
+    return answer?.page ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sends the post to the tab exactly ONCE (a resend after a reload would make it twice). When the
+ * answer doesn't come, or isn't a success, after the content script announced its final click,
+ * the tab is watched: did TikTok leave the form (saved) or not (unconfirmed)?
+ */
+async function sendScheduleOnce(tabId: number, request: ScheduleRequest): Promise<StepResult> {
+  const taskId = request.task.id;
+  let answer: StepResult | null = null;
+  let lost = 'TikTok Studio didn’t finish in time';
+  try {
+    answer = (await withTimeout(chrome.tabs.sendMessage(tabId, request) as Promise<StepResult>, TASK_TIMEOUT_MS)) as StepResult | null;
+  } catch (error) {
+    lost = `Contact with the Studio tab was lost (${messageOf(error)})`;
+  }
+  const click = finalClicks.get(taskId) ?? null;
+  if (answer && (answer.outcome === 'scheduled' || answer.outcome === 'tested' || !click)) return answer;
+  if (!answer && !click) return lost.startsWith('TikTok Studio didn’t finish') ? { outcome: 'failed', step: 'timeout', error: lost } : { outcome: 'blocked', step: 'tab', error: lost };
+  return outcomeAfterLostContact(click, await watchForLeftForm(tabId), lost);
+}
+
+/** True once the tab left the filled-in form within LOST_CONTACT_WAIT_MS. */
+async function watchForLeftForm(tabId: number): Promise<boolean> {
+  const until = Date.now() + LOST_CONTACT_WAIT_MS;
+  while (Date.now() < until) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return false;
+    if (tab.status === 'complete' && leftForm(tab.url, onUploadForm(tab.url) ? await pingOnce(tabId) : null)) return true;
+    await sleep(1000);
+  }
+  return false;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
