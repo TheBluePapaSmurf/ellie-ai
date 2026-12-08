@@ -125,13 +125,18 @@ export interface DailyClearDto {
 
 /**
  * True while a drop is still being made: an entry is waiting for its job, or a requested job is
- * still generating or waiting for its caption. Shared by the feed (polling) and the TikTok scheduler.
+ * still generating. Shared by the feed (polling) and the TikTok scheduler. Captions are written
+ * while planning (before the jobs start): one still missing once the drop generates never comes
+ * (the copywriter is best effort), so it must not keep the drop "in progress" forever.
  */
 export function dropInProgress(run: Pick<DailyRunDto, 'status' | 'entries'>): boolean {
   if (run.status === 'planning') return true;
-  return run.entries.some(
-    (e) => e.status === 'pending' || (e.status === 'queued' && (e.jobStatus === 'queued' || e.jobStatus === 'running' || e.caption === null)),
-  );
+  return run.entries.some(entryInProgress);
+}
+
+/** An entry still waiting for its job, or whose job is still generating. */
+export function entryInProgress(e: Pick<DailyEntryDto, 'status' | 'jobStatus'>): boolean {
+  return e.status === 'pending' || (e.status === 'queued' && (e.jobStatus === 'queued' || e.jobStatus === 'running'));
 }
 
 export const DAILY_API = '/api/daily';
@@ -170,15 +175,19 @@ export interface CompleteDailyDrop {
   posts: DailyPost[];
   /** Entries that can't be posted (failed, skipped, or a carousel with a missing slide). */
   unusable: { entryId: string; productName: string; reason: string }[];
+  /** Posts still being made (only with `partial`; 0 for a complete drop). */
+  inProgress: number;
 }
 
 /**
  * Port for other modules (post-scheduler): the user's current drop, only once it is complete.
  * With `runId`: that drop instead (an older one that hasn't expired, so its posts can still be
  * finished after the next day's drop started).
+ * With `partial`: also a drop that is still generating; posts that are still being made are left
+ * out (neither in `posts` nor in `unusable`), so they can be added later.
  */
 export interface DailyPosts {
-  completeDrop(userId: string, runId?: string): Promise<CompleteDailyDrop | null>;
+  completeDrop(userId: string, runId?: string, options?: { partial?: boolean }): Promise<CompleteDailyDrop | null>;
 }
 
 export const DAILY_POSTS = Symbol('DAILY_POSTS');

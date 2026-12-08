@@ -37,6 +37,8 @@ export interface TokenMessage {
 export type PopupMessage =
   | { type: 'state' }
   | { type: 'run-now' }
+  /** "Plan the drop now": switches to this mode and plans the newest drop's finished posts at once. */
+  | { type: 'plan-now'; postMode: Exclude<PostMode, 'off'> }
   | { type: 'set-post-mode'; postMode: PostMode }
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'disconnect' }
