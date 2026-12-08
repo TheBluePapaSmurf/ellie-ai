@@ -190,6 +190,42 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(new Set(keys.map((k) => k.dedupe_key)).size).toBe(2);
   });
 
+  it('makes no automatic drop once it is switched off, and frees the day; "Run now" still works', async () => {
+    const off = `test-${newId()}`;
+    await db.dailySchedule.create({ data: { userId: off, enabled: true, productCount: 2, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: TEMPLATES } });
+    try {
+      await maintenance.startDue(); // claims the day and queues the run
+      expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: off } })).lastRunDate).toBe('2026-12-06');
+      await db.dailySchedule.update({ where: { userId: off }, data: { enabled: false } });
+
+      await runner.run(off, '2026-12-06');
+      expect(await db.dailyRun.count({ where: { userId: off } })).toBe(0);
+      expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: off } })).lastRunDate).toBeNull();
+
+      await runner.run(off, '2026-12-06', { manual: true });
+      expect(await db.dailyRun.count({ where: { userId: off } })).toBe(1);
+    } finally {
+      await db.$executeRaw`DELETE FROM outbox_events WHERE payload->>'userId' = ${off}`;
+      await db.dailyRun.deleteMany({ where: { userId: off } });
+      await db.dailySchedule.delete({ where: { userId: off } });
+    }
+  });
+
+  it('keeps exactly the product count; pins that don’t fit stay for the next drop', async () => {
+    const pinned = `test-${newId()}`;
+    await db.dailyPin.createMany({ data: [catalog[3]!, catalog[4]!].map((p) => ({ id: newId(), userId: pinned, productId: p.id })) });
+    try {
+      const draft = await runner.draft(pinned, '2026-12-06', { productCount: 1, modelKey: model.key, templates: TEMPLATES });
+      expect(draft.productIds).toEqual([catalog[3]!.id]);
+      expect(draft.pinIds).toHaveLength(1);
+      const all = await runner.draft(pinned, '2026-12-06', { productCount: 4, modelKey: model.key, templates: TEMPLATES });
+      expect(all.productIds).toHaveLength(4);
+      expect(all.productIds.slice(0, 3)).toEqual([catalog[3]!.id, catalog[4]!.id, catalog[0]!.id]); // pins, then the favourite
+    } finally {
+      await db.dailyPin.deleteMany({ where: { userId: pinned } });
+    }
+  });
+
   it('plans the drop, makes one post per product and stores its caption and hook', async () => {
     await runner.run(user, '2026-12-06');
     const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: user, runDate: '2026-12-06' } }, include: { entries: { orderBy: { position: 'asc' } } } });

@@ -47,13 +47,23 @@ type EntryRow = { id: string; productId: string; templateId: string; jobId: stri
 export class DailyRunner {
   constructor(private readonly deps: DailyRunnerDeps) {}
 
-  async run(userId: string, runDate: string): Promise<void> {
+  /**
+   * `manual` = "Run now". An automatic run (tick or extension) that finds the Daily Drop switched
+   * off before it was planned makes nothing and frees the day again (lastRunDate), so switching it
+   * back on that day can still start one. A run already planned goes on (its credits are held).
+   */
+  async run(userId: string, runDate: string, options: { manual?: boolean } = {}): Promise<void> {
     const { db, logger } = this.deps;
     const schedule = await db.dailySchedule.findUnique({ where: { userId } });
     if (!schedule) return;
     const language = CarouselLanguage.catch('nl').parse(schedule.language);
 
     let run = await db.dailyRun.findUnique({ where: { userId_runDate: { userId, runDate } }, select: { id: true, status: true } });
+    if (!run && !schedule.enabled && !options.manual) {
+      await db.dailySchedule.updateMany({ where: { userId, lastRunDate: runDate }, data: { lastRunDate: null } });
+      logger.info({ userId, runDate }, 'daily drop not made: switched off');
+      return;
+    }
     if (!run) run = await this.plan(userId, runDate, schedule);
     if (run.status !== 'planning') return;
 
@@ -106,8 +116,7 @@ export class DailyRunner {
       catalog,
       pinnedIds: pins.map((p) => p.productId),
       lastDropAt: new Map(history.map((h) => [h.productId, h.createdAt])),
-      count: schedule.productCount,
-      max: MAX_DAILY_PRODUCTS,
+      count: Math.min(schedule.productCount, MAX_DAILY_PRODUCTS),
       rng,
     });
     const productIds = templates.length ? picked : [];
@@ -143,7 +152,9 @@ export class DailyRunner {
     const holds: CreditHold[] = model
       ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: costPerImageUsd(model), modelKey: model.key }))
       : [];
-    return { productIds, jobs, offers, pinIds: pins.map((p) => p.id), images, credits, holds };
+    // Only the pins that made it into this drop are used up; the others wait for the next one.
+    const inDrop = new Set(productIds);
+    return { productIds, jobs, offers, pinIds: pins.filter((p) => inDrop.has(p.productId)).map((p) => p.id), images, credits, holds };
   }
 
   /** Records the plan, or a skipped run when there's nothing to make or it can't be paid. */

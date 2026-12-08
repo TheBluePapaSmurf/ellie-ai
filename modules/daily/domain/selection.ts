@@ -37,10 +37,10 @@ export interface CandidateProduct {
 }
 
 /**
- * Which products are in today's drop, in this order:
- * 1. pinned by the user for this drop (e.g. on sale), 2. favourites (always in),
- * 3. the rest by rotation: never in a drop first, then the longest ago; ties shuffled.
- * Pins and favourites can push the drop over `count`; the cap is `max`.
+ * Which products are in today's drop: exactly `count` (fewer only when the catalogue is smaller),
+ * in this order: 1. pinned by the user for this drop (e.g. on sale), in pin order; 2. favourites;
+ * 3. the rest. Favourites and the rest both rotate: never in a drop first, then the longest ago;
+ * ties shuffled. Pins that don't fit stay pinned for the next drop (the caller keeps them).
  */
 export function selectProducts(input: {
   catalog: readonly CandidateProduct[];
@@ -48,24 +48,20 @@ export function selectProducts(input: {
   /** Product id → last time it was in a drop. */
   lastDropAt: ReadonlyMap<string, Date>;
   count: number;
-  max: number;
   rng: Rng;
 }): string[] {
+  const limit = Math.max(input.count, 0);
   const live = new Set(input.catalog.map((p) => p.id));
   const picked = new Set<string>();
   const add = (id: string) => {
-    if (picked.size < input.max && live.has(id)) picked.add(id);
+    if (picked.size < limit && live.has(id)) picked.add(id);
   };
   for (const id of input.pinnedIds) add(id);
-  for (const product of shuffle(input.catalog.filter((p) => p.favorite), input.rng)) add(product.id);
-
-  const rest = shuffle(input.catalog.filter((p) => !picked.has(p.id)), input.rng);
-  // Stable sort keeps the shuffled order within equal "last seen" moments.
-  rest.sort((a, b) => (input.lastDropAt.get(a.id)?.getTime() ?? -1) - (input.lastDropAt.get(b.id)?.getTime() ?? -1));
-  for (const product of rest) {
-    if (picked.size >= Math.max(input.count, 0)) break;
-    add(product.id);
-  }
+  const byRotation = (products: readonly CandidateProduct[]) =>
+    // Stable sort keeps the shuffled order within equal "last seen" moments.
+    shuffle(products, input.rng).sort((a, b) => (input.lastDropAt.get(a.id)?.getTime() ?? -1) - (input.lastDropAt.get(b.id)?.getTime() ?? -1));
+  for (const product of byRotation(input.catalog.filter((p) => p.favorite && !picked.has(p.id)))) add(product.id);
+  for (const product of byRotation(input.catalog.filter((p) => !p.favorite && !picked.has(p.id)))) add(product.id);
   return [...picked];
 }
 
