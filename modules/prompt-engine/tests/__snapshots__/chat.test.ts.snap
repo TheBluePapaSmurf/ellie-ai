@@ -61,10 +61,10 @@ exports[`whatsapp chat > prompt / openai 1`] = `
     "aspectRatio": "9:16",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "A realistic, full-screen smartphone screenshot of a one-to-one chat in a WhatsApp-style messaging app, used as a TikTok Shop ad. It must look exactly like a real screenshot: a flat, pixel-sharp app interface filling the whole image, straight on, with the system font of the phone, no phone frame, no hands, no perspective, no reflections.
