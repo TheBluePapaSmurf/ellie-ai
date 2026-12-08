@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.17.0';
+export const ENGINE_VERSION = '1.18.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -1009,6 +1009,17 @@ export function parseChatLine(line: string): PostChatMessage | null {
  */
 export function chatPhotoMessage(messages: readonly PostChatMessage[] | undefined): PostChatMessage | null {
   return messages?.find((m) => m.attachment) ?? null;
+}
+
+/**
+ * The photo attachment of a post's chat slide, or null. That photo is always a plain photo of the
+ * product alone (no people, no added text), so it gets the product references.
+ */
+export function postChatPhoto(post: { choice: PostChoice; plan: PostPlan; index: number }): PostChatMessage | null {
+  const shape = postSlideShapes(post.choice.templateId, post.choice.slideCount)[post.index];
+  const slide = post.plan.slides[post.index];
+  if (shape?.layout !== 'chat' || !slide) return null;
+  return chatPhotoMessage(slide.tekst.map(parseChatLine).filter((m): m is PostChatMessage => m !== null));
 }
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;

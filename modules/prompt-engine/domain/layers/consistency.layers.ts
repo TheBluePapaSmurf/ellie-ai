@@ -1,4 +1,4 @@
-import { postSlideShapes, type PromptInput } from '../../contracts';
+import { postChatPhoto, postSlideShapes, type PromptInput } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 
 /** Post slides show the saved avatar only where the template puts a person with the product. */
@@ -39,7 +39,8 @@ export class ProductConsistencyLayer implements PromptLayer {
     const { input, model } = context;
     if (!input.product) return;
     if (input.slide?.role === 'problem') return; // the problem slide never shows the product
-    if (input.post && !input.post.plan.slides[input.post.index]?.toont_product) return; // post slides without the product
+    // Post slides without the product (a chat's photo attachment is always the product).
+    if (input.post && !input.post.plan.slides[input.post.index]?.toont_product && !postChatPhoto(input.post)) return;
     // Room left after references other layers already claimed (a post slide's slide-1 image) and the avatar's.
     const room = model.maxReferenceImages - draft.references.length - identityReferences(context).length;
     const ids = input.product.referenceImageIds.slice(0, Math.max(0, Math.min(room, MAX_PRODUCT_REFERENCES)));

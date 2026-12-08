@@ -311,13 +311,16 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(label.postOverlay?.offer?.deal).toBe('-20%');
   });
 
-  it('has the image model make a chat attachment as a real photo, Ellie draws the chat around it', () => {
+  it('has the image model make a chat attachment as a photo of the product alone, Ellie draws the chat around it', () => {
     const c = choice('whatsapp', 2);
     const plan = samplePostPlan(c, product);
-    plan.slides[0]!.tekst = ['A: Ik kan geen jas betalen 😂', 'A: [bijlage] haar bankapp met een saldo van 3 euro', 'B: Deze is nu zo goedkoop'];
+    plan.slides[0]!.tekst = ['A: Kijk wat ik net binnen heb 😍', 'A: [bijlage] de jas op mijn bed', 'B: Waar heb je die vandaan?'];
     const spec = build(c, 0, { plan });
     expect(spec.rendered).toBeUndefined();
-    expect(spec.positive).toContain('haar bankapp met een saldo van 3 euro');
+    expect(spec.positive).toContain('on its own');
+    expect(spec.positive).toContain('No people, no hands');
+    expect(spec.negative).toContain('people');
+    expect(spec.references.some((r) => r.role === 'PRODUCT_REFERENCE')).toBe(true);
     expect(spec.postOverlay?.chat?.messages[1]).toMatchObject({ attachment: true });
   });
 

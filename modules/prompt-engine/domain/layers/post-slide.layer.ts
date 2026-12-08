@@ -1,7 +1,7 @@
 import { supportsReferenceRole } from '@ellie/mod-models/contracts';
 import {
-  chatPhotoMessage,
   parseChatLine,
+  postChatPhoto,
   postSlideShapes,
   type OverlayText,
   type PostChatMessage,
@@ -93,32 +93,29 @@ export class PostSlideLayer implements PromptLayer {
     if (!shape || !slide) return;
 
     const audienceRule = post.choice.audience && post.choice.audience !== 'all' ? AUDIENCE[post.choice.audience] : null;
+    const product = `the ${input.product.brand} ${input.product.name}`.replace(/\s+/g, ' ');
     if (shape.layout === 'chat') {
-      const photo = chatPhotoMessage(slide.tekst.map(parseChatLine).filter((m): m is PostChatMessage => m !== null));
-      if (!photo) {
+      if (!postChatPhoto(post)) {
         draft.add('subject', this.name, 'A chat screen drawn by Ellie (no image model).');
         return;
       }
-      // Only the shared photo comes from the image model; Ellie draws the chat around it.
+      // Only the shared photo comes from the image model (Ellie draws the chat around it): a plain
+      // phone photo of the product alone, the way a friend snaps what they just got.
       draft.add(
         'subject',
         this.name,
         [
-          'A funny, believable photo that a friend just took with their phone and sends in a chat:',
-          `${photo.text.trim()}.`,
-          'An ordinary phone snapshot, slightly imperfect, natural light, the subject large and centred (the picture is cropped to 3:4 in the chat).',
-          slide.toont_product ? null : 'No product shot.',
-          audienceRule,
-        ]
-          .filter(Boolean)
-          .join(' '),
+          `A plain phone photo of ${product} on its own, as a friend snaps it to send in a chat:`,
+          'the product large and centred, lying or standing on an ordinary surface at home (a table, a bed, a bathroom shelf), natural daylight, slightly imperfect like a real snapshot (the picture is cropped to 3:4 in the chat).',
+          'The product looks exactly like the product photos.',
+          'No people, no hands, no faces, no body parts.',
+        ].join(' '),
       );
       draft.add('text', this.name, NO_TEXT);
-      draft.addNegative('text, letters, captions, watermark, logos, chat bubbles, phone screen, user interface, screenshot');
+      draft.addNegative('people, person, hands, fingers, face, feet, text overlay, captions, watermark, chat bubbles, phone screen, user interface, screenshot, price tag, sign');
       return;
     }
 
-    const product = `the ${input.product.brand} ${input.product.name}`.replace(/\s+/g, ' ');
     const intro = `Slide ${post.index + 1} of a ${shapes.length}-slide TikTok Shop photo carousel (9:16).`;
     const kind = shape.image === 'collage' && slide.tekst.length < 3 ? IMAGE_KIND.photo : IMAGE_KIND[shape.image];
     const shot = shape.usesShot && slide.toont_product && !input.avatar ? shotLine(post.choice) : null;

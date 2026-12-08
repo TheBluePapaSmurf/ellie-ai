@@ -55,7 +55,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.1.0';
+  readonly version = 'post-planner-1.2.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -177,7 +177,7 @@ function slidesBlock(choice: PostChoice, language: CarouselLanguage): string {
 function textRule(shape: PostSlideShape, choice: PostChoice): string {
   if (shape.layout === 'chat') {
     const limits = CHAT_MESSAGES[choice.variant ?? 'A'];
-    return `"tekst" is de chat: ${limits.min} tot ${limits.max} berichten, elk als apart item dat begint met "A: " of "B: " (een grappige foto als bijlage schrijf je als "A: [bijlage] korte omschrijving van wat er op de foto te zien is"; hooguit één bijlage per chat, Ellie laat die foto maken en zet hem in de chat), maximaal ${POST_LIMITS.textChars} tekens per bericht; "beeldprompt" beschrijft alleen de sfeer, Ellie tekent het chatscherm`;
+    return `"tekst" is de chat: ${limits.min} tot ${limits.max} berichten, elk als apart item dat begint met "A: " of "B: " (een foto als bijlage schrijf je als "A: [bijlage] korte omschrijving"; een bijlage is altijd een gewone foto van alleen het product, zonder mensen en zonder tekst, dus laat de chat daarover gaan, bijvoorbeeld iemand die laat zien wat ze net binnen heeft; hooguit één bijlage per chat, Ellie laat die foto maken en zet hem in de chat), maximaal ${POST_LIMITS.textChars} tekens per bericht; "beeldprompt" beschrijft alleen de sfeer, Ellie tekent het chatscherm`;
   }
   const limits = LAYOUT_TEXTS[shape.layout as Exclude<typeof shape.layout, 'chat'>];
   const count = limits.min === limits.max ? `precies ${limits.min}` : `${limits.min} tot ${limits.max}`;
