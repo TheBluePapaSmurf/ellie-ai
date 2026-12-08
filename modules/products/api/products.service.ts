@@ -58,7 +58,11 @@ export class ProductsService {
 
   async list(userId: string, query: ListProductsQuery): Promise<ProductPageDto> {
     const limit = clampPageSize(query.limit);
-    const rows = await this.products.listByUser(userId, { limit, after: decodeCursor(query.cursor) });
+    const rows = await this.products.listByUser(userId, {
+      limit,
+      after: decodeCursor(query.cursor),
+      search: query.q || undefined,
+    });
     const page = toCursorPage(rows, limit);
     const coverKeys = page.items.flatMap((p) => (p.coverThumbKey ? [p.coverThumbKey] : []));
     const coverUrls = new Map(coverKeys.map((key, i) => [key, i]));

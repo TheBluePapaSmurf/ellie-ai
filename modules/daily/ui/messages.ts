@@ -3,6 +3,7 @@ export const dailyMessages = {
     title: 'Daily Drops',
     intro:
       'Every day Ellie picks products, gives each one a different template than last time, and makes the posts with a caption and hashtags. Each drop stays here for 24 hours and is then deleted.',
+    extensionLink: 'Chrome extension: download, connect and schedule in TikTok Studio →',
     loading: 'Loading…',
     error: 'Something went wrong. Refresh the page to try again.',
     templates: {
@@ -28,7 +29,7 @@ export const dailyMessages = {
       startByOptions: { hour: 'At the time below', extension: 'By the Chrome extension' },
       startByHint: {
         hour: 'Ellie starts the drop at this hour.',
-        extension: 'From the time below, the extension first checks your showcase for new or changed products, then starts the drop. Chrome off at that time = the drop starts as soon as Chrome is on again that day.',
+        extension: 'Right after midnight (or when you open Chrome), the extension first checks your showcase for new or changed products, then starts the drop. Chrome off all day = no drop that day.',
       },
       model: 'Model',
       language: 'Language of captions and price text',

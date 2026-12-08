@@ -8,7 +8,7 @@
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://www.tiktok.com/tiktokstudio/*"], "js": ["studio.js"], "run_at": "document_idle" },
-    { "matches": ["__APP__/admin/extension/connect*"], "js": ["connect.js"], "run_at": "document_idle" }
+    { "matches": ["__APP__/extension/connect*", "__APP__/admin/extension/connect*"], "js": ["connect.js"], "run_at": "document_idle" }
   ],
   "action": { "default_popup": "popup.html", "default_title": "Ellie" }
 }

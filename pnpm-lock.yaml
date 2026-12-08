@@ -1320,6 +1320,9 @@ importers:
       archiver:
         specifier: ^8.0.0
         version: 8.0.0(bare-buffer@3.7.3)
+      lucide-react:
+        specifier: ^1.84.0
+        version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
       next:
         specifier: ^16.4.6
         version: 16.4.6(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -1,13 +1,20 @@
 'use client';
 
+import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { PickerField } from '@ellie/ui';
+import { useEffect, useState } from 'react';
+import { Button, PickerField, type PickerOption } from '@ellie/ui';
+import type { ProductSummaryDto } from '../contracts';
 import { useProductList } from './use-products';
+
+function toOption(p: ProductSummaryDto): PickerOption {
+  return { value: p.id, title: p.name, description: p.brand, imageUrl: p.coverThumbUrl };
+}
 
 /**
  * Product field for the Studio: opens a centred pop-up with every product as a square photo tile.
- * Reuses the cached library list.
+ * Search (name, brand, TikTok product id) and "load more" page through large catalogues.
  */
 export function ProductPicker({
   value,
@@ -17,10 +24,23 @@ export function ProductPicker({
   onChange: (productId: string) => void;
 }) {
   const t = useTranslations('products.picker');
-  const list = useProductList();
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  // Search as you type, without a request per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const list = useProductList(24, search);
   const products = list.data?.pages.flatMap((page) => page.items) ?? [];
+  // The chosen product stays shown in the field when a search or page no longer contains it.
+  const [picked, setPicked] = useState<ProductSummaryDto | null>(null);
+  const found = products.find((p) => p.id === value);
+  useEffect(() => {
+    if (found) setPicked(found);
+  }, [found]);
 
-  if (list.isSuccess && products.length === 0) {
+  if (list.isSuccess && products.length === 0 && !search) {
     return (
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('label')}</span>
@@ -34,7 +54,7 @@ export function ProductPicker({
     );
   }
 
-  const selected = products.find((p) => p.id === value);
+  const selected = found ?? (picked?.id === value ? picked : undefined);
   return (
     <div className="flex flex-col gap-2">
       <PickerField
@@ -43,13 +63,40 @@ export function ProductPicker({
         placeholder={t('choose')}
         closeLabel={t('close')}
         value={value}
-        onChange={onChange}
-        options={products.map((p) => ({
-          value: p.id,
-          title: p.name,
-          description: p.brand,
-          imageUrl: p.coverThumbUrl,
-        }))}
+        onChange={(id) => {
+          const product = products.find((p) => p.id === id);
+          if (product) setPicked(product);
+          onChange(id);
+        }}
+        options={products.map(toOption)}
+        selectedOption={selected ? toOption(selected) : null}
+        emptyText={list.isSuccess ? t('noResults') : undefined}
+        toolbar={
+          <label className="relative flex items-center">
+            <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-ink-muted" />
+            <input
+              type="search"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={t('searchPlaceholder')}
+              aria-label={t('search')}
+              className="h-10 w-full rounded-[var(--radius-control)] bg-surface pr-3 pl-9 text-sm ring-1 ring-line ring-inset focus-visible:ring-2 focus-visible:ring-cyc focus-visible:outline-none"
+            />
+          </label>
+        }
+        more={
+          list.hasNextPage ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-center"
+              disabled={list.isFetchingNextPage}
+              onClick={() => void list.fetchNextPage()}
+            >
+              {list.isFetchingNextPage ? t('loading') : t('loadMore')}
+            </Button>
+          ) : null
+        }
         footer={
           <Link href="/products" className="text-sm font-medium text-cyc hover:underline">
             {t('manage')}

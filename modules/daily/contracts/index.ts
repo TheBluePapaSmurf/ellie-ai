@@ -172,9 +172,13 @@ export interface CompleteDailyDrop {
   unusable: { entryId: string; productName: string; reason: string }[];
 }
 
-/** Port for other modules (post-scheduler): the user's current drop, only once it is complete. */
+/**
+ * Port for other modules (post-scheduler): the user's current drop, only once it is complete.
+ * With `runId`: that drop instead (an older one that hasn't expired, so its posts can still be
+ * finished after the next day's drop started).
+ */
 export interface DailyPosts {
-  completeDrop(userId: string): Promise<CompleteDailyDrop | null>;
+  completeDrop(userId: string, runId?: string): Promise<CompleteDailyDrop | null>;
 }
 
 export const DAILY_POSTS = Symbol('DAILY_POSTS');

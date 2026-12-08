@@ -114,8 +114,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     await db.dailySchedule.create({ data: { userId: user, ...schedule } });
     await db.dailySchedule.create({ data: { userId: poorUser, ...schedule } });
     for (const id of [customUser, cappedUser]) await db.dailySchedule.create({ data: { userId: id, ...schedule } });
-    // Run hour 0: the extension's start is always past "Ready from" (the API uses the real clock).
-    await db.dailySchedule.create({ data: { userId: extensionUser, ...schedule, runHour: 0, startBy: 'extension' } });
+    await db.dailySchedule.create({ data: { userId: extensionUser, ...schedule, startBy: 'extension' } });
     await db.customPlan.create({ data: { userId: customUser, assignedBy: 'test-admin' } });
     await db.customPlan.create({ data: { userId: cappedUser, monthlyCapCents: 1, assignedBy: 'test-admin' } });
     await db.dailyPin.create({ data: { id: newId(), userId: user, productId: catalog[5]!.id, offer: { price: { kind: 'percent', percent: 20 } } } });
@@ -153,20 +152,17 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect((await service.extensionStatus(extensionUser)).state).toBe('due');
     const first = await service.startFromExtension(extensionUser);
     expect(first.state).toBe('started');
-    expect(await service.startFromExtension(extensionUser)).toEqual({ state: 'already', runDate: first.runDate, runHour: 0 });
+    expect(await service.startFromExtension(extensionUser)).toEqual({ state: 'already', runDate: first.runDate, runHour: 7 });
     expect(await db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM outbox_events WHERE payload->>'userId' = ${extensionUser} AND topic = 'daily'`).toEqual([{ n: 1n }]);
     expect(await service.startFromExtension(`test-${newId()}`)).toEqual({ state: 'not-set-up', runDate: null });
   });
 
-  it('makes the extension wait until the schedule’s run hour', async () => {
+  it('lets the extension start the drop before the run hour (the hour is for the hourly start only)', async () => {
     const early = `test-${newId()}`;
-    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-    if (hour === 23) return; // no later hour left today
     await db.dailySchedule.create({ data: { userId: early, enabled: true, runHour: 23, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: ['product-only'], startBy: 'extension' } });
     try {
       const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library);
-      expect(await service.startFromExtension(early)).toMatchObject({ state: 'waiting', runHour: 23 });
-      expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: early } })).lastRunDate).toBeNull();
+      expect((await service.extensionStatus(early)).state).toBe('due');
     } finally {
       await db.dailySchedule.delete({ where: { userId: early } });
     }

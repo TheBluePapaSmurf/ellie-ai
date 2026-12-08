@@ -24,8 +24,8 @@ export class DailyPostsReader implements DailyPosts {
     private readonly daily: DailyService,
   ) {}
 
-  async completeDrop(userId: string): Promise<CompleteDailyDrop | null> {
-    const { run } = await this.daily.today(userId);
+  async completeDrop(userId: string, runId?: string): Promise<CompleteDailyDrop | null> {
+    const { run } = runId ? await this.daily.runById(userId, runId) : await this.daily.today(userId);
     if (!run || run.status !== 'generating' || dropInProgress(run)) return null;
 
     const [schedule, catalog, assets] = await Promise.all([

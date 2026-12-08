@@ -45,17 +45,32 @@ export class PrismaProductRepository implements ProductRepository {
 
   async listByUser(
     userId: string,
-    { limit, after }: { limit: number; after: CursorPosition | null },
+    { limit, after, search }: { limit: number; after: CursorPosition | null; search?: string },
   ): Promise<ProductSummaryRecord[]> {
     const afterDate = after ? new Date(after.createdAt) : null;
+    const term = search?.trim();
+    const contains = term ? { contains: term, mode: 'insensitive' as const } : null;
     // One query: cover thumbnail + image count are loaded with the page, never per row.
     const rows = await this.db.product.findMany({
       where: {
         userId,
         deletedAt: null,
-        ...(afterDate && after
-          ? { OR: [{ createdAt: { lt: afterDate } }, { createdAt: afterDate, id: { lt: after.id } }] }
-          : {}),
+        AND: [
+          afterDate && after
+            ? { OR: [{ createdAt: { lt: afterDate } }, { createdAt: afterDate, id: { lt: after.id } }] }
+            : {},
+          contains
+            ? {
+                OR: [
+                  { name: contains },
+                  { shortName: contains },
+                  { brand: contains },
+                  { shortBrand: contains },
+                  { tiktokProductId: contains },
+                ],
+              }
+            : {},
+        ],
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,

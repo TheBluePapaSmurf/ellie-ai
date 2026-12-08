@@ -80,7 +80,10 @@ export interface ProductImageChanges {
 /** Persistence port. Every read is scoped to the owner, so cross-user access is impossible by construction. */
 export interface ProductRepository {
   /** Returns up to `limit + 1` rows (the extra row signals a next page). Newest first. */
-  listByUser(userId: string, page: { limit: number; after: CursorPosition | null }): Promise<ProductSummaryRecord[]>;
+  listByUser(
+    userId: string,
+    page: { limit: number; after: CursorPosition | null; search?: string },
+  ): Promise<ProductSummaryRecord[]>;
   findOwned(userId: string, productId: string): Promise<ProductRecord | null>;
   /** The live product linked to this TikTok Shop product (at most one: unique index). */
   findByShopProduct(userId: string, tiktokProductId: string): Promise<ProductRecord | null>;

@@ -1,7 +1,7 @@
 import { EXTENSION_CONNECTED_MESSAGE, EXTENSION_READY_MESSAGE, EXTENSION_TOKEN_MESSAGE } from '@ellie/mod-post-scheduler/contracts/extension';
 
 /**
- * Content script on APP_URL/admin/extension/connect: tells the page the extension is installed and
+ * Content script on APP_URL/extension/connect (and the legacy /admin/extension/connect): tells the page the extension is installed and
  * passes the token the page creates to the service worker. Same-window messages only.
  */
 function announce() {

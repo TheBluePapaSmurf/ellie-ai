@@ -12,11 +12,11 @@ export type DailyStartBy = 'hour' | 'extension';
 /**
  * started: today's drop is being made now; already: today's drop exists (made earlier);
  * disabled: Daily Drops are switched off; not-set-up: no Daily Drop settings saved yet;
- * waiting: too early, the drop starts from the schedule's run hour ("Ready from");
- * due (status only): the run hour has passed and today's drop can be started.
+ * due (status only): today's drop hasn't been made and can be started now.
+ * The run hour doesn't apply: the extension starts the drop with its first check of the day.
  */
 export interface DailyExtensionStartDto {
-  state: 'started' | 'already' | 'disabled' | 'not-set-up' | 'waiting' | 'due';
+  state: 'started' | 'already' | 'disabled' | 'not-set-up' | 'due';
   /** Local date (YYYY-MM-DD) of the drop, in the schedule's time zone. */
   runDate: string | null;
   /** The schedule's run hour (0–23, its own time zone), when set up. */

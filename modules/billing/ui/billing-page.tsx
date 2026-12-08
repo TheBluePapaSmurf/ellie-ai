@@ -12,10 +12,12 @@ import { ACTIVE_STATUSES, BILLING_API, USAGE_INVOICES_API, type BillingOverviewD
 export interface BillingPageProps {
   /** Usage card of a custom plan (custom-plans module, plugged in by the page); shown instead of credits and plans. */
   customPlan?: ReactNode;
+  /** Extra account sections plugged in by the page (e.g. the Chrome extension download); shown for every funding type. */
+  extras?: ReactNode;
 }
 
 /** Account → plan and credits. Payments happen on Stripe's hosted pages (Checkout, Customer Portal). */
-export function BillingPage({ customPlan }: BillingPageProps = {}) {
+export function BillingPage({ customPlan, extras }: BillingPageProps = {}) {
   const t = useTranslations('billing');
   const format = useFormatter();
   const params = useSearchParams();
@@ -80,6 +82,7 @@ export function BillingPage({ customPlan }: BillingPageProps = {}) {
           <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('customTitle')}</h1>
         </header>
         {customPlan}
+        {extras}
         <UsageInvoices />
         {subscribed ? <Banner tone="warning">{t('customWithSubscription')}</Banner> : null}
       </div>
@@ -132,6 +135,8 @@ export function BillingPage({ customPlan }: BillingPageProps = {}) {
       </section>
 
       <p className="-mt-6 text-sm text-ink-muted">{t('credits.expiryNote')}</p>
+
+      {extras}
 
       <section className="grid gap-4 md:grid-cols-3">
         {data?.plans.map((plan) => (

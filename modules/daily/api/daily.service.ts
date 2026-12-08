@@ -158,9 +158,9 @@ export class DailyService {
   }
 
   /**
-   * Whether the extension may start today's drop now. Not before the schedule's run hour
-   * ("Ready from", its own time zone): the extension asks again every few minutes and only then
-   * checks the showcase and starts the drop. Asking also marks the schedule as extension-started.
+   * Whether the extension may start today's drop now: as soon as the day begins (its first check
+   * after midnight, or when Chrome opens), whatever the run hour, which only applies to the
+   * hourly start (user decision 2026-12-07). Asking also marks the schedule as extension-started.
    */
   async extensionStatus(userId: string): Promise<DailyExtensionStartDto> {
     const row = await this.db.dailySchedule.findUnique({ where: { userId }, select: { enabled: true, timezone: true, runHour: true, lastRunDate: true, startBy: true } });
@@ -169,7 +169,6 @@ export class DailyService {
     if (!row.enabled) return { state: 'disabled', runDate: null, runHour: row.runHour };
     const local = localNow(new Date(), row.timezone);
     if (row.lastRunDate !== null && row.lastRunDate >= local.date) return { state: 'already', runDate: local.date, runHour: row.runHour };
-    if (local.hour < row.runHour) return { state: 'waiting', runDate: local.date, runHour: row.runHour };
     return { state: 'due', runDate: local.date, runHour: row.runHour };
   }
 
@@ -209,9 +208,19 @@ export class DailyService {
   }
 
   /** The current drop with its posts. One query per kind of data, never per post. */
-  async today(userId: string): Promise<DailyTodayDto> {
+  today(userId: string): Promise<DailyTodayDto> {
+    return this.liveRun(userId);
+  }
+
+  /** One drop of the user that hasn't expired yet (e.g. yesterday's, after today's has started). */
+  runById(userId: string, runId: string): Promise<DailyTodayDto> {
+    return this.liveRun(userId, runId);
+  }
+
+  /** The newest unexpired drop, or the given one if it hasn't expired. */
+  private async liveRun(userId: string, runId?: string): Promise<DailyTodayDto> {
     const run = await this.db.dailyRun.findFirst({
-      where: { userId, status: { not: 'expired' }, expiresAt: { gt: new Date() } },
+      where: { userId, ...(runId ? { id: runId } : {}), status: { not: 'expired' }, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,

@@ -22,6 +22,13 @@ import { afterFailure, shownStatus } from '../domain/tasks';
 
 const MINUTE = 60_000;
 
+type ClaimedTask = NonNullable<ClaimResultDto['task']>;
+
+/** A task the extension may take now: waiting, or claimed by a lease that ran out. */
+function claimable(now: Date) {
+  return { attempts: { lt: MAX_ATTEMPTS }, OR: [{ status: 'waiting' }, { status: 'claimed', leaseUntil: { lt: now } }] };
+}
+
 const ROW_SELECT = {
   id: true,
   entryId: true,
@@ -49,26 +56,45 @@ export class PostSchedulerService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  /**
+   * Unfinished posts of an earlier drop go first: the next day's drop starts just after midnight
+   * (extension) and may still be generating, but yesterday's posts stay claimable until their drop
+   * expires. Then the newest complete drop.
+   */
   async claim(userId: string): Promise<ClaimResultDto> {
-    const drop = await this.daily.completeDrop(userId);
-    if (!drop) return { state: 'idle', task: null };
     const now = this.clock.now();
-    if (drop.expiresAt <= now) return { state: 'idle', task: null };
-    await this.ensureTasks(userId, drop, now);
+    const leftovers = await this.db.scheduledPost.findMany({
+      where: { userId, expiresAt: { gt: now }, ...claimable(now) },
+      orderBy: { scheduledAt: 'asc' },
+      distinct: ['runId'],
+      select: { runId: true },
+    });
+    for (const { runId } of leftovers) {
+      const drop = await this.daily.completeDrop(userId, runId);
+      if (!drop || drop.expiresAt <= now) continue;
+      const task = await this.claimFrom(userId, drop, now);
+      if (task) return { state: 'task', task };
+    }
 
+    const drop = await this.daily.completeDrop(userId);
+    if (!drop || drop.expiresAt <= now) return { state: 'idle', task: null };
+    await this.ensureTasks(userId, drop, now);
+    const task = await this.claimFrom(userId, drop, now);
+    if (task) return { state: 'task', task };
+    const open = await this.db.scheduledPost.count({ where: { userId, runId: drop.runId, ...claimable(now) } });
+    return open > 0 ? { state: 'idle', task: null } : { state: 'done', task: null };
+  }
+
+  /** Leases the drop's next task, or null when it has none left (or lost every race). */
+  private async claimFrom(userId: string, drop: CompleteDailyDrop, now: Date): Promise<ClaimedTask | null> {
     // A few tries: another tab of the same user may win a race for the same task.
     for (let round = 0; round < 3; round++) {
       const next = await this.db.scheduledPost.findFirst({
-        where: {
-          userId,
-          runId: drop.runId,
-          attempts: { lt: MAX_ATTEMPTS },
-          OR: [{ status: 'waiting' }, { status: 'claimed', leaseUntil: { lt: now } }],
-        },
+        where: { userId, runId: drop.runId, ...claimable(now) },
         orderBy: { scheduledAt: 'asc' },
         select: ROW_SELECT,
       });
-      if (!next) return { state: 'done', task: null };
+      if (!next) return null;
       const post = drop.posts.find((p) => p.entryId === next.entryId);
       if (!post) {
         await this.db.scheduledPost.update({ where: { id: next.id }, data: { status: 'skipped', error: 'The post is no longer available' } });
@@ -85,20 +111,17 @@ export class PostSchedulerService {
       });
       if (count === 0) continue;
       return {
-        state: 'task',
-        task: {
-          id: next.id,
-          productName: post.productName,
-          scheduledAt: scheduledAt.toISOString(),
-          caption: post.caption,
-          hashtags: post.hashtags,
-          tiktokProductId: post.tiktokProductId,
-          images: post.images,
-          attempt: next.attempts + 1,
-        },
+        id: next.id,
+        productName: post.productName,
+        scheduledAt: scheduledAt.toISOString(),
+        caption: post.caption,
+        hashtags: post.hashtags,
+        tiktokProductId: post.tiktokProductId,
+        images: post.images,
+        attempt: next.attempts + 1,
       };
     }
-    return { state: 'idle', task: null };
+    return null;
   }
 
   async report(userId: string, taskId: string, input: TaskResultInput): Promise<ScheduledPostDto> {
@@ -165,11 +188,19 @@ export class PostSchedulerService {
     });
   }
 
-  /** The task's own time, or (when that has come too close) the earliest free time of the drop. */
+  /**
+   * The task's own time, or (when that has come too close) the earliest free time. Every drop of
+   * the user counts: an earlier drop's posts may still be planned while the next one is handled.
+   */
   private async timeStillAhead(userId: string, drop: CompleteDailyDrop, taskId: string, current: Date, now: Date): Promise<Date | null> {
     if (current.getTime() >= now.getTime() + MIN_LEAD_MINUTES * MINUTE) return current;
     const others = await this.db.scheduledPost.findMany({
-      where: { userId, runId: drop.runId, id: { not: taskId }, status: { in: ['waiting', 'claimed', 'scheduled', 'draft'] } },
+      where: {
+        userId,
+        id: { not: taskId },
+        status: { in: ['waiting', 'claimed', 'scheduled', 'draft'] },
+        scheduledAt: { gte: new Date(now.getTime() - MIN_GAP_MINUTES * MINUTE) },
+      },
       select: { scheduledAt: true },
     });
     return nextFreeSlot(
