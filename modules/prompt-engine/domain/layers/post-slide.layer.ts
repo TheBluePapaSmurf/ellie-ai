@@ -62,6 +62,14 @@ const SPACE: Record<Exclude<PostLayout, 'chat'>, string> = {
   'collage-labels': 'Short labels are added later on each photo: keep a calm strip at the top of each panel.',
 };
 
+/**
+ * The two queues of slechte_goede_rij: the contrast is the joke, so it is fixed here and doesn't
+ * depend on the planner's description.
+ */
+const TWO_QUEUES =
+  'LEFT booth (the bad choice): red accents everywhere (red awning, red light, red tones); a long, crowded queue of angry, irritated people (frowning, arms crossed, shouting, checking the time); the booth is completely sold out, with empty shelves and empty boxes, and the cashier is panicking with hands on the head. ' +
+  'RIGHT booth (the good choice): green and gold accents with a warm glow and sparkles; the shelves are full of the product; only ONE customer stands there, and the smiling cashier happily hands the product to that customer, who takes it and looks back at the camera with a big, happy smile.';
+
 const NO_TEXT =
   'The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is).';
 
@@ -121,7 +129,8 @@ export class PostSlideLayer implements PromptLayer {
     const shot = shape.usesShot && slide.toont_product && !input.avatar ? shotLine(post.choice) : null;
     const audience = shape.image !== 'collage' ? audienceRule : null;
     const shows = slide.toont_product ? `${capitalise(product)} is clearly visible and looks exactly like the product photos.` : `${capitalise(product)} is not in this image.`;
-    draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, shot, shows, audience].filter(Boolean).join(' '));
+    const queues = shape.layout === 'two-boards' ? TWO_QUEUES : null;
+    draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, queues, shot, shows, audience].filter(Boolean).join(' '));
 
     if (input.avatar && shape.usesShot && Object.keys(input.avatar.attributes).length > 0) {
       draft.add('subject', this.name, `The person: ${describePerson(input.avatar, presets, provider, draft).trim()}.`);

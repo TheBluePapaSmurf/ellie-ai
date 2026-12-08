@@ -356,6 +356,15 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(spec.postOverlay?.chat?.messages[1]).toMatchObject({ attachment: true });
   });
 
+  it('draws the bad queue angry and sold out in red, the good one handing over the product in green and gold', () => {
+    const spec = build(choice('slechte_goede_rij', 2), 0);
+    expect(spec.positive).toContain('red accents');
+    expect(spec.positive).toContain('sold out');
+    expect(spec.positive).toContain('green and gold accents');
+    expect(spec.positive).toContain('happily hands the product');
+    expect(spec.references.some((r) => r.role === 'PRODUCT_REFERENCE')).toBe(true);
+  });
+
   it("shows a women's product only on a woman (a man may give it as a gift)", () => {
     const c = { ...choice('verhaal', 2), productShot: 'man' as const, audience: 'women' as const };
     const spec = build(c, 1);

@@ -130,5 +130,17 @@
       "templateId": "probleem_oplossing"
     },
     "sortOrder": 60
+  },
+  {
+    "category": "post-templates",
+    "key": "slechte-goede-rij",
+    "version": 3,
+    "label": "Slechte rij, goede rij",
+    "description": "Post-template slechte_goede_rij: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: slechte_goede_rij\nSlide 1: een kleurrijke cartoon met twee kraampjes naast elkaar. \"Rij\" betekent hier wachtrij.\n- Links (rood geaccentueerd): een overvolle wachtrij van boze, geïrriteerde mensen. Het product is daar helemaal uitverkocht (lege schappen) en de kassamedewerker staat in paniek. Het bord toont de slechte of dure keuze.\n- Rechts (groen of goud geaccentueerd, stralend): één klant, de enige in de rij. De kassamedewerker geeft blij het product aan die klant, die het aanneemt en vrolijk naar de camera kijkt. Het bord toont de goede of goedkope keuze: dit product.\nSlide 2: een realistische foto van het product in een mooie omgeving, met een korte oproep en pijlen naar beneden.\nSlide 3 (bij 3 slides): het product bij een man of vrouw in gebruik, met een feitje. De oproep verhuist dan naar deze slide.\nTekst slide 1: alleen op de twee borden, maximaal 6 woorden per bord.\nStijlvoorbeeld: links \"Airfryer in de winkel\", rechts \"Deze airfryer, voor bijna niks\".\nRegel: de grap is het contrast tussen de twee wachtrijen, niet de korting. Zet op geen enkel bord een prijs of bedrag.\nRegel: de slechte keuze is algemeen en merkloos.\nVariatie: wissel het contrast (duur/goedkoop, slecht/goed, saai/leuk) en de plek, zoals een kermis, vliegveld, club of kassa.\nBeeld slide 1: de borden boven de kraampjes zijn leeg (effen kleur, geen letters); Ellie zet de tekst er zelf op.",
+    "data": {
+      "templateId": "slechte_goede_rij"
+    },
+    "sortOrder": 70
   }
 ]

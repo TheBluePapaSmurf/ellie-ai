@@ -486,7 +486,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/2/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. LEFT booth (the bad choice): red accents everywhere (red awning, red light, red tones); a long, crowded queue of angry, irritated people (frowning, arms crossed, shouting, checking the time); the booth is completely sold out, with empty shelves and empty boxes, and the cashier is panicking with hands on the head. RIGHT booth (the good choice): green and gold accents with a warm glow and sparkles; the shelves are full of the product; only ONE customer stands there, and the smiling cashier happily hands the product to that customer, who takes it and looks back at the camera with a big, happy smile. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -560,7 +560,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/3/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. LEFT booth (the bad choice): red accents everywhere (red awning, red light, red tones); a long, crowded queue of angry, irritated people (frowning, arms crossed, shouting, checking the time); the booth is completely sold out, with empty shelves and empty boxes, and the cashier is panicking with hands on the head. RIGHT booth (the good choice): green and gold accents with a warm glow and sparkles; the shelves are full of the product; only ONE customer stands there, and the smiling cashier happily hands the product to that customer, who takes it and looks back at the camera with a big, happy smile. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 

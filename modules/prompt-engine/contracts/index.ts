@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.19.0';
+export const ENGINE_VERSION = '1.20.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -891,11 +891,11 @@ export const POST_TEMPLATE_SHAPES: Record<PostTemplateId, PostTemplateShape> = {
   slechte_goede_rij: {
     slides: {
       2: [
-        S({ role: 'hook', layout: 'two-boards', image: 'cartoon', product: 'any' }),
+        S({ role: 'hook', layout: 'two-boards', image: 'cartoon', product: 'yes' }),
         S({ role: 'product', layout: 'caption-bottom', image: 'photo', cta: 'required' }),
       ],
       3: [
-        S({ role: 'hook', layout: 'two-boards', image: 'cartoon', product: 'any' }),
+        S({ role: 'hook', layout: 'two-boards', image: 'cartoon', product: 'yes' }),
         S({ role: 'product', layout: 'caption-bottom', image: 'photo' }),
         S({ role: 'product', layout: 'caption-bottom', image: 'photo', usesShot: true, cta: 'required' }),
       ],
