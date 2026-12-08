@@ -1,5 +1,17 @@
 import { GlobalFonts, Path2D, createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
-import { FONT_FAMILIES, ICON_PATHS, TEXT_LAYOUT, type EditDocument, type IconName, type StickerLayer, type TextLayer } from '../contracts';
+import {
+  FONT_FAMILIES,
+  ICON_PATHS,
+  TEXT_LAYOUT,
+  layoutChat,
+  roundedRectPath,
+  type ChatLayer,
+  type ChatWeight,
+  type EditDocument,
+  type IconName,
+  type StickerLayer,
+  type TextLayer,
+} from '../contracts';
 import { wrapText } from '../domain/default-layers';
 
 const FONT_FILES: [family: string, file: string][] = [
@@ -12,6 +24,12 @@ const FONT_FILES: [family: string, file: string][] = [
   [FONT_FAMILIES.sans, '@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf'],
   [FONT_FAMILIES.sans, '@expo-google-fonts/instrument-sans/700Bold/InstrumentSans_700Bold.ttf'],
 ];
+
+/**
+ * Emoji come from the system colour-emoji font (fonts-noto-color-emoji in docker/Dockerfile).
+ * Skia only falls back to it when it is named; on Windows/macOS the system fallback still applies.
+ */
+const EMOJI_FALLBACK = ', "Noto Color Emoji"';
 
 let fontsReady = false;
 /** The same font files the browser loads, so server output matches the editor preview. */
@@ -26,7 +44,7 @@ let measurer: SKRSContext2D | null = null;
 export function measureEm(text: string, font: TextLayer['font'], weight: TextLayer['weight']): number {
   ensureFonts();
   measurer ??= createCanvas(8, 8).getContext('2d');
-  measurer.font = `${weight} 100px "${FONT_FAMILIES[font]}"`;
+  measurer.font = `${weight} 100px "${FONT_FAMILIES[font]}"${EMOJI_FALLBACK}`;
   return measurer.measureText(text).width / 100;
 }
 
@@ -45,11 +63,71 @@ export async function renderEdit(
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0);
+  if (document.chat) drawChat(ctx, document.chat, width, height, null);
   // Stickers first, so text always stays on top and readable.
   for (const sticker of document.stickers ?? []) drawSticker(ctx, sticker, width, height);
   for (const layer of document.layers) drawLayer(ctx, layer, width, height);
   const data = output === 'image/jpeg' ? await canvas.encode('jpeg', 92) : await canvas.encode('png');
   return { data, mimeType: output };
+}
+
+/** Chat text is measured in the chat font (Instrument Sans), exactly as drawn. */
+export const measureChatEm = (text: string, weight: ChatWeight): number => measureEm(text, 'sans', weight);
+
+/**
+ * A complete chat screenshot from a blank canvas (no image model, no credits): the layout from
+ * contracts/chat.ts drawn at width × height, as PNG.
+ */
+export async function renderChatScreen(layer: ChatLayer, width: number, height: number, photo?: Buffer): Promise<Buffer> {
+  ensureFonts();
+  const canvas = createCanvas(Math.round(width), Math.round(height));
+  drawChat(canvas.getContext('2d'), layer, canvas.width, canvas.height, photo ? await loadImage(photo) : null);
+  return canvas.toBuffer('image/png');
+}
+
+/** Draws the shared chat layout: the browser editor draws the same shapes as SVG. */
+function drawChat(ctx: SKRSContext2D, layer: ChatLayer, width: number, height: number, photo: Awaited<ReturnType<typeof loadImage>> | null): void {
+  const drawing = layoutChat(layer, width, height, measureChatEm);
+  ctx.save();
+  for (const shape of drawing.shapes) {
+    if (shape.kind === 'path') {
+      const path = new Path2D(shape.d);
+      if (shape.fill) {
+        ctx.fillStyle = shape.fill;
+        ctx.fill(path);
+      }
+      if (shape.stroke) {
+        ctx.strokeStyle = shape.stroke;
+        ctx.lineWidth = shape.lineWidth ?? 1;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke(path);
+      }
+    } else if (shape.kind === 'text') {
+      ctx.font = `${shape.weight} ${shape.size}px "${FONT_FAMILIES.sans}"${EMOJI_FALLBACK}`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = shape.align;
+      ctx.fillStyle = shape.color;
+      ctx.fillText(shape.text, shape.x, shape.y);
+    } else if (shape.kind === 'photo') {
+      ctx.save();
+      ctx.clip(new Path2D(roundedRectPath(shape.x, shape.y, shape.w, shape.h, shape.radius)));
+      if (photo) {
+        // Cover: fill the box, crop the overflow around the centre.
+        const scale = Math.max(shape.w / photo.width, shape.h / photo.height);
+        const w = photo.width * scale;
+        const h = photo.height * scale;
+        ctx.drawImage(photo, shape.x + (shape.w - w) / 2, shape.y + (shape.h - h) / 2, w, h);
+      } else {
+        ctx.fillStyle = '#C9CED3';
+        ctx.fillRect(shape.x, shape.y, shape.w, shape.h);
+      }
+      ctx.restore();
+    } else {
+      drawIcon(ctx, shape.name, { x: shape.x, y: shape.y, size: shape.size, rotation: 0 }, shape.color, false, null, 0);
+    }
+  }
+  ctx.restore();
 }
 
 const SHADOW = 'rgba(0,0,0,0.35)';
@@ -65,7 +143,7 @@ function drawLayer(ctx: SKRSContext2D, layer: TextLayer, width: number, height: 
   const iconSize = layer.icon ? fontSize * TEXT_LAYOUT.icon : 0;
   const iconSpace = layer.icon ? iconSize + fontSize * TEXT_LAYOUT.iconGap : 0;
   const outline = layer.outline ? fontSize * (layer.outlineWidth ?? TEXT_LAYOUT.outline) : 0;
-  ctx.font = `${layer.weight} ${fontSize}px "${FONT_FAMILIES[layer.font]}"`;
+  ctx.font = `${layer.weight} ${fontSize}px "${FONT_FAMILIES[layer.font]}"${EMOJI_FALLBACK}`;
   ctx.textBaseline = 'middle';
 
   const text = layer.icon?.position === 'before' ? ICON_MARK + layer.text : layer.icon?.position === 'after' ? layer.text + ICON_MARK : layer.text;

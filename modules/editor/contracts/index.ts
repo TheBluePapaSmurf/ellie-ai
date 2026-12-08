@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import { ChatLayer } from './chat';
 import { ICON_PATHS } from './icons';
+
+export * from './chat';
 
 /**
  * Public contract of the editor. An edit is a small JSON document of text layers on top of the
@@ -73,6 +76,11 @@ export const EditDocument = z.object({
   version: z.literal(1),
   layers: z.array(TextLayer).max(16, 'Use at most 16 text layers'),
   stickers: z.array(StickerLayer).max(12, 'Use at most 12 stickers').optional(),
+  /**
+   * At most one chat screenshot, drawn by code over the whole image (under stickers and text).
+   * Shown read-only in the browser editor.
+   */
+  chat: ChatLayer.optional(),
 });
 export type EditDocument = z.infer<typeof EditDocument>;
 
@@ -109,7 +117,8 @@ export const TEXT_LAYOUT = {
 } as const;
 
 /** Whether a document draws anything at all. */
-export const hasContent = (document: EditDocument): boolean => document.layers.length > 0 || (document.stickers?.length ?? 0) > 0;
+export const hasContent = (document: EditDocument): boolean =>
+  document.layers.length > 0 || (document.stickers?.length ?? 0) > 0 || Boolean(document.chat);
 
 export const EDITOR_API = '/api/editor';
 
@@ -144,6 +153,41 @@ export interface OverlayApplier {
     content: SlideOverlayContent;
     palette?: BrandPalette;
   }): Promise<void>;
+  /** A post-template slide's copy, laid out per layout (domain/post-layers.ts). */
+  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; content: PostSlideContent; palette?: BrandPalette }): Promise<void>;
+}
+
+/**
+ * Where Ellie sets a post slide's words (same names as prompt-engine `POST_LAYOUTS`, minus `chat`,
+ * which is a whole chat screen: `ChatLayer`).
+ */
+export const POST_TEXT_LAYOUTS = [
+  'caption-bottom',
+  'caption-center',
+  'caption-outline',
+  'top-outline',
+  'yellow-caps',
+  'two-boards',
+  'ad-benefits',
+  'corner-label',
+  'collage-labels',
+] as const;
+export type PostTextLayout = (typeof POST_TEXT_LAYOUTS)[number];
+
+/** A post slide's copy for the editor (texts already final; the offer already resolved). */
+export interface PostSlideContent {
+  layout: PostTextLayout;
+  texts: string[];
+  /** Benefit icon per text (prompt-engine icon names, mapped by the editor), ad-benefits only. */
+  icons?: string[];
+  /** Call to action, drawn with arrows pointing down. */
+  cta?: string;
+  /** An arrow to the right ("swipe"). */
+  swipeArrow: boolean;
+  /** The corner label's offer texts. */
+  offer?: OverlayContent;
+  /** Parts of the photo text must not cover (as for carousel slides). */
+  focus?: FocusBox[];
 }
 
 /**

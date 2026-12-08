@@ -16,6 +16,7 @@ import {
   type ProductDetailsDraftDto,
 } from '../contracts';
 import { HouseStyle } from './house-style';
+import { ProductOffer, type OfferDraft, type RenderDealEditor } from './product-offer';
 import { ShopPageImport } from './shop-page-import';
 import { requestUploadTicket, useDeleteProduct, useDetectBrandStyle, useProduct, useSaveProduct } from './use-products';
 import { FavoriteButton } from './product-library';
@@ -27,10 +28,13 @@ const PHOTO_UPLOADS: PhotoUploadConfig = {
   requestTicket: requestUploadTicket,
 };
 
-type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'priceCents' | 'tiktokProductId' | 'images', string>>;
+type FieldErrors = Partial<Record<'name' | 'brand' | 'description' | 'priceCents' | 'tiktokProductId' | 'offer' | 'images', string>>;
 
-/** Create (no id) or edit (id) a product. One form, one validation schema, shared with the API. */
-export function ProductEditor({ productId }: { productId?: string }) {
+/**
+ * Create (no id) or edit (id) a product. One form, one validation schema, shared with the API.
+ * `renderDealEditor` (plugged in by the page) adds the "Offer" section; without it the offer is left as it is.
+ */
+export function ProductEditor({ productId, renderDealEditor }: { productId?: string; renderDealEditor?: RenderDealEditor }) {
   const t = useTranslations('products.editor');
   const router = useRouter();
   const product = useProduct(productId);
@@ -46,6 +50,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  // The price as typed (null = untouched: the saved price), so the offer is checked against it live.
+  const [typedPrice, setTypedPrice] = useState<string | null>(null);
+  // The offer Save sends (null draft = untouched: the saved offer).
+  const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   if (productId && product.isError) {
@@ -61,6 +69,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
       setFormError(t('waitForUploads'));
       return;
     }
+    // The deal editor already shows why its offer can't be saved yet.
+    if (offerDraft?.problem) return;
     const form = new FormData(event.currentTarget);
     const parsed = CreateProductInput.safeParse({
       name: form.get('name'),
@@ -68,6 +78,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       description: form.get('description') ?? '',
       priceCents: parsePriceInput(String(form.get('price') ?? '')),
       tiktokProductId: String(form.get('tiktokProductId') ?? ''),
+      ...(renderDealEditor ? { offer: offerDraft ? offerDraft.offer : (product.data?.offer ?? null) } : {}),
       images: photos.toRefs(),
     });
     if (!parsed.success) {
@@ -85,7 +96,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
       if (productId) setSavedAt(Date.now());
       else router.replace(`/products/${saved.id}`);
     } catch (error) {
-      setFormError(error instanceof ApiError ? error.message : String(error));
+      // An offer that doesn't fit the price is reported next to the offer.
+      if (error instanceof ApiError && error.details?.field === 'offer') setErrors({ offer: error.message });
+      else setFormError(error instanceof ApiError ? error.message : String(error));
     }
   }
 
@@ -105,6 +118,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       const element = form.elements.namedItem(field);
       if (value !== null && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) element.value = value;
     }
+    if (draft.priceCents !== null) setTypedPrice(priceInputValue(draft.priceCents));
     setErrors({});
     setSavedAt(null);
     return draft.photos.filter((photo) =>
@@ -113,6 +127,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
   }
 
   const detail = product.data;
+  const typedCents = typedPrice === null ? null : parsePriceInput(typedPrice);
+  const standardPrice = typedPrice === null ? (detail?.priceCents ?? null) : typedCents !== null && !Number.isNaN(typedCents) ? typedCents : null;
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <Link href="/products" className="inline-flex items-center gap-1.5 self-start text-sm text-ink-muted hover:text-ink">
@@ -153,6 +169,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
             hint={t('priceHint')}
             inputMode="decimal"
             defaultValue={priceInputValue(detail?.priceCents)}
+            onChange={(e) => setTypedPrice(e.target.value)}
             error={errors.priceCents}
           />
           <TextField
@@ -165,6 +182,21 @@ export function ProductEditor({ productId }: { productId?: string }) {
             error={errors.tiktokProductId}
           />
         </div>
+
+        {renderDealEditor ? (
+          <ProductOffer
+            productId={productId ?? null}
+            saved={detail?.offer ?? null}
+            standardPriceCents={standardPrice}
+            value={offerDraft ?? { offer: detail?.offer ?? null, problem: null }}
+            onChange={(draft) => {
+              setOfferDraft(draft);
+              setErrors(({ offer: _, ...rest }) => rest);
+            }}
+            error={errors.offer}
+            renderDealEditor={renderDealEditor}
+          />
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-4 border-t border-line pt-6">
           <Button type="submit" size="lg" disabled={save.isPending || photos.isUploading}>

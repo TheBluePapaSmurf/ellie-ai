@@ -19,6 +19,8 @@ export const QueueName = {
   Daily: 'daily',
   /** Product library background work: the TikTok Shop import (one job per import run). */
   Products: 'products',
+  /** Bulk post batches: posts planned one after the other (text model), then created as jobs. */
+  Posts: 'posts',
 } as const;
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];
 

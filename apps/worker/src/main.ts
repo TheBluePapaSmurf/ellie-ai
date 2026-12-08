@@ -9,15 +9,27 @@ import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
-import { EditorPurgeListener, EditorService } from '@ellie/mod-editor/server';
-import { GENERATION_TOPIC } from '@ellie/mod-generation/contracts';
-import { CarouselPlanning, ChatPlanning, GenerationEventPublisher, GenerationProcessor, JobCreator, JobViews, TextModelFocusLocator } from '@ellie/mod-generation/server';
+import { EditorPurgeListener, EditorService, renderChatScreen } from '@ellie/mod-editor/server';
+import { GENERATION_TOPIC, POST_BATCH_TOPIC } from '@ellie/mod-generation/contracts';
+import {
+  CarouselPlanning,
+  EditorPostSlides,
+  ChatPlanning,
+  GenerationEventPublisher,
+  GenerationProcessor,
+  JobCreator,
+  JobViews,
+  PostBatchRunner,
+  PostPlanning,
+  TextModelFocusLocator,
+  type PostBatchJob,
+} from '@ellie/mod-generation/server';
 import { MEDIA_TOPIC, type MediaJob } from '@ellie/mod-media/contracts';
 import { MediaExportProcessor, MediaLibrary, MediaPurgeProcessor, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import { ModelRegistry } from '@ellie/mod-models/server';
 import { PRODUCTS_TOPIC, type ProductsJob } from '@ellie/mod-products/contracts';
 import { PrismaProductLooks, PrismaProductNames, PrismaProductRepository, ShopImportRunner, ShopImportStore, ShopProductSync, ShowcaseCatalog, createPrismaProductPorts } from '@ellie/mod-products/server';
-import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, ProductLookWriterV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
+import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostPlannerV1, ProductLookWriterV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
 import { createLogger } from '@ellie/observability';
@@ -84,11 +96,15 @@ async function main() {
   // Custom-plan users are funded at cost (usage charges) instead of credits.
   const ledger = new PrismaCreditLedger(db, undefined, new PrismaMeteredFunding(db, env.USD_EUR_RATE));
   const views = new JobViews(db, mediaReader, urls);
+  // Post slides: the editor sets the copy and draws chat screens (no image model).
+  const postSlides = new EditorPostSlides(editor, renderChatScreen);
   const processor = new GenerationProcessor({
     db,
     ledger,
     media: mediaWriter,
     overlay: editor,
+    postOverlay: postSlides,
+    postRenderer: postSlides,
     focus: new TextModelFocusLocator({ models, textModels, finder: new FocusFinderV1(), logger: logger.child({ component: 'focus' }) }),
     limiter: new RedisLimiter(redis),
     listeners: [new AvatarPortraitListener(db)],
@@ -104,6 +120,8 @@ async function main() {
   // Daily Drops: jobs are created by the same JobCreator the API uses (one creation path).
   const productPorts = createPrismaProductPorts(db);
   const avatarSource = new PrismaAvatarSource(db, mediaReader);
+  // Short spoken names for long shop titles and the audience (images and copy); filled after imports and before a drop.
+  const productNames = new PrismaProductNames({ db, models, textModels, namer: new ProductNamerV1(), logger: logger.child({ component: 'product-names' }) });
   const jobCreator = new JobCreator({
     db,
     ledger,
@@ -116,10 +134,10 @@ async function main() {
     avatars: avatarSource,
     carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
     chatPlanner: new ChatPlanning(productPorts.reader, models, new ChatWriterV1(), textModels, storage),
+    postPlanner: new PostPlanning(db, productPorts.reader, models, new PostPlannerV1(), textModels, storage, presets, avatarSource, productNames),
   });
+  const postBatches = new PostBatchRunner(db, jobCreator, logger.child({ component: 'post-batches' }));
   const dailyLogger = logger.child({ component: 'daily' });
-  // Short spoken names for long shop titles (images and copy); filled after imports and before a drop.
-  const productNames = new PrismaProductNames({ db, models, textModels, namer: new ProductNamerV1(), logger: logger.child({ component: 'product-names' }) });
   // Product looks: one photo + a written description per image instead of up to 4 photos (input tokens).
   const productLooks = new PrismaProductLooks({ db, storage, models, textModels, writer: new ProductLookWriterV1(), logger: logger.child({ component: 'product-looks' }) });
   const dailyRunner = new DailyRunner({
@@ -209,6 +227,16 @@ async function main() {
   );
   dailyWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'daily drop failed'));
 
+  const postsQueue = createQueue(QueueName.Posts, connection);
+  shutdown.register('posts-queue', () => postsQueue.close());
+  const postsWorker = createWorker<PostBatchJob>(
+    QueueName.Posts,
+    async ({ data }) => postBatches.run(data.batchId),
+    // Posts are planned one after the other (10–40 s each): a long lock, two batches at a time.
+    { connection, concurrency: 2, lockDuration: 10 * 60_000 },
+  );
+  postsWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'post batch failed'));
+
   const productsQueue = createQueue(QueueName.Products, connection);
   shutdown.register('products-queue', () => productsQueue.close());
   const productsWorker = createWorker<ProductsJob>(
@@ -263,6 +291,7 @@ async function main() {
       [MEDIA_TOPIC, mediaQueue],
       [DAILY_TOPIC, dailyQueue],
       [PRODUCTS_TOPIC, productsQueue],
+      [POST_BATCH_TOPIC, postsQueue],
     ]),
     logger.child({ component: 'outbox' }),
   );
@@ -282,6 +311,7 @@ async function main() {
   shutdown.register('maintenance-worker', () => maintenanceWorker.close());
   shutdown.register('daily-worker', () => dailyWorker.close());
   shutdown.register('products-worker', () => productsWorker.close());
+  shutdown.register('posts-worker', () => postsWorker.close());
   shutdown.register('generation-worker', () => generationWorker.close());
 
   shutdown.listen();

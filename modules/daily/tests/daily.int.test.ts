@@ -1,6 +1,7 @@
 /**
- * Integration test (PostgreSQL, `pnpm test:int`): a Daily Drop is planned, its jobs go through
- * the regular generation pipeline as `daily` assets (not in the library), captions are written,
+ * Integration test (PostgreSQL, `pnpm test:int`): a Daily Drop is planned, one post per product
+ * (2–3 slides, written one after another) goes through the regular generation pipeline as `daily`
+ * assets (not in the library), the post's caption and hook land on the entry,
  * a second run for the same day does nothing, and after 24 hours everything is deleted.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,14 +10,14 @@ import { InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
-import { CarouselPlanningService, ChatPlanningService, GenerationService } from '@ellie/mod-generation/api';
+import { CarouselPlanningService, ChatPlanningService, GenerationService, PostPlanningService } from '@ellie/mod-generation/api';
 import { GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
 import { MediaLibrary, PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import type { CatalogProduct, ProductCatalog, ProductReader } from '@ellie/mod-products/contracts';
 import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
-import { CarouselPlannerV1, ChatWriterV1, PostCopywriterV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
+import { CarouselPlannerV1, ChatWriterV1, PostCopywriterV1, PostPlannerV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
@@ -51,6 +52,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     tiktokProductId: null,
   }));
   let now = new Date('2026-12-06T08:00:00Z');
+  const TEMPLATES = ['verhaal', 'meme', 'probleem_oplossing'];
 
   let runner: DailyRunner;
   let maintenance: DailyMaintenance;
@@ -71,7 +73,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const products: ProductReader = {
       getForGeneration: async (_u, id) => {
         const p = catalog.find((c) => c.id === id);
-        return p ? { ...p, brandStyle: null, look: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] } : null;
+        return p ? { ...p, brandStyle: null, offer: null, look: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] } : null;
       },
     };
     const productCatalog: ProductCatalog = { listForDaily: async () => catalog };
@@ -79,7 +81,8 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const views = new JobViews(db, reader, urls);
     const planner = new CarouselPlanningService(products, models, new CarouselPlannerV1(), textModels, storage, { all: async () => presets });
     const chats = new ChatPlanningService(products, models, new ChatWriterV1(), textModels, storage);
-    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, undefined, planner, chats);
+    const posts = new PostPlanningService(db, products, models, new PostPlannerV1(), textModels, storage, { all: async () => presets });
+    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, undefined, planner, chats, posts);
     const logger = createLogger({ service: 'test', level: 'silent' });
     library = new MediaLibrary(db, storage, urls);
     runner = new DailyRunner({
@@ -110,7 +113,8 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
       listeners: [],
     });
 
-    const schedule = { enabled: true, productCount: 4, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, language: 'nl', templates: ['product-only', 'whatsapp-chat', 'product-carousel'] };
+    // No chat slide here: drawing it needs the editor's renderer (covered by the generation tests).
+    const schedule = { enabled: true, productCount: 4, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, language: 'nl', templates: TEMPLATES };
     await db.dailySchedule.create({ data: { userId: user, ...schedule } });
     await db.dailySchedule.create({ data: { userId: poorUser, ...schedule } });
     for (const id of [customUser, cappedUser]) await db.dailySchedule.create({ data: { userId: id, ...schedule } });
@@ -159,7 +163,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
 
   it('lets the extension start the drop before the run hour (the hour is for the hourly start only)', async () => {
     const early = `test-${newId()}`;
-    await db.dailySchedule.create({ data: { userId: early, enabled: true, runHour: 23, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: ['product-only'], startBy: 'extension' } });
+    await db.dailySchedule.create({ data: { userId: early, enabled: true, runHour: 23, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: ['meme'], startBy: 'extension' } });
     try {
       const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library);
       expect((await service.extensionStatus(early)).state).toBe('due');
@@ -186,7 +190,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(new Set(keys.map((k) => k.dedupe_key)).size).toBe(2);
   });
 
-  it('plans the drop, starts daily jobs and writes captions', async () => {
+  it('plans the drop, makes one post per product and stores its caption and hook', async () => {
     await runner.run(user, '2026-12-06');
     const run = await db.dailyRun.findUniqueOrThrow({ where: { userId_runDate: { userId: user, runDate: '2026-12-06' } }, include: { entries: { orderBy: { position: 'asc' } } } });
     expect(run.status).toBe('generating');
@@ -198,20 +202,16 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(run.entries.every((e) => e.status === 'queued' && e.caption && e.headline && e.hashtags.length > 0)).toBe(true);
     expect(await db.dailyPin.count({ where: { userId: user } })).toBe(0);
 
-    const jobs = await db.generationJob.findMany({ where: { userId: user }, select: { id: true, purpose: true, templateId: true, type: true, textMode: true, aspectRatio: true, settings: true } });
-    expect(jobs.every((j) => j.purpose === 'daily')).toBe(true);
-    // Automatic posts: text painted in by the image model, portrait 3:4. A WhatsApp chat is a
-    // phone screenshot (9:16) the image model draws whole, copy included.
-    // (A carousel's slide text mode lives in its settings; its job-level text mode is "none".)
-    const textModeOf = (j: (typeof jobs)[number]) => (j.type === 'carousel' ? (j.settings as { carousel: { textMode: string } }).carousel.textMode : j.textMode);
-    expect(jobs.map((j) => [j.type, textModeOf(j), j.aspectRatio])).toEqual(
-      jobs.map((j) => (j.type === 'chat' ? ['chat', 'none', '9:16'] : [j.type, 'in-model', '3:4'])),
-    );
-    expect(jobs.some((j) => j.type === 'chat' && j.templateId === 'whatsapp-chat')).toBe(true);
-    const specs = await db.generationItem.findMany({ where: { userId: user, job: { type: 'bulk' } }, select: { productId: true, promptSpec: true } });
-    for (const item of specs) {
-      const entry = run.entries.find((e) => e.productId === item.productId)!;
-      expect(JSON.stringify(item.promptSpec)).toContain(entry.headline!.replace(/"/g, '\\"'));
+    const jobs = await db.generationJob.findMany({ where: { userId: user }, select: { id: true, purpose: true, type: true, aspectRatio: true } });
+    expect(jobs.map((j) => [j.type, j.purpose, j.aspectRatio])).toEqual(jobs.map(() => ['post', 'daily', '9:16']));
+    // Each entry is its post: the template the drop chose, the hook it was written with, 2–3 slides.
+    const posts = await db.post.findMany({ where: { userId: user }, select: { jobId: true, templateId: true, hook: true, slideCount: true, purpose: true } });
+    expect(posts).toHaveLength(run.entries.length);
+    for (const entry of run.entries) {
+      const post = posts.find((p) => p.jobId === entry.jobId)!;
+      expect([post.templateId, post.hook, post.purpose]).toEqual([entry.templateId, entry.headline, 'daily']);
+      expect(TEMPLATES).toContain(entry.templateId);
+      expect(await db.generationItem.count({ where: { jobId: entry.jobId!, revisionOfItemId: null } })).toBe(post.slideCount);
     }
     expect(run.creditCost).toBeGreaterThan(0);
 
@@ -231,7 +231,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
 
   it('never gives a product the same template the next day', async () => {
     const yesterday = new Map((await db.dailyEntry.findMany({ where: { userId: user } })).map((e) => [e.productId, e.templateId]));
-    const draft = await runner.draft(user, '2026-12-07', { productCount: 6, modelKey: model.key, templates: ['product-only', 'whatsapp-chat', 'product-carousel'] });
+    const draft = await runner.draft(user, '2026-12-07', { productCount: 6, modelKey: model.key, templates: TEMPLATES });
     for (const job of draft.jobs) for (const id of job.productIds) if (yesterday.has(id)) expect(job.templateId).not.toBe(yesterday.get(id));
   });
 

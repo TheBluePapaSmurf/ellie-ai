@@ -1,6 +1,20 @@
 import { z } from 'zod';
 import { Delivery } from '@ellie/mod-models/contracts';
-import { CarouselLanguage, CarouselPlan, ChatScript, MAX_REVISION_INSTRUCTION, Offer, SlideTextMode, TextSettings } from '@ellie/mod-prompt-engine/contracts';
+import {
+  CarouselLanguage,
+  CarouselPlan,
+  ChatScript,
+  MAX_REVISION_INSTRUCTION,
+  Offer,
+  PostPlan,
+  PostSlideCount,
+  PostTemplateId,
+  ProductAudience,
+  ProductShot,
+  SlideTextMode,
+  TextSettings,
+  type PostOverlay,
+} from '@ellie/mod-prompt-engine/contracts';
 import type { AvatarAttributeValues } from '@ellie/mod-prompt-library/contracts';
 
 /** Public contract of the generation module. */
@@ -131,6 +145,122 @@ export type CreateChatInput = z.infer<typeof CreateChatInput>;
 
 export const CHATS_API = '/api/chats';
 
+// ---- Posts (the seven post templates: 2 or 3 slides) ----
+
+/** What the code chose for a post (template, slides, product shot; WhatsApp variant A = 2 slides, B = 3). */
+export const PostChoiceSchema = z
+  .object({
+    templateId: PostTemplateId,
+    slideCount: PostSlideCount,
+    productShot: ProductShot,
+    variant: z.enum(['A', 'B']).nullable(),
+    /** Who the product is for (the person using or wearing it matches); absent = anyone. */
+    audience: ProductAudience.nullable().optional(),
+  })
+  .refine((c) => (c.templateId === 'whatsapp' ? c.variant === (c.slideCount === 2 ? 'A' : 'B') : c.variant === null), 'WhatsApp uses variant A for 2 slides and B for 3');
+
+/** Step 1: the code chooses (unless the user did), the text model writes the post (free, nothing stored). */
+export const PlanPostInput = z.object({
+  productId: z.uuid('Choose a product'),
+  language: CarouselLanguage,
+  /** Empty = "Automatic": an equal chance among the active templates (never the product's previous one). */
+  templateId: PostTemplateId.optional(),
+  slideCount: PostSlideCount.optional(),
+  productShot: ProductShot.optional(),
+  direction: z.string().trim().max(500).optional(),
+  avatarId: z.uuid().optional(),
+  /** Overrides the product's own offer for this post. */
+  offer: Offer.optional(),
+});
+export type PlanPostInput = z.infer<typeof PlanPostInput>;
+
+export interface PostPlanDto {
+  choice: z.infer<typeof PostChoiceSchema>;
+  plan: PostPlan;
+  language: CarouselLanguage;
+  /** The offer the post was written with (the Studio sends it back with step 2). */
+  offer: Offer | null;
+}
+
+/** Step 2: generate the slides of an approved post. */
+export const CreatePostInput = z.object({
+  productId: z.uuid('Choose a product'),
+  choice: PostChoiceSchema,
+  plan: PostPlan,
+  language: CarouselLanguage,
+  avatarId: z.uuid().optional(),
+  modelKey: z.string().min(1),
+  offer: Offer.optional(),
+  selfConsent: z.literal(true).optional(),
+  delivery: Delivery.default('direct'),
+});
+export type CreatePostInput = z.infer<typeof CreatePostInput>;
+
+/** Post templates switched on in the prompt library (Admin → Presets → post-templates). */
+export interface PostTemplateDto {
+  id: z.infer<typeof PostTemplateId>;
+  name: string;
+}
+
+export const MAX_POST_BATCH_TOTAL = 50;
+export const MAX_POST_BATCH_PER_PRODUCT = 20;
+export const MAX_POST_BATCH_PRODUCTS = 20;
+
+/** Bulk posts: several posts per product, planned one after the other by the worker. */
+export const CreatePostBatchInput = z.object({
+  products: z
+    .array(z.object({ productId: z.uuid(), posts: z.number().int().min(1).max(MAX_POST_BATCH_PER_PRODUCT) }))
+    .min(1, 'Choose at least one product')
+    .max(MAX_POST_BATCH_PRODUCTS, `Choose at most ${MAX_POST_BATCH_PRODUCTS} products`)
+    .refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, 'Each product can be listed once')
+    .refine((lines) => lines.reduce((sum, l) => sum + l.posts, 0) <= MAX_POST_BATCH_TOTAL, `A batch can have at most ${MAX_POST_BATCH_TOTAL} posts`),
+  language: CarouselLanguage,
+  /** Empty = every active template. */
+  templateIds: z.array(PostTemplateId).max(7).optional(),
+  modelKey: z.string().min(1),
+  avatarId: z.uuid().optional(),
+  selfConsent: z.literal(true).optional(),
+  direction: z.string().trim().max(500).optional(),
+  delivery: Delivery.default('direct'),
+});
+export type CreatePostBatchInput = z.infer<typeof CreatePostBatchInput>;
+
+export interface PostBatchDto {
+  id: string;
+  /** queued | running | completed | failed */
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  total: number;
+  created: number;
+  failed: number;
+  /** Per failed post: which product and why (a failed post never stops the rest). */
+  errors: { productId: string; message: string }[];
+  jobIds: string[];
+  createdAt: string;
+}
+
+/** Credits a post would cost (chat slides are drawn by Ellie: free). */
+export interface PostCostDto {
+  creditCost: number;
+  images: number;
+}
+
+export const POSTS_API = '/api/posts';
+/** Outbox / queue topic for bulk post batches (planned by the worker). */
+export const POST_BATCH_TOPIC = 'post-batch';
+
+/** Draws a post slide Ellie makes herself (the chat screen). Implemented by the editor module. */
+export interface PostSlideRenderer {
+  /** `photo`: the picture the image model made for the chat's attachment (shown as a shared photo). */
+  renderChat(input: { overlay: PostOverlay; width: number; height: number; photo?: Buffer }): Promise<{ mimeType: string; data: Buffer }>;
+}
+export const POST_SLIDE_RENDERER = Symbol('POST_SLIDE_RENDERER');
+
+/** Sets a post slide's copy on its stored image (texts, icons, call to action, arrows, offer label). Implemented by the editor module. */
+export interface PostOverlayApplier {
+  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; overlay: PostOverlay; focus?: { label?: string; x: number; y: number; w: number; h: number }[]; palette?: { primary: string; secondary: string; accent: string; text: string; background: string } }): Promise<void>;
+}
+export const POST_OVERLAY_APPLIER = Symbol('POST_OVERLAY_APPLIER');
+
 /** "Write a headline for me": the AI suggests problem-question headlines from the product (free, nothing stored). */
 export const SuggestHeadlinesInput = z.object({
   productId: z.uuid('Choose a product'),
@@ -216,7 +346,7 @@ export interface GenerationItemDto {
 
 export interface GenerationJobDto {
   id: string;
-  type: 'single' | 'bulk' | 'carousel' | 'chat';
+  type: 'single' | 'bulk' | 'carousel' | 'chat' | 'post';
   status: JobStatus;
   delivery: Delivery;
   /** The job used the user's own avatar: adjusting it needs "This avatar is me" again. */
@@ -228,6 +358,8 @@ export interface GenerationJobDto {
   creditCost: number;
   createdAt: string;
   items: GenerationItemDto[];
+  /** Post templates: which template, how many slides, the hook and the caption (item index = slide). */
+  post?: { templateId: z.infer<typeof PostTemplateId>; slideCount: number; hook: string; caption: string; hashtags: string[] };
 }
 
 /** Server-sent events on /api/generations/:id/events. Every event carries current DB state. */
@@ -327,6 +459,35 @@ export interface DailyChatRequest {
   offer?: Offer;
 }
 
+/**
+ * Daily Drops: one post of a post template for one product. The code already chose the template;
+ * the text model writes the post (used as is), then its slides are made.
+ */
+export interface DailyPostRequest {
+  jobId: string;
+  userId: string;
+  productId: string;
+  modelKey: string;
+  language: CarouselLanguage;
+  templateId: z.infer<typeof PostTemplateId>;
+  /** Seed for the slide count and product shot (the same run always chooses the same). */
+  seed: string;
+  avatarId?: string;
+  offer?: Offer;
+}
+
+/** What a Daily Drop post was written with (stored on the daily entry). */
+export interface DailyPostResult {
+  jobId: string;
+  creditCost: number;
+  hook: string;
+  caption: string;
+  hashtags: string[];
+}
+
+/** Post-template slides are portrait 9:16 (TikTok photo mode). */
+export const POST_ASPECT_RATIO = '9:16';
+
 /** A chat is a phone screenshot: 9:16 when the model offers it. */
 export const DAILY_CHAT_ASPECT_RATIO = '9:16';
 
@@ -342,6 +503,9 @@ export interface GenerationRequester {
   requestDailyBatch(request: DailyBatchRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyCarousel(request: DailyCarouselRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyChat(request: DailyChatRequest): Promise<{ jobId: string; creditCost: number }>;
+  requestDailyPost(request: DailyPostRequest): Promise<DailyPostResult>;
+  /** Post templates that are switched on (prompt library), in display order. */
+  activePostTemplates(): Promise<z.infer<typeof PostTemplateId>[]>;
 }
 
 export const GENERATION_REQUESTER = Symbol('GENERATION_REQUESTER');

@@ -8,6 +8,11 @@ import { PROMPT_LIBRARY_API, type PromptLibraryDto } from '@ellie/mod-prompt-lib
 import { TEMPLATES_API, type TemplateDto } from '@ellie/mod-templates/contracts';
 import {
   GENERATIONS_API,
+  POSTS_API,
+  type CreatePostBatchInput,
+  type CreatePostInput,
+  type PostBatchDto,
+  type PostTemplateDto,
   type CreateBulkGenerationInput,
   type CreateCarouselInput,
   type CreateChatInput,
@@ -81,6 +86,50 @@ export function useCreateChat() {
     },
   });
 }
+
+/** Post templates switched on in the prompt library (Admin → Presets). */
+export const usePostTemplates = () =>
+  useQuery({ queryKey: ['post-templates'], queryFn: () => apiFetch<PostTemplateDto[]>(`${POSTS_API}/templates`), staleTime: 60_000 });
+
+export function useCreatePost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreatePostInput) => apiFetch<GenerationJobDto>(POSTS_API, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+      void queryClient.invalidateQueries({ queryKey: generationKeys.recent });
+    },
+  });
+}
+
+export function useCreatePostBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreatePostBatchInput) => apiFetch<PostBatchDto>(`${POSTS_API}/batches`, { method: 'POST', json: input }),
+    onSuccess: (batch) => {
+      queryClient.setQueryData(['post-batch', batch.id], batch);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+    },
+  });
+}
+
+/** A bulk post batch while the worker writes and starts its posts (polled; it has no events). */
+export const usePostBatch = (batchId: string | null) =>
+  useQuery({
+    queryKey: ['post-batch', batchId ?? ''],
+    queryFn: () => apiFetch<PostBatchDto>(`${POSTS_API}/batches/${batchId}`),
+    enabled: Boolean(batchId),
+    refetchInterval: (q) => (q.state.data && (q.state.data.status === 'completed' || q.state.data.status === 'failed') ? false : 3000),
+  });
+
+/** One job, polled (for lists of many jobs, where an event stream per job would be too many connections). */
+export const usePolledJob = (jobId: string) =>
+  useQuery({
+    queryKey: generationKeys.job(jobId),
+    queryFn: () => apiFetch<GenerationJobDto>(`${GENERATIONS_API}/${jobId}`),
+    refetchInterval: (q) => (q.state.data && TERMINAL.has(q.state.data.status) ? false : 5000),
+  });
 
 export function useCancelGeneration() {
   const queryClient = useQueryClient();

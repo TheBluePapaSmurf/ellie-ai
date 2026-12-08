@@ -7,7 +7,8 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { PROMPT_LIBRARY_API, SafeAreaData, TypographyData, type PromptLibraryDto } from '@ellie/mod-prompt-library/contracts';
 import { ApiError, Button, FormError, apiFetch, cn } from '@ellie/ui';
-import { EDITOR_API, ICON_NAMES, ICON_PATHS, TEXT_LAYOUT, type EditDocument, type EditDto, type IconName, type StickerLayer, type TextLayer } from '../contracts';
+import { ChatPreview } from './chat-preview';
+import { EDITOR_API, ICON_NAMES, ICON_PATHS, TEXT_LAYOUT, type ChatLayer, type EditDocument, type EditDto, type IconName, type StickerLayer, type TextLayer } from '../contracts';
 
 const FONT_VAR: Record<TextLayer['font'], string> = {
   display: 'var(--font-bricolage), sans-serif',
@@ -139,12 +140,14 @@ export function TextOverlayEditor({ assetId }: { assetId: string }) {
             imageUrl={baseImageUrl}
             layers={layers}
             stickers={stickers}
+            chat={edit.data.document.chat}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onMove={move}
             safeArea={showSafeArea ? safeArea : null}
           />
           <p className="text-xs text-ink-muted">{t('nudgeHint')}</p>
+          {edit.data.document.chat ? <p className="text-xs text-ink-muted">{t('chatReadOnly')}</p> : null}
         </div>
 
         <aside className="flex flex-col gap-6">
@@ -239,7 +242,7 @@ export function TextOverlayEditor({ assetId }: { assetId: string }) {
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-3">
-              <Button size="lg" disabled={save.isPending} onClick={() => save.mutate({ version: 1, layers, stickers })}>
+              <Button size="lg" disabled={save.isPending} onClick={() => save.mutate({ version: 1, layers, stickers, ...(edit.data.document.chat ? { chat: edit.data.document.chat } : {}) })}>
                 {save.isPending ? t('saving') : t('save')}
               </Button>
               {edit.data.edited ? (
@@ -261,6 +264,8 @@ function Canvas(props: {
   imageUrl: string;
   layers: TextLayer[];
   stickers: StickerLayer[];
+  /** Drawn read-only over the photo, under stickers and text (as the server renders it). */
+  chat?: ChatLayer;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onMove: (id: string, x: number, y: number) => void;
@@ -296,6 +301,7 @@ function Canvas(props: {
       style={{ aspectRatio: `${props.width} / ${props.height}`, containerType: 'size', ['--ratio' as string]: props.width / props.height } as CSSProperties}
     >
       <img src={props.imageUrl} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover" />
+      {props.chat ? <ChatPreview layer={props.chat} width={props.width} height={props.height} /> : null}
 
       {props.safeArea
         ? props.safeArea.unsafeZones.map((zone) => (

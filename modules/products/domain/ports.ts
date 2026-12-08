@@ -21,11 +21,15 @@ export interface ProductRecord {
   priceCents: number | null;
   /** Raw JSON; validated as BrandStyle where it's read. */
   brandStyle: unknown;
+  /** Raw JSON; read with `readOffer` (domain/offer.ts). */
+  offer: unknown;
   favorite: boolean;
   tiktokProductId: string | null;
   /** Short spoken name / real brand (ProductNames); null = not named yet. */
   shortName: string | null;
   shortBrand: string | null;
+  /** women | men | all (ProductNames); null = not known yet. */
+  audience: string | null;
   /** Visual description from the photos (ProductLooks) and the photo ids it was written from; null = none yet. */
   look: string | null;
   lookSource: string | null;
@@ -38,8 +42,9 @@ export interface ProductRecord {
 }
 
 /** A product to insert (favourite off; the TikTok Shop id and import fields are optional). */
-export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt' | 'shortName' | 'shortBrand' | 'look' | 'lookSource'> & {
+export type NewProductRecord = Omit<ProductRecord, 'createdAt' | 'updatedAt' | 'favorite' | 'tiktokProductId' | 'shopSnapshot' | 'importedAt' | 'shortName' | 'shortBrand' | 'audience' | 'offer' | 'look' | 'lookSource'> & {
   tiktokProductId?: string | null;
+  offer?: object | null;
   shopSnapshot?: object | null;
   importedAt?: Date | null;
 };
@@ -69,6 +74,8 @@ export interface ProductFieldChanges {
   favorite?: boolean;
   /** null clears it. */
   tiktokProductId?: string | null;
+  /** null clears it. */
+  offer?: object | null;
   /** Shop import only. */
   shopSnapshot?: object;
   importedAt?: Date;

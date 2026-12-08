@@ -2,7 +2,7 @@
 
 exports[`PromptEngine behaviour > builds an avatar identity portrait without product, safe area or references 1`] = `
 {
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "composition",
@@ -67,7 +67,7 @@ exports[`PromptEngine behaviour > with a product look: only the cover as referen
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -131,7 +131,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -214,7 +214,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -292,7 +292,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -376,7 +376,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -461,7 +461,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -541,7 +541,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > person-wit
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -627,7 +627,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -698,7 +698,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -764,7 +764,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -836,7 +836,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -913,7 +913,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",
@@ -985,7 +985,7 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
     "composition",
     "environments",
   ],
-  "engineVersion": "1.16.0",
+  "engineVersion": "1.22.0",
   "layerTrace": [
     "subject",
     "product-consistency",

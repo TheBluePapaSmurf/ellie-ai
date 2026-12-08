@@ -12,6 +12,9 @@ model Product {
   shortName   String?        @map("short_name")
   /// The real brand found with the short name; '' = no brand (a shop name isn't one). Null = use `brand`.
   shortBrand  String?        @map("short_brand")
+  /// Who wears or uses the product: women | men | all (ProductAudience, set with the short name by
+  /// ProductNames). Post images never show the other gender using it. Null = not known yet; cleared on rename.
+  audience    String?
   /// What the product looks like, written by a text model from its photos (ProductLooks). Generation
   /// then sends one product photo + this text instead of up to 4 photos. Null = not written yet.
   look        String?
@@ -22,6 +25,9 @@ model Product {
   priceCents  Int?           @map("price_cents")
   /// House style (BrandStyle from prompt-engine contracts): palette, typography, graphic style, mood.
   brandStyle  Json?          @map("brand_style")
+  /// The product's standing offer (Offer from prompt-engine contracts: price action, bundle, free
+  /// shipping), resolved only by formatOffer against priceCents. Null = no offer. Pin and Studio deals win.
+  offer       Json?          @map("offer")
   /// Favourites are in every Daily Drop.
   favorite    Boolean        @default(false)
   /// The product's id in the seller's TikTok Shop (digits); the extension links it to scheduled posts.

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { ProductEditor } from '@ellie/mod-products/ui';
+import { ProductEditorPage } from '../product-editor-page';
 
 export const metadata: Metadata = { title: 'New product' };
 
 export default function NewProductPage() {
-  return <ProductEditor />;
+  return <ProductEditorPage />;
 }

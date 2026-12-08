@@ -32,6 +32,30 @@ export const STUDIO = {
   productRow: 'tr.product-tb-row',
   productRadio: 'input[type="radio"]',
 
+  /**
+   * The "Sound" field (Dec 2026, photo posts): a form item without data-e2e, found by its label.
+   * Empty: one button ("Add sound"). Chosen: `musicInfo-…` with the title, plus delete and
+   * "Replace". The picker is a TUXModal holding `.MusicPickerView__root`.
+   */
+  formItem: '[class*="formItem-"]',
+  formItemLabel: '[class*="label-"]',
+  /** VERIFY: only the Dutch label ("Geluid") was seen; the English ones are TikTok's usual words. */
+  soundLabels: ['Sound', 'Sounds', 'Music', 'Geluid', 'Muziek'],
+  soundAddButton: '[class*="content-"] > button',
+  soundChosenTitle: '[class*="musicInfo-"] [class*="title-"]',
+  musicPicker: '.MusicPickerView__root',
+  musicPickerClose: '.MusicPickerView__header button',
+  musicSearch: '.MusicPanelSearchBar__wrap input',
+  /** The picker's tabs, by panel id (not by their translated words). */
+  musicForYouTab: '[role="tab"][aria-controls="panel-for_you"]',
+  musicForYouPanel: '#panel-for_you',
+  musicSearchResults: '.MusicPanelSearchResultList__list',
+  /** One track; `data-item-id` = TikTok's music id (the same id as in the JSON, music-source.ts). */
+  musicRow: '[role="listitem"][data-item-id]',
+  musicRowTitle: '.MusicPanelMusicItem__infoBasicTitle',
+  /** The row's "Use" button: picks the track and closes the picker in one click. */
+  musicUseButton: '.MusicPickerView__addButton',
+
   scheduleRadio: 'input[name="postSchedule"][value="schedule"]',
   /** The schedule container's two pickers: date first, then time. */
   pickers: '[data-e2e="schedule_container"] .Picker__trigger',

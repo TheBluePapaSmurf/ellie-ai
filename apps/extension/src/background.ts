@@ -1,7 +1,7 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import { ApiFailure, ellie } from './api';
 import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
-import type { PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, TaskImage, TokenMessage } from './messages';
+import type { MusicResult, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, TaskImage, TokenMessage } from './messages';
 import type { ShowcaseRead } from './showcase/reader';
 import { addLog, appUrl, loadSettings, saveSettings } from './settings';
 
@@ -62,6 +62,10 @@ async function handle(message: TokenMessage | PopupMessage, sender: chrome.runti
     case 'set-test-mode':
       await saveSettings({ testMode: message.testMode });
       return state();
+    case 'set-music':
+      await saveSettings({ music: message.music, musicSource: message.musicSource });
+      await addLog(message.music ? `Posts get a royalty-free sound (${message.musicSource === 'library' ? 'top 50' : 'recommended, else top 50'}).` : 'Posts get no sound.', 'info');
+      return state();
     case 'disconnect':
       await saveSettings({ token: null });
       await addLog('Disconnected');
@@ -117,7 +121,7 @@ function messageOf(failure: unknown): string {
 
 async function state(): Promise<PopupState> {
   const settings = await loadSettings();
-  return { connected: Boolean(settings.token), appUrl: await appUrl(), postMode: settings.postMode, testMode: settings.testMode, busy, log: settings.log };
+  return { connected: Boolean(settings.token), appUrl: await appUrl(), postMode: settings.postMode, testMode: settings.testMode, music: settings.music, musicSource: settings.musicSource, busy, log: settings.log };
 }
 
 const POST_MODE_LOG: Record<PostMode, string> = {
@@ -157,7 +161,7 @@ async function tick(manual: boolean, now = false): Promise<void> {
       return;
     }
     const started = Date.now();
-    const result = await scheduleInStudio(claim.task, settings.testMode, settings.postMode === 'draft');
+    const result = await scheduleInStudio(claim.task, settings.testMode, settings.postMode === 'draft', settings.music ? settings.musicSource : 'off');
     await report(claim.task, result, Math.round((Date.now() - started) / 1000));
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
@@ -317,7 +321,7 @@ async function runExclusive(job: () => Promise<void>): Promise<void> {
 async function report(task: PostTaskDto, result: StepResult, seconds: number): Promise<void> {
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
-    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs });
+    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem });
     if (result.savedAs === 'draft' && result.productLinked) {
       await addLog(`${task.productName}: saved as draft with product link (planned ${time}) · ${seconds} s. Check it in TikTok Studio → Drafts.`, 'ok');
     } else if (result.savedAs === 'draft') {
@@ -326,9 +330,11 @@ async function report(task: PostTaskDto, result: StepResult, seconds: number): P
     } else {
       await addLog(`${task.productName}: scheduled ${time} · ${seconds} s`, 'ok');
     }
+    await logMusic(task, result);
   } else if (result.outcome === 'tested') {
     await ellie.report(task.id, { outcome: 'blocked', step: 'test-mode', error: 'Test run: stopped before scheduling' });
     const would = result.savedAs === 'draft' ? 'would be saved as draft' : 'would be scheduled';
+    await logMusic(task, result);
     await addLog(`${task.productName}: test ${result.productLinked ? `with product link (${would})` : `without product link, would be saved as draft – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
   } else {
     await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error });
@@ -336,8 +342,14 @@ async function report(task: PostTaskDto, result: StepResult, seconds: number): P
   }
 }
 
+/** The post's sound, or why it has none (nothing when music is off). */
+async function logMusic(task: PostTaskDto, result: MusicResult): Promise<void> {
+  if (result.music) await addLog(`${task.productName}: sound “${result.music}”`, 'ok');
+  else if (result.musicProblem) await addLog(`${task.productName}: no sound – ${result.musicProblem}`, 'bad');
+}
+
 /** Opens TikTok Studio in a background tab and lets the content script do the post. */
-async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: boolean): Promise<StepResult> {
+async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: boolean, music: ScheduleRequest['music']): Promise<StepResult> {
   let images: TaskImage[];
   try {
     images = await Promise.all(task.images.map((image, i) => download(image.url, image.contentType, `ellie-${task.id.slice(-6)}-${i + 1}`)));
@@ -345,21 +357,21 @@ async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: b
     return { outcome: 'failed', step: 'download', error: String(error instanceof Error ? error.message : error) };
   }
   // When TikTok's page crashes ("Something went wrong") the post starts over once in a fresh tab.
-  let result = await attemptInStudio(task, images, testMode, asDraft);
+  let result = await attemptInStudio(task, images, testMode, asDraft, music);
   if (result.outcome === 'failed' && result.step === 'studio-crashed') {
     await addLog(`${task.productName}: TikTok Studio crashed, trying again`, 'info');
-    result = await attemptInStudio(task, images, testMode, asDraft);
+    result = await attemptInStudio(task, images, testMode, asDraft, music);
   }
   return result;
 }
 
-async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean): Promise<StepResult> {
+async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean, music: ScheduleRequest['music']): Promise<StepResult> {
   const tab = await chrome.tabs.create({ url: STUDIO_URL, active: testMode });
   const tabId = tab.id!;
   let result: StepResult | undefined;
   try {
     await waitForTab(tabId);
-    const request: ScheduleRequest = { type: 'schedule', task, images, testMode, asDraft };
+    const request: ScheduleRequest = { type: 'schedule', task, images, testMode, asDraft, music };
     result = ((await withTimeout(sendToTab(tabId, request), TASK_TIMEOUT_MS)) as StepResult | null) ?? { outcome: 'failed', step: 'timeout', error: 'TikTok Studio didn’t finish in time' };
     return result;
   } catch (error) {

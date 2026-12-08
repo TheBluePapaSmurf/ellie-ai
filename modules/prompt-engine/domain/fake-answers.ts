@@ -5,6 +5,7 @@ import { sampleHeadlines } from './headline-writer';
 import { fakeProductDetailsAnswer } from './product-details-reader';
 import { fakeLookAnswer } from './product-look-writer';
 import { fakeNamingAnswer } from './product-namer';
+import { fakePostPlanAnswer } from './post-planner';
 
 /**
  * Answer for a fake text model (AI_FAKE_PROVIDERS): a valid sample plan for the product named in
@@ -51,6 +52,7 @@ export function fakePostCopyAnswer(request: { prompt: string }): unknown {
 export function fakeTextModelAnswer(request: { system?: string; prompt: string; responseSchema: Record<string, unknown> }): unknown {
   const properties = (request.responseSchema.properties ?? {}) as Record<string, unknown>;
   if ('boxes' in properties) return fakeFocusAnswer();
+  if ('hook_ideeen' in properties) return fakePostPlanAnswer(request);
   if ('currency' in properties) return fakeProductDetailsAnswer(request);
   if ('contactName' in properties) return fakeChatScriptAnswer(request);
   if ('posts' in properties) return fakePostCopyAnswer(request);

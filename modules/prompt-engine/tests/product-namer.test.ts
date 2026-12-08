@@ -19,15 +19,15 @@ describe('ProductNamerV1', () => {
     const names = namer.parse(
       {
         products: [
-          { ref: 'a', name: '"Ontharingsset"', brand: '' },
-          { ref: 'b', name: 'Wintermuts met gezichtsmasker en oorbescherming voor koude dagen', brand: 'DEFATU·S' },
-          { ref: 'x', name: 'Unknown', brand: '' },
-          { ref: 'c', name: '   ', brand: 'x' },
+          { ref: 'a', name: '"Ontharingsset"', brand: '', audience: 'women' },
+          { ref: 'b', name: 'Wintermuts met gezichtsmasker en oorbescherming voor koude dagen', brand: 'DEFATU·S', audience: 'all' },
+          { ref: 'x', name: 'Unknown', brand: '', audience: 'all' },
+          { ref: 'c', name: '   ', brand: 'x', audience: 'all' },
         ],
       },
       ['a', 'b', 'c'],
     );
-    expect(names.get('a')).toEqual({ name: 'Ontharingsset', brand: '' });
+    expect(names.get('a')).toEqual({ name: 'Ontharingsset', brand: '', audience: 'women' });
     expect(names.get('b')!.name.length).toBeLessThanOrEqual(SHORT_NAME_MAX);
     expect(names.get('b')!.brand).toBe('DEFATU·S');
     expect(names.has('x')).toBe(false);

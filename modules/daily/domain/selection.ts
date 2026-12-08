@@ -103,7 +103,7 @@ export function assignTemplates(input: {
   return new Map(products.map((id, i) => [id, assigned[i]!]));
 }
 
-/** Images a template makes for one product (a carousel has three slides). */
+/** Images an older template makes for one product (a carousel has three slides). Posts: their slide count. */
 export function imagesFor(templateId: string): number {
   return templateId === 'product-carousel' ? 3 : 1;
 }

@@ -121,6 +121,19 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
   });
 
+  it('keeps the sound the extension added, or why it has none', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(2));
+    const first = await scheduler.claim(user);
+    if (first.state !== 'task') throw new Error('expected a task');
+    const withSound = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled', music: 'Baby Face – Official Sound Studio', musicProblem: 'ignored' });
+    expect(withSound).toMatchObject({ status: 'scheduled', music: 'Baby Face – Official Sound Studio', musicProblem: null, error: null });
+    const second = await scheduler.claim(user);
+    if (second.state !== 'task') throw new Error('expected a task');
+    const silent = await scheduler.report(user, second.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'draft', music: null, musicProblem: 'No sound added: none royalty-free' });
+    expect(silent).toMatchObject({ status: 'draft', music: null, musicProblem: 'No sound added: none royalty-free', error: null });
+  });
+
   it('plans the whole drop on the next local day', async () => {
     now = new Date('2026-12-07T05:30:00Z');
     const { user, scheduler } = serviceFor(dropFor(3));

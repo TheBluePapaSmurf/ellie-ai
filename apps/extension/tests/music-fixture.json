@@ -1,0 +1,31 @@
+{
+  "_comment": "TikTok's sound JSON, captured 2026-12-08 (trimmed to the fields music-source.ts reads; values as TikTok sent them). recommend = GET /aweme/v1/music/recommend/by/video/ (photo post); playlists = GET /tiktok/v1/creator/music/unlimited/playlist/list/; playlist = POST …/unlimited/playlist/detail/ (Trending).",
+  "recommend": {
+    "status_code": 0,
+    "has_more": 1,
+    "music_list": [
+      { "id_str": "7694353265491741471", "title": "original sound - barbiejerseybff1", "author": "Babygurl.#1 forlife", "commercial_right_type": 2, "has_commerce_right": true, "has_commerce_right_strict": false, "is_commerce_music": true, "is_commerce_music_strict": false, "is_original_sound": true, "is_pgc": false },
+      { "id_str": "7716937053837035574", "title": "Brick Facade", "author": "Quiet Meadows", "commercial_right_type": 1, "has_commerce_right": false, "has_commerce_right_strict": false, "is_commerce_music": false, "is_commerce_music_strict": false, "is_original_sound": false, "is_pgc": true },
+      { "id_str": "7630118852708255745", "title": "MAFIA", "author": "Soothewave", "commercial_right_type": 2, "has_commerce_right": true, "has_commerce_right_strict": true, "is_commerce_music": true, "is_commerce_music_strict": true, "is_original_sound": false, "is_pgc": true },
+      { "id_str": "7687709135512537889", "title": "original sound - f.6zoooz", "author": ".27🐉", "commercial_right_type": 2, "has_commerce_right": true, "has_commerce_right_strict": true, "is_commerce_music": true, "is_commerce_music_strict": true, "is_original_sound": true, "is_pgc": false },
+      { "id_str": "6618871733141113604", "title": "Sunrise", "author": "Official Sound Studio", "commercial_right_type": 2, "has_commerce_right": true, "has_commerce_right_strict": true, "is_commerce_music": true, "is_commerce_music_strict": true, "is_original_sound": false, "is_pgc": true, "is_unlimited_music": true },
+      { "id_str": "6488563407314324237", "title": "Let's go", "author": "Official Sound Studio", "commercial_right_type": 2, "has_commerce_right": true, "has_commerce_right_strict": true, "is_commerce_music": true, "is_commerce_music_strict": true, "is_original_sound": false, "is_pgc": true, "is_unlimited_music": true }
+    ]
+  },
+  "playlists": {
+    "status_code": 0,
+    "data": { "data": [ { "unlimited_playlist_id": "7413307540370492177", "unlimited_playlist_name": "Trending" } ] }
+  },
+  "playlist": {
+    "status_code": 0,
+    "data": {
+      "has_more": true,
+      "total": 100,
+      "playlist_music_list": [
+        { "id_str": "6877432067781560322", "title": "Baby Face", "author": "Official Sound Studio", "commercial_right_type": 2, "has_commerce_right": false, "is_commerce_music": true, "is_unlimited_music": true, "is_original_sound": false, "is_pgc": true },
+        { "id_str": "6678884126759586562", "title": "Countdown", "author": "Official Sound Studio", "commercial_right_type": 2, "has_commerce_right": false, "is_commerce_music": true, "is_unlimited_music": true, "is_original_sound": false, "is_pgc": true },
+        { "id_str": "6451838706226891534", "title": "Fire ", "author": "Official Sound Studio", "commercial_right_type": 2, "has_commerce_right": false, "is_commerce_music": true, "is_unlimited_music": true, "is_original_sound": false, "is_pgc": true }
+      ]
+    }
+  }
+}

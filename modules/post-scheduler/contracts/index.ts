@@ -10,6 +10,8 @@ export const TaskResultInput = z.discriminatedUnion('outcome', [
     productLinked: z.boolean(),
     linkProblem: z.string().trim().max(300).nullish(),
     savedAs: z.enum(['scheduled', 'draft']).default('scheduled'),
+    music: z.string().trim().max(200).nullish(),
+    musicProblem: z.string().trim().max(300).nullish(),
   }),
   /** Something went wrong in Studio; counts as an attempt. */
   z.object({ outcome: z.literal('failed'), step: z.string().trim().max(60), error: z.string().trim().max(500) }),

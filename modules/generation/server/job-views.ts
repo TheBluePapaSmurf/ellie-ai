@@ -78,8 +78,15 @@ export class JobViews {
         items: { select: ITEM_SELECT, orderBy: { index: 'asc' } },
       },
     });
-    const items = await this.items(userId, jobs.flatMap((j) => j.items));
+    const postJobs = jobs.filter((j) => j.type === 'post').map((j) => j.id);
+    const [items, posts] = await Promise.all([
+      this.items(userId, jobs.flatMap((j) => j.items)),
+      postJobs.length
+        ? this.db.post.findMany({ where: { jobId: { in: postJobs } }, select: { jobId: true, templateId: true, slideCount: true, hook: true, caption: true, hashtags: true } })
+        : Promise.resolve([]),
+    ]);
     const byId = new Map(items.map((i) => [i.id, i]));
+    const postOf = new Map(posts.map(({ jobId, ...post }) => [jobId, post]));
     return jobs.map((job) => ({
       id: job.id,
       type: job.type as GenerationJobDto['type'],
@@ -94,6 +101,7 @@ export class JobViews {
       createdAt: job.createdAt.toISOString(),
       // Revisions are shown inside their original item, not as items of their own.
       items: job.items.filter((i) => !i.revisionRootId).map((i) => byId.get(i.id)!),
+      ...(postOf.has(job.id) ? { post: postOf.get(job.id)! as GenerationJobDto['post'] } : {}),
     }));
   }
 

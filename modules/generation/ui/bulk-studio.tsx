@@ -2,7 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { cn } from '@ellie/ui';
 import { MAX_BULK_PER_PRODUCT, MAX_BULK_TOTAL } from '../contracts';
+import { BulkPostsStudio } from './bulk-posts';
 import { BulkProgress } from './bulk-progress';
 import { PromptBar } from './prompt-bar';
 import {
@@ -29,8 +31,31 @@ export interface BulkStudioProps {
   renderAvatarPicker?: RenderAvatarPicker;
 }
 
+/** Bulk: single images for several products, or posts (2–3 slides) from the post templates. */
+export function BulkStudio(props: BulkStudioProps) {
+  const t = useTranslations('generation.bulk');
+  const [mode, setMode] = useState<'images' | 'posts'>('images');
+  const modeSwitch = (
+    <div role="radiogroup" aria-label={t('mode')} className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] bg-backdrop p-1">
+      {(['images', 'posts'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          aria-checked={mode === m}
+          onClick={() => setMode(m)}
+          className={cn('h-9 rounded-[calc(var(--radius-control)-2px)] text-sm font-medium', mode === m ? 'bg-surface shadow-sm' : 'text-ink-muted hover:text-ink')}
+        >
+          {t(`modes.${m}`)}
+        </button>
+      ))}
+    </div>
+  );
+  return mode === 'posts' ? <BulkPostsStudio {...props} modeSwitch={modeSwitch} /> : <BulkImagesStudio {...props} modeSwitch={modeSwitch} />;
+}
+
 /** Bulk generation: the same settings and prompt for several products, up to 200 images in one batch. */
-export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStudioProps) {
+function BulkImagesStudio({ renderProductPicker, renderAvatarPicker, modeSwitch }: BulkStudioProps & { modeSwitch: ReactNode }) {
   const t = useTranslations('generation.bulk');
   const ts = useTranslations('generation.studio');
   const settings = useGenerationSettings({ batch: true });
@@ -70,6 +95,7 @@ export function BulkStudio({ renderProductPicker, renderAvatarPicker }: BulkStud
       title={t('title')}
       panel={
         <>
+          {modeSwitch}
           <PanelField label={t('products')}>
             <p className="text-xs text-ink-muted">{t('productsHint', { max: MAX_BULK_PER_PRODUCT })}</p>
             {renderProductPicker(lines, setLines, MAX_BULK_PER_PRODUCT)}

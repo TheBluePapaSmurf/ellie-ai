@@ -40,6 +40,8 @@ const ROW_SELECT = {
   leaseUntil: true,
   expiresAt: true,
   productLinked: true,
+  music: true,
+  musicProblem: true,
   step: true,
   error: true,
 } as const;
@@ -137,6 +139,8 @@ export class PostSchedulerService {
         ? {
             status: input.savedAs === 'draft' ? 'draft' : 'scheduled',
             productLinked: input.productLinked,
+            music: input.music || null,
+            musicProblem: input.music ? null : (input.musicProblem ?? null),
             leaseUntil: null,
             // Scheduled without a product link: keep why, so it shows with the post.
             step: input.productLinked || !input.linkProblem ? null : 'product-link',
@@ -254,7 +258,7 @@ export class PostSchedulerService {
   }
 
   private toDto(
-    row: { id: string; entryId: string; productName: string; status: string; scheduledAt: Date; attempts: number; expiresAt: Date; productLinked: boolean | null; step: string | null; error: string | null },
+    row: { id: string; entryId: string; productName: string; status: string; scheduledAt: Date; attempts: number; expiresAt: Date; productLinked: boolean | null; music: string | null; musicProblem: string | null; step: string | null; error: string | null },
     now: Date,
   ): ScheduledPostDto {
     return {
@@ -264,6 +268,8 @@ export class PostSchedulerService {
       status: shownStatus(row.status, row.expiresAt, now),
       scheduledAt: row.scheduledAt.toISOString(),
       productLinked: row.productLinked,
+      music: row.music,
+      musicProblem: row.musicProblem,
       attempts: row.attempts,
       step: row.step,
       error: row.error,

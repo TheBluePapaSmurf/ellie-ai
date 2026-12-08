@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.16.0';
+export const ENGINE_VERSION = '1.22.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -291,6 +291,8 @@ export interface ProductNaming {
   name: string;
   /** The real brand as written on the product, or '' when there is none (a shop name is not a brand). */
   brand: string;
+  /** Who the product is for: worn/used by women, by men, or by anyone. */
+  audience: ProductAudience;
 }
 
 /** Port: writes the "shorten these product titles" request and cleans the answer (server-side only). */
@@ -389,6 +391,12 @@ export interface PromptInput {
    * for the product card. The image model draws the whole screen, copy included.
    */
   chat?: { script: ChatScript; offer?: Offer };
+  /**
+   * Post templates: the post's plan, the code's choice, which slide this is (0-based = item
+   * index), the post's language, an optional offer, the placeholder for slide 1's image (chained
+   * slides; replaced when slide 1 is done) and a seed for small random picks (chat name, theme).
+   */
+  post?: { plan: PostPlan; choice: PostChoice; index: number; language: CarouselLanguage; offer?: Offer; slideOneRef?: string; seed: string };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -423,6 +431,26 @@ export interface PromptSpec {
   overlayText?: OverlayText;
   /** Carousel slide in "overlay" text mode: the slide's copy, laid out by Ellie's editor after generation. */
   slideOverlay?: SlideOverlay;
+  /** Post-template slide: everything Ellie's editor sets on it (the image itself is text-free). */
+  postOverlay?: PostOverlay;
+  /** Post-template chat slide: drawn entirely by Ellie's editor, no image model call. */
+  rendered?: 'chat';
+}
+
+/** What Ellie's editor sets on a post slide (texts, icons, call to action, arrows, offer label, chat screen). */
+export interface PostOverlay {
+  templateId: PostTemplateId;
+  layout: PostLayout;
+  texts: string[];
+  icons?: BenefitIcon[];
+  /** Short call to action; drawn with arrows pointing down. */
+  cta?: string;
+  swipeArrow: boolean;
+  /** The resolved offer (corner label), only where the layout shows it. */
+  offer?: OverlayText;
+  language: CarouselLanguage;
+  /** Chat slides: the screen Ellie draws. */
+  chat?: { messages: PostChatMessage[]; contactName: string; theme: 'light' | 'dark'; time: string; battery: number };
 }
 
 /** Texts per overlay role (headline, price, crossed-out old price, discount and bundle badges, free shipping, call to action). */
@@ -676,3 +704,508 @@ export interface FocusFinder {
   /** The parts as fractions of the image; null when the answer is unusable (the caller falls back). */
   parse(output: unknown): FocusArea[] | null;
 }
+
+// ---- Post templates (TikTok Shop carousels of 2 or 3 slides) ----
+//
+// Seven templates. Their PROMPT TEXT, name and on/off switch live in the prompt library
+// (category `post-templates`, key = template id), so they can be edited or switched off without
+// code. Their SHAPE (which slide does what, where the text goes, which slide builds on another)
+// is fixed here, because the renderer and the checks depend on it.
+
+export const POST_TEMPLATE_IDS = ['verhaal', 'meme', 'persoon_vraag', 'whatsapp', 'what_do_you_mean', 'probleem_oplossing', 'slechte_goede_rij'] as const;
+export const PostTemplateId = z.enum(POST_TEMPLATE_IDS);
+export type PostTemplateId = z.infer<typeof PostTemplateId>;
+
+/** Every post has 2 or 3 slides: never 1, never more than 3. */
+export const MIN_POST_SLIDES = 2;
+export const MAX_POST_SLIDES = 3;
+export const PostSlideCount = z.union([z.literal(2), z.literal(3)]);
+export type PostSlideCount = z.infer<typeof PostSlideCount>;
+
+/** How the product is shown where a template leaves it open: a woman or a man with it, or on display. */
+export const PRODUCT_SHOTS = ['woman', 'man', 'display'] as const;
+export const ProductShot = z.enum(PRODUCT_SHOTS);
+export type ProductShot = z.infer<typeof ProductShot>;
+
+/**
+ * Who a product is made for (set per product by the ProductNamer): heels and eyeliner are worn by
+ * a woman, a beard trimmer is used by a man. The other gender only appears as someone who GIVES it.
+ */
+export const PRODUCT_AUDIENCES = ['women', 'men', 'all'] as const;
+export const ProductAudience = z.enum(PRODUCT_AUDIENCES);
+export type ProductAudience = z.infer<typeof ProductAudience>;
+
+/** Product shots the code may pick for an audience (a man never wears a women's product, and the reverse). */
+export function shotsFor(audience: ProductAudience | null | undefined): readonly ProductShot[] {
+  if (audience === 'women') return ['woman', 'display'];
+  if (audience === 'men') return ['man', 'display'];
+  return PRODUCT_SHOTS;
+}
+
+/** WhatsApp template: variant A = chat + product (2 slides), B = moment + chat + product (3 slides). */
+export type PostVariant = 'A' | 'B';
+
+/** Recent hooks given to the planner so it doesn't repeat itself. */
+export const RECENT_HOOKS = 30;
+
+export const POST_LIMITS = {
+  wordsPerText: 15,
+  textsPerSlide: 2,
+  emojisPerSlide: 3,
+  boardWords: 6,
+  collageLabelWords: 5,
+  ctaWords: 6,
+  textChars: 110,
+  hookChars: 160,
+  captionChars: 400,
+} as const;
+
+/** Where and how Ellie's editor sets a slide's text (the image model never draws text). */
+export const POST_LAYOUTS = [
+  /** White, no outline, lower third (above the caption zone). */
+  'caption-bottom',
+  /** White, centred in the middle, soft shadow. */
+  'caption-center',
+  /** White with a black outline, in the calm part of the image. */
+  'caption-outline',
+  /** White with a black outline at the top; an optional second, smaller line under it. */
+  'top-outline',
+  /** Big yellow capitals, centred, over 3–4 lines. */
+  'yellow-caps',
+  /** Two signs above the two booths (left = bad choice, right = this product). */
+  'two-boards',
+  /** Ad: 2–3 benefits, each with an icon. */
+  'ad-benefits',
+  /** A label in a corner with the offer, plus an optional caption. */
+  'corner-label',
+  /** One caption, or three short labels over a three-photo collage. */
+  'collage-labels',
+  /** The whole slide is a chat screen drawn by Ellie (no image model). */
+  'chat',
+] as const;
+export type PostLayout = (typeof POST_LAYOUTS)[number];
+
+/** Text count per layout (min, max). Chats use the variant's message limits instead. */
+export const LAYOUT_TEXTS: Record<Exclude<PostLayout, 'chat'>, { min: number; max: number }> = {
+  'caption-bottom': { min: 0, max: 2 },
+  'caption-center': { min: 1, max: 2 },
+  'caption-outline': { min: 1, max: 2 },
+  'top-outline': { min: 1, max: 2 },
+  'yellow-caps': { min: 1, max: 1 },
+  'two-boards': { min: 2, max: 2 },
+  'ad-benefits': { min: 2, max: 3 },
+  'corner-label': { min: 0, max: 1 },
+  'collage-labels': { min: 1, max: 3 },
+};
+
+/** Chat messages per WhatsApp variant. */
+export const CHAT_MESSAGES: Record<PostVariant, { min: number; max: number }> = { A: { min: 2, max: 5 }, B: { min: 4, max: 6 } };
+
+export const PostSlideRole = z.enum(['hook', 'chat', 'product']);
+export type PostSlideRole = z.infer<typeof PostSlideRole>;
+
+/** What the image looks like: a phone photo, an absurd meme photo, a polished ad, a cartoon, a collage, or Ellie's chat screen. */
+export type PostImageKind = 'photo' | 'meme' | 'ad' | 'cartoon' | 'collage' | 'chat';
+
+/** The shape of one slide. */
+export interface PostSlideShape {
+  role: PostSlideRole;
+  layout: PostLayout;
+  image: PostImageKind;
+  /**
+   * How the image builds on slide 1: `identity` = the same person, `edit` = slide 1's image edited
+   * (same room, angle and light), `none` = independent.
+   */
+  chain: 'none' | 'identity' | 'edit';
+  /** Must the product be visible? `any` = up to the planner. */
+  product: 'yes' | 'no' | 'any';
+  /** The post's product shot (woman/man/display) applies to this slide. */
+  usesShot: boolean;
+  /** A call to action ("Haal hem nu") with arrows down: required, allowed or not here. */
+  cta: 'required' | 'optional' | 'none';
+  /** Ellie draws an arrow to the right ("swipe"). */
+  swipeArrow?: boolean;
+}
+
+export interface PostTemplateShape {
+  /** Fixed on-slide language (what_do_you_mean is always English); absent = the post's language. */
+  language?: CarouselLanguage;
+  slides: Record<PostSlideCount, PostSlideShape[]>;
+}
+
+const S = (shape: Partial<PostSlideShape> & Pick<PostSlideShape, 'role' | 'layout' | 'image'>): PostSlideShape => ({
+  chain: 'none',
+  product: 'yes',
+  usesShot: false,
+  cta: 'none',
+  ...shape,
+});
+
+export const POST_TEMPLATE_SHAPES: Record<PostTemplateId, PostTemplateShape> = {
+  verhaal: {
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'caption-bottom', image: 'photo', usesShot: true }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo', chain: 'identity', usesShot: true, cta: 'optional' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'caption-bottom', image: 'photo', usesShot: true }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo', chain: 'identity', usesShot: true }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo', cta: 'optional' }),
+      ],
+    },
+  },
+  meme: {
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'caption-outline', image: 'meme', product: 'no', swipeArrow: true }),
+        S({ role: 'product', layout: 'ad-benefits', image: 'ad', usesShot: true, cta: 'required' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'caption-outline', image: 'meme', product: 'no', swipeArrow: true }),
+        S({ role: 'product', layout: 'ad-benefits', image: 'ad', usesShot: true }),
+        S({ role: 'product', layout: 'caption-outline', image: 'photo', usesShot: true, cta: 'required' }),
+      ],
+    },
+  },
+  persoon_vraag: {
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'caption-center', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'top-outline', image: 'photo', cta: 'optional' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'caption-center', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'top-outline', image: 'photo' }),
+        S({ role: 'product', layout: 'caption-center', image: 'photo', usesShot: true, cta: 'required' }),
+      ],
+    },
+  },
+  whatsapp: {
+    slides: {
+      // Variant A
+      2: [
+        S({ role: 'hook', layout: 'chat', image: 'chat', product: 'no' }),
+        S({ role: 'product', layout: 'collage-labels', image: 'collage', cta: 'optional' }),
+      ],
+      // Variant B
+      3: [
+        S({ role: 'hook', layout: 'caption-center', image: 'photo', product: 'no', swipeArrow: true }),
+        S({ role: 'chat', layout: 'chat', image: 'chat', product: 'no' }),
+        S({ role: 'product', layout: 'corner-label', image: 'photo', cta: 'optional' }),
+      ],
+    },
+  },
+  what_do_you_mean: {
+    language: 'en',
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'yellow-caps', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'top-outline', image: 'photo', cta: 'optional' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'yellow-caps', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'top-outline', image: 'photo' }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo', usesShot: true, cta: 'optional' }),
+      ],
+    },
+  },
+  probleem_oplossing: {
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'caption-outline', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'caption-outline', image: 'photo', chain: 'edit', cta: 'optional' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'caption-outline', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'caption-outline', image: 'photo', chain: 'edit' }),
+        S({ role: 'product', layout: 'caption-outline', image: 'photo', cta: 'required' }),
+      ],
+    },
+  },
+  slechte_goede_rij: {
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'two-boards', image: 'cartoon', product: 'yes' }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo', cta: 'required' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'two-boards', image: 'cartoon', product: 'yes' }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo' }),
+        S({ role: 'product', layout: 'caption-bottom', image: 'photo', usesShot: true, cta: 'required' }),
+      ],
+    },
+  },
+};
+
+/** The shape of every slide of a post. */
+export function postSlideShapes(templateId: PostTemplateId, slideCount: PostSlideCount): PostSlideShape[] {
+  return POST_TEMPLATE_SHAPES[templateId].slides[slideCount];
+}
+
+/** The on-slide language of a post (a template may fix it). */
+export function postLanguage(templateId: PostTemplateId, language: CarouselLanguage): CarouselLanguage {
+  return POST_TEMPLATE_SHAPES[templateId].language ?? language;
+}
+
+/** What the code decided for one post before the planner writes it. */
+export interface PostChoice {
+  templateId: PostTemplateId;
+  slideCount: PostSlideCount;
+  productShot: ProductShot;
+  /** WhatsApp only: A for 2 slides, B for 3. */
+  variant: PostVariant | null;
+  /** Who the product is for; the person using or wearing it matches (absent/null = anyone). */
+  audience?: ProductAudience | null;
+}
+
+/**
+ * Picks a post's template, slide count and product shot (the code decides, never the model):
+ * - template: the user's choice wins; otherwise an equal chance among the active templates,
+ *   never the product's previous template unless only one is active;
+ * - slides: 2 or 3 (a user choice wins);
+ * - WhatsApp: variant A for 2 slides, B for 3;
+ * - product shot: a woman or a man only when the product's audience allows it (a user choice wins).
+ */
+export function choosePost(input: {
+  active: readonly PostTemplateId[];
+  previous?: PostTemplateId | string | null;
+  audience?: ProductAudience | null;
+  requested?: { templateId?: PostTemplateId | null; slideCount?: PostSlideCount | null; productShot?: ProductShot | null };
+  rng: () => number;
+}): PostChoice {
+  const pick = <T>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(input.rng() * list.length))]!;
+  let templateId = input.requested?.templateId ?? null;
+  if (!templateId) {
+    if (input.active.length === 0) throw new Error('No active post templates');
+    const fresh = input.active.length > 1 ? input.active.filter((t) => t !== input.previous) : input.active;
+    templateId = pick(fresh.length > 0 ? fresh : input.active);
+  }
+  const slideCount: PostSlideCount = input.requested?.slideCount ?? (input.rng() < 0.5 ? 2 : 3);
+  const productShot = input.requested?.productShot ?? pick(shotsFor(input.audience));
+  return {
+    templateId,
+    slideCount,
+    productShot,
+    variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null,
+    ...(input.audience ? { audience: input.audience } : {}),
+  };
+}
+
+const postText = z.string().trim().min(1).max(POST_LIMITS.textChars);
+
+export const PostSlide = z.object({
+  nummer: z.number().int().min(1).max(MAX_POST_SLIDES),
+  rol: PostSlideRole,
+  /** The texts on the slide (chats: one message per item, "A: …" or "B: …"). */
+  tekst: z.array(postText).max(8),
+  /** Optional icon per text (ad benefits), same order as `tekst`. */
+  iconen: z.array(BenefitIcon).max(8).optional(),
+  /** Short call to action with arrows down ("Haal hem nu"), when the slide has one. */
+  oproep: z.string().trim().min(1).max(40).optional(),
+  /** What the camera sees, without any text (English). */
+  beeldprompt: z.string().trim().min(10).max(700),
+  /** Is the product visible in this image? */
+  toont_product: z.boolean(),
+});
+export type PostSlide = z.infer<typeof PostSlide>;
+
+/** The planner's answer: the JSON from the template brief, checked by `checkPostPlan`. */
+export const PostPlan = z.object({
+  template: PostTemplateId,
+  /** The chosen hook (probleem_oplossing: a short description of the problem). */
+  hook: z.string().trim().min(1).max(POST_LIMITS.hookChars),
+  slides: z.array(PostSlide).min(MIN_POST_SLIDES).max(MAX_POST_SLIDES),
+  caption: z.string().trim().min(1).max(POST_LIMITS.captionChars),
+});
+export type PostPlan = z.infer<typeof PostPlan>;
+
+/** A chat line "A: text" / "B: text"; "[bijlage] …" / "[attachment] …" marks a funny attachment. */
+export interface PostChatMessage {
+  from: 'a' | 'b';
+  text: string;
+  attachment: boolean;
+}
+
+export function parseChatLine(line: string): PostChatMessage | null {
+  const match = /^\s*([AaBb])\s*[:：]\s*(.+)$/s.exec(line);
+  if (!match) return null;
+  const body = match[2]!.trim();
+  const attachment = /^\[(bijlage|attachment|anhang|pièce jointe)\]\s*/i.exec(body);
+  const text = attachment ? body.slice(attachment[0].length).trim() : body;
+  if (!text) return null;
+  return { from: match[1]!.toLowerCase() as 'a' | 'b', text, attachment: Boolean(attachment) };
+}
+
+/**
+ * The chat line whose attachment becomes a real photo (the first one): the image model draws the
+ * picture from its description and Ellie puts it in the chat as a shared photo. Null = the chat is
+ * drawn by Ellie alone (no image model, no credits).
+ */
+export function chatPhotoMessage(messages: readonly PostChatMessage[] | undefined): PostChatMessage | null {
+  return messages?.find((m) => m.attachment) ?? null;
+}
+
+/**
+ * The photo attachment of a post's chat slide, or null. That photo is always a plain photo of the
+ * product alone (no people, no added text), so it gets the product references.
+ */
+export function postChatPhoto(post: { choice: PostChoice; plan: PostPlan; index: number }): PostChatMessage | null {
+  const shape = postSlideShapes(post.choice.templateId, post.choice.slideCount)[post.index];
+  const slide = post.plan.slides[post.index];
+  if (shape?.layout !== 'chat' || !slide) return null;
+  return chatPhotoMessage(slide.tekst.map(parseChatLine).filter((m): m is PostChatMessage => m !== null));
+}
+
+const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * Hard checks on a plan for the code's choice (empty = valid). A plan that fails is generated
+ * once more; failing again is an error for that post.
+ */
+export function checkPostPlan(plan: PostPlan, choice: PostChoice): string[] {
+  const errors: string[] = [];
+  if (plan.template !== choice.templateId) errors.push(`template must be "${choice.templateId}", got "${plan.template}"`);
+  if (plan.slides.length < MIN_POST_SLIDES || plan.slides.length > MAX_POST_SLIDES) errors.push('a post has 2 or 3 slides');
+  if (plan.slides.length !== choice.slideCount) errors.push(`expected ${choice.slideCount} slides, got ${plan.slides.length}`);
+  const shapes = postSlideShapes(choice.templateId, choice.slideCount);
+  plan.slides.forEach((slide, i) => {
+    const at = `slide ${i + 1}`;
+    if (slide.nummer !== i + 1) errors.push(`${at}: nummer must be ${i + 1}`);
+    const shape = shapes[i];
+    if (!shape) return;
+    if (slide.rol !== shape.role) errors.push(`${at}: rol must be "${shape.role}"`);
+    if (shape.product === 'yes' && !slide.toont_product) errors.push(`${at}: the product must be visible`);
+    if (shape.product === 'no' && slide.toont_product) errors.push(`${at}: the product must not be visible yet`);
+    if (shape.cta === 'required' && !slide.oproep) errors.push(`${at}: needs a short call to action ("oproep")`);
+    if (shape.cta === 'none' && slide.oproep) errors.push(`${at}: no call to action here`);
+    if (shape.layout === 'chat') {
+      const limits = CHAT_MESSAGES[choice.variant ?? 'A'];
+      if (slide.tekst.length < limits.min || slide.tekst.length > limits.max) errors.push(`${at}: the chat needs ${limits.min}–${limits.max} messages`);
+      slide.tekst.forEach((line, k) => {
+        if (!parseChatLine(line)) errors.push(`${at}: message ${k + 1} must start with "A:" or "B:"`);
+      });
+      if (!slide.tekst.some((l) => parseChatLine(l)?.from === 'a') || !slide.tekst.some((l) => parseChatLine(l)?.from === 'b')) errors.push(`${at}: the chat needs both A and B`);
+      return;
+    }
+    const limits = LAYOUT_TEXTS[shape.layout];
+    if (slide.tekst.length < limits.min || slide.tekst.length > limits.max) errors.push(`${at}: needs ${limits.min}–${limits.max} texts`);
+    const maxWords = shape.layout === 'two-boards' ? POST_LIMITS.boardWords : shape.layout === 'collage-labels' && slide.tekst.length > 1 ? POST_LIMITS.collageLabelWords : POST_LIMITS.wordsPerText;
+    slide.tekst.forEach((text, k) => {
+      if (words(text) > maxWords) errors.push(`${at}: text ${k + 1} has more than ${maxWords} words`);
+    });
+    if (slide.oproep && words(slide.oproep) > POST_LIMITS.ctaWords) errors.push(`${at}: the call to action has more than ${POST_LIMITS.ctaWords} words`);
+  });
+  const last = plan.slides[plan.slides.length - 1];
+  if (last && !last.toont_product) errors.push('the last slide must show the product');
+  const priced = [plan.hook, plan.caption, ...plan.slides.flatMap((s) => [...s.tekst, s.oproep ?? ''])].find(namesPrice);
+  if (priced) errors.push(`"${priced}" names a price or discount; posts never do (prices in TikTok Shop change)`);
+  return errors;
+}
+
+/**
+ * A price, amount or percentage ("€ 19,95", "20 euro", "-30%"). Posts never name one: prices in
+ * TikTok Shop change with every sale and a wrong one gets flagged as a false price claim, so the
+ * copy teases instead ("voor bijna niks").
+ */
+export function namesPrice(text: string): boolean {
+  return /[€$£]\s*\d|\d\s*[€$£]|\d\s*(euro|eur|cent)\b|\d\s*%|%\s*\d/i.test(text);
+}
+
+/** The call to action on a post's last slide always sends people to the shopping cart. */
+export const CART_CLICK: Record<CarouselLanguage, string> = {
+  nl: 'Klik op het winkelmandje 🛒',
+  en: 'Tap the shopping cart 🛒',
+  de: 'Tipp auf den Warenkorb 🛒',
+  fr: 'Clique sur le panier 🛒',
+};
+
+const CART_WORDS: Record<CarouselLanguage, RegExp> = {
+  nl: /winkelmand|winkelwag|mandje/i,
+  en: /\bcart\b|basket/i,
+  de: /warenkorb/i,
+  fr: /panier/i,
+};
+
+/** True when a call to action names the shopping cart in the post's language. */
+export function namesCart(text: string, language: CarouselLanguage): boolean {
+  return CART_WORDS[language].test(text);
+}
+
+export interface PostPlanInput {
+  choice: PostChoice;
+  /** The template brief from the prompt library (`post-templates/<id>`). */
+  templatePrompt: string;
+  product: Pick<ProductSnapshot, 'name' | 'brand' | 'description'>;
+  /** "€19,95"; null = no price known (the post names none). */
+  price: string | null;
+  /** The offer in words; null = no offer (the post names no deal or discount). */
+  offer: OfferText | null;
+  language: CarouselLanguage;
+  /** Hooks used recently (newest first, at most `RECENT_HOOKS`). */
+  recentHooks: readonly string[];
+  /** Photos are attached to the request; this only tells the model how many. */
+  photoCount: number;
+  /** Optional direction from the Studio prompt box. */
+  direction?: string;
+  /** Description of the saved avatar, when one is used: people must match it. */
+  avatar?: string | null;
+}
+
+/** Port: writes the post planner request, parses and checks the answer (server-side only). */
+export interface PostPlanner {
+  readonly version: string;
+  /** `feedback`: notes on a previous draft (check errors or review notes), for one rewrite. */
+  request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest;
+  /** Repairs harmless overflows and validates the JSON AND the choice (`checkPostPlan`); throws ValidationError otherwise. */
+  parse(output: unknown, input: PostPlanInput): PostPlan;
+  /** Copy notes on a valid plan (empty = fine): drive one rewrite, never block. */
+  review(plan: PostPlan, input: PostPlanInput): string[];
+}
+
+export const POST_PLANNER = Symbol('POST_PLANNER');
+
+/** The prompt-library key of a post template (preset keys are kebab-case). */
+export function postTemplatePresetKey(id: PostTemplateId): string {
+  return id.replace(/_/g, '-');
+}
+
+/** A post's caption as stored: the text with the cart line last, and its hashtags apart (normalised, unique). */
+export function splitPostCaption(caption: string, language: CarouselLanguage): { caption: string; hashtags: string[] } {
+  const tags = [...caption.matchAll(/#[\p{L}\p{N}_]+/gu)].map((m) => m[0].toLowerCase());
+  const text = caption.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[ \t]+/g, ' ').replace(/\s+\n/g, '\n').trim();
+  return { caption: withCartCta(text, language), hashtags: [...new Set(tags)].slice(0, MAX_HASHTAGS) };
+}
+
+/** Seeded random source for `choosePost` (FNV-1a + mulberry32): the same seed always makes the same choice. */
+export function seededChoiceRng(seed: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let state = h >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Images the image model makes for a post. A chat slide is drawn by Ellie for free, unless its chat
+ * shares a photo (the image model makes that photo). Without a plan: the most it can cost.
+ */
+export function paidPostSlides(templateId: PostTemplateId, slideCount: PostSlideCount, plan?: Pick<PostPlan, 'slides'> | null): number {
+  return postSlideShapes(templateId, slideCount).filter((shape, i) => {
+    if (shape.layout !== 'chat') return true;
+    if (!plan) return true;
+    const lines = plan.slides[i]?.tekst ?? [];
+    return chatPhotoMessage(lines.map(parseChatLine).filter((m): m is PostChatMessage => m !== null)) !== null;
+  }).length;
+}
+
+/** The most a post can cost in images (3 slides, none drawn by Ellie): for up-front credit checks. */
+export const MAX_PAID_POST_SLIDES = MAX_POST_SLIDES;

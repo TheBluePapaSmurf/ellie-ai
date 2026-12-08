@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   NotFoundError,
+  ValidationError,
   clampPageSize,
   decodeCursor,
   newId,
@@ -20,6 +21,7 @@ import type {
 } from '../contracts';
 import { brandColors, readBrandStyle } from '../domain/brand-style';
 import { planImages, uploadPrefix } from '../domain/image-plan';
+import { offerProblem, readOffer } from '../domain/offer';
 import {
   PRODUCT_REPOSITORY,
   type ProductImageRecord,
@@ -90,6 +92,7 @@ export class ProductsService {
   }
 
   async create(userId: string, input: CreateProductInput): Promise<ProductDetailDto> {
+    assertOfferFits(input.offer ?? null, input.priceCents ?? null);
     const plan = planImages(input.images, [], userId);
     const productId = newId();
     const images = await this.ingestAll(plan.add, userId, productId);
@@ -102,6 +105,7 @@ export class ProductsService {
         description: input.description ?? null,
         priceCents: input.priceCents ?? null,
         tiktokProductId: input.tiktokProductId ?? null,
+        offer: input.offer ?? null,
         brandStyle: null,
         images,
       });
@@ -115,6 +119,13 @@ export class ProductsService {
 
   async update(userId: string, productId: string, input: UpdateProductInput): Promise<ProductDetailDto> {
     const current = await this.requireOwned(userId, productId);
+    // The offer must fit the price it will stand next to: a new offer, a new price, or both.
+    if (input.offer !== undefined || input.priceCents !== undefined) {
+      assertOfferFits(
+        input.offer !== undefined ? input.offer : readOffer(current.offer),
+        input.priceCents !== undefined ? input.priceCents : current.priceCents,
+      );
+    }
     const fields = {
       name: input.name,
       brand: input.brand,
@@ -122,6 +133,7 @@ export class ProductsService {
       priceCents: input.priceCents,
       favorite: input.favorite,
       tiktokProductId: input.tiktokProductId,
+      offer: input.offer,
       // A style the user saves is theirs: detection won't overwrite it.
       ...(input.brandStyle !== undefined ? { brandStyle: input.brandStyle ? { ...input.brandStyle, source: 'edited' as const } : null } : {}),
     };
@@ -181,6 +193,7 @@ export class ProductsService {
       brandStyle: readBrandStyle(product.brandStyle),
       favorite: product.favorite,
       tiktokProductId: product.tiktokProductId,
+      offer: readOffer(product.offer),
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),
       images: product.images.map((image, i) => ({
@@ -212,4 +225,10 @@ export class ProductsService {
       if (failures > 0) this.logger.warn({ failures, keys }, 'storage cleanup incomplete');
     });
   }
+}
+
+/** Refuses an offer that doesn't fit the standard price (same rule as Daily pins: `formatOffer`). */
+function assertOfferFits(offer: Parameters<typeof offerProblem>[0], priceCents: number | null): void {
+  const problem = offerProblem(offer, priceCents);
+  if (problem) throw new ValidationError(problem, { field: 'offer' });
 }

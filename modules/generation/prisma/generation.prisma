@@ -108,3 +108,61 @@ model GenerationAttempt {
   @@index([startedAt])
   @@map("generation_attempts")
 }
+
+/// One post of a post template (verhaal, meme, …): the code's choice, the plan the text model
+/// wrote, and its hook (checked against the user's recent hooks). Its slides are the items of
+/// `jobId` (item index = slide). The template id is kept so sales can later be compared per template.
+model Post {
+  id              String   @id @db.Uuid
+  userId          String   @map("user_id")
+  productId       String   @map("product_id") @db.Uuid
+  jobId           String   @unique @map("job_id") @db.Uuid
+  /// Bulk post batch this post belongs to (null for Studio and Daily Drops).
+  batchId         String?  @map("batch_id") @db.Uuid
+  /// content | daily
+  purpose         String   @default("content")
+  /// verhaal | meme | persoon_vraag | whatsapp | what_do_you_mean | probleem_oplossing | slechte_goede_rij
+  templateId      String   @map("template_id")
+  /// Version of the template brief (prompt library `post-templates`) the post was written with.
+  templateVersion Int      @map("template_version")
+  slideCount      Int      @map("slide_count")
+  /// woman | man | display
+  productShot     String   @map("product_shot")
+  /// WhatsApp: A (2 slides) | B (3 slides)
+  variant         String?
+  language        String
+  hook            String
+  caption         String
+  hashtags        String[]
+  /// The PostPlan as generated (and possibly edited in the Studio).
+  plan            Json
+  offer           Json?
+  plannerVersion  String   @map("planner_version")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, productId, createdAt(sort: Desc)])
+  @@index([batchId])
+  @@map("posts")
+}
+
+/// Bulk posts: planned one after the other by the worker (planning takes too long for a request).
+model PostBatch {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id")
+  /// queued | running | completed | failed
+  status     String
+  /// The validated CreatePostBatchInput.
+  settings   Json
+  total      Int
+  created    Int       @default(0)
+  failed     Int       @default(0)
+  /// [{ productId, message }] per failed post.
+  errors     Json      @default("[]")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("post_batches")
+}

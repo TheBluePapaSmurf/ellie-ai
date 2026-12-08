@@ -1,4 +1,4 @@
-import type { LogLine, PostMode } from './messages';
+import type { LogLine, MusicSource, PostMode } from './messages';
 
 /** What the extension remembers (chrome.storage.local). The access token never leaves this store and the API calls. */
 export interface Settings {
@@ -10,6 +10,13 @@ export interface Settings {
    */
   postMode: PostMode;
   testMode: boolean;
+  /**
+   * Add a sound to every post the extension schedules or saves as a draft (also in test mode). Only
+   * tracks TikTok marks as royalty-free for commercial use are ever taken; no usable track = the post
+   * goes on without sound. On by default, from the recommended sounds (falling back to the top 50).
+   */
+  music: boolean;
+  musicSource: MusicSource;
   log: LogLine[];
   /** Local date (YYYY-MM-DD) on which the extension last started (or checked) the day's drop. */
   dayStartedOn: string | null;
@@ -18,7 +25,7 @@ export interface Settings {
 }
 
 // postMode replaced `enabled` (on by default): every install starts with posting off.
-const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, log: [], dayStartedOn: null, showcaseSyncedOn: null };
+const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, music: true, musicSource: 'recommended', log: [], dayStartedOn: null, showcaseSyncedOn: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {

@@ -73,6 +73,10 @@ describe('wrapText', () => {
     expect(wrapText('a\nb', 1000, measure)).toEqual(['a', 'b']);
     expect(wrapText('supercalifragilistic', 50, measure)).toEqual(['supercalifragilistic']);
   });
+
+  it('never puts an emoji on a line of its own', () => {
+    expect(wrapText('Klik op het winkelmandje 🛒', 240, measure)).toEqual(['Klik op het', 'winkelmandje 🛒']);
+  });
 });
 
 describe('renderEdit', () => {

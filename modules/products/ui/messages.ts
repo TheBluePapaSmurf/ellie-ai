@@ -84,6 +84,17 @@ export const productsMessages = {
       deleteWarning: 'Images you already made with this product stay in Media.',
       notFound: 'This product doesn’t exist or was deleted.',
     },
+    offer: {
+      title: 'Offer',
+      intro: 'Optional. A standing deal for this product (sale price, discount, bundle or free shipping). Posts only mention a deal when the product has one; a deal you pick in the Studio or pin in Daily Drops replaces it.',
+      none: 'No offer.',
+      removed: 'The offer will be removed when you save.',
+      add: 'Add an offer',
+      change: 'Change',
+      remove: 'Remove',
+      keep: 'Keep the current offer',
+      summaryUnpriced: 'This offer no longer fits the price',
+    },
     houseStyle: {
       title: 'House style',
       intro: 'The brand’s colours, lettering and look. Ellie uses them for all text and graphics on your images and carousels, so everything looks like it comes from the brand.',

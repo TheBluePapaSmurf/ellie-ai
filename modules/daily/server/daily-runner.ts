@@ -1,13 +1,23 @@
 import { AppError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
-import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
+import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
 import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
 import type { CatalogProduct, ProductCatalog, ProductLooks, ProductNames } from '@ellie/mod-products/contracts';
-import { CART_CTA, CarouselLanguage, Offer, formatOffer, type PostCopyInput, type TextSettings } from '@ellie/mod-prompt-engine/contracts';
+import {
+  CART_CTA,
+  CarouselLanguage,
+  MAX_POST_SLIDES,
+  Offer,
+  formatOffer,
+  paidPostSlides,
+  type PostCopyInput,
+  type PostTemplateId,
+  type TextSettings,
+} from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { DAILY_LIFETIME_MS, DAILY_TEMPLATES, MAX_DAILY_PRODUCTS } from '../contracts';
-import { WHATSAPP_CHAT_TEMPLATE, planJobs } from '../domain/jobs';
+import { WHATSAPP_CHAT_TEMPLATE, isPostTemplate, planJobs } from '../domain/jobs';
 import { assignTemplates, imagesFor, seededRng, selectProducts } from '../domain/selection';
 import type { DailyCopy } from './daily-copy';
 
@@ -60,7 +70,7 @@ export class DailyRunner {
       orderBy: { position: 'asc' },
       select: { id: true, productId: true, templateId: true, jobId: true, status: true, offer: true, caption: true, headline: true },
     });
-    await this.startJobs(userId, schedule, language, entries);
+    await this.startJobs(userId, runDate, schedule, language, entries);
 
     const started = await db.dailyEntry.findMany({ where: { runId: run.id, status: 'queued' }, select: { jobId: true } });
     const creditCost = (await this.deps.jobs.jobs(userId, [...new Set(started.map((e) => e.jobId!))])).reduce((sum, job) => sum + job.creditCost, 0);
@@ -75,7 +85,10 @@ export class DailyRunner {
   async draft(userId: string, runDate: string, schedule: { productCount: number; modelKey: string; templates: string[] }) {
     const { db } = this.deps;
     const rng = seededRng(`${userId}:${runDate}`);
-    const templates = schedule.templates.filter((t) => (DAILY_TEMPLATES as readonly string[]).includes(t));
+    // Only post templates that are switched on (Admin → Presets); none of the user's left = all active ones.
+    const active = await this.deps.requester.activePostTemplates();
+    const chosen = schedule.templates.filter((t) => (DAILY_TEMPLATES as readonly string[]).includes(t) && (active as string[]).includes(t));
+    const templates = chosen.length ? chosen : active;
 
     const [catalog, pins, history] = await Promise.all([
       this.deps.catalog.listForDaily(userId),
@@ -89,7 +102,7 @@ export class DailyRunner {
       }),
     ]);
     const products = new Map<string, CatalogProduct>(catalog.map((p) => [p.id, p]));
-    const productIds = selectProducts({
+    const picked = selectProducts({
       catalog,
       pinnedIds: pins.map((p) => p.productId),
       lastDropAt: new Map(history.map((h) => [h.productId, h.createdAt])),
@@ -97,9 +110,10 @@ export class DailyRunner {
       max: MAX_DAILY_PRODUCTS,
       rng,
     });
+    const productIds = templates.length ? picked : [];
     const assignments = assignTemplates({
       productIds,
-      templates: templates.length ? templates : ['product-only'],
+      templates: templates.length ? templates : ['verhaal'],
       previous: new Map(history.map((h) => [h.productId, h.templateId])),
       rng,
     });
@@ -116,7 +130,12 @@ export class DailyRunner {
       priced: new Set(catalog.filter((p) => p.priceCents).map((p) => p.id)),
       maxPerJob: MAX_DAILY_BATCH_PRODUCTS,
     });
-    const images = jobs.reduce((sum, job) => sum + job.productIds.length * imagesFor(job.templateId), 0);
+    // A post's slide count is chosen when it's written: count the worst case (3 slides; a chat slide is free).
+    const images = jobs.reduce(
+      (sum, job) =>
+        sum + job.productIds.length * (isPostTemplate(job.templateId) ? paidPostSlides(job.templateId as PostTemplateId, MAX_POST_SLIDES) : imagesFor(job.templateId)),
+      0,
+    );
     const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
     const perImage = model ? creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard') : null;
     const credits = perImage === null ? null : perImage * images;
@@ -193,6 +212,7 @@ export class DailyRunner {
   /** Requests every job that isn't there yet; one failing job never stops the others (except credits). */
   private async startJobs(
     userId: string,
+    runDate: string,
     schedule: { modelKey: string; avatarId: string | null },
     language: CarouselLanguage,
     entries: EntryRow[],
@@ -205,13 +225,14 @@ export class DailyRunner {
     }
     if (groups.size === 0) return;
     // Resumed run: jobs a previous attempt already created.
-    const existing = new Set((await this.deps.jobs.jobs(userId, [...groups.keys()])).map((j) => j.id));
+    const existing = new Map((await this.deps.jobs.jobs(userId, [...groups.keys()])).map((j) => [j.id, j]));
     let outOfCredits = false;
 
     for (const [jobId, group] of groups) {
       const ids = group.map((e) => e.id);
-      if (existing.has(jobId)) {
-        await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'queued' } });
+      const made = existing.get(jobId);
+      if (made) {
+        await db.dailyEntry.updateMany({ where: { id: { in: ids } }, data: { status: 'queued', ...postCopy(made, group[0]!) } });
         continue;
       }
       if (outOfCredits) {
@@ -221,7 +242,25 @@ export class DailyRunner {
       const first = group[0]!;
       const offer = Offer.safeParse(first.offer);
       try {
-        if (first.templateId === WHATSAPP_CHAT_TEMPLATE) {
+        if (isPostTemplate(first.templateId)) {
+          // One after another: each plan sees the hooks of the posts written before it (also in this drop).
+          const post = await this.deps.requester.requestDailyPost({
+            jobId,
+            userId,
+            productId: first.productId,
+            modelKey: schedule.modelKey,
+            language,
+            templateId: first.templateId as PostTemplateId,
+            seed: `${userId}:${runDate}:${first.productId}`,
+            ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
+            ...(offer.success ? { offer: offer.data } : {}),
+          });
+          await db.dailyEntry.update({
+            where: { id: first.id },
+            data: { status: 'queued', caption: post.caption, hashtags: post.hashtags, headline: post.hook },
+          });
+          continue;
+        } else if (first.templateId === WHATSAPP_CHAT_TEMPLATE) {
           await this.deps.requester.requestDailyChat({
             jobId,
             userId,
@@ -269,8 +308,9 @@ export class DailyRunner {
 
   private async writeCopy(userId: string, language: CarouselLanguage, runId: string): Promise<void> {
     const { db } = this.deps;
+    // Posts bring their own caption (written with the slides); the copywriter is for the older templates.
     const entries = await db.dailyEntry.findMany({
-      where: { runId, status: { in: ['pending', 'queued'] }, caption: null },
+      where: { runId, status: { in: ['pending', 'queued'] }, caption: null, templateId: { notIn: [...DAILY_TEMPLATES] } },
       orderBy: { position: 'asc' },
       select: { id: true, productId: true, templateId: true, offer: true },
     });
@@ -307,4 +347,10 @@ export class DailyRunner {
  */
 export function inImageText(language: CarouselLanguage, offer: Offer | null): TextSettings {
   return { mode: 'in-model', content: { cta: CART_CTA[language] }, language, ...(offer ? { offer } : {}) };
+}
+
+/** A resumed post whose entry missed its copy (the job was made, the entry update wasn't): take it from the job. */
+function postCopy(job: GenerationJobDto, entry: EntryRow): { caption?: string; hashtags?: string[]; headline?: string } {
+  if (!job.post || entry.caption) return {};
+  return { caption: job.post.caption, hashtags: job.post.hashtags, headline: job.post.hook };
 }

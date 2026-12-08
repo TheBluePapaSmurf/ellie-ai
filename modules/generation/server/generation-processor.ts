@@ -18,7 +18,7 @@ import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { writeOutbox, type Limiter } from '@ellie/queue';
 import type { StoragePort } from '@ellie/storage';
-import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus } from '../contracts';
+import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus, type PostOverlayApplier, type PostSlideRenderer } from '../contracts';
 import { resolveSlideOne } from '../domain/carousel';
 import { decideFailure, isTerminal, type FailureKind } from '../domain/lifecycle';
 import type { GenerationEventPublisher } from './events';
@@ -95,6 +95,10 @@ export interface GenerationProcessorDeps {
   overlay?: OverlayApplier;
   /** Measures where a carousel photo's focus is, so the slide copy goes around it. */
   focus?: FocusLocator;
+  /** Draws the post slides Ellie makes herself (chat screens; editor module). */
+  postRenderer?: PostSlideRenderer;
+  /** Sets a post slide's copy on its image (editor module). */
+  postOverlay?: PostOverlayApplier;
   /** Shared limits across all workers (Redis in production). */
   limiter: Limiter;
   /** Max items of ONE user generating at the same time, so big batches can't starve others. */
@@ -182,6 +186,10 @@ export class GenerationProcessor {
     const model = await this.deps.models.get(item.job.modelKey);
     const spec = item.promptSpec as unknown as PromptSpec;
     const references = item.references as unknown as StoredReference[];
+    if (spec.rendered) {
+      await this.renderPostSlide(item, model, spec);
+      return;
+    }
     const attemptId = newId();
     const startedAt = Date.now();
     await db.generationAttempt.create({
@@ -253,7 +261,7 @@ export class GenerationProcessor {
   private async complete(item: RunItem, model: ModelSpec, spec: PromptSpec, attemptId: string | null, startedAt: number, result: ImageGenerationResult): Promise<void> {
     const { db, logger } = this.deps;
     const itemId = item.id;
-    const image = result.images[0]!;
+    let image = result.images[0]!;
     if (attemptId) {
       await db.generationAttempt.update({
         where: { id: attemptId },
@@ -269,6 +277,9 @@ export class GenerationProcessor {
       });
     }
 
+    // A chat slide with a photo attachment: the provider made the photo, Ellie draws the chat around it.
+    if (spec.postOverlay?.layout === 'chat' && !spec.rendered) image = await this.chatWithPhoto(spec, image);
+
     const asset = await this.deps.media.saveGeneratedImage({
       userId: item.userId,
       generationItemId: itemId,
@@ -281,6 +292,7 @@ export class GenerationProcessor {
     });
 
     if (spec.slideOverlay) await this.applySlideOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
+    else if (spec.postOverlay && !spec.rendered && spec.postOverlay.layout !== 'chat') await this.applyPostOverlay(item.userId, asset.id, item.job.aspectRatio, spec, image);
     else if (item.job.textMode === 'overlay') await this.applyOverlay(item.userId, asset.id, item.job, spec);
 
     await db.$transaction(async (tx) => {
@@ -290,7 +302,7 @@ export class GenerationProcessor {
       });
       if (done.count > 0) await this.deps.ledger.capture(tx, itemId);
       // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
-      if (done.count > 0 && item.job.type === 'carousel' && item.index === 0 && !item.revisionRootId) {
+      if (done.count > 0 && (item.job.type === 'carousel' || item.job.type === 'post') && item.index === 0 && !item.revisionRootId) {
         await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });
       }
       await refreshJobStatus(tx, item.jobId);
@@ -414,7 +426,7 @@ export class GenerationProcessor {
   /** Carousel slide 1 failed for good: the slides waiting for it can't be made; return their credits. */
   private async failBlockedSlides(tx: TxClient, itemId: string, jobId: string): Promise<void> {
     const failed = await tx.generationItem.findUnique({ where: { id: itemId }, select: { index: true, job: { select: { type: true } } } });
-    if (failed?.job.type !== 'carousel' || failed.index !== 0) return;
+    if ((failed?.job.type !== 'carousel' && failed?.job.type !== 'post') || failed.index !== 0) return;
     const dependents = await tx.$queryRaw<{ id: string }[]>`
       UPDATE generation_items
       SET status = 'failed', error_code = 'CAROUSEL_SLIDE_1_FAILED',
@@ -504,6 +516,51 @@ export class GenerationProcessor {
     }
   }
 
+  /**
+   * A post slide Ellie draws herself (the chat screen): no provider call and no credits (its hold
+   * is 0). Stored and finished like any generated image; a rendering error fails the item.
+   */
+  private async renderPostSlide(item: RunItem, model: ModelSpec, spec: PromptSpec): Promise<void> {
+    const startedAt = Date.now();
+    try {
+      if (!this.deps.postRenderer || !spec.postOverlay) throw new Error('Chat screens can’t be drawn on this worker');
+      const { width, height } = chatSize(spec.params.aspectRatio);
+      const image = await this.deps.postRenderer.renderChat({ overlay: spec.postOverlay, width, height });
+      await this.setStatus(item.id, 'storing');
+      await this.complete(item, model, spec, null, startedAt, { images: [image] });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.handleFailure(item, 'internal', message);
+    } finally {
+      await this.notify(item.userId, item.id, item.jobId);
+    }
+  }
+
+  /** The chat screen with the generated photo as its shared photo; a rendering error fails the item (it is the slide). */
+  private async chatWithPhoto(spec: PromptSpec, photo: BinaryImage): Promise<BinaryImage> {
+    if (!this.deps.postRenderer || !spec.postOverlay) throw new Error('Chat screens can’t be drawn on this worker');
+    const { width, height } = chatSize(spec.params.aspectRatio);
+    return this.deps.postRenderer.renderChat({ overlay: spec.postOverlay, width, height, photo: photo.data });
+  }
+
+  /** Post slide: the editor sets its copy around the measured focus. Never fails the item. */
+  private async applyPostOverlay(userId: string, assetId: string, aspectRatio: string, spec: Pick<PromptSpec, 'brandPalette' | 'postOverlay'>, image: BinaryImage): Promise<void> {
+    if (!this.deps.postOverlay || !spec.postOverlay) return;
+    try {
+      const focus = await this.deps.focus?.locate(image);
+      await this.deps.postOverlay.applyPostOverlay({
+        userId,
+        assetId,
+        aspectRatio,
+        overlay: spec.postOverlay,
+        ...(focus?.length ? { focus } : {}),
+        ...(spec.brandPalette ? { palette: spec.brandPalette } : {}),
+      });
+    } catch (error) {
+      this.deps.logger.warn({ err: error, assetId }, 'post overlay failed; original image kept');
+    }
+  }
+
   /** Carousel slide in overlay mode: the editor lays out the slide's copy. Never fails the item either. */
   private async applySlideOverlay(
     userId: string,
@@ -589,4 +646,11 @@ export async function requeue(tx: TxClient, itemId: string, attempt: number, del
       availableAt: new Date(Date.now() + delayMs),
     },
   ]);
+}
+
+/** Chat screens are drawn 1080 px wide in the slide's shape. */
+function chatSize(aspectRatio: string): { width: number; height: number } {
+  const [w, h] = aspectRatio.split(':').map(Number);
+  const width = 1080;
+  return { width, height: Math.round((width * (h || 16)) / (w || 9)) };
 }

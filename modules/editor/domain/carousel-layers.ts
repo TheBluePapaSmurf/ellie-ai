@@ -56,18 +56,18 @@ export function carouselLayers(
 }
 
 /** Where text may go around the focus: the whole image minus a small margin. */
-const CANVAS: FrameRect = { x: 0.03, y: 0.02, w: 0.94, h: 0.96 };
+export const CANVAS: FrameRect = { x: 0.03, y: 0.02, w: 0.94, h: 0.96 };
 /** Space kept free around each focus part and between text blocks. */
-const CLEARANCE = 0.015;
+export const CLEARANCE = 0.015;
 /** Sizes tried per block before giving up on a free spot. */
 const SCALES = [1, 0.88, 0.77, 0.67] as const;
 /** Scan step for free spots (fraction of the image height). */
 const SCAN = 0.005;
 
-type Rect = { x: number; y: number; w: number; h: number };
+export type Rect = { x: number; y: number; w: number; h: number };
 
 /** A block of copy that stays together (rows top → bottom), built for a slot of a given width. */
-interface Block {
+export interface Block {
   /** top: first free spot from the top; bottom: first free spot from the bottom. */
   from: 'top' | 'bottom';
   maxWidth: number;
@@ -108,7 +108,7 @@ const ESSENTIAL = new Set(['head', 'inset']);
  * only the measured parts (text may sit on the body or background between them), then only the
  * head and the inset. Image models often fill the frame, so the later stages matter.
  */
-function focusStages(focus: readonly FocusBox[]): Rect[][] {
+export function focusStages(focus: readonly FocusBox[]): Rect[][] {
   const essential = focus.filter((f) => ESSENTIAL.has(f.label ?? ''));
   const stages = [mergeColumns(focus), [...focus], ...(essential.length && essential.length < focus.length ? [essential] : [])];
   return stages.filter((stage, i) => i === 0 || JSON.stringify(stage) !== JSON.stringify(stages[i - 1]));
@@ -198,27 +198,27 @@ function sideRows(content: Extract<SlideOverlayContent, { role: 'conversion' }>,
 }
 
 /** First free spot for a block: scans from its edge, using the widest free span at each height. */
-function placeBlock(block: Block, obstacles: readonly Rect[], ratio: number, measure: MeasureEm): { layers: TextLayer[]; rect: Rect } | null {
-  const top = CANVAS.y;
-  const bottom = CANVAS.y + CANVAS.h;
+export function placeBlock(block: Block, obstacles: readonly Rect[], ratio: number, measure: MeasureEm, canvas: Rect = CANVAS): { layers: TextLayer[]; rect: Rect } | null {
+  const top = canvas.y;
+  const bottom = canvas.y + canvas.h;
   for (const scale of SCALES) {
     // Height at full width: the least room this block can need.
-    const probe = new Fitter({ ...CANVAS, w: block.maxWidth, x: 0.5 - block.maxWidth / 2 }, ratio, measure);
+    const probe = new Fitter({ ...canvas, w: block.maxWidth, x: 0.5 - block.maxWidth / 2 }, ratio, measure);
     const minHeight = probe.total(block.build(probe, scale));
     const steps = Math.floor((bottom - top - minHeight) / SCAN);
     for (let i = 0; i <= steps; i++) {
       const y0 = block.from === 'top' ? top + i * SCAN : bottom - minHeight - i * SCAN;
-      const span = widestFree(obstacles, y0, y0 + minHeight);
+      const span = widestFree(obstacles, y0, y0 + minHeight, canvas);
       if (!span || span.w < block.minWidth) continue;
       // Build for this span (capped), then check the real height still fits beside the obstacles.
       const w = Math.min(span.w, block.maxWidth);
-      const slot = { x: span.x + (span.w - w) / 2, y: top, w, h: CANVAS.h };
+      const slot = { x: span.x + (span.w - w) / 2, y: top, w, h: canvas.h };
       const fit = new Fitter(slot, ratio, measure);
       const rows = block.build(fit, scale);
       const h = fit.total(rows);
       const start = block.from === 'top' ? y0 : y0 + minHeight - h;
       if (start < top || start + h > bottom) continue;
-      const check = widestFree(obstacles, start, start + h);
+      const check = widestFree(obstacles, start, start + h, canvas);
       if (!check || check.x > slot.x + 1e-6 || check.x + check.w < slot.x + slot.w - 1e-6) continue;
       const layers = fit.stackDown(rows, start);
       return { layers, rect: { ...boundsOf(layers, fit), y: start, h } };
@@ -228,15 +228,15 @@ function placeBlock(block: Block, obstacles: readonly Rect[], ratio: number, mea
 }
 
 /** The widest stretch of x (within the canvas) that no obstacle covers between y0 and y1. */
-function widestFree(obstacles: readonly Rect[], y0: number, y1: number): { x: number; w: number } | null {
+function widestFree(obstacles: readonly Rect[], y0: number, y1: number, canvas: Rect): { x: number; w: number } | null {
   const blocked = obstacles
     .filter((o) => o.y < y1 && o.y + o.h > y0)
-    .map((o) => [Math.max(CANVAS.x, o.x), Math.min(CANVAS.x + CANVAS.w, o.x + o.w)] as const)
+    .map((o) => [Math.max(canvas.x, o.x), Math.min(canvas.x + canvas.w, o.x + o.w)] as const)
     .filter(([a, b]) => b > a)
     .sort((a, b) => a[0] - b[0]);
   let best: { x: number; w: number } | null = null;
-  let cursor = CANVAS.x;
-  for (const [a, b] of [...blocked, [CANVAS.x + CANVAS.w, CANVAS.x + CANVAS.w] as const]) {
+  let cursor = canvas.x;
+  for (const [a, b] of [...blocked, [canvas.x + canvas.w, canvas.x + canvas.w] as const]) {
     if (a - cursor > (best?.w ?? 0)) best = { x: cursor, w: a - cursor };
     cursor = Math.max(cursor, b);
   }
@@ -316,12 +316,12 @@ function priceRow(fit: Fitter, area: FrameRect, look: Look, price: string | unde
   return fit.row(pair, area.x + area.w / 2).map((l) => ({ ...l, y: bottom - height / 2 }));
 }
 
-type Font = Pick<TextLayer, 'font' | 'weight' | 'size'>;
-const HEADING: Font = { font: 'display', weight: 800, size: 0.046 };
-const BODY: Font = { font: 'sans', weight: 700, size: 0.03 };
+export type Font = Pick<TextLayer, 'font' | 'weight' | 'size'>;
+export const HEADING: Font = { font: 'display', weight: 800, size: 0.046 };
+export const BODY: Font = { font: 'sans', weight: 700, size: 0.03 };
 
-type Fill = Pick<TextLayer, 'color' | 'background'> & { shadow?: boolean };
-interface Look {
+export type Fill = Pick<TextLayer, 'color' | 'background'> & { shadow?: boolean };
+export interface Look {
   /** Headline and caption panels. */
   panel: Fill;
   /** Supporting text (captions, lines, benefits): no panel, white with a drop shadow. */
@@ -338,7 +338,7 @@ const INK = '#111827';
 const PLAIN = { color: '#FFFFFF', background: null, shadow: true } as const;
 const SALE_RED = '#E11D48';
 
-function colours(palette?: BrandPalette | null): Look {
+export function colours(palette?: BrandPalette | null): Look {
   if (!palette) {
     return {
       panel: { color: INK, background: '#FFFFFF' },
@@ -358,7 +358,7 @@ function colours(palette?: BrandPalette | null): Look {
 }
 
 /** "3:4" → width / height. */
-function imageRatio(aspectRatio: string): number {
+export function imageRatio(aspectRatio: string): number {
   const [w, h] = aspectRatio.split(':').map(Number);
   return w && h ? w / h : 3 / 4;
 }
@@ -368,7 +368,7 @@ export type MeasureEm = (text: string, font: TextLayer['font'], weight: TextLaye
 
 /** Fallback without fonts: average glyph width of the bold display/sans faces (slightly generous). */
 const CHAR_EM = { display: 0.6, sans: 0.5 } as const;
-const estimateEm: MeasureEm = (text, font) => text.length * CHAR_EM[font];
+export const estimateEm: MeasureEm = (text, font) => text.length * CHAR_EM[font];
 const ROW_GAP = 0.025;
 const GAP = 0.014;
 
@@ -378,7 +378,7 @@ const GAP = 0.014;
  * fit its space. All values are fractions of the image (y and sizes of its height, x and widths of
  * its width).
  */
-class Fitter {
+export class Fitter {
   constructor(
     private readonly area: FrameRect,
     /** Image width / height. */

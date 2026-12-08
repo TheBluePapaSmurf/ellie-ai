@@ -22,7 +22,7 @@ import {
   type DailyScheduleInput,
   type DailyTodayDto,
 } from '../contracts';
-import { localNow } from '../domain/selection';
+import { imagesFor, localNow } from '../domain/selection';
 import { DailyRunner, queueRun } from '../server';
 import { DAILY_RUNNER } from './tokens';
 
@@ -263,6 +263,7 @@ export class DailyService {
             caption: entry.caption,
             hashtags: entry.hashtags,
             images: imagesOf(job, entry.productId),
+            expectedImages: job?.post?.slideCount ?? imagesFor(entry.templateId),
           };
         }),
       },
@@ -270,10 +271,10 @@ export class DailyService {
   }
 }
 
-/** A batch job has one item per product; a carousel job's items are its slides. */
+/** A batch job has one item per product; a carousel's or post's items are its slides. */
 function itemsOf(job: GenerationJobDto | undefined, productId: string) {
   if (!job) return [];
-  return job.type === 'carousel' ? job.items : job.items.filter((item) => item.productId === productId);
+  return job.type === 'carousel' || job.type === 'post' ? job.items : job.items.filter((item) => item.productId === productId);
 }
 
 function imagesOf(job: GenerationJobDto | undefined, productId: string): DailyEntryDto['images'] {

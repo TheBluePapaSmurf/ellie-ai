@@ -7,6 +7,7 @@ export const editorMessages = {
     safeAreaHint: 'Keep text out of the shaded areas: the app draws its buttons and captions there.',
     layers: 'Text',
     noLayers: 'No text yet. Add a headline, price or call to action.',
+    chatReadOnly: 'The chat on this image is drawn by Ellie and can’t be changed here.',
     add: {
       headline: 'Headline',
       price: 'Price',

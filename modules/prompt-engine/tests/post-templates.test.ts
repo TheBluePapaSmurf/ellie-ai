@@ -1,0 +1,383 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_POST_SLIDES,
+  POST_TEMPLATE_IDS,
+  POST_TEMPLATE_SHAPES,
+  CART_CLICK,
+  checkPostPlan,
+  choosePost,
+  namesPrice,
+  parseChatLine,
+  type PostChoice,
+  type PostPlanInput,
+  type PostTemplateId,
+} from '../contracts';
+import { promisedComfort, similarHook } from '../domain/copy-check';
+
+describe('promisedComfort (review)', () => {
+  it('flags promises about pain or comfort, not plain features', () => {
+    for (const text of ['Lief strikje en nul pijn aan je voeten', 'Nooit meer blaren!', 'Pijnvrij de hele dag', 'Ultiem comfort', 'Geen drukplekken meer', 'Zero pain all day'])
+      expect(promisedComfort([text]), text).toHaveLength(1);
+    for (const text of ['Stevige blokhak met een zacht bandje', 'Pumps die bij elke stap van je hiel glijden', 'Glanzende lak en een lief strikje'])
+      expect(promisedComfort([text]), text).toEqual([]);
+  });
+});
+import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan, withCartClick } from '../domain/post-planner';
+
+/** Deterministic rng for the tests. */
+function rngFrom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ALL = [...POST_TEMPLATE_IDS];
+
+describe('choosePost (random choices by the code)', () => {
+  it('gives every active template an equal chance', () => {
+    const rng = rngFrom(1);
+    const counts = new Map<string, number>();
+    const draws = 7000;
+    for (let i = 0; i < draws; i++) {
+      const { templateId } = choosePost({ active: ALL, rng });
+      counts.set(templateId, (counts.get(templateId) ?? 0) + 1);
+    }
+    expect(counts.size).toBe(7);
+    for (const count of counts.values()) expect(Math.abs(count - draws / 7)).toBeLessThan(draws / 7 * 0.15);
+  });
+
+  it('never repeats the product\'s previous template when another is active', () => {
+    const rng = rngFrom(2);
+    let previous: PostTemplateId | null = null;
+    for (let i = 0; i < 500; i++) {
+      const { templateId } = choosePost({ active: ALL, previous, rng });
+      expect(templateId).not.toBe(previous);
+      previous = templateId;
+    }
+  });
+
+  it('repeats when only one template is active', () => {
+    const rng = rngFrom(3);
+    for (let i = 0; i < 20; i++) expect(choosePost({ active: ['meme'], previous: 'meme', rng }).templateId).toBe('meme');
+  });
+
+  it('never picks a template that is switched off', () => {
+    const rng = rngFrom(4);
+    const active: PostTemplateId[] = ['meme', 'verhaal'];
+    for (let i = 0; i < 300; i++) expect(active).toContain(choosePost({ active, rng }).templateId);
+  });
+
+  it('lets the user\'s template win, even when it was the previous one', () => {
+    const rng = rngFrom(5);
+    expect(choosePost({ active: ['meme'], previous: 'verhaal', requested: { templateId: 'verhaal' }, rng }).templateId).toBe('verhaal');
+  });
+
+  it('always picks 2 or 3 slides, both of them, and every product shot', () => {
+    const rng = rngFrom(6);
+    const slides = new Set<number>();
+    const shots = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const choice = choosePost({ active: ALL, rng });
+      expect([2, 3]).toContain(choice.slideCount);
+      slides.add(choice.slideCount);
+      shots.add(choice.productShot);
+    }
+    expect([...slides].sort()).toEqual([2, 3]);
+    expect([...shots].sort()).toEqual(['display', 'man', 'woman']);
+  });
+
+  it('uses WhatsApp variant A for 2 slides and B for 3', () => {
+    expect(choosePost({ active: ALL, requested: { templateId: 'whatsapp', slideCount: 2 }, rng: rngFrom(7) }).variant).toBe('A');
+    expect(choosePost({ active: ALL, requested: { templateId: 'whatsapp', slideCount: 3 }, rng: rngFrom(7) }).variant).toBe('B');
+    expect(choosePost({ active: ALL, requested: { templateId: 'meme' }, rng: rngFrom(7) }).variant).toBeNull();
+  });
+
+  it('refuses when nothing is active', () => {
+    expect(() => choosePost({ active: [], rng: rngFrom(8) })).toThrow();
+  });
+
+  it("never picks the other gender for a women's or a men's product", () => {
+    const rng = rngFrom(9);
+    for (let i = 0; i < 300; i++) {
+      expect(choosePost({ active: ALL, audience: 'women', rng }).productShot).not.toBe('man');
+      expect(choosePost({ active: ALL, audience: 'men', rng }).productShot).not.toBe('woman');
+    }
+    const shots = new Set(Array.from({ length: 300 }, () => choosePost({ active: ALL, audience: 'all', rng }).productShot));
+    expect([...shots].sort()).toEqual(['display', 'man', 'woman']);
+    expect(choosePost({ active: ALL, audience: 'women', rng }).audience).toBe('women');
+  });
+});
+
+describe('template shapes', () => {
+  it('has 2 and 3 slides for every template, hook first and the product on the last slide', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const shapes = POST_TEMPLATE_SHAPES[id].slides[count];
+        expect(shapes).toHaveLength(count);
+        expect(shapes.length).toBeLessThanOrEqual(MAX_POST_SLIDES);
+        expect(shapes[0]!.role).toBe('hook');
+        expect(shapes.at(-1)!.product).toBe('yes');
+      }
+    }
+  });
+});
+
+const choice = (templateId: PostTemplateId, slideCount: 2 | 3): PostChoice => ({
+  templateId,
+  slideCount,
+  productShot: 'woman',
+  variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null,
+});
+
+describe('checkPostPlan (JSON check)', () => {
+  it('accepts the sample plan of every template and slide count', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        expect(checkPostPlan(samplePostPlan(c, { name: 'Fleece longsleeve' }), c), `${id}/${count}`).toEqual([]);
+      }
+    }
+  });
+
+  it('refuses 1 slide and a wrong slide count', () => {
+    const c = choice('verhaal', 3);
+    const plan = samplePostPlan(choice('verhaal', 2), { name: 'Longsleeve' });
+    expect(checkPostPlan(plan, c).join(' ')).toMatch(/expected 3 slides/);
+    expect(checkPostPlan({ ...plan, slides: plan.slides.slice(0, 1) }, choice('verhaal', 2)).join(' ')).toMatch(/2 or 3 slides/);
+  });
+
+  it('refuses 4 slides', () => {
+    const c = choice('verhaal', 3);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    const four = { ...plan, slides: [...plan.slides, { ...plan.slides[2]!, nummer: 4 }] };
+    expect(checkPostPlan(four, c).join(' ')).toMatch(/2 or 3 slides/);
+  });
+
+  it('refuses a first slide that is not the hook, and a last slide without the product', () => {
+    const c = choice('meme', 2);
+    const plan = samplePostPlan(c, { name: 'Lash serum' });
+    const wrongRole = { ...plan, slides: [{ ...plan.slides[0]!, rol: 'product' as const }, plan.slides[1]!] };
+    expect(checkPostPlan(wrongRole, c).join(' ')).toMatch(/slide 1: rol must be "hook"/);
+    const hidden = { ...plan, slides: [plan.slides[0]!, { ...plan.slides[1]!, toont_product: false }] };
+    expect(checkPostPlan(hidden, c).join(' ')).toMatch(/last slide must show the product/);
+  });
+
+  it('refuses another template, chats without A/B and too many words', () => {
+    const c = choice('whatsapp', 2);
+    const plan = samplePostPlan(c, { name: 'Winterjas' });
+    expect(checkPostPlan({ ...plan, template: 'meme' }, c).join(' ')).toMatch(/template must be "whatsapp"/);
+    const badChat = { ...plan, slides: [{ ...plan.slides[0]!, tekst: ['Hoi', 'Hallo'] }, plan.slides[1]!] };
+    expect(checkPostPlan(badChat, c).join(' ')).toMatch(/must start with "A:" or "B:"/);
+    const v = choice('verhaal', 2);
+    const wordy = samplePostPlan(v, { name: 'Longsleeve' });
+    wordy.slides[0]!.tekst = ['een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien'];
+    expect(checkPostPlan(wordy, v).join(' ')).toMatch(/more than 15 words/);
+  });
+
+  it('refuses prices, amounts and discounts anywhere in a post (TikTok Shop prices change)', () => {
+    for (const text of ['Nu € 19,95', 'voor 20 euro', 'nu -30%', '30 % korting', 'maar 9,99€']) expect(namesPrice(text), text).toBe(true);
+    for (const text of ['en dat voor bijna niks', 'dit moet wel een prijsfout zijn', '1+1 gratis', 'in 3 kleuren']) expect(namesPrice(text), text).toBe(false);
+    const c = choice('verhaal', 2);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    plan.slides[1]!.tekst = ['Voor maar €32,97 ✨'];
+    expect(checkPostPlan(plan, c).join(' ')).toMatch(/names a price/);
+    expect(checkPostPlan({ ...samplePostPlan(c, { name: 'Longsleeve' }), caption: 'Nu 20% korting #fyp' }, c).join(' ')).toMatch(/names a price/);
+  });
+
+  it('sends the last slide to the shopping cart', () => {
+    const c = choice('verhaal', 2);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    expect(withCartClick({ ...plan, slides: plan.slides.map((s) => ({ ...s, oproep: undefined })) }, c, 'nl').slides[1]!.oproep).toBe(CART_CLICK.nl);
+    expect(withCartClick({ ...plan, slides: plan.slides.map((s, i) => (i === 1 ? { ...s, oproep: 'Scoor jouw paar nu' } : s)) }, c, 'nl').slides[1]!.oproep).toBe(CART_CLICK.nl);
+    const own = { ...plan, slides: plan.slides.map((s, i) => (i === 1 ? { ...s, oproep: 'Tik snel op het winkelmandje' } : s)) };
+    expect(withCartClick(own, c, 'nl')).toBe(own);
+    // An English post (what_do_you_mean) gets an English button, also when the model wrote Dutch.
+    expect(withCartClick(own, c, 'en').slides[1]!.oproep).toBe(CART_CLICK.en);
+  });
+
+  it('requires the call to action where the template asks for one', () => {
+    const c = choice('slechte_goede_rij', 2);
+    const plan = samplePostPlan(c, { name: 'Airfryer' });
+    const { oproep: _o, ...last } = plan.slides[1]!;
+    expect(checkPostPlan({ ...plan, slides: [plan.slides[0]!, last] }, c).join(' ')).toMatch(/call to action/);
+  });
+});
+
+describe('parseChatLine', () => {
+  it('reads sender, text and attachments', () => {
+    expect(parseChatLine('A: Ik kan geen jas betalen 😂')).toEqual({ from: 'a', text: 'Ik kan geen jas betalen 😂', attachment: false });
+    expect(parseChatLine('b:  [bijlage] Saldo € 3,12')).toEqual({ from: 'b', text: 'Saldo € 3,12', attachment: true });
+    expect(parseChatLine('Hoi')).toBeNull();
+  });
+});
+
+const input = (c: PostChoice, extra: Partial<PostPlanInput> = {}): PostPlanInput => ({
+  choice: c,
+  templatePrompt: 'TEMPLATE: test',
+  product: { name: 'Fleece longsleeve', brand: 'Cosy', description: 'Zachte fleece, 3 kleuren.' },
+  price: '€24,95',
+  offer: null,
+  language: 'nl',
+  recentHooks: [],
+  photoCount: 2,
+  ...extra,
+});
+
+describe('PostPlannerV1', () => {
+  const planner = new PostPlannerV1();
+
+  it('puts the code\'s choice, the template brief and the recent hooks in the request', () => {
+    const c = choice('whatsapp', 3);
+    const request = planner.request(input(c, { recentHooks: ['Omg jongens in deze longsleeve'] }));
+    expect(request.system).toContain('TEMPLATE: test');
+    expect(request.system).toContain('precies 3');
+    expect(request.prompt).toContain('Template: whatsapp (variant B)');
+    expect(request.prompt).toContain('Aantal slides: 3');
+    expect(request.prompt).toContain('"Omg jongens in deze longsleeve"');
+    expect(request.prompt).toMatch(/Aanbieding: {2}\(leeg/);
+  });
+
+  it("tells who may wear or use a women's product, and turns a chosen man into a gift giver", () => {
+    const request = planner.request(input({ ...choice('probleem_oplossing', 3), productShot: 'man', audience: 'women' }));
+    expect(request.prompt).toContain('Doelgroep: dit product is voor vrouwen');
+    expect(request.prompt).toContain('Productbeeld: man die het product aan zijn vriendin geeft');
+    expect(planner.request(input(choice('meme', 2))).prompt).not.toContain('Doelgroep:');
+  });
+
+  it('writes English for what_do_you_mean', () => {
+    expect(planner.request(input(choice('what_do_you_mean', 2))).system).toContain('in het Engels');
+  });
+
+  it('parses the fake answer and drops the hidden hook ideas', () => {
+    const c = choice('probleem_oplossing', 3);
+    const plan = planner.parse(fakePostPlanAnswer(planner.request(input(c))), input(c));
+    expect(plan.slides).toHaveLength(3);
+    expect('hook_ideeen' in plan).toBe(false);
+  });
+
+  it('throws on an answer that breaks the template, so the caller generates once more', () => {
+    const c = choice('verhaal', 3);
+    const wrong = samplePostPlan(choice('verhaal', 2), { name: 'Longsleeve' });
+    expect(() => planner.parse(wrong, input(c))).toThrow(/doesn't fit the template/);
+    expect(() => planner.parse({ slides: [] }, input(c))).toThrow(/incomplete/);
+  });
+
+  it('reviews deals without an offer, too many emojis and repeated hooks', () => {
+    const c = choice('verhaal', 2);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    plan.slides[1]!.tekst = ['Nu met 20% korting 😍😍😍😍'];
+    plan.hook = 'Omg jongens in deze longsleeve';
+    const notes = planner.review(plan, input(c, { recentHooks: ['Omg jongens in deze trui'] }));
+    expect(notes.join(' ')).toMatch(/no offer/);
+    expect(notes.join(' ')).toMatch(/4 emojis/);
+    expect(notes.join(' ')).toMatch(/too close to a recent hook/);
+  });
+});
+
+describe('similarHook', () => {
+  it('matches the same opening and mostly the same words', () => {
+    expect(similarHook('Omg jongens in deze longsleeve', 'Omg jongens in deze trui')).toBe(true);
+    expect(similarHook('Mijn reactie als het in de aanbieding is', 'Je zoekt een cadeautje voor je moeder')).toBe(false);
+  });
+});
+
+describe('PostSlideLayer (image prompts)', async () => {
+  const { loadSeedModels } = await import('@ellie/mod-models/server');
+  const { loadSeedPresets } = await import('@ellie/mod-prompt-library/server');
+  const { findTemplate } = await import('@ellie/mod-templates/contracts');
+  const { PromptEngine } = await import('../domain/prompt-engine');
+  const presets = loadSeedPresets();
+  const models = loadSeedModels();
+  const OPENAI = models.find((m) => m.key === 'openai-gpt-image-2')!;
+  const template = findTemplate('post-slide')!;
+  const engine = new PromptEngine();
+  const product = { name: 'Fleece longsleeve', brand: 'Cosy', description: 'Zachte fleece.', priceCents: 2495, referenceImageIds: ['p1', 'p2'] };
+
+  const build = (c: PostChoice, index: number, extra: Partial<NonNullable<import('../contracts').PromptInput['post']>> = {}) =>
+    engine.build(
+      {
+        template,
+        model: OPENAI as never,
+        product,
+        aspectRatio: '9:16',
+        quality: 'medium',
+        text: { mode: 'none' },
+        post: { plan: samplePostPlan(c, product), choice: c, index, language: 'nl', seed: 'post-1', slideOneRef: 'post-slide-1', ...extra },
+      },
+      presets,
+    );
+
+  it('matches the snapshot for every template and slide', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        for (let i = 0; i < count; i++) {
+          const spec = build(c, i);
+          expect({ positive: spec.positive, references: spec.references, postOverlay: spec.postOverlay, rendered: spec.rendered }).toMatchSnapshot(`${id}/${count}/slide ${i + 1}`);
+        }
+      }
+    }
+  });
+
+  it('sends product photos only to slides that show the product', () => {
+    const c = choice('meme', 2);
+    expect(build(c, 0).references.filter((r) => r.role === 'PRODUCT_REFERENCE')).toHaveLength(0);
+    expect(build(c, 1).references.filter((r) => r.role === 'PRODUCT_REFERENCE').length).toBeGreaterThan(0);
+  });
+
+  it('makes slide 2 of probleem_oplossing an edit of slide 1 (first reference)', () => {
+    const spec = build(choice('probleem_oplossing', 2), 1);
+    expect(spec.references[0]).toEqual({ role: 'EDIT_SOURCE', imageId: 'post-slide-1' });
+  });
+
+  it('draws chat slides in code; the corner label never shows a price or discount', () => {
+    const chat = build(choice('whatsapp', 3), 1);
+    expect(chat.rendered).toBe('chat');
+    expect(chat.postOverlay?.chat?.messages.length).toBeGreaterThanOrEqual(4);
+    const percent = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 } } });
+    expect(percent.postOverlay?.offer).toBeUndefined();
+    const bundle = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 }, bundle: { buy: 1, free: 1 }, freeShipping: true } });
+    expect(bundle.postOverlay?.offer).toEqual({ bundle: expect.any(String), shipping: expect.any(String) });
+  });
+
+  it('has the image model make a chat attachment as a photo of the product alone, Ellie draws the chat around it', () => {
+    const c = choice('whatsapp', 2);
+    const plan = samplePostPlan(c, product);
+    plan.slides[0]!.tekst = ['A: Kijk wat ik net binnen heb 😍', 'A: [bijlage] de jas op mijn bed', 'B: Waar heb je die vandaan?'];
+    const spec = build(c, 0, { plan });
+    expect(spec.rendered).toBeUndefined();
+    expect(spec.positive).toContain('on its own');
+    expect(spec.positive).toContain('No people, no hands');
+    expect(spec.negative).toContain('people');
+    expect(spec.references.some((r) => r.role === 'PRODUCT_REFERENCE')).toBe(true);
+    expect(spec.postOverlay?.chat?.messages[1]).toMatchObject({ attachment: true });
+  });
+
+  it('keeps every slide of persoon_vraag a phone photo (no cartoon on the last slide)', () => {
+    const spec = build(choice('persoon_vraag', 3), 2);
+    expect(spec.positive).toContain('looks taken with a phone');
+    expect(spec.positive).not.toContain('cartoon illustration');
+  });
+
+  it('draws the bad queue angry and sold out in red, the good one handing over the product in green and gold', () => {
+    const spec = build(choice('slechte_goede_rij', 2), 0);
+    expect(spec.positive).toContain('red accents');
+    expect(spec.positive).toContain('sold out');
+    expect(spec.positive).toContain('green and gold accents');
+    expect(spec.positive).toContain('happily hands the product');
+    expect(spec.references.some((r) => r.role === 'PRODUCT_REFERENCE')).toBe(true);
+  });
+
+  it("shows a women's product only on a woman (a man may give it as a gift)", () => {
+    const c = { ...choice('verhaal', 2), productShot: 'man' as const, audience: 'women' as const };
+    const spec = build(c, 1);
+    expect(spec.positive).toContain('This is a product for women');
+    expect(spec.positive).toContain('A man hands the product to his girlfriend as a gift');
+    expect(build(choice('meme', 2), 1).positive).not.toContain('product for women');
+  });
+});

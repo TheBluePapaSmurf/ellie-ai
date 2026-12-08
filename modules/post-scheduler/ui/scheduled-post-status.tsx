@@ -34,6 +34,7 @@ export function ScheduledPostStatus({ entryId }: { entryId: string }) {
       {(post.status === 'failed' || post.status === 'skipped' || post.status === 'waiting' || post.status === 'draft') && post.error ? (
         <span className="text-xs text-ink-muted">{post.error}</span>
       ) : null}
+      {(post.status === 'scheduled' || post.status === 'draft') && post.music ? <span className="text-xs text-ink-muted">♪ {post.music}</span> : null}
     </div>
   );
 }

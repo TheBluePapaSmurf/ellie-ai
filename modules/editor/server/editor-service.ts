@@ -5,6 +5,7 @@ import { SafeAreaData, TypographyData, type PresetSource } from '@ellie/mod-prom
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
 import { EditDocument, hasContent, type EditDto, type OverlayApplier } from '../contracts';
 import { carouselLayers } from '../domain/carousel-layers';
+import { postLayers } from '../domain/post-layers';
 import { FALLBACK_SAFE_AREA, defaultLayers, type TypographyStyle } from '../domain/default-layers';
 import { measureEm, renderEdit } from './renderer';
 
@@ -78,6 +79,11 @@ export class EditorService implements OverlayApplier {
     const area = this.safeArea(presets, input.aspectRatio)?.safeArea ?? FALLBACK_SAFE_AREA;
     const layers = carouselLayers(input.content, area, input.aspectRatio, input.palette, measureEm);
     if (layers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers });
+  }
+
+  async applyPostOverlay(input: Parameters<OverlayApplier['applyPostOverlay']>[0]): Promise<void> {
+    const { layers, stickers } = postLayers(input.content, input.aspectRatio, input.palette, measureEm);
+    if (layers.length > 0 || stickers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers, stickers });
   }
 
   /** The TikTok safe area for this aspect ratio (any platform as a fallback). */

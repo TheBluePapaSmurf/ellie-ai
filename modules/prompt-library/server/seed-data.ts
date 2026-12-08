@@ -8,6 +8,7 @@ import lenses from '../seed/lenses.json';
 import lighting from '../seed/lighting.json';
 import negativePrompts from '../seed/negative-prompts.json';
 import poses from '../seed/poses.json';
+import postTemplates from '../seed/post-templates.json';
 import safeAreas from '../seed/safe-areas.json';
 import styles from '../seed/styles.json';
 import typography from '../seed/typography.json';
@@ -28,5 +29,6 @@ export function loadSeedPresets(): PromptPreset[] {
       ...typography,
       ...safeAreas,
       ...negativePrompts,
+      ...postTemplates,
     ]);
 }
