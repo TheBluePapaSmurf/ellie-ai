@@ -82,5 +82,53 @@
       "templateId": "slechte_goede_rij"
     },
     "sortOrder": 70
+  },
+  {
+    "category": "post-templates",
+    "key": "verhaal",
+    "version": 2,
+    "label": "Verhaal",
+    "description": "Post-template verhaal: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: verhaal\nSlide 1: een aantrekkelijk persoon draagt of gebruikt het product in een sfeervol huis. De tekst is een spontane reactie.\nSlide 2: het product in een nieuwe situatie, bijvoorbeeld een stel samen, met een korte grappige reactie of een feitje.\nSlide 3 (bij 3 slides): een andere persoon, kleur of variant, met het sterkste koopargument.\nStijlvoorbeeld: \"Omg jongens in deze longsleeve\", dan \"Veeg me op aub\", dan een plagende zin over hoe voordelig hij is (zonder bedrag).\nBeeld: warm lamplicht, slaapkamer of woonkamer, van heup tot hoofd. Het product is op elke slide goed zichtbaar.\nTekst: wit, zonder rand, op het onderste derde deel.\nVariatie: begin niet steeds met \"Omg jongens in...\". Wissel van verteller, situatie en soort reactie.",
+    "data": {
+      "templateId": "verhaal"
+    },
+    "sortOrder": 10
+  },
+  {
+    "category": "post-templates",
+    "key": "persoon-vraag",
+    "version": 2,
+    "label": "Persoon met een vraag",
+    "description": "Post-template persoon_vraag: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: persoon_vraag\nSlide 1: een persoon die zichtbaar nadenkt, bijvoorbeeld met een hand aan de kin. De tekst beschrijft een herkenbaar dilemma.\nSlide 2: het product als antwoord, rustig en groot in beeld, met een enthousiaste reactie of een plagende zin over hoe voordelig hij is (zonder bedrag).\nSlide 3 (bij 3 slides): het product in een vrolijke, getekende stijl, met een oproep en een pijl naar beneden.\nStijlvoorbeelden: \"Je zoekt een cadeautje voor je lieve moeder, maar je hebt weinig budget\", \"Had ik dit maar eerder voor een vriendin gehad\", \"Wauw, deze zijn zo leuk\"\nBeeld: de omgeving op slide 1 past bij het moment, zoals een kerstmarkt in december.\nTekst: wit, midden in beeld. Op slide 2 bovenaan met zwarte rand.\nVariatie: wissel van persoon, gelegenheid en ontvanger. Het hoeft niet altijd om een cadeau te gaan.",
+    "data": {
+      "templateId": "persoon_vraag"
+    },
+    "sortOrder": 30
+  },
+  {
+    "category": "post-templates",
+    "key": "slechte-goede-rij",
+    "version": 2,
+    "label": "Slechte rij, goede rij",
+    "description": "Post-template slechte_goede_rij: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: slechte_goede_rij\nSlide 1: een kleurrijke cartoon met twee kraampjes naast elkaar. \"Rij\" betekent hier wachtrij.\n- Links: een overvolle, chaotische wachtrij van identieke grijze poppetjes. Het bord toont de slechte of dure keuze.\n- Rechts: een rustige, mooi verlichte kraam met één blije klant. Het bord toont de goede of goedkope keuze: dit product.\nSlide 2: een realistische foto van het product in een mooie omgeving, met een korte oproep en pijlen naar beneden.\nSlide 3 (bij 3 slides): het product bij een man of vrouw in gebruik, met een feitje. De oproep verhuist dan naar deze slide.\nTekst slide 1: alleen op de twee borden, maximaal 6 woorden per bord.\nStijlvoorbeeld: links \"Airfryer in de winkel\", rechts \"Deze airfryer, voor bijna niks\".\nRegel: de grap is het contrast tussen de twee wachtrijen, niet de korting. Zet op geen enkel bord een prijs of bedrag.\nRegel: de slechte keuze is algemeen en merkloos.\nVariatie: wissel het contrast (duur/goedkoop, slecht/goed, saai/leuk) en de plek, zoals een kermis, vliegveld, club of kassa.\nBeeld slide 1: de borden boven de kraampjes zijn leeg (effen kleur, geen letters); Ellie zet de tekst er zelf op.",
+    "data": {
+      "templateId": "slechte_goede_rij"
+    },
+    "sortOrder": 70
+  },
+  {
+    "category": "post-templates",
+    "key": "probleem-oplossing",
+    "version": 2,
+    "label": "Probleem en oplossing",
+    "description": "Post-template probleem_oplossing: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: probleem_oplossing\nSlide 1: het probleem, of de slechte variant. Een rommelige, herkenbare situatie in een gewoon huis. Tekst: 2 tekstvlakken. Eerst \"The problem:\" of \"Het probleem:\", dan een korte zin (maximaal 12 woorden) waarom dit zo irritant is, bijvoorbeeld \"Elke ochtend breekt je potlood en zit je eyeliner scheef\".\nSlide 2: precies dezelfde plek, nu opgelost met het product. Tekst: 2 tekstvlakken. Eerst \"The solution\" of \"De oplossing\", met één emoji, dan een korte zin (maximaal 12 woorden) waarom dit product dat probleem oplost, met een eigenschap uit de productgegevens.\nSlide 3 (bij 3 slides): het product in een mooiere, opgeruimde ruimte of andere kleur, met een oproep en pijlen naar beneden. Noem een actie alleen als Aanbieding is ingevuld.\nRegel: de uitleg op slide 1 en 2 hoort bij elkaar: slide 2 lost precies het probleem van slide 1 op.\nBeeld: slide 1 en 2 hebben dezelfde ruimte, spullen, camerahoek en belichting. Maak slide 2 daarom als bewerking van het beeld van slide 1.\nBeeld: slide 1 en 2 lijken op gewone telefoonfoto's. Perfectie haalt de herkenning weg.\nTekst: wit met zwarte rand. Kies Nederlands of Engels en houd dat op alle slides aan.\nRegel: het product moet het probleem echt oplossen volgens de productgegevens.\nVariatie: kies steeds een ander probleem, een andere ruimte of een ander moment van de dag.\nHook: de vaste tekst \"Het probleem:\" mag terugkomen. Zet daarom in \"hook\" een korte omschrijving van het probleem (niet de vaste tekst), zodat de controle op herhaling naar het probleem kijkt.",
+    "data": {
+      "templateId": "probleem_oplossing"
+    },
+    "sortOrder": 60
   }
 ]

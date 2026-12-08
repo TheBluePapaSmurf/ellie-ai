@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.18.0';
+export const ENGINE_VERSION = '1.19.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -1063,7 +1063,31 @@ export function checkPostPlan(plan: PostPlan, choice: PostChoice): string[] {
   });
   const last = plan.slides[plan.slides.length - 1];
   if (last && !last.toont_product) errors.push('the last slide must show the product');
+  const priced = [plan.hook, plan.caption, ...plan.slides.flatMap((s) => [...s.tekst, s.oproep ?? ''])].find(namesPrice);
+  if (priced) errors.push(`"${priced}" names a price or discount; posts never do (prices in TikTok Shop change)`);
   return errors;
+}
+
+/**
+ * A price, amount or percentage ("€ 19,95", "20 euro", "-30%"). Posts never name one: prices in
+ * TikTok Shop change with every sale and a wrong one gets flagged as a false price claim, so the
+ * copy teases instead ("voor bijna niks").
+ */
+export function namesPrice(text: string): boolean {
+  return /[€$£]\s*\d|\d\s*[€$£]|\d\s*(euro|eur|cent)\b|\d\s*%|%\s*\d/i.test(text);
+}
+
+/** The call to action on a post's last slide always sends people to the shopping cart. */
+export const CART_CLICK: Record<CarouselLanguage, string> = {
+  nl: 'Klik op het winkelmandje 🛒',
+  en: 'Tap the shopping cart 🛒',
+  de: 'Tipp auf den Warenkorb 🛒',
+  fr: 'Clique sur le panier 🛒',
+};
+
+/** True when a call to action names the shopping cart. */
+export function namesCart(text: string): boolean {
+  return /winkelmand|winkelwag|mandje|\bcart\b|basket|warenkorb|panier|🛒/i.test(text);
 }
 
 export interface PostPlanInput {

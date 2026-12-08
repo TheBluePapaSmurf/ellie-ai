@@ -163,7 +163,7 @@ export function postOverlay(post: NonNullable<PromptInput['post']>, offer: Overl
     ...(slide.iconen?.length ? { icons: slide.iconen } : {}),
     ...(slide.oproep ? { cta: slide.oproep } : {}),
     swipeArrow: Boolean(shape.swipeArrow),
-    ...(shape.layout === 'corner-label' && Object.keys(offer).length > 0 ? { offer } : {}),
+    ...(shape.layout === 'corner-label' && withoutPrices(offer) ? { offer: withoutPrices(offer)! } : {}),
     language: post.language,
   };
   if (shape.layout !== 'chat') return base;
@@ -182,6 +182,15 @@ export function postOverlay(post: NonNullable<PromptInput['post']>, offer: Overl
       battery: 12 + Math.floor(rng() * 80),
     },
   };
+}
+
+/**
+ * Only the parts of an offer that don't name an amount (bundle, free shipping): posts never show a
+ * price or discount, because TikTok Shop prices change and a wrong one is a false price claim.
+ */
+function withoutPrices(offer: OverlayText): OverlayText | null {
+  const kept: OverlayText = { ...(offer.bundle ? { bundle: offer.bundle } : {}), ...(offer.shipping ? { shipping: offer.shipping } : {}) };
+  return Object.keys(kept).length > 0 ? kept : null;
 }
 
 function capitalise(text: string): string {

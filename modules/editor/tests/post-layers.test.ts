@@ -72,6 +72,18 @@ describe('postLayers', () => {
     for (const layer of layers) expect(layer.width).toBeGreaterThanOrEqual(0.5);
   });
 
+  it('sets the explanation under a short outlined label ("Het probleem:") smaller, below it', () => {
+    for (const focus of [undefined, [{ label: 'product', x: 0.3, y: 0.45, w: 0.4, h: 0.3 }]]) {
+      const { layers } = postLayers({ layout: 'caption-outline', texts: ['Het probleem:', 'Elke ochtend breekt je potlood en zit je eyeliner scheef'], swipeArrow: false, ...(focus ? { focus } : {}) }, '9:16');
+      const [label, why] = layers;
+      expect(why!.size).toBeLessThan(label!.size);
+      expect(why!.y).toBeGreaterThan(label!.y);
+    }
+    // A long first line (a meme caption) keeps one size.
+    const meme = postLayers({ layout: 'caption-outline', texts: ['Mijn reactie als ik dit ontdek', 'echt waar'], swipeArrow: false }, '9:16').layers;
+    expect(meme[1]!.size).toBe(meme[0]!.size);
+  });
+
   it('keeps the right edge free for the swipe arrow and drops an arrow emoji from the copy', () => {
     const { layers } = postLayers({ layout: 'caption-center', texts: ['Ze liep mijn badkamer in en kwam niet meer terug ➡️'], swipeArrow: true }, '9:16');
     expect(layers[0]!.text).toBe('Ze liep mijn badkamer in en kwam niet meer terug');

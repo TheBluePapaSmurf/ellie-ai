@@ -1,4 +1,4 @@
-import type { CarouselPlan, ChatScript, OfferText, PostPlan, ProductSnapshot } from '../contracts';
+import { namesPrice, type CarouselPlan, type ChatScript, type OfferText, type PostPlan, type ProductSnapshot } from '../contracts';
 
 /**
  * Cheap, deterministic checks on copy a text model wrote. They return review notes (English,
@@ -218,10 +218,9 @@ export function reviewPostPlan(
     const deal = [...all, plan.caption].find((t) => DEAL_WORDS.test(t));
     if (deal) notes.push(`"${deal}" mentions a deal or discount, but there is no offer. Leave deals and discounts out.`);
   }
-  if (!input.price && !input.offer) {
-    const priced = [...all, plan.caption].find((t) => /[€$£]\s*\d|\d\s*(euro|eur)\b/i.test(t) && !chats.has(t));
-    if (priced) notes.push(`"${priced}" names a price, but the product has none. Leave prices out.`);
-  }
+  // Posts never name a price (TikTok Shop prices change; a wrong one is a false price claim).
+  const priced = [...all, plan.caption].find(namesPrice);
+  if (priced) notes.push(`"${priced}" names a price or discount. Never name one: tease instead ("voor bijna niks", "nu voordelig via TikTok Shop").`);
   plan.slides.forEach((slide, i) => {
     const count = texts(slide).join(' ').match(EMOJI)?.length ?? 0;
     if (count > MAX_POST_EMOJIS) notes.push(`Slide ${i + 1} has ${count} emojis. Use ${MAX_POST_EMOJIS} at most per slide.`);

@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { ValidationError } from '@ellie/core';
 import {
+  CART_CLICK,
   CHAT_MESSAGES,
   LAYOUT_TEXTS,
   POST_LIMITS,
   PostPlan,
   checkPostPlan,
+  namesCart,
   postLanguage,
   postSlideShapes,
   type CarouselLanguage,
@@ -55,7 +57,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.2.0';
+  readonly version = 'post-planner-1.3.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -67,7 +69,7 @@ export class PostPlannerV1 implements PostPlanner {
         '- Slide 1 is de hook. Die wekt nieuwsgierigheid, zodat mensen verder swipen.',
         '- Daarna komt het product duidelijk en mooi in beeld, uiterlijk op de laatste slide.',
         '- De slides vormen samen één verhaallijn. Elke slide reageert op de vorige.',
-        '- De laatste slide mag eindigen met een korte oproep, zoals "Haal hem nu". Zet die in het veld "oproep" (maximaal 6 woorden); Ellie zet er pijlen naar beneden bij, richting de productlink.',
+        '- De laatste slide eindigt met een oproep in het veld "oproep" (maximaal 6 woorden) die mensen naar het winkelmandje stuurt, zoals "Klik op het winkelmandje 🛒" of "Tik snel op het winkelmandje". Het winkelmandje is de belangrijkste klik: noem het altijd, nooit "shop hier" of "scoor jouw ...". Ellie zet er pijlen naar beneden bij.',
       ].join('\n'),
       [
         'TEKST',
@@ -90,12 +92,16 @@ export class PostPlannerV1 implements PostPlanner {
         '- Zet "toont_product" op true als het product op dat beeld te zien is.',
       ].join('\n'),
       [
+        'PRIJS',
+        '- Noem NOOIT een prijs, bedrag, oude prijs of kortingspercentage: niet op de slides, niet in een chat, niet in de caption. Prijzen in TikTok Shop veranderen steeds en een verkeerde prijs geldt als valse prijsopgave.',
+        '- Maak mensen in plaats daarvan nieuwsgierig met een plagende zin, zoals "en dat voor bijna niks", "nu voordelig via TikTok Shop", "in TikTok Shop is hij veel voordeliger", "zo goedkoop was hij nog nooit" of "dit moet wel een prijsfout zijn". Wissel deze zinnen af en bedenk ook eigen varianten.',
+      ].join('\n'),
+      [
         'FEITEN',
-        '- Gebruik alleen eigenschappen en prijzen uit de productgegevens.',
+        '- Gebruik alleen eigenschappen uit de productgegevens.',
         '- Noem een korting, actie of "alleen vandaag" alleen als dat letterlijk in Aanbieding staat.',
         '- Verzin geen reviews, resultaten of vergelijkingen met bestaande merken.',
         '- Beloof bij supplementen en cosmetica geen effect op gezondheid, lichaam of prestaties, ook niet in een chat of grap.',
-        '- Ontbreekt de prijs, noem dan geen prijs.',
       ].join('\n'),
       [
         'UITVOER',
@@ -114,7 +120,7 @@ export class PostPlannerV1 implements PostPlanner {
     if (!result.success) throw new ValidationError(`The post plan was incomplete (${result.error.issues[0]?.path.join('.') ?? 'unknown'}). Try again.`);
     const errors = checkPostPlan(result.data, input.choice);
     if (errors.length > 0) throw new ValidationError(`The post plan doesn't fit the template: ${errors.slice(0, 3).join('; ')}.`);
-    return result.data;
+    return withCartClick(result.data, input.choice, postLanguage(input.choice.templateId, input.language));
   }
 
   review(plan: PostPlan, input: PostPlanInput): string[] {
@@ -122,16 +128,29 @@ export class PostPlannerV1 implements PostPlanner {
   }
 }
 
+/** The offer in words WITHOUT amounts: the planner may say there is a deal, never what it costs. */
+function offerWords(offer: PostPlanInput['offer']): string {
+  if (!offer) return '';
+  const priced = Boolean(offer.price || offer.wasPrice || offer.deal);
+  return [priced ? 'er loopt nu een prijsactie (noem geen bedrag of percentage)' : null, offer.bundle, offer.shipping].filter(Boolean).join(', ');
+}
+
+/** The last slide's call to action always names the shopping cart (added or replaced when the model didn't). */
+export function withCartClick(plan: PostPlan, choice: PostChoice, language: CarouselLanguage): PostPlan {
+  const shapes = postSlideShapes(choice.templateId, choice.slideCount);
+  const lastIndex = plan.slides.length - 1;
+  const last = plan.slides[lastIndex];
+  if (!last || shapes[lastIndex]?.cta === 'none' || (last.oproep && namesCart(last.oproep))) return plan;
+  return { ...plan, slides: plan.slides.map((slide, i) => (i === lastIndex ? { ...slide, oproep: CART_CLICK[language] } : slide)) };
+}
+
 function productBlock(input: PostPlanInput): string {
-  const offer = input.offer
-    ? [input.offer.deal, input.offer.bundle, input.offer.wasPrice ? `van ${input.offer.wasPrice}` : null, input.offer.price ? `voor ${input.offer.price}` : null, input.offer.shipping].filter(Boolean).join(', ')
-    : '';
+  const offer = offerWords(input.offer);
   return [
     'PRODUCT',
     `Naam: ${input.product.name}`,
     `Merk: ${input.product.brand || '(geen)'}`,
     `Omschrijving: ${input.product.description?.trim() || '(geen; leid het af uit de naam en de foto\'s)'}`,
-    `Prijs: ${input.price ?? ''}`,
     `Aanbieding: ${offer} (leeg als er geen aanbieding is)`,
     `Productfoto's: ${input.photoCount} bijgevoegd`,
   ].join('\n');
@@ -250,7 +269,7 @@ export function samplePostPlan(choice: PostChoice, product: { name: string }, la
     rol: shape.role,
     tekst: sampleTexts(shape, choice, name, en),
     ...(shape.layout === 'ad-benefits' ? { iconen: ['sparkle', 'heart', 'check'].slice(0, 2) as ('sparkle' | 'heart' | 'check')[] } : {}),
-    ...(shape.cta === 'required' ? { oproep: en ? 'Get yours now' : 'Haal hem nu' } : {}),
+    ...(shape.cta === 'required' ? { oproep: en ? CART_CLICK.en : CART_CLICK.nl } : {}),
     beeldprompt: shape.product === 'no' ? 'A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression.' : `${name} shown clearly in a warm, real home, natural phone-photo light.`,
     toont_product: shape.product !== 'no',
   }));

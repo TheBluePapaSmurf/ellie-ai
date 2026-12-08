@@ -70,9 +70,14 @@ export function postLayers(
       layers.push(...fit.stackDown(rows, Math.min(0.5 - h / 2, bottomOf(region) - h)));
       break;
     }
-    case 'caption-outline':
-      layers.push(...around(content, plainBlock('top', texts, OUTLINE_FONT, OUTLINE), region, ratio, measure, { flip: true }) ?? fit.stackDown(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, OUTLINE_FONT, OUTLINE)), region.y));
+    case 'caption-outline': {
+      // A short label with a line under it ("Het probleem:" + why): the explanation is smaller.
+      const labelled = texts.length > 1 && texts[0]!.split(/\s+/).length <= 3;
+      const fonts = labelled ? [OUTLINE_FONT, OUTLINE_SUB] : [OUTLINE_FONT];
+      const fontAt = (i: number) => fonts[i] ?? fonts[fonts.length - 1]!;
+      layers.push(...around(content, plainBlock('top', texts, fonts, OUTLINE), region, ratio, measure, { flip: true }) ?? fit.stackDown(texts.map((t, i) => fit.layer(`text-${i + 1}`, 'custom', t, fontAt(i), OUTLINE)), region.y));
       break;
+    }
     case 'top-outline': {
       const [first, second] = texts;
       const rows = [
@@ -170,6 +175,8 @@ const CTA_TOP = 0.7;
 
 const BODY_POST: Font = { ...BODY, size: 0.034 };
 const OUTLINE_FONT: Font = { ...HEADING, size: 0.042 };
+/** The smaller line under a short outlined label ("Het probleem:" + why). */
+const OUTLINE_SUB: Font = { ...BODY, size: 0.032 };
 // A thin dark edge on top of the shadow keeps white captions readable on light photos.
 const SHADOW: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFFFFF', background: null, shadow: true, outline: '#000000', outlineWidth: 0.06 };
 const OUTLINE: Fill & Pick<TextLayer, 'outline' | 'outlineWidth'> = { color: '#FFFFFF', background: null, shadow: false, outline: '#000000', outlineWidth: 0.16 };
@@ -182,13 +189,14 @@ const cleanText = (t: string) => t.replace(/\s*(?:➡️|➡|→|👉)\s*$/u, ''
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** One block of plain lines that stays together. */
-function plainBlock(from: Block['from'], texts: readonly string[], font: Font, fill: Fill & Partial<TextLayer>): Block {
+function plainBlock(from: Block['from'], texts: readonly string[], font: Font | readonly Font[], fill: Fill & Partial<TextLayer>): Block {
+  const fontOf = (i: number): Font => (Array.isArray(font) ? (font[i] ?? font[font.length - 1]!) : (font as Font));
   return {
     from,
     maxWidth: 0.88,
     // Narrower columns break a caption into one word per line.
     minWidth: 0.5,
-    build: (fit, scale) => texts.map((text, i) => [fit.layer(`text-${i + 1}`, 'custom', text, { ...font, size: font.size * scale }, fill)]),
+    build: (fit, scale) => texts.map((text, i) => [fit.layer(`text-${i + 1}`, 'custom', text, { ...fontOf(i), size: fontOf(i).size * scale }, fill)]),
   };
 }
 

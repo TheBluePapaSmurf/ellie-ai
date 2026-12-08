@@ -3,15 +3,17 @@ import {
   MAX_POST_SLIDES,
   POST_TEMPLATE_IDS,
   POST_TEMPLATE_SHAPES,
+  CART_CLICK,
   checkPostPlan,
   choosePost,
+  namesPrice,
   parseChatLine,
   type PostChoice,
   type PostPlanInput,
   type PostTemplateId,
 } from '../contracts';
 import { similarHook } from '../domain/copy-check';
-import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan } from '../domain/post-planner';
+import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan, withCartClick } from '../domain/post-planner';
 
 /** Deterministic rng for the tests. */
 function rngFrom(seed: number): () => number {
@@ -168,6 +170,25 @@ describe('checkPostPlan (JSON check)', () => {
     expect(checkPostPlan(wordy, v).join(' ')).toMatch(/more than 15 words/);
   });
 
+  it('refuses prices, amounts and discounts anywhere in a post (TikTok Shop prices change)', () => {
+    for (const text of ['Nu € 19,95', 'voor 20 euro', 'nu -30%', '30 % korting', 'maar 9,99€']) expect(namesPrice(text), text).toBe(true);
+    for (const text of ['en dat voor bijna niks', 'dit moet wel een prijsfout zijn', '1+1 gratis', 'in 3 kleuren']) expect(namesPrice(text), text).toBe(false);
+    const c = choice('verhaal', 2);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    plan.slides[1]!.tekst = ['Voor maar €32,97 ✨'];
+    expect(checkPostPlan(plan, c).join(' ')).toMatch(/names a price/);
+    expect(checkPostPlan({ ...samplePostPlan(c, { name: 'Longsleeve' }), caption: 'Nu 20% korting #fyp' }, c).join(' ')).toMatch(/names a price/);
+  });
+
+  it('sends the last slide to the shopping cart', () => {
+    const c = choice('verhaal', 2);
+    const plan = samplePostPlan(c, { name: 'Longsleeve' });
+    expect(withCartClick({ ...plan, slides: plan.slides.map((s) => ({ ...s, oproep: undefined })) }, c, 'nl').slides[1]!.oproep).toBe(CART_CLICK.nl);
+    expect(withCartClick({ ...plan, slides: plan.slides.map((s, i) => (i === 1 ? { ...s, oproep: 'Scoor jouw paar nu' } : s)) }, c, 'nl').slides[1]!.oproep).toBe(CART_CLICK.nl);
+    const own = { ...plan, slides: plan.slides.map((s, i) => (i === 1 ? { ...s, oproep: 'Tik snel op het winkelmandje' } : s)) };
+    expect(withCartClick(own, c, 'nl')).toBe(own);
+  });
+
   it('requires the call to action where the template asks for one', () => {
     const c = choice('slechte_goede_rij', 2);
     const plan = samplePostPlan(c, { name: 'Airfryer' });
@@ -303,12 +324,14 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(spec.references[0]).toEqual({ role: 'EDIT_SOURCE', imageId: 'post-slide-1' });
   });
 
-  it('draws chat slides in code and resolves the offer for the corner label', () => {
+  it('draws chat slides in code; the corner label never shows a price or discount', () => {
     const chat = build(choice('whatsapp', 3), 1);
     expect(chat.rendered).toBe('chat');
     expect(chat.postOverlay?.chat?.messages.length).toBeGreaterThanOrEqual(4);
-    const label = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 } } });
-    expect(label.postOverlay?.offer?.deal).toBe('-20%');
+    const percent = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 } } });
+    expect(percent.postOverlay?.offer).toBeUndefined();
+    const bundle = build(choice('whatsapp', 3), 2, { offer: { price: { kind: 'percent', percent: 20 }, bundle: { buy: 1, free: 1 }, freeShipping: true } });
+    expect(bundle.postOverlay?.offer).toEqual({ bundle: expect.any(String), shipping: expect.any(String) });
   });
 
   it('has the image model make a chat attachment as a photo of the product alone, Ellie draws the chat around it', () => {
