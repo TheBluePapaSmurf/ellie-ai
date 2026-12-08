@@ -286,7 +286,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo). Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 

@@ -2,7 +2,7 @@
 
 exports[`carousel slides > conversion / google 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -66,7 +66,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > conversion / openai 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -136,7 +136,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay conversion 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -227,7 +227,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay problem 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -293,7 +293,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay solution 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -371,7 +371,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / google 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -423,7 +423,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > problem / openai 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -481,7 +481,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / google 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -545,7 +545,7 @@ Do not include: unflattering angle, harsh shadows on the face, awkward expressio
 
 exports[`carousel slides > solution / openai 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",

@@ -358,6 +358,12 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(spec.postOverlay?.chat?.messages[1]).toMatchObject({ attachment: true });
   });
 
+  it('keeps every slide of persoon_vraag a phone photo (no cartoon on the last slide)', () => {
+    const spec = build(choice('persoon_vraag', 3), 2);
+    expect(spec.positive).toContain('looks taken with a phone');
+    expect(spec.positive).not.toContain('cartoon illustration');
+  });
+
   it('draws the bad queue angry and sold out in red, the good one handing over the product in green and gold', () => {
     const spec = build(choice('slechte_goede_rij', 2), 0);
     expect(spec.positive).toContain('red accents');

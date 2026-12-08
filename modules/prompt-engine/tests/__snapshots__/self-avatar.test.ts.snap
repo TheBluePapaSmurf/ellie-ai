@@ -2,7 +2,7 @@
 
 exports[`self avatars in prompts > builds the portrait from the user’s own photos, flattering but unchanged 1`] = `
 {
-  "engineVersion": "1.20.0",
+  "engineVersion": "1.21.0",
   "layerTrace": [
     "subject",
     "composition",

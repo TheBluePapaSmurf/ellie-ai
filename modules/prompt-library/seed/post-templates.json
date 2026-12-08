@@ -142,5 +142,17 @@
       "templateId": "slechte_goede_rij"
     },
     "sortOrder": 70
+  },
+  {
+    "category": "post-templates",
+    "key": "persoon-vraag",
+    "version": 3,
+    "label": "Persoon met een vraag",
+    "description": "Post-template persoon_vraag: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: persoon_vraag\nSlide 1: een persoon die zichtbaar nadenkt, bijvoorbeeld met een hand aan de kin. De tekst beschrijft een herkenbaar dilemma.\nSlide 2: het product als antwoord, rustig en groot in beeld, met een enthousiaste reactie of een plagende zin over hoe voordelig hij is (zonder bedrag).\nSlide 3 (bij 3 slides): iemand gebruikt of draagt het product, als gewone telefoonfoto, met een oproep en een pijl naar beneden.\nBeeld: alle slides zijn gewone telefoonfoto's in dezelfde stijl (UGC), nooit een tekening of cartoon.\nStijlvoorbeelden: \"Je zoekt een cadeautje voor je lieve moeder, maar je hebt weinig budget\", \"Had ik dit maar eerder voor een vriendin gehad\", \"Wauw, deze zijn zo leuk\"\nBeeld: de omgeving op slide 1 past bij het moment, zoals een kerstmarkt in december.\nTekst: wit, midden in beeld. Op slide 2 bovenaan met zwarte rand.\nVariatie: wissel van persoon, gelegenheid en ontvanger. Het hoeft niet altijd om een cadeau te gaan.",
+    "data": {
+      "templateId": "persoon_vraag"
+    },
+    "sortOrder": 30
   }
 ]

@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.20.0';
+export const ENGINE_VERSION = '1.21.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -842,7 +842,7 @@ export const POST_TEMPLATE_SHAPES: Record<PostTemplateId, PostTemplateShape> = {
       3: [
         S({ role: 'hook', layout: 'caption-center', image: 'photo', product: 'no' }),
         S({ role: 'product', layout: 'top-outline', image: 'photo' }),
-        S({ role: 'product', layout: 'caption-center', image: 'cartoon', cta: 'required' }),
+        S({ role: 'product', layout: 'caption-center', image: 'photo', usesShot: true, cta: 'required' }),
       ],
     },
   },
