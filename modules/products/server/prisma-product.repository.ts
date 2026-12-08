@@ -33,6 +33,8 @@ const PRODUCT_SELECT = {
   tiktokProductId: true,
   shortName: true,
   shortBrand: true,
+  look: true,
+  lookSource: true,
   shopSnapshot: true,
   importedAt: true,
   createdAt: true,
