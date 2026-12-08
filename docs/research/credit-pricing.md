@@ -18,14 +18,14 @@ Official per-token prices (Dec 2026) × tokens measured per image in our own run
 |---|---|---|---|---|
 | Gemini 3.1 Flash Image | $0.50 / $60 | ≈ 940 / 1,492 | $0.090 | €0.085 |
 | Gemini 3 Pro Image | $2.00 / $120 | ≈ 910 / 1,456 | $0.177 | €0.167 |
-| GPT Image 2.5 Flare | text $5, image $8 / $30 (batch $2.50, $4 / $15) | ≈ 2,850–3,400 / 556 | $0.034 | €0.032 |
+| GPT Image 2.5 Flare | text $5, image $8 / $30 (batch $2.50, $4 / $15) | ≈ 3,000 / 556 (3:4, ≈ 2K) | $0.038 | €0.036 |
 | GPT Image 2 | same as Flare | not measured yet | $0.070 (estimate) | €0.066 |
 
 Sources: [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing), [OpenAI API pricing](https://developers.openai.com/api/docs/pricing).
 Notes: Google's per-image figures assume 1,120 output tokens at 1K; we measure ~1,450–1,500, so we use the measured count.
 Google's page shows no Batch column for these two image models; the adapter uses the Gemini Batch API at half price —
 check the first real batch invoice. GPT Image 2 (deprecated) keeps its estimate until we measure its tokens; it is
-probably close to Flare. Flare is confirmed by a real batch of 270 images ≈ $4.50 ($0.0167 each).
+probably close to Flare. Flare is confirmed by the OpenAI dashboard for 2026-12-07: $2.80 for 40,889 output + 222,983 input tokens (≈ 74 images) = $0.038 each (migration `20261212170000_flare_cost_038`). Measured at ≈ 2K (1536×2048); images are ≈ 1K since `20261212160000_gpt_image_1k_sizes`, so re-measure: output tokens drop, input (reference photos) stays.
 
 ### Older estimates
 | Model | USD | EUR incl. overhead |
@@ -34,7 +34,7 @@ probably close to Flare. Flare is confirmed by a real batch of 270 images ≈ $4
 | GPT Image 2, medium | $0.070 | €0.066 |
 | OpenAI high | $0.250 | €0.236 |
 
-Gemini: measured ~1,450–1,500 output tokens/image (official 1,120). Flare: measured 556 output + ~2,850–3,400 input tokens at $30 / $5–8 per 1M ≈ $0.033; confirmed by a real batch of 270 images ≈ $4.50 ($0.0167 each). Was estimated at $0.050 until Dec 2026 (migration `20261207110000_flare_cost_price`); the Flare credit prices below were set with that estimate, so its real margin is higher.
+Gemini: measured ~1,450–1,500 output tokens/image (official 1,120). Flare: measured 556 output + ~3,000 input tokens at $30 / ≈ $7 per 1M ≈ $0.038 (OpenAI dashboard 2026-12-07). Was estimated at $0.050, then $0.034 (migrations `20261207110000_flare_cost_price`, `20261212170000_flare_cost_038`); the Flare credit prices below were set with that estimate, so its real margin is higher.
 
 ## What one credit is worth
 | Plan | Price | Net after VAT + Stripe | Old: credits | Old: net €/credit | New: credits | New: net €/credit |
@@ -90,7 +90,7 @@ Existing balances (only the admin account today): multiply by 10 once when switc
 ## Custom plan (pay-as-you-go at cost, Dec 2026)
 Assigned per user by an admin. No credits: every image is billed at
 `price = provider cost (USD, batch = half) × USD_EUR_RATE (0.90) × 1.05 cloud overhead × (1 + margin)`, with the margin
-per customer (default 0%), excl. VAT, snapshot at request time. At 0%: Flare €0.0321, Gemini Flash €0.0851,
+per customer (default 0%), excl. VAT, snapshot at request time. At 0%: Flare €0.0359, Gemini Flash €0.0851,
 GPT Image 2 €0.0662, Gemini Pro 1K €0.1673 per image (batch half).
 Failed images are never billed; uncertain retries are billed once; revisions are billed like any image (free for credit
 users). One Stripe invoice per month for the previous UTC month (< €0.50 carries over); optional monthly cap in €.

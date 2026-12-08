@@ -42,7 +42,7 @@
         "1:1": "1024x1024",
         "16:9": "1280x720"
       },
-      "costPerImageUsd": 0.034
+      "costPerImageUsd": 0.038
     },
     "enabled": true,
     "sortOrder": 5,
