@@ -25,10 +25,10 @@ exports[`brand house style in prompts > gives carousel slides the brand look ins
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 3 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. The final sales slide: the same person with the Kiyomi Tea Matcha Whisk Set as the hero of the image. She presents Matcha Whisk Set proudly in a bright, styled room. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
@@ -105,10 +105,10 @@ exports[`brand house style in prompts > styles in-model text in the house style;
     "aspectRatio": "9:16",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "A commercial product photo for a TikTok Shop listing, showing the Kiyomi Tea Matcha Whisk Set as the hero of the image.

@@ -25,10 +25,10 @@ exports[`offers in prompts > paints two combined deals and free shipping 1`] = `
     "aspectRatio": "9:16",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Glow Serum as the hero of the image.
