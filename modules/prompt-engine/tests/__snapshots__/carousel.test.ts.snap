@@ -82,10 +82,10 @@ exports[`carousel slides > conversion / openai 1`] = `
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 3 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. The final sales slide: the same person with the WarmLegs Thermo panty met fleece as the hero of the image. She presents Thermo panty met fleece proudly in a bright, styled room. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
@@ -152,10 +152,10 @@ exports[`carousel slides > overlay mode: a text-free photo with calm space, and 
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 3 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. The final sales slide: the same person with the WarmLegs Thermo panty met fleece as the hero of the image. She presents Thermo panty met fleece proudly in a bright, styled room. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
@@ -242,10 +242,10 @@ exports[`carousel slides > overlay mode: a text-free photo with calm space, and 
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 1 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. A relatable, authentic photo of the person described below. She shivers at a windy bus stop in a skirt and thin tights. The frustration is clear at a glance. The WarmLegs Thermo panty met fleece does not appear in this image. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
@@ -309,10 +309,10 @@ exports[`carousel slides > overlay mode: a text-free photo with calm space, and 
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 2 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. A photo of the same person, now happy and confident thanks to the WarmLegs Thermo panty met fleece. She smiles, holding Thermo panty met fleece in the same living room, the problem clearly solved. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
@@ -438,10 +438,10 @@ exports[`carousel slides > problem / openai 1`] = `
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 1 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. A relatable, authentic photo of the person described below. She shivers at a windy bus stop in a skirt and thin tights. The frustration is clear at a glance. The WarmLegs Thermo panty met fleece does not appear in this image. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
@@ -561,10 +561,10 @@ exports[`carousel slides > solution / openai 1`] = `
     "aspectRatio": "3:4",
     "quality": "standard",
     "sizes": {
-      "16:9": "2048x1152",
+      "16:9": "1280x720",
       "1:1": "1024x1024",
-      "3:4": "1536x2048",
-      "9:16": "1152x2048",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
     },
   },
   "positive": "Slide 2 of a 3-slide TikTok Shop carousel that tells one story with the same person on every slide. A photo of the same person, now happy and confident thanks to the WarmLegs Thermo panty met fleece. She smiles, holding Thermo panty met fleece in the same living room, the problem clearly solved. The person: A friendly woman in her late twenties with shoulder-length brown hair, wearing a cream knit sweater. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured.
