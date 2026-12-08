@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { BrandStyle, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
+import { BrandStyle, Offer, type ProductDetailsDraft } from '@ellie/mod-prompt-engine/contracts';
 import { IMPORT_FIELDS, MAX_SHOWCASE_BATCH, type ShowcaseBatch } from './extension';
 
 export * from './extension';
 
-export { BrandStyle };
+export { BrandStyle, Offer };
 
 /** Public contract of the products module (browser + API + other modules such as generation). */
 
@@ -85,6 +85,12 @@ const tiktokProductId = z
   .refine((v) => v === null || TIKTOK_PRODUCT_ID.test(v), 'Enter the TikTok Shop product ID (only digits)')
   .nullable();
 
+/**
+ * The product's standing offer (price action, bundle, free shipping), resolved only by `formatOffer`
+ * against the standard price; the API refuses one that doesn't fit the price. null = no offer.
+ */
+const offer = Offer.nullable();
+
 const images = z
   .array(ImageRef)
   .min(MIN_PRODUCT_IMAGES, 'Add at least one photo')
@@ -96,6 +102,7 @@ export const CreateProductInput = z.object({
   description: description.optional(),
   priceCents: priceCents.optional(),
   tiktokProductId: tiktokProductId.optional(),
+  offer: offer.optional(),
   images,
 });
 export type CreateProductInput = z.infer<typeof CreateProductInput>;
@@ -110,6 +117,8 @@ export const UpdateProductInput = z.object({
   description: description.optional(),
   priceCents: priceCents.optional(),
   tiktokProductId: tiktokProductId.optional(),
+  /** null = no offer. A price change that the current offer no longer fits is refused. */
+  offer: offer.optional(),
   images: images.optional(),
   /** null = clear it (Ellie detects it again next time). */
   brandStyle: BrandStyleInput.nullable().optional(),
@@ -163,6 +172,8 @@ export interface ProductDetailDto {
   favorite: boolean;
   /** TikTok Shop product id, or null. */
   tiktokProductId: string | null;
+  /** The product's standing offer, or null. */
+  offer: Offer | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -183,6 +194,11 @@ export interface ProductForGeneration {
   priceCents: number | null;
   images: { id: string; storageKey: string; contentType: string }[];
   brandStyle: BrandStyle | null;
+  /**
+   * The product's standing offer, only while it fits `priceCents` (null otherwise). Lowest precedence:
+   * a pinned or Studio deal replaces it. The reader always sets it; absent (test doubles) = no offer.
+   */
+  offer?: Offer | null;
 }
 
 /** Port for other modules (generation). Owner-scoped: returns null for someone else's product. */

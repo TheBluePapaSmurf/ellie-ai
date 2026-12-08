@@ -29,6 +29,7 @@ const PRODUCT_SELECT = {
   description: true,
   priceCents: true,
   brandStyle: true,
+  offer: true,
   favorite: true,
   tiktokProductId: true,
   shortName: true,
@@ -130,6 +131,7 @@ export class PrismaProductRepository implements ProductRepository {
         ...(product.shopSnapshot ? { shopSnapshot: product.shopSnapshot as Prisma.InputJsonValue } : {}),
         importedAt: product.importedAt ?? null,
         ...(product.brandStyle ? { brandStyle: product.brandStyle as Prisma.InputJsonValue } : {}),
+        ...(product.offer ? { offer: product.offer as Prisma.InputJsonValue } : {}),
         images: { create: product.images },
       },
       select: PRODUCT_SELECT,
@@ -176,6 +178,7 @@ export class PrismaProductRepository implements ProductRepository {
           ...(fields.brandStyle === undefined
             ? {}
             : { brandStyle: fields.brandStyle === null ? Prisma.DbNull : (fields.brandStyle as Prisma.InputJsonValue) }),
+          ...(fields.offer === undefined ? {} : { offer: fields.offer === null ? Prisma.DbNull : (fields.offer as Prisma.InputJsonValue) }),
           updatedAt: new Date(),
         },
         select: PRODUCT_SELECT,

@@ -1,6 +1,7 @@
 import type { DbClient } from '@ellie/db';
 import { spokenProduct, type ProductCatalog, type ProductReader } from '../contracts';
 import { readBrandStyle } from '../domain/brand-style';
+import { usableOffer } from '../domain/offer';
 import type { ProductRepository } from '../domain/ports';
 import { PrismaProductRepository } from './prisma-product.repository';
 
@@ -18,6 +19,8 @@ export function createProductPorts(repo: ProductRepository): { reader: ProductRe
           priceCents: product.priceCents,
           images: product.images.map((i) => ({ id: i.id, storageKey: i.storageKey, contentType: i.contentType })),
           brandStyle: readBrandStyle(product.brandStyle),
+          // A shop import can change the price after the offer was saved: one that no longer fits is left out.
+          offer: usableOffer(product.offer, product.priceCents),
         };
       },
     },

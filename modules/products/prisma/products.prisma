@@ -16,6 +16,9 @@ model Product {
   priceCents  Int?           @map("price_cents")
   /// House style (BrandStyle from prompt-engine contracts): palette, typography, graphic style, mood.
   brandStyle  Json?          @map("brand_style")
+  /// The product's standing offer (Offer from prompt-engine contracts: price action, bundle, free
+  /// shipping), resolved only by formatOffer against priceCents. Null = no offer. Pin and Studio deals win.
+  offer       Json?          @map("offer")
   /// Favourites are in every Daily Drop.
   favorite    Boolean        @default(false)
   /// The product's id in the seller's TikTok Shop (digits); the extension links it to scheduled posts.
