@@ -1085,9 +1085,16 @@ export const CART_CLICK: Record<CarouselLanguage, string> = {
   fr: 'Clique sur le panier 🛒',
 };
 
-/** True when a call to action names the shopping cart. */
-export function namesCart(text: string): boolean {
-  return /winkelmand|winkelwag|mandje|\bcart\b|basket|warenkorb|panier|🛒/i.test(text);
+const CART_WORDS: Record<CarouselLanguage, RegExp> = {
+  nl: /winkelmand|winkelwag|mandje/i,
+  en: /\bcart\b|basket/i,
+  de: /warenkorb/i,
+  fr: /panier/i,
+};
+
+/** True when a call to action names the shopping cart in the post's language. */
+export function namesCart(text: string, language: CarouselLanguage): boolean {
+  return CART_WORDS[language].test(text);
 }
 
 export interface PostPlanInput {

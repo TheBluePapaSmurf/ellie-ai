@@ -141,7 +141,7 @@ export function withCartClick(plan: PostPlan, choice: PostChoice, language: Caro
   const shapes = postSlideShapes(choice.templateId, choice.slideCount);
   const lastIndex = plan.slides.length - 1;
   const last = plan.slides[lastIndex];
-  if (!last || shapes[lastIndex]?.cta === 'none' || (last.oproep && namesCart(last.oproep))) return plan;
+  if (!last || shapes[lastIndex]?.cta === 'none' || (last.oproep && namesCart(last.oproep, language))) return plan;
   return { ...plan, slides: plan.slides.map((slide, i) => (i === lastIndex ? { ...slide, oproep: CART_CLICK[language] } : slide)) };
 }
 

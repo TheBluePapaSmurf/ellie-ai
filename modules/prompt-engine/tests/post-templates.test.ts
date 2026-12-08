@@ -196,6 +196,8 @@ describe('checkPostPlan (JSON check)', () => {
     expect(withCartClick({ ...plan, slides: plan.slides.map((s, i) => (i === 1 ? { ...s, oproep: 'Scoor jouw paar nu' } : s)) }, c, 'nl').slides[1]!.oproep).toBe(CART_CLICK.nl);
     const own = { ...plan, slides: plan.slides.map((s, i) => (i === 1 ? { ...s, oproep: 'Tik snel op het winkelmandje' } : s)) };
     expect(withCartClick(own, c, 'nl')).toBe(own);
+    // An English post (what_do_you_mean) gets an English button, also when the model wrote Dutch.
+    expect(withCartClick(own, c, 'en').slides[1]!.oproep).toBe(CART_CLICK.en);
   });
 
   it('requires the call to action where the template asks for one', () => {
