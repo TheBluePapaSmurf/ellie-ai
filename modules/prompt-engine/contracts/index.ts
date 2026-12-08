@@ -565,7 +565,8 @@ export const CAROUSEL_PLANNER = Symbol('CAROUSEL_PLANNER');
 // ---- Post copy (Daily Drops: caption + hashtags per post) ----
 
 export const MAX_CAPTION_LENGTH = 600;
-export const MAX_HASHTAGS = 10;
+/** Hashtags per post: three broad, popular ones (TikTok only recognises a few; specific ones reach nobody). */
+export const MAX_HASHTAGS = 3;
 
 export const PostCopy = z.object({
   caption: z.string().trim().min(1).max(MAX_CAPTION_LENGTH),

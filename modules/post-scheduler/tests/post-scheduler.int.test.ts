@@ -245,6 +245,21 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(20 * 60_000);
     const dates = rows.filter((r) => r.status !== 'skipped').map((r) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(r.scheduledAt));
     expect(new Set(dates)).toEqual(new Set(['2026-12-08']));
+    // The later posts filled the gaps the plan left for them (the first two were spread over the
+    // day), so the drop starts early in the morning instead of piling up after the first posts.
+    const hour = (t: number) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(t));
+    expect(hour(times[0]!)).toBeLessThan(9);
+    expect(hour(times.at(-1)!)).toBeGreaterThanOrEqual(17);
+  });
+
+  it('spreads a whole drop of 25 evenly over the next day', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor({ ...dropFor(25), unusable: [] });
+    await scheduler.claim(user);
+    const rows = await db.scheduledPost.findMany({ where: { userId: user }, orderBy: { scheduledAt: 'asc' } });
+    const gaps = rows.slice(1).map((r, i) => (r.scheduledAt.getTime() - rows[i]!.scheduledAt.getTime()) / 60_000);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(20);
+    expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(40);
   });
 
   it('shows unscheduled posts as expired once the drop’s images are gone', async () => {

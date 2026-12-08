@@ -89,7 +89,20 @@ describe('PostCopywriterV1', () => {
     expect(imageHeadline('   ')).toBeNull();
   });
 
-  it('caps hashtags at ten', () => {
-    expect(normaliseHashtags(Array.from({ length: 20 }, (_, i) => `tag${i}`))).toHaveLength(10);
+  it('keeps three hashtags, the first three the model gave (broadest first)', () => {
+    expect(normaliseHashtags(['#fitness', '#gym', '#sport', '#gymlife', '#workout'])).toEqual(['#fitness', '#gym', '#sport']);
+  });
+
+  it('asks for exactly three broad, popular hashtags, broadest first, no brands or long compounds', () => {
+    const { system, prompt } = new PostCopywriterV1().request({
+      language: 'nl',
+      posts: [{ ref: 'e1', templateId: 'product-only', product: { name: 'Sportlegging', brand: 'Lumi', description: null } }],
+    } as never);
+    const text = `${system}
+${prompt}`;
+    expect(text).toMatch(/exactly 3 hashtags/i);
+    expect(text).toMatch(/broadest first/i);
+    expect(text).toMatch(/no brand names/i);
+    expect(text).not.toMatch(/6–10 hashtags/);
   });
 });

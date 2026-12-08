@@ -1,14 +1,16 @@
 /**
- * Random posting times for a drop (pure). Posts fall on a 5-minute grid between the window's local
- * hours, at least `gapMinutes` apart; a day that is (nearly) over passes the rest to the next day.
- * Seeded: the same drop always gets the same times for the same moment.
+ * Posting times for a drop (pure). Posts are spread EVENLY over the day's window (local time), each
+ * in the middle of its share of the day with a small seeded shift, on a 5-minute grid and at least
+ * `gapMinutes` apart; what doesn't fit passes to the next day. Seeded: the same drop always gets
+ * the same times for the same moment.
  */
 
 export interface SlotRules {
   timeZone: string;
-  startHour: number;
-  /** Inclusive: a post may be at exactly this hour. */
-  endHour: number;
+  /** Local minutes after midnight of the window's first time (05:00 = 300). */
+  startMinute: number;
+  /** Inclusive: a post may be at exactly this minute (23:55 = 1435). */
+  endMinute: number;
   gapMinutes: number;
   stepMinutes: number;
   leadMinutes: number;
@@ -84,9 +86,9 @@ interface DayWindow {
 function dayWindows(now: Date, rules: SlotRules): DayWindow[] {
   const days: DayWindow[] = [];
   const earliest = now.getTime() + rules.leadMinutes * MINUTE;
-  const last = ((rules.endHour - rules.startHour) * 60) / rules.stepMinutes;
+  const last = Math.floor((rules.endMinute - rules.startMinute) / rules.stepMinutes);
   for (let day = rules.startDay ?? 0; day < rules.maxDays; day++) {
-    const origin = zonedTime(localDate(now, rules.timeZone, day), rules.startHour, 0, rules.timeZone);
+    const origin = zonedTime(localDate(now, rules.timeZone, day), Math.floor(rules.startMinute / 60), rules.startMinute % 60, rules.timeZone);
     const first = Math.max(0, Math.ceil((earliest - origin.getTime()) / (rules.stepMinutes * MINUTE)));
     if (first <= last) days.push({ origin, first, last });
   }
@@ -96,7 +98,7 @@ function dayWindows(now: Date, rules: SlotRules): DayWindow[] {
 /** `count` sorted times, the earliest at least `leadMinutes` from now. Throws when they don't fit. */
 export function planSlots(count: number, now: Date, seed: string, rules: SlotRules): Date[] {
   if (count <= 0) return [];
-  const gap = rules.gapMinutes / rules.stepMinutes;
+  const gap = Math.ceil(rules.gapMinutes / rules.stepMinutes);
   const random = seededRandom(seed);
   const slots: Date[] = [];
   let left = count;
@@ -104,13 +106,7 @@ export function planSlots(count: number, now: Date, seed: string, rules: SlotRul
     if (left === 0) break;
     const capacity = Math.floor((day.last - day.first) / gap) + 1;
     const take = Math.min(left, capacity);
-    // Spread `take` posts: random offsets in the slack, sorted, then one gap apart each.
-    const slack = day.last - day.first - (take - 1) * gap;
-    const offsets = Array.from({ length: take }, () => Math.floor(random() * (slack + 1))).sort((a, b) => a - b);
-    offsets.forEach((offset, i) => {
-      const index = day.first + offset + i * gap;
-      slots.push(new Date(day.origin.getTime() + index * rules.stepMinutes * MINUTE));
-    });
+    for (const index of spread(take, day.first, day.last, gap, random)) slots.push(new Date(day.origin.getTime() + index * rules.stepMinutes * MINUTE));
     left -= take;
   }
   if (left > 0) throw new Error(`${count} posts don't fit in ${rules.maxDays} days`);
@@ -118,16 +114,60 @@ export function planSlots(count: number, now: Date, seed: string, rules: SlotRul
 }
 
 /**
- * The earliest free time for a post whose own time has (nearly) passed: on the grid, in the window,
- * at least `leadMinutes` from now and `gapMinutes` from every other post. null = no room.
+ * `take` grid indices in [first, last], evenly spread: each in the middle of its equal share of the
+ * window, shifted at most a quarter share either way, then pushed apart to at least `gap`.
+ */
+function spread(take: number, first: number, last: number, gap: number, random: () => number): number[] {
+  const share = (last - first + 1) / take;
+  const indices = Array.from({ length: take }, (_, i) => {
+    const middle = first + (i + 0.5) * share - 0.5;
+    const shift = (random() * 2 - 1) * (share / 4);
+    return Math.min(last, Math.max(first, Math.round(middle + shift)));
+  });
+  for (let i = 1; i < take; i++) indices[i] = Math.max(indices[i]!, indices[i - 1]! + gap);
+  indices[take - 1] = Math.min(indices[take - 1]!, last);
+  for (let i = take - 2; i >= 0; i--) indices[i] = Math.min(indices[i]!, indices[i + 1]! - gap);
+  return indices;
+}
+
+/**
+ * The ROOMIEST free time for a post whose own time has (nearly) passed, on the first day (from now)
+ * that has room: the grid point farthest from every other planned post (of any drop), ties to the
+ * earliest; in the window, at least `leadMinutes` from now and `gapMinutes` from every other post.
+ * null = no room in `maxDays`.
  */
 export function nextFreeSlot(taken: readonly Date[], now: Date, rules: SlotRules): Date | null {
   const gapMs = rules.gapMinutes * MINUTE;
   for (const day of dayWindows(now, rules)) {
+    let best: { at: Date; room: number } | null = null;
     for (let index = day.first; index <= day.last; index++) {
       const at = new Date(day.origin.getTime() + index * rules.stepMinutes * MINUTE);
-      if (taken.every((t) => Math.abs(t.getTime() - at.getTime()) >= gapMs)) return at;
+      const room = taken.reduce((min, t) => Math.min(min, Math.abs(t.getTime() - at.getTime())), Number.POSITIVE_INFINITY);
+      if (room < gapMs) continue;
+      // Distance to the window's edges counts too, so an empty morning isn't always "roomiest" at 05:00.
+      const edge = Math.min(index - day.first, day.last - index) * rules.stepMinutes * MINUTE;
+      const score = Math.min(room, Math.max(edge, gapMs));
+      if (!best || score > best.room) best = { at, room: score };
     }
+    if (best) return best.at;
   }
   return null;
+}
+
+/**
+ * The first time of a drop's full plan (`plan`, all its posts, also those still being made) that
+ * is still free: at least `leadMinutes` from now and `gapMinutes` from every taken time. Later posts
+ * fill the gaps their drop left for them. null = none left.
+ */
+export function freePlannedSlot(plan: readonly Date[], taken: readonly Date[], now: Date, rules: SlotRules): Date | null {
+  const gapMs = rules.gapMinutes * MINUTE;
+  const earliest = now.getTime() + rules.leadMinutes * MINUTE;
+  return plan.find((at) => at.getTime() >= earliest && taken.every((t) => Math.abs(t.getTime() - at.getTime()) >= gapMs)) ?? null;
+}
+
+/** `count` of the plan's times, evenly picked over the whole plan (first finished posts of a drop). */
+export function spreadPick(plan: readonly Date[], count: number): Date[] {
+  if (count >= plan.length) return [...plan];
+  const share = plan.length / count;
+  return Array.from({ length: count }, (_, j) => plan[Math.min(plan.length - 1, Math.floor((j + 0.5) * share))]!);
 }
