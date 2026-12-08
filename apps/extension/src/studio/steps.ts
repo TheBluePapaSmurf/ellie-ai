@@ -1,7 +1,8 @@
 import { postCaption, postHashtags, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import type { FinalClick, ScheduleRequest, StepResult, TaskImage } from '../messages';
 import { descriptionComplete, missingFromDescription } from './description';
-import { StepError, byText, click, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, sleep, topModal, visible, waitFor } from './dom';
+import { cleanLinkName } from './link-name';
+import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, sleep, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { STUDIO } from './selectors';
@@ -144,13 +145,15 @@ function descriptionEditor(): Promise<HTMLElement> {
 async function ensureDescription(caption: string, hashtags: readonly string[]): Promise<void> {
   for (let attempt = 0; attempt < DESCRIPTION_ATTEMPTS; attempt++) {
     const editor = await descriptionEditor();
-    if (descriptionComplete(editor.textContent ?? '', caption, hashtags)) return;
+    if (descriptionComplete(editorText(editor), caption, hashtags)) return;
     await writeDescription(editor, caption, hashtags);
     await pause(600, 900);
-    if (descriptionComplete((await descriptionEditor()).textContent ?? '', caption, hashtags)) return;
+    if (descriptionComplete(editorText(await descriptionEditor()), caption, hashtags)) return;
   }
-  const missing = missingFromDescription((document.querySelector(STUDIO.description)?.textContent ?? ''), caption, hashtags);
-  throw new StepError('description', `The description stayed incomplete after ${DESCRIPTION_ATTEMPTS} tries (missing: ${missing.join(', ').slice(0, 200)})`);
+  const shown = document.querySelector(STUDIO.description);
+  const field = shown ? editorText(shown) : '';
+  const missing = missingFromDescription(field, caption, hashtags);
+  throw new StepError('description', `The description stayed incomplete after ${DESCRIPTION_ATTEMPTS} tries (missing: ${missing.join(', ').slice(0, 120)}; field: “${field.replace(/\s+/g, ' ').slice(0, 160)}”)`);
 }
 
 /**
@@ -158,7 +161,7 @@ async function ensureDescription(caption: string, hashtags: readonly string[]): 
  * right behind it: TikTok only looks up a hashtag while the cursor stands after it.
  */
 async function writeDescription(editor: HTMLElement, caption: string, hashtags: readonly string[]): Promise<void> {
-  pasteText(editor, caption);
+  await pasteText(editor, caption);
   await pause(400, 700);
   for (const [i, tag] of hashtags.entries()) {
     await pasteAtEnd(await descriptionEditor(), `${i === 0 ? '\n\n' : ' '}${tag}`);
@@ -376,15 +379,58 @@ async function linkProduct(productId: string, productName: string): Promise<Link
     await pause();
     click(await waitFor(() => enabled(topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Next” after choosing the product'));
     await pause(600, 1000);
-    // The last screen (product name) confirms with its primary button ("Add").
-    const addButton = await waitFor(() => enabled(topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Add” for the product name', 10_000);
-    click(addButton);
-    await waitFor(() => !topModal(STUDIO.modal), 'product-link', 'The product dialog didn’t close', 10_000);
+    // The last screen (product name) confirms with its primary button ("Add"). TikTok refuses names
+    // with emoji or odd symbols, so the name is cleaned first (and once more strictly if refused).
+    await nameAndAdd(productName);
     return { linked: true, problem: null };
   } catch (error) {
     await closeModals();
     return { linked: false, problem: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * Fills the product name on the link dialog's last screen and clicks "Add". Both tries start from
+ * the ORIGINAL title (TikTok's prefilled name, else Ellie's): first cleanLinkName, then the strict
+ * version. Refused twice = a StepError, so the post becomes a draft without product link.
+ */
+async function nameAndAdd(productName: string): Promise<void> {
+  const modal = () => topModal(STUDIO.modal);
+  const input = await waitFor(() => modal()?.querySelector<HTMLInputElement>(STUDIO.productNameInput), 'product-link', '', 5_000).catch(() => null);
+  if (!input) {
+    // No name field (TikTok fills it itself): just confirm.
+    click(await waitFor(() => enabled(modal()?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Add” for the product name', 10_000));
+    await waitFor(() => !modal(), 'product-link', 'The product dialog didn’t close', 10_000);
+    return;
+  }
+  const original = input.value.trim() || productName;
+  const maxLength = input.maxLength > 0 ? input.maxLength : undefined;
+  const tried: string[] = [];
+  for (const strict of [false, true]) {
+    const name = cleanLinkName(original, { strict, maxLength });
+    if (tried.includes(name)) continue;
+    tried.push(name);
+    const field = modal()?.querySelector<HTMLInputElement>(STUDIO.productNameInput) ?? input;
+    field.focus();
+    setInputValue(field, name);
+    await pause(500, 800);
+    const add = enabled(modal()?.querySelector(STUDIO.modalPrimary));
+    if (!add) continue;
+    // An error still showing may belong to the previous name: only what happens after the click counts.
+    click(add);
+    if (await waitFor(() => !modal(), 'product-link', '', 4_000).catch(() => false)) return;
+    if (nameRefused()) continue;
+    if (await waitFor(() => !modal() || nameRefused(), 'product-link', '', 6_000).catch(() => false)) {
+      if (!modal()) return;
+    }
+  }
+  throw new StepError('product-link', `TikTok refused the product name (tried “${tried.join('”, “')}”)`);
+}
+
+/** The name screen shows an error for the typed name. */
+function nameRefused(): boolean {
+  const error = topModal(STUDIO.modal)?.querySelector<HTMLElement>(STUDIO.productNameError);
+  return Boolean(error && visible(error) && (error.textContent ?? '').trim());
 }
 
 /**

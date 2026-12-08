@@ -89,8 +89,14 @@ export class PostSchedulerService {
     await this.ensureTasks(userId, drop, now);
     const task = await this.claimFrom(userId, drop, now);
     if (task) return { state: 'task', task };
-    const open = await this.db.scheduledPost.count({ where: { userId, runId: drop.runId, ...claimable(now) } });
-    return open > 0 || drop.inProgress > 0 ? { state: 'idle', task: null } : { state: 'done', task: null };
+    if (drop.inProgress > 0) return { state: 'idle', task: null };
+    const where = { userId, runId: drop.runId };
+    // Claimable again, or still being made under a running lease: not finished yet.
+    const busy = await this.db.scheduledPost.count({ where: { ...where, OR: [claimable(now), { status: 'claimed', leaseUntil: { gte: now } }] } });
+    if (busy > 0) return { state: 'idle', task: null };
+    // Failed, unconfirmed, or a last attempt that lapsed without a result: look at these in TikTok Studio.
+    const needsCheck = await this.db.scheduledPost.count({ where: { ...where, status: { in: ['failed', 'unconfirmed', 'claimed', 'waiting'] } } });
+    return { state: 'done', task: null, needsCheck };
   }
 
   /** Leases the drop's next task, or null when it has none left (or lost every race). */

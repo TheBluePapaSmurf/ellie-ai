@@ -37,6 +37,8 @@ describe('cleanLinkName', () => {
     expect(cleanLinkName('Oorbellen 1,5 cm goud')).toBe('Oorbellen 1,5 cm goud');
     expect(cleanLinkName('Kabel 2.5m')).toBe('Kabel 2.5m');
     expect(cleanLinkName('OORBELLEN GOUD 1,5 CM')).toBe('Oorbellen goud 1,5 cm');
+    expect(cleanLinkName('OORBELLEN Goud 1,5 cm Luxe')).toBe('Oorbellen Goud 1,5 cm Luxe');
+    expect(cleanLinkName('Lamp LED HDMI kabel XXL')).toBe('Lamp LED HDMI kabel XXL');
     expect(cleanLinkName('Oorbellen 1,5 cm goud', { strict: true })).toBe('Oorbellen cm goud');
     expect(cleanLinkName('Set van 3, 50 ml', { strict: true })).toBe('Set van 3 50 ml');
   });

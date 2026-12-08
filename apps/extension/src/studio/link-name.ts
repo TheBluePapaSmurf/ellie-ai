@@ -6,7 +6,8 @@
  * - emoji, icons, ®, ™, symbols and quotes go; - / & line breaks, hidden characters and loose dots or
  *   commas become a space; fancy letters and accents become plain letters (é → e); letters of other
  *   alphabets go;
- * - a name in (nearly) all capitals is written normally ("HEREN SHIRT XL" → "Heren shirt XL");
+ * - a name in (nearly) all capitals is written normally ("HEREN SHIRT XL" → "Heren shirt XL"), and
+ *   in a mixed title a shouting word of 5+ letters too ("OORBELLEN Goud" → "Oorbellen Goud");
  * - at most `maxLength` characters (30 unless the field says less), cut at a whole word;
  *   nothing left → "Product".
  * `strict` (second try after TikTok refused the name): only letters, digits and single spaces; a
@@ -63,7 +64,9 @@ function calmCapitals(text: string): string {
   const letters = text.split(DECIMAL).join('').replace(/[^A-Za-z]/g, '');
   if (letters.length < 4) return text;
   const upper = letters.replace(/[^A-Z]/g, '').length;
-  if (upper / letters.length < 0.8) return text;
+  // A mixed title: only shouting words of 5+ letters calm down ("OORBELLEN Goud"); short ones
+  // (LED, HDMI, XXL) are usually abbreviations or sizes.
+  if (upper / letters.length < 0.8) return text.split(' ').map((word) => (/^[A-Z]{5,}$/.test(word) ? word.charAt(0) + word.slice(1).toLowerCase() : word)).join(' ');
   return text
     .split(' ')
     .map((word, i) => {

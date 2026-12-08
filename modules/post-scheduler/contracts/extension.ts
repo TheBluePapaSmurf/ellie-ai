@@ -92,7 +92,15 @@ export interface PostTaskDto {
  * idle: no drop today, or it is still being made; done: every post of the drop is handled;
  * task: here is the next post.
  */
-export type ClaimResultDto = { state: 'idle' | 'done'; task: null } | { state: 'task'; task: PostTaskDto };
+/**
+ * `idle`: nothing to do right now (no finished drop yet, or one of its posts is still being made).
+ * `done`: every post of the drop has an outcome; `needsCheck` of them failed or are unconfirmed
+ * (look in Ellie / TikTok Studio), so "fully planned" is only true when it is 0.
+ */
+export type ClaimResultDto =
+  | { state: 'idle'; task: null }
+  | { state: 'done'; task: null; needsCheck: number }
+  | { state: 'task'; task: PostTaskDto };
 
 
 

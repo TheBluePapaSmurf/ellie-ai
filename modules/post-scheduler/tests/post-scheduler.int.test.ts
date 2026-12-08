@@ -74,7 +74,12 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
 
     const third = await scheduler.claim(user);
     expect(third.state).toBe('task');
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    // Still being made (leases running): not "fully planned" yet.
+    expect(await scheduler.claim(user)).toEqual({ state: 'idle', task: null });
+    for (const claim of [...claims, third]) {
+      if (claim.state === 'task') await scheduler.report(user, claim.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+    }
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 0 });
   });
 
   it('records results: scheduled, blocked (claim given back) and failed attempts', async () => {
@@ -99,7 +104,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     }
     const status = await scheduler.status(user);
     expect(status.posts.find((p) => p.id === second.task.id)).toMatchObject({ status: 'failed', step: 'upload' });
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 1 });
   });
 
   it('never hands out an unconfirmed post again (the last click may have saved it)', async () => {
@@ -110,7 +115,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const result = await scheduler.report(user, task.task.id, { outcome: 'failed', step: 'unconfirmed', error: 'Contact lost after the last click' });
     expect(result).toMatchObject({ status: 'unconfirmed', step: 'unconfirmed' });
     now = new Date('2026-12-07T07:30:00Z'); // also after the lease would have run out
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 1 });
   });
 
   it('keeps why a post was scheduled without its product link', async () => {
@@ -129,7 +134,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     if (task.state !== 'task') throw new Error('expected a task');
     const result = await scheduler.report(user, task.task.id, { outcome: 'scheduled', productLinked: false, linkProblem: 'Not found', savedAs: 'draft' });
     expect(result).toMatchObject({ status: 'draft', productLinked: false, error: 'Not found' });
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 0 });
   });
 
   it('keeps the sound the extension added, or why it has none', async () => {

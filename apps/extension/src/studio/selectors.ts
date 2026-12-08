@@ -31,6 +31,12 @@ export const STUDIO = {
   productSearch: 'input.TUXTextInputCore-input[type="text"]',
   productRow: 'tr.product-tb-row',
   productRadio: 'input[type="radio"]',
+  /**
+   * VERIFY (needs the captured HTML of the link dialog's last screen): the product-name field and
+   * the error TikTok shows for a refused name. Guessed from TikTok's TUX components.
+   */
+  productNameInput: 'input.TUXTextInputCore-input[type="text"], textarea',
+  productNameError: '[role="alert"], [class*="error" i], [class*="Error"]',
 
   /**
    * The "Sound" field (Dec 2026, photo posts): a form item without data-e2e, found by its label.

@@ -174,7 +174,9 @@ async function tick(manual: boolean, now = false): Promise<void> {
       if (manual) {
         await addLog(
           claim.state === 'done'
-            ? 'Today’s drop is fully planned (for tomorrow)'
+            ? claim.needsCheck > 0
+              ? `Today’s drop is done, but ${claim.needsCheck} post(s) failed or may not have been saved: check them in Ellie and TikTok Studio`
+              : 'Today’s drop is fully planned (for tomorrow)'
             : now
               ? 'No finished posts to plan right now (no drop yet, or none of its posts is ready). Try again in a few minutes.'
               : 'No finished drop to schedule yet. Use “Drop nu inplannen” to plan the posts that are ready.',

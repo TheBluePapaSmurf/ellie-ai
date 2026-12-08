@@ -61,16 +61,44 @@ export function setInputValue(input: HTMLInputElement, value: string): void {
  * blocks from it. Never use execCommand insertText/insertParagraph there: Draft.js loses track of
  * its DOM and the whole page crashes ("Something went wrong").
  */
-export function pasteText(editor: HTMLElement, text: string): void {
+export async function pasteText(editor: HTMLElement, text: string): Promise<void> {
   editor.focus();
+  const nodes = textNodes(editor);
   const range = document.createRange();
-  range.selectNodeContents(editor);
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  // Text-node offsets: Draft.js maps those to its own blocks. A range on the editor element itself
+  // is not mapped and the paste lands next to the old text instead of replacing it.
+  if (first && last) {
+    range.setStart(first, 0);
+    range.setEnd(last, last.length);
+  } else range.selectNodeContents(editor);
   const selection = window.getSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));
+  await sleep(150);
   const data = new DataTransfer();
   data.setData('text/plain', text);
   editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  await sleep(150);
+}
+
+function textNodes(root: HTMLElement): Text[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  return nodes;
+}
+
+/**
+ * The editor's text with its blocks (paragraphs) on their own lines. textContent glues Draft.js
+ * blocks together ("…winkelmandje#sieraden"), so a hashtag on a new line wouldn't count as one.
+ */
+export function editorText(editor: Element): string {
+  const blocks = Array.from(editor.querySelectorAll('[data-block="true"]'));
+  if (blocks.length) return blocks.map((b) => b.textContent ?? '').join(String.fromCharCode(10));
+  return editor.textContent ?? '';
 }
 
 /**
@@ -81,9 +109,8 @@ export function pasteText(editor: HTMLElement, text: string): void {
  */
 export async function pasteAtEnd(editor: HTMLElement, text: string): Promise<void> {
   editor.focus();
-  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-  let last: Text | null = null;
-  while (walker.nextNode()) last = walker.currentNode as Text;
+  const nodes = textNodes(editor);
+  const last = nodes[nodes.length - 1];
   const range = document.createRange();
   if (last) range.setStart(last, last.length);
   else {
