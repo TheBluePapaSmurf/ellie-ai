@@ -304,6 +304,10 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     return { job, planned };
   }
 
+  async activePostTemplates(): Promise<DailyPostRequest['templateId'][]> {
+    return this.postPlanner ? (await this.postPlanner.activeTemplates()).map((t) => t.id) : [];
+  }
+
   /** Daily Drops: the run already chose the template; slide count and product shot are seeded per entry. */
   async requestDailyPost(request: DailyPostRequest): Promise<DailyPostResult> {
     const { job, planned } = await this.planAndCreatePost(

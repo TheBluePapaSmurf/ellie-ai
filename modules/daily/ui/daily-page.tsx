@@ -190,9 +190,11 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
                   on ? 'ring-2 ring-cyc' : 'ring-1 ring-line hover:ring-ink/30',
                 )}
               >
-                <span className="aspect-square w-full bg-backdrop">
-                  {image ? <img src={image} alt="" loading="lazy" className={cn('size-full object-cover transition-opacity', on ? '' : 'opacity-60')} /> : null}
-                </span>
+                {image ? (
+                  <span className="aspect-square w-full bg-backdrop">
+                    <img src={image} alt="" loading="lazy" className={cn('size-full object-cover transition-opacity', on ? '' : 'opacity-60')} />
+                  </span>
+                ) : null}
                 <span className="flex flex-col gap-0.5 p-2.5">
                   <span className="text-sm font-medium">{t(`templates.${id}`)}</span>
                   <span className="text-xs text-ink-muted">{t(`templateHints.${id}`)}</span>
@@ -473,7 +475,7 @@ function EntryCard({ entry, status }: { entry: DailyEntryDto; status?: ReactNode
   const failed = entry.status === 'failed' || (entry.status === 'queued' && entry.images.length === 0 && !generating);
   return (
     <article className="flex h-full flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-3 ring-1 ring-line">
-      <div className={cn('grid gap-1.5', entry.images.length > 1 ? 'grid-cols-3' : 'grid-cols-1')}>
+      <div className={cn('grid gap-1.5', entry.images.length > 2 ? 'grid-cols-3' : entry.images.length === 2 ? 'grid-cols-2' : 'grid-cols-1')}>
         {entry.images.length > 0 ? (
           entry.images.map((image, i) => (
             <div key={image.assetId} className="relative">

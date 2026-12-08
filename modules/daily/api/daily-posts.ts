@@ -5,7 +5,6 @@ import { PRODUCT_CATALOG, type ProductCatalog } from '@ellie/mod-products/contra
 import { DB, URL_SIGNER } from '@ellie/nest-kit';
 import type { CachedUrlSigner } from '@ellie/storage';
 import { dropInProgress, type CompleteDailyDrop, type DailyPost, type DailyPosts } from '../contracts';
-import { imagesFor } from '../domain/selection';
 import { DailyService } from './daily.service';
 
 const DEFAULT_TIMEZONE = 'Europe/Amsterdam';
@@ -51,7 +50,7 @@ export class DailyPostsReader implements DailyPosts {
       const reason =
         entry.status !== 'queued'
           ? entry.error ?? 'not made'
-          : images.length < imagesFor(entry.templateId)
+          : images.length < entry.expectedImages
             ? entry.error ?? 'images missing'
             : !entry.caption
               ? 'no caption'

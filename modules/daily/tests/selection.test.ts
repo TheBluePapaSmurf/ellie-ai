@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planJobs } from '../domain/jobs';
+import { DAILY_TEMPLATES } from '../contracts';
 import { assignTemplates, isDue, localNow, seededRng, selectProducts } from '../domain/selection';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, favorite: i === 11 }));
@@ -91,6 +92,36 @@ describe('planJobs', () => {
       { kind: 'chat', templateId: 'whatsapp-chat', productIds: ['e'], offer: null },
       { kind: 'batch', templateId: 'product-only', productIds: ['f'], offer: { price: { kind: 'percent', percent: 20 } } },
     ]);
+  });
+
+  it('makes one post per product with the pinned deal only (the product’s own offer is resolved later)', () => {
+    const jobs = planJobs({
+      assignments: new Map([
+        ['a', 'meme'],
+        ['b', 'meme'],
+        ['c', 'whatsapp'],
+      ]),
+      offers: new Map([['b', { freeShipping: true }]]),
+      priced: new Set(['c']),
+      maxPerJob: 50,
+    });
+    expect(jobs).toEqual([
+      { kind: 'post', templateId: 'meme', productIds: ['a'], offer: null },
+      { kind: 'post', templateId: 'meme', productIds: ['b'], offer: { freeShipping: true } },
+      { kind: 'post', templateId: 'whatsapp', productIds: ['c'], offer: null },
+    ]);
+  });
+
+  it('spreads the seven post templates evenly and never repeats a product’s previous one', () => {
+    const ids = Array.from({ length: 14 }, (_, i) => `p${i}`);
+    const previous = new Map(ids.map((id, i) => [id, DAILY_TEMPLATES[i % 7]!]));
+    const result = assignTemplates({ productIds: ids, templates: DAILY_TEMPLATES, previous, rng: seededRng('posts') });
+    const counts = new Map<string, number>();
+    for (const [id, template] of result) {
+      expect(template).not.toBe(previous.get(id));
+      counts.set(template, (counts.get(template) ?? 0) + 1);
+    }
+    expect([...counts.values()]).toEqual(Array(7).fill(2));
   });
 });
 

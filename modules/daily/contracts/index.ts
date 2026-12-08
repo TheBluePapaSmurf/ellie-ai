@@ -1,14 +1,17 @@
 import { z } from 'zod';
-import { CarouselLanguage, Offer } from '@ellie/mod-prompt-engine/contracts';
+import { CarouselLanguage, Offer, POST_TEMPLATE_IDS } from '@ellie/mod-prompt-engine/contracts';
 import type { DailyStartBy } from './extension';
 
 export * from './extension';
 
 /** Public contract of the daily module (Daily Drops). */
 
-/** Templates Daily Drops rotate through, in this order. */
-/** whatsapp-chat: a fictional WhatsApp conversation about the product (replaced the WhatsApp Status photo, 2026-12-07). */
-export const DAILY_TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-chat', 'product-carousel'] as const;
+/**
+ * Templates Daily Drops rotate through, in this order: the seven post templates (2–3 slides, text
+ * set by Ellie's editor; user decision 2026-12-08). Older drops may still hold the previous ids
+ * (product-only, person-with-product, whatsapp-chat, product-carousel) as history.
+ */
+export const DAILY_TEMPLATES = POST_TEMPLATE_IDS;
 export type DailyTemplateId = (typeof DAILY_TEMPLATES)[number];
 
 export const MAX_DAILY_PRODUCTS = 50;
@@ -83,8 +86,10 @@ export interface DailyEntryDto {
   error: string | null;
   caption: string | null;
   hashtags: string[];
-  /** One image, or three slides for a carousel (in order). Empty while generating. */
+  /** One image, or the slides of a post/carousel (in order). Empty while generating. */
   images: DailyImageDto[];
+  /** Images this entry makes when complete (a post's slide count; 1 for a single photo). */
+  expectedImages: number;
 }
 
 export interface DailyRunDto {

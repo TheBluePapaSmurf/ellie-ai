@@ -500,6 +500,8 @@ export interface GenerationRequester {
   requestDailyCarousel(request: DailyCarouselRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyChat(request: DailyChatRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyPost(request: DailyPostRequest): Promise<DailyPostResult>;
+  /** Post templates that are switched on (prompt library), in display order. */
+  activePostTemplates(): Promise<z.infer<typeof PostTemplateId>[]>;
 }
 
 export const GENERATION_REQUESTER = Symbol('GENERATION_REQUESTER');
