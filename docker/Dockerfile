@@ -36,6 +36,8 @@ CMD ["node", "apps/web/server.js"]
 # ---- server: API / worker / release job ----
 FROM base AS server
 ENV NODE_ENV=production SWC_NODE_PROJECT=/app/tsconfig.runtime.json PORT=8080
+# Colour emoji for server-rendered text (editor overlays, code-drawn chat screens via @napi-rs/canvas).
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig fonts-noto-color-emoji && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app /app
 USER node
 EXPOSE 8080
