@@ -51,6 +51,14 @@ function render(state: PopupState) {
       <legend>Klaar zijnde posts</legend>
       ${MODES.map(([mode, label]) => `<label><input type="radio" name="mode" value="${mode}" ${state.postMode === mode ? 'checked' : ''}/> ${label}</label>`).join('')}
     </fieldset>
+    <fieldset>
+      <legend>Laatste Daily Drop</legend>
+      <div class="row">
+        <button class="primary" id="plan-now" ${state.busy ? 'disabled' : ''}>Drop nu inplannen</button>
+        <button id="draft-now" ${state.busy ? 'disabled' : ''}>Drop nu als concept</button>
+      </div>
+      <p class="muted">Plant de klaar zijnde posts van de laatst gemaakte drop direct in (voor morgen), ook als nog niet alles klaar is. De rest volgt vanzelf.</p>
+    </fieldset>
     <label><input type="checkbox" id="test" ${state.testMode ? 'checked' : ''}/> Testmodus (stopt vóór “Schedule”)</label>
     <div class="row">
       <button class="primary" id="run" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Bezig…' : 'Nu controleren'}</button>
@@ -64,6 +72,8 @@ function render(state: PopupState) {
   }
   (document.getElementById('test') as HTMLInputElement).onchange = (e) => void send({ type: 'set-test-mode', testMode: (e.target as HTMLInputElement).checked }).then(render);
   document.getElementById('run')!.onclick = () => void send({ type: 'run-now' }).then(render);
+  document.getElementById('plan-now')!.onclick = () => void send({ type: 'plan-now', postMode: 'schedule' }).then(render);
+  document.getElementById('draft-now')!.onclick = () => void send({ type: 'plan-now', postMode: 'draft' }).then(render);
   document.getElementById('showcase')!.onclick = () => void send({ type: 'showcase-sync' }).then(render);
   document.getElementById('disconnect')!.onclick = () => void send({ type: 'disconnect' }).then(render);
 }

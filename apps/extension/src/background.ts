@@ -49,6 +49,12 @@ async function handle(message: TokenMessage | PopupMessage, sender: chrome.runti
     case 'run-now':
       void tick(true);
       return state();
+    case 'plan-now':
+      if (busy) return state();
+      await saveSettings({ postMode: message.postMode, testMode: false });
+      await addLog(message.postMode === 'draft' ? 'Saving the newest drop’s finished posts as drafts now…' : 'Scheduling the newest drop’s finished posts now…', 'info');
+      void tick(true, true);
+      return state();
     case 'set-post-mode':
       await saveSettings({ postMode: message.postMode });
       await addLog(POST_MODE_LOG[message.postMode], 'info');
@@ -124,8 +130,10 @@ const POST_MODE_LOG: Record<PostMode, string> = {
  * One round: the day's start (showcase check + drop, in every mode), then claim → schedule or
  * save as draft → report; continues with the next post after a pause. With posting off nothing
  * is claimed, also not by "Check now".
+ * `now` ("Plan the drop now"): also the newest drop while it is still being made, with its
+ * finished posts; the following ticks pick up the rest as they finish.
  */
-async function tick(manual: boolean): Promise<void> {
+async function tick(manual: boolean, now = false): Promise<void> {
   const settings = await loadSettings();
   if (busy || !settings.token) return;
   busy = true;
@@ -135,9 +143,17 @@ async function tick(manual: boolean): Promise<void> {
       if (manual) await addLog('Automatic scheduling is off: choose “Schedule” or “Save as draft” to handle the drop’s posts.', 'info');
       return;
     }
-    const claim = await ellie.claim();
+    const claim = await ellie.claim(now);
     if (claim.state !== 'task') {
-      if (manual) await addLog(claim.state === 'done' ? 'Today’s drop is fully planned (for tomorrow)' : 'No finished drop to schedule yet');
+      if (manual) {
+        await addLog(
+          claim.state === 'done'
+            ? 'Today’s drop is fully planned (for tomorrow)'
+            : now
+              ? 'No finished posts to plan right now (no drop yet, or none of its posts is ready). Try again in a few minutes.'
+              : 'No finished drop to schedule yet. Use “Drop nu inplannen” to plan the posts that are ready.',
+        );
+      }
       return;
     }
     const started = Date.now();

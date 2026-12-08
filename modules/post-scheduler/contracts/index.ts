@@ -17,3 +17,7 @@ export const TaskResultInput = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('blocked'), step: z.string().trim().max(60), error: z.string().trim().max(500) }),
 ]);
 export type TaskResultInput = z.infer<typeof TaskResultInput>;
+
+/** `now`: "Plan the drop now" — also the newest drop while it is still being made (its finished posts). */
+export const ClaimInput = z.object({ now: z.boolean().optional() }).default({});
+export type ClaimInput = z.infer<typeof ClaimInput>;
