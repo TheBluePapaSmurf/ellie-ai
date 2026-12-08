@@ -10,8 +10,6 @@ import { PostBatches } from '../server/post-batches';
 import { GenerationService } from './generation.service';
 import { PostPlanningService } from './post-planning.service';
 
-const BatchId = z.uuid();
-
 /**
  * Posts of the post templates (verhaal, meme, …). Like carousels: 1) the code chooses and the AI
  * writes the post (free), 2) the slides are made from the (possibly edited) post. Bulk batches
@@ -58,7 +56,7 @@ export class PostsController {
   }
 
   @Get('batches/:id')
-  async batch(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(BatchId)) id: string): Promise<PostBatchDto> {
+  async batch(@CurrentUser() user: RequestUser, @Param('id', new ZodPipe(z.uuid())) id: string): Promise<PostBatchDto> {
     const batch = await this.batches.get(user.id, id);
     if (!batch) throw new NotFoundError('Post batch', id);
     return batch;

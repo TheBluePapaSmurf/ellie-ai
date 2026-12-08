@@ -196,7 +196,7 @@ describe('PostPlannerV1', () => {
     expect(request.prompt).toContain('Template: whatsapp (variant B)');
     expect(request.prompt).toContain('Aantal slides: 3');
     expect(request.prompt).toContain('"Omg jongens in deze longsleeve"');
-    expect(request.prompt).toMatch(/Aanbieding:  \(leeg/);
+    expect(request.prompt).toMatch(/Aanbieding: {2}\(leeg/);
   });
 
   it('writes English for what_do_you_mean', () => {

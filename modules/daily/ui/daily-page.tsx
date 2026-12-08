@@ -196,7 +196,7 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
                   </span>
                 ) : null}
                 <span className="flex flex-col gap-0.5 p-2.5">
-                  <span className="text-sm font-medium">{t(`templates.${id}`)}</span>
+                  <span className={cn('text-sm font-medium', !image && 'pr-6')}>{t(`templates.${id}`)}</span>
                   <span className="text-xs text-ink-muted">{t(`templateHints.${id}`)}</span>
                 </span>
                 <span

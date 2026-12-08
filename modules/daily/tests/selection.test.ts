@@ -101,13 +101,13 @@ describe('planJobs', () => {
         ['b', 'meme'],
         ['c', 'whatsapp'],
       ]),
-      offers: new Map([['b', { freeShipping: true }]]),
+      offers: new Map([['b', { price: { kind: 'none' as const }, freeShipping: true }]]),
       priced: new Set(['c']),
       maxPerJob: 50,
     });
     expect(jobs).toEqual([
       { kind: 'post', templateId: 'meme', productIds: ['a'], offer: null },
-      { kind: 'post', templateId: 'meme', productIds: ['b'], offer: { freeShipping: true } },
+      { kind: 'post', templateId: 'meme', productIds: ['b'], offer: { price: { kind: 'none' as const }, freeShipping: true } },
       { kind: 'post', templateId: 'whatsapp', productIds: ['c'], offer: null },
     ]);
   });

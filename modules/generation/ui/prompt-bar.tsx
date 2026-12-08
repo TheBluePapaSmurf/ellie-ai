@@ -31,13 +31,15 @@ export interface PromptBarProps {
   step?: { label: string; pendingLabel: string; pending: boolean; run: () => void };
   /** The user's own avatar is used: the confirm step asks "This avatar is me" before Generate. */
   confirmSelf?: boolean;
+  /** The format is fixed (posts are always 9:16): no format choice. */
+  fixedFormat?: boolean;
 }
 
 /**
  * The Studio's prompt box: a growing text field with voice input, model / format / amount, and a
  * two-step Generate (first a credit preview, then confirm).
  */
-export function PromptBar({ settings: s, extraControl, imageCount, cost, available, pending, error, validate, onConfirm, generateLabel, placeholder, step, confirmSelf = false }: PromptBarProps) {
+export function PromptBar({ settings: s, extraControl, imageCount, cost, available, pending, error, validate, onConfirm, generateLabel, placeholder, step, confirmSelf = false, fixedFormat = false }: PromptBarProps) {
   const t = useTranslations('generation.studio.promptBar');
   const [confirming, setConfirming] = useState(false);
   const [isMe, setIsMe] = useState(false);
@@ -191,13 +193,15 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
                 <option value="direct">{t('speedDirect')}</option>
               </BarSelect>
             ) : null}
-            <BarSelect label={t('format')} value={s.aspectRatio} onChange={s.setAspectRatio}>
-              {(s.model?.aspectRatios ?? []).map((ratio) => (
-                <option key={ratio} value={ratio}>
-                  {ratio}
-                </option>
-              ))}
-            </BarSelect>
+            {fixedFormat ? null : (
+              <BarSelect label={t('format')} value={s.aspectRatio} onChange={s.setAspectRatio}>
+                {(s.model?.aspectRatios ?? []).map((ratio) => (
+                  <option key={ratio} value={ratio}>
+                    {ratio}
+                  </option>
+                ))}
+              </BarSelect>
+            )}
             {extraControl}
             <div className="ml-auto flex items-center gap-3">
               <span className="text-sm text-ink-muted tabular-nums">{s.custom ? t('customPlan') : t('available', { available })}</span>
