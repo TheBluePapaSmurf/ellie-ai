@@ -609,6 +609,8 @@ export interface UsageFigures {
   /** Tokens the image model used (input incl. reference photos, output), all attempts. */
   inputTokens: number;
   outputTokens: number;
+  /** Finished images whose cost was estimated (the provider reported no token counts). */
+  estimated: number;
 }
 
 export interface UsageKindRow extends UsageFigures {

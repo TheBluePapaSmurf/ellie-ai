@@ -5,7 +5,7 @@ export const generationMessages = {
       intro: 'Everything you made in a month, day by day. Click a bar or open a day in the table to see what kind of images they were and which model made them.',
       previous: 'Previous month',
       next: 'Next month',
-      columns: { day: 'Day', images: 'Images', failed: 'Failed', credits: 'Credits', eur: 'Cost', tokens: 'Tokens' },
+      columns: { day: 'Day', images: 'Images', failed: 'Failed', credits: 'Credits', eur: 'Cost', tokensIn: 'Tokens in', tokensOut: 'Tokens out' },
       kinds: {
         single: 'Studio images',
         bulk: 'Bulk',
@@ -34,8 +34,9 @@ export const generationMessages = {
       credits: '{count, plural, one {# credit} other {# credits}}',
       tokens: '{input} in · {output} out',
       inProgress: '+{count} in progress',
+      estimated: '{count, plural, one {# image} other {# images}} priced at an estimate (the model reported no token counts)',
       total: 'Total {month}',
-      note: 'Days run in UTC, like your monthly limit and invoices. Failed images are never charged. Costs are excl. VAT; tokens are what the image model used (input includes your reference photos), counted over every attempt.',
+      note: 'Days run in UTC, like your monthly limit and invoices. Failed images are never charged. Costs are excl. VAT and come from each image’s own tokens; ≈ marks an amount that includes images priced at an estimate. Tokens are what the image model used (input includes your reference photos), counted over every attempt.',
     },
     studio: {
       title: 'Studio',

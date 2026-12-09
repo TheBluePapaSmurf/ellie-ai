@@ -1,4 +1,5 @@
 import type { DbClient } from '@ellie/db';
+import type { AiCostStats } from '@ellie/mod-ai-usage/contracts';
 import type { CustomPlanMembers, UsageChargeReader } from '@ellie/mod-custom-plans/contracts';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { UsageReportDto } from '../contracts';
@@ -11,6 +12,8 @@ export interface UsageReportDeps {
   charges: UsageChargeReader;
   customPlans: CustomPlanMembers;
   models: ModelSource;
+  /** Tokens and estimates per item, from the recorded AI calls (`ai_calls`). */
+  aiCalls: AiCostStats;
   now?: () => Date;
 }
 
@@ -46,22 +49,13 @@ export class UsageReport {
     });
   }
 
-  /** Items created in [from, to) with their job's type/purpose/model and the tokens of all attempts. */
+  /**
+   * Items created in [from, to) with their job's type/purpose/model. Tokens come from the recorded
+   * AI calls (the ones the price was computed from); items from before calls were recorded fall
+   * back to their attempts' tokens.
+   */
   private async items(userId: string, from: Date, to: Date): Promise<UsageItem[]> {
-    const rows = await this.deps.db.$queryRaw<
-      {
-        id: string;
-        createdAt: Date;
-        status: string;
-        jobType: string;
-        purpose: string;
-        isRevision: boolean;
-        modelKey: string;
-        creditTenths: number;
-        inputTokens: number;
-        outputTokens: number;
-      }[]
-    >`
+    const rows = await this.deps.db.$queryRaw<Omit<UsageItem, 'estimated'>[]>`
       SELECT i.id::text AS id, i.created_at AS "createdAt", i.status, j.type AS "jobType", j.purpose,
         (i.revision_of_item_id IS NOT NULL) AS "isRevision", j.model_key AS "modelKey", i.credit_tenths AS "creditTenths",
         COALESCE(a.input_tokens, 0)::int AS "inputTokens", COALESCE(a.output_tokens, 0)::int AS "outputTokens"
@@ -72,6 +66,10 @@ export class UsageReport {
         FROM generation_attempts WHERE item_id = i.id
       ) a ON true
       WHERE i.user_id = ${userId} AND i.created_at >= ${from} AND i.created_at < ${to}`;
-    return rows;
+    const calls = await this.deps.aiCalls.itemCalls(rows.map((r) => r.id));
+    return rows.map((row) => {
+      const call = calls.get(row.id);
+      return call ? { ...row, inputTokens: call.inputTokens, outputTokens: call.outputTokens, estimated: call.estimated } : { ...row, estimated: false };
+    });
   }
 }

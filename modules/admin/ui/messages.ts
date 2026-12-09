@@ -1,7 +1,7 @@
 export const adminMessages = {
   admin: {
     title: 'Admin',
-    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users', extension: 'Extension' },
+    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users', margin: 'Margin', extension: 'Extension' },
     overview: {
       period: 'Period',
       days: 'Last {days} days',
@@ -116,6 +116,25 @@ export const adminMessages = {
         none: 'No custom-plan charges since {since}.',
         total: 'Total',
       },
+    },
+    margin: {
+      intro:
+        'Per customer per day (UTC): what their AI calls really cost (images, text and voice, from tokens, plus 5% cloud) against what that use brought in. Credits count at what a credit of their paid plan nets after VAT and Stripe fees; custom plans at their charges. Rows below 30% are red.',
+      period: 'Period',
+      days: 'Last {days} days',
+      onlyLow: 'Only below 30%',
+      totals: 'Cost {cost} · paid {paid} · margin {margin}',
+      empty: 'No AI use in this period.',
+      columns: { day: 'Day', customer: 'Customer', cost: 'Real cost', paid: 'Paid', margin: 'Margin', basis: 'Paid with' },
+      credits: '{count, plural, one {# credit} other {# credits}}',
+      estimated: '{count} of {calls} calls priced at an estimate (no token counts)',
+      basis: {
+        custom: 'Custom plan (at cost + 5%)',
+        credits: 'Plan credits',
+        free: 'Free credits',
+        none: 'Nothing paid',
+      },
+      note: 'Read-only. A credit counts at the customer’s current plan; credits from a plan they have since left, and starter credits, count as €0. Custom plans pay cost + 5% by design and are never red.',
     },
     plans: {
       intro: 'A new price creates a new Stripe price; existing subscribers keep their current price.',

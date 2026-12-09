@@ -108,6 +108,14 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     return rows.map(({ id, ...row }) => ({ itemId: id, ...row }));
   }
 
+  async chargedByUserDay(since: Date): Promise<{ userId: string; day: string; priceMicros: number }[]> {
+    const rows = await this.db.$queryRaw<{ user_id: string; day: string; price_micros: bigint | number }[]>`
+      SELECT user_id, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, COALESCE(SUM(price_micros), 0)::bigint AS price_micros
+      FROM usage_charges WHERE status = 'captured' AND created_at >= ${since}
+      GROUP BY 1, 2 ORDER BY 2, 1`;
+    return rows.map((r) => ({ userId: r.user_id, day: r.day, priceMicros: Number(r.price_micros) }));
+  }
+
   // ---- The user's own view ----
 
   async usage(userId: string): Promise<CustomPlanUsageDto> {

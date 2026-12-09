@@ -90,6 +90,12 @@ export interface BillingStats {
   mrr(): Promise<{ currency: string; cents: number }[]>;
   /** Current subscription (plan + status) of these users; users without one are left out. */
   subscriptionsOf(userIds: readonly string[]): Promise<{ userId: string; planKey: string | null; status: SubscriptionStatus }[]>;
+  /**
+   * What one credit brings in for these users: net € per credit of their current paid plan
+   * (`planNetEur(price) / monthly credits`, active / trialing / past due). Users without one are
+   * left out: their credits (starter, expired plan) brought in nothing.
+   */
+  netEurPerCredit(userIds: readonly string[]): Promise<Map<string, number>>;
 }
 
 export const BILLING_STATS = Symbol('BILLING_STATS');

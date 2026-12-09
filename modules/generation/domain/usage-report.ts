@@ -20,6 +20,8 @@ export interface UsageItem {
   creditTenths: number;
   inputTokens: number;
   outputTokens: number;
+  /** Priced at an estimate (no token counts from the provider). */
+  estimated: boolean;
 }
 
 /** "2026-12" → [first day of the month, first day of the next month), both UTC. */
@@ -38,7 +40,7 @@ export function usageKind(item: Pick<UsageItem, 'isRevision' | 'purpose' | 'jobT
   return (USAGE_KINDS as readonly string[]).includes(item.jobType) ? (item.jobType as UsageKind) : 'single';
 }
 
-const emptyFigures = (): UsageFigures => ({ images: 0, failed: 0, inProgress: 0, credits: 0, eur: 0, inputTokens: 0, outputTokens: 0 });
+const emptyFigures = (): UsageFigures => ({ images: 0, failed: 0, inProgress: 0, credits: 0, eur: 0, inputTokens: 0, outputTokens: 0, estimated: 0 });
 
 /** Money stays in micro-euros while adding up; rounded to cents only for display. */
 interface Tally extends UsageFigures {
@@ -52,6 +54,7 @@ function add(tally: Tally, item: UsageItem, chargeMicros: number | undefined): v
   tally.outputTokens += item.outputTokens;
   if (item.status === 'succeeded') {
     tally.images += 1;
+    if (item.estimated) tally.estimated += 1;
     // A custom-plan item has a usage charge (billed in euros); every other item was paid in credits.
     if (chargeMicros !== undefined) tally.eurMicros += chargeMicros;
     else tally.credits = Math.round(tally.credits * 10 + item.creditTenths) / 10;

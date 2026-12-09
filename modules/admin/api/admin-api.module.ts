@@ -10,7 +10,8 @@ import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
-import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type OverchargeReportDto } from '../contracts';
+import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type MarginReportDto, type OverchargeReportDto } from '../contracts';
+import { buildMarginRows, marginOf } from '../domain/margin';
 import { tallyOvercharge } from '../domain/overcharge';
 import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
 
@@ -72,6 +73,28 @@ class AdminController {
         differenceEur: eur(t.chargedMicros - t.fairMicros),
         estimatedImages: t.estimatedImages,
       })),
+    };
+  }
+
+  /** Per customer per UTC day: real AI cost + 5% against what their use brought in. Read-only. */
+  @Get('margin')
+  async margin(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<MarginReportDto> {
+    const since = periodStart(query.days, new Date());
+    const [costs, credits, charges] = await Promise.all([
+      this.aiCosts.costByUserDay(since),
+      this.credits.spentByUserDay(since),
+      this.customPlans.chargedByUserDay(since),
+    ]);
+    const ids = [...new Set([...costs, ...credits, ...charges].map((r) => r.userId))];
+    const [eurPerCredit, plans, users] = await Promise.all([this.billing.netEurPerCredit(ids), this.customPlans.forUsers(ids), this.directory.findMany(ids)]);
+    const rows = buildMarginRows({ costs, credits, charges, eurPerCredit, customPlan: new Set(plans.map((p) => p.userId)) });
+    const who = new Map(users.map((u) => [u.id, u]));
+    const costEur = rows.reduce((sum, r) => sum + r.costEur, 0);
+    const paidEur = rows.reduce((sum, r) => sum + r.paidEur, 0);
+    return {
+      days: query.days,
+      rows: rows.map((r) => ({ ...r, name: who.get(r.userId)?.name ?? null, email: who.get(r.userId)?.email ?? null })),
+      totals: { costEur: Math.round(costEur * 100) / 100, paidEur: Math.round(paidEur * 100) / 100, margin: marginOf(costEur, paidEur) },
     };
   }
 

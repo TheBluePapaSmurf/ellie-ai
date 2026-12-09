@@ -84,6 +84,31 @@ describe.runIf(RUN)('AI call log (PostgreSQL)', () => {
     expect(row.costUsd).toBeCloseTo(0.031 + 0.0141 + 0.011 + 0.01255 + 0.031 + 0.004, 6);
   });
 
+  it('reads tokens per item and cost per user per UTC day (account usage, admin margin)', async () => {
+    const itemId = newId();
+    await log.record({ ...image, itemId, attemptId: newId(), outcome: 'succeeded', usage: { inputTokens: 900, outputTokens: 200 } });
+    await log.record({ ...image, itemId, attemptId: newId(), outcome: 'uncertain' }); // no tokens: estimated
+    const stats = new PrismaAiCostStats(db);
+    const calls = await stats.itemCalls([itemId, newId()]);
+    expect([...calls.keys()]).toEqual([itemId]);
+    expect(calls.get(itemId)).toEqual({ inputTokens: 900, outputTokens: 200, estimated: true });
+    expect(await stats.itemCalls([])).toEqual(new Map());
+
+    const today = new Date().toISOString().slice(0, 10);
+    const mine = (await stats.costByUserDay(new Date(Date.now() - 60_000))).filter((r) => r.userId === userId);
+    const recorded = await db.aiCall.findMany({ where: { userId, modelKey }, select: { costMicroEur: true, estimated: true } });
+    expect(mine).toEqual([
+      {
+        userId,
+        day: today,
+        calls: recorded.length,
+        estimatedCalls: recorded.filter((r) => r.estimated).length,
+        costMicroEur: recorded.reduce((sum, r) => sum + r.costMicroEur, 0),
+      },
+    ]);
+    await db.aiCall.deleteMany({ where: { itemId } });
+  });
+
   it('estimates an image up front from recent like images + 20%, else the typical call', async () => {
     const query = { modelKey, delivery: 'direct' as const, aspectRatio: '3:4', quality: 'standard', referenceCount: 1 };
     // Two priced 3:4 images so far: too few to trust, so the typical call ($0.031) + 20%.

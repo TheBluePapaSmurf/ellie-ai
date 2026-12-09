@@ -81,3 +81,40 @@ export interface OverchargeReportDto {
 }
 
 export const ADMIN_OVERCHARGE_API = '/api/admin/users/overcharge';
+
+// ---- Margin per customer per day (real AI cost vs what was paid) ----
+
+/**
+ * How a day was paid: `custom` = usage charges (at cost + 5% by design, never flagged), `credits` =
+ * credits of a paid plan, `free` = credits that brought in nothing (starter, no paid plan),
+ * `none` = no images paid that day (e.g. only free text calls).
+ */
+export type MarginBasis = 'custom' | 'credits' | 'free' | 'none';
+
+export interface MarginRowDto {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  /** UTC date, "2026-12-09". */
+  day: string;
+  /** Real AI cost (every call: images, text, voice) + 5% cloud, €. */
+  costEur: number;
+  /** What came in for that day's use, € excl. VAT and Stripe fees. */
+  paidEur: number;
+  credits: number;
+  /** 1 − cost / paid; null when nothing was paid. */
+  margin: number | null;
+  basis: MarginBasis;
+  /** Below the 30% minimum (custom plans excepted: they pay cost + 5%). */
+  low: boolean;
+  calls: number;
+  estimatedCalls: number;
+}
+
+export interface MarginReportDto {
+  days: number;
+  rows: MarginRowDto[];
+  totals: { costEur: number; paidEur: number; margin: number | null };
+}
+
+export const ADMIN_MARGIN_API = '/api/admin/margin';

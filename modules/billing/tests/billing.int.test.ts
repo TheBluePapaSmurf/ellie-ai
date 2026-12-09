@@ -8,7 +8,9 @@ import { ValidationError, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { createLogger } from '@ellie/observability';
+import { planNetEur } from '../contracts';
 import { BillingService } from '../server/billing-service';
+import { PrismaBillingStats } from '../server/billing-stats';
 import { StripeGateway } from '../server/stripe-gateway';
 import type { BillingGateway } from '../domain/billing-events';
 
@@ -90,6 +92,12 @@ describe.runIf(RUN)('billing webhooks (PostgreSQL)', () => {
       items: { object: 'list', data: [{ id: 'si_1', price: { id: priceId }, current_period_end: 1_900_000_000 }] },
     });
     expect((await billing.overview(user)).subscription).toMatchObject({ planKey, status: 'active', cancelAtPeriodEnd: false });
+  });
+
+  it('values a credit at the net price of the user’s paid plan (admin margin view)', async () => {
+    const values = await new PrismaBillingStats(db).netEurPerCredit([user, `test-${newId()}`]);
+    expect([...values.keys()]).toEqual([user]);
+    expect(values.get(user)).toBeCloseTo(planNetEur(4900) / 600, 10);
   });
 
   it('grants plan credits once per paid invoice, even when Stripe retries the event', async () => {

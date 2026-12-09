@@ -77,9 +77,31 @@ export function aiCallMeta(model: { key: string }, userId: string | null, kind: 
   return { modelKey: model.key, userId, kind };
 }
 
-/** Read port for the admin overview: what the provider calls cost, per model, since a moment. */
+/** The AI calls behind one generation item (every attempt the provider billed or may have billed). */
+export interface ItemCallUsage {
+  inputTokens: number;
+  outputTokens: number;
+  /** At least one call had no token counts and was priced at an estimate. */
+  estimated: boolean;
+}
+
+/** What one user's AI calls cost on one UTC day (images, text and voice). */
+export interface UserDayCost {
+  userId: string;
+  /** UTC date, "2026-12-09". */
+  day: string;
+  calls: number;
+  estimatedCalls: number;
+  costMicroEur: number;
+}
+
+/** Read port for the admin overview, the admin margin view and the account usage report. */
 export interface AiCostStats {
   costByModel(since: Date): Promise<{ modelKey: string; calls: number; estimatedCalls: number; costUsd: number }[]>;
+  /** Item id → its calls' tokens; items without recorded calls are left out. */
+  itemCalls(itemIds: readonly string[]): Promise<Map<string, ItemCallUsage>>;
+  /** Cost per user per UTC day of calls a user caused, from `since` on. */
+  costByUserDay(since: Date): Promise<UserDayCost[]>;
 }
 
 export const AI_COST_STATS = Symbol('AI_COST_STATS');

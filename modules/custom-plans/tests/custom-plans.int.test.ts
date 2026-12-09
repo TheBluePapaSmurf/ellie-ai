@@ -126,6 +126,17 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     expect(mine.find((r) => r.itemId === old.id)).toEqual({ itemId: old.id, userId: customUser, modelKey: 'flare', priceMicros: 51_975, fxRate: 0.9, marginBps: 1000 });
     expect(mine.map((r) => r.itemId)).toEqual(expect.arrayContaining([b.referenceId, d.referenceId, g.referenceId]));
     expect((await plans.capturedSince(new Date('2099-01-01T00:00:00Z'))).filter((r) => r.userId === customUser)).toEqual([]);
+    // The admin's margin view: captured charges per user per UTC day.
+    const perDay = (await plans.chargedByUserDay(new Date('2026-12-08T00:00:00Z'))).filter((r) => r.userId === customUser);
+    const captured = await db.usageCharge.findMany({ where: { userId: customUser, status: 'captured' }, select: { priceMicros: true, createdAt: true } });
+    const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+    expect(perDay).toEqual(
+      [...new Set(captured.map((c) => dayOf(c.createdAt)))].sort().map((day) => ({
+        userId: customUser,
+        day,
+        priceMicros: captured.filter((c) => dayOf(c.createdAt) === day).reduce((sum, c) => sum + c.priceMicros, 0),
+      })),
+    );
 
     // Removing the plan doesn't strand a running image: it settles as usage.
     const c = hold();

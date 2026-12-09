@@ -103,6 +103,8 @@ export interface CustomPlanDirectory {
   forUsers(userIds: readonly string[]): Promise<AdminCustomPlanDto[]>;
   /** Every captured charge created since `since` (admin overcharge check; read-only). */
   capturedSince(since: Date): Promise<CapturedChargeRow[]>;
+  /** Captured charges per user per UTC day ("2026-12-09"), micro-euros excl. VAT, from `since` on. */
+  chargedByUserDay(since: Date): Promise<{ userId: string; day: string; priceMicros: number }[]>;
 }
 
 export const CUSTOM_PLAN_DIRECTORY = Symbol('CUSTOM_PLAN_DIRECTORY');

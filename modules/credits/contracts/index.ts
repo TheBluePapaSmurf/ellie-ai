@@ -195,6 +195,8 @@ export const CREDIT_PRICES_QUERY_KEY = ['credits', 'prices'] as const;
 /** Read port for the admin overview. */
 export interface CreditStats {
   totals(since: Date): Promise<{ granted: number; captured: number; expired: number }>;
+  /** Credits spent (captured) per user per UTC day ("2026-12-09"), from `since` on. */
+  spentByUserDay(since: Date): Promise<{ userId: string; day: string; credits: number }[]>;
 }
 
 export const CREDIT_STATS = Symbol('CREDIT_STATS');

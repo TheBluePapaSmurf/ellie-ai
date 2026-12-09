@@ -5,6 +5,7 @@ import { createPrismaClient, type DbClient } from '@ellie/db';
 import { creditsForCost, type CreditHold, type CreditPricer, type CreditRates } from '../contracts';
 import { PrismaCreditLedger } from '../server/prisma-credit-ledger';
 import { PrismaCreditPricer } from '../server/credit-pricer';
+import { PrismaCreditStats } from '../server/credit-stats';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 
@@ -61,6 +62,9 @@ describe.runIf(RUN)('credit ledger with token costs (PostgreSQL)', () => {
     expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0, available: 49 });
     expect(await capture(h, 0.09)).toEqual({ settled: false, credits: 0 }); // exactly once
     expect(await ledger.balance(user)).toMatchObject({ balance: 49, reserved: 0 });
+    // The admin's margin view reads what was spent per user per UTC day.
+    const spent = (await new PrismaCreditStats(db).spentByUserDay(new Date(Date.now() - 60_000))).filter((r) => r.userId === user);
+    expect(spent).toEqual([{ userId: user, day: new Date().toISOString().slice(0, 10), credits: 1 }]);
   });
 
   it('real cost EQUAL to the hold: the hold is spent', async () => {
