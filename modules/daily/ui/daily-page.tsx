@@ -38,7 +38,8 @@ export interface DealResult {
 }
 
 export interface DailyPageProps {
-  renderProductPicker: (value: string | null, onChange: (productId: string) => void) => ReactNode;
+  /** `onChange(null)` = no product chosen (the picker offers to clear the choice). */
+  renderProductPicker: (value: string | null, onChange: (productId: string | null) => void) => ReactNode;
   /** The full deal editor (price action + bundle + free shipping) for one product. */
   renderDealEditor: (productId: string | null, language: CarouselLanguage, onChange: (deal: DealResult) => void) => ReactNode;
   renderAvatarPicker: (value: string | null, onChange: (avatarId: string | null, isSelf?: boolean) => void) => ReactNode;
@@ -65,7 +66,8 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealE
         </Link>
       </header>
       {/* Settings and "extra in the next drop" first: they're what you change; the drop follows below. */}
-      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+      {/* minmax(0, …): a long product name must not widen its column (a bare fr track grows to its content). */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
         <Pins renderProductPicker={renderProductPicker} renderDealEditor={renderDealEditor} />
       </div>

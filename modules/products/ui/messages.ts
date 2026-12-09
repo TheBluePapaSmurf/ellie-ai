@@ -195,6 +195,7 @@ export const productsMessages = {
       editHouseStyle: 'Edit',
       noHouseStyle: 'House style is detected the first time you use this product.',
       choose: 'Choose a product',
+      clear: 'Clear product',
       close: 'Close',
       manage: 'Manage products',
       empty: 'No products yet.',

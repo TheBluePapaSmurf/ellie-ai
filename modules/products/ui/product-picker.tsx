@@ -1,6 +1,6 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
@@ -19,9 +19,12 @@ function toOption(p: ProductSummaryDto): PickerOption {
 export function ProductPicker({
   value,
   onChange,
+  onClear,
 }: {
   value: string | null;
   onChange: (productId: string) => void;
+  /** Lets the user take the choice back (forms where "no product" is allowed). */
+  onClear?: () => void;
 }) {
   const t = useTranslations('products.picker');
   const [text, setText] = useState('');
@@ -103,7 +106,17 @@ export function ProductPicker({
           </Link>
         }
       />
-      {selected ? <HouseStyleStrip productId={selected.id} colors={selected.brandColors} /> : null}
+      {selected || (value && onClear) ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          {selected ? <HouseStyleStrip productId={selected.id} colors={selected.brandColors} /> : <span />}
+          {value && onClear ? (
+            <button type="button" onClick={onClear} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink">
+              <X aria-hidden className="size-3.5" />
+              {t('clear')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

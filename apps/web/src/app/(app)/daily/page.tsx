@@ -10,7 +10,7 @@ import { ProductPicker } from '@ellie/mod-products/ui';
 export default function DailyDropsPage() {
   return (
     <DailyPage
-      renderProductPicker={(value, onChange) => <ProductPicker value={value} onChange={onChange} />}
+      renderProductPicker={(value, onChange) => <ProductPicker value={value} onChange={onChange} onClear={() => onChange(null)} />}
       renderAvatarPicker={(value, onChange) => <AvatarPicker value={value} onChange={onChange} />}
       renderDealEditor={(productId, language, onChange) => <DealEditor productId={productId} language={language} onChange={onChange} />}
       renderEntryStatus={(entryId) => <ScheduledPostStatus entryId={entryId} />}
