@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { CurrentUser, ExtensionAccess, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { ClaimInput, LinkTikTokAccountInput, TaskResultInput, type ClaimResultDto, type ScheduledPostDto, type SchedulerAccountDto, type SchedulerStatusDto } from '../contracts';
+import { ClaimInput, LinkTikTokAccountInput, TaskResultInput, type ClaimResultDto, type DropOverviewDto, type ScheduledPostDto, type SchedulerAccountDto, type SchedulerStatusDto } from '../contracts';
 import { PostSchedulerService } from './post-scheduler.service';
 import { TikTokAccountService } from './tiktok-account.service';
 
@@ -29,6 +29,13 @@ export class PostSchedulerController {
     @Body(new ZodPipe(TaskResultInput)) input: TaskResultInput,
   ): Promise<ScheduledPostDto> {
     return this.scheduler.report(user.id, id, input);
+  }
+
+  /** The newest drop before planning it (the extension's confirmation screen and summary). */
+  @Get('overview')
+  @RateLimit({ name: 'post-scheduler:overview', limit: 30, windowSeconds: 60 })
+  overview(@CurrentUser() user: RequestUser): Promise<DropOverviewDto> {
+    return this.scheduler.overview(user.id);
   }
 
   @Get('status')

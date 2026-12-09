@@ -1,5 +1,5 @@
 import { postCaption, postHashtags, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { FinalClick, ScheduleRequest, StepResult, TaskImage } from '../messages';
+import type { FinalClick, ProgressPhase, ScheduleRequest, StepResult, TaskImage } from '../messages';
 import { descriptionComplete, missingFromDescription } from './description';
 import { hashtagList, suggestionToChoose } from './hashtag-list';
 import { cleanLinkName } from './link-name';
@@ -39,6 +39,8 @@ export interface PostOptions {
   /** "Rustig uploaden": photos one at a time, and calmer pauses throughout. */
   slowUpload?: boolean;
   announce?: AnnounceFinalClick;
+  /** Where the post is (for the popup); never fails the post. */
+  onProgress?: (phase: ProgressPhase, uploadAttempt?: number) => void;
 }
 
 /** Pauses are this much longer with "Rustig uploaden". */
@@ -46,19 +48,36 @@ export const SLOW_PACE = 1.8;
 
 export async function schedulePost(task: PostTaskDto, images: TaskImage[], options: PostOptions): Promise<StepResult> {
   const { testMode, asDraft, music = 'off', slowUpload = false, announce = async () => undefined } = options;
+  const progress = (phase: ProgressPhase, uploadAttempt?: number) => {
+    try {
+      options.onProgress?.(phase, uploadAttempt);
+    } catch {
+      // Progress is only shown; it never stops a post.
+    }
+  };
   const caption = postCaption(task.caption);
   const hashtags = postHashtags(task.hashtags);
   setPace(slowUpload ? SLOW_PACE : 1);
   let uploadAttempts = 0;
   try {
     await ensureLoggedIn();
-    await upload(images, { slow: slowUpload, onAttempt: (attempt) => (uploadAttempts = attempt) });
+    await upload(images, {
+      slow: slowUpload,
+      onAttempt: (attempt) => {
+        uploadAttempts = attempt;
+        progress('upload', attempt);
+      },
+    });
+    progress('description');
     await step(() => ensureDescription(caption, hashtags));
     await step(markAiGenerated);
+    if (music !== 'off') progress('music');
     const sound: MusicOutcome = music === 'off' ? { track: null, problem: null } : await step(() => chooseMusic(music));
+    progress('product');
     const link: LinkOutcome = task.tiktokProductId
       ? await step(() => linkProduct(task.tiktokProductId!, task.productName))
       : { linked: false, problem: 'This product has no TikTok product id in Ellie (product page → TikTok Shop link)' };
+    progress('time');
     await step(() => setSchedule(localSlot(task.scheduledAt)));
     // Draft mode saves every post as a draft (planned time already set) for the seller to check.
     // Without its product link a post is always a draft (the seller adds the link and schedules it).
@@ -68,6 +87,7 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], optio
     // description are checked once more (TikTok may have redrawn the form and lost something),
     // then the service worker hears that the post is about to be saved.
     const prepare = async () => {
+      progress('saving');
       await ensurePhotos(images.length);
       await ensureDescription(caption, hashtags);
     };

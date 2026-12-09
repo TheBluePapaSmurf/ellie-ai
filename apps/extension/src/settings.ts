@@ -1,5 +1,5 @@
 import type { SchedulerAccountDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { FinalClick, LogLine, ManualRound, MusicSource, PostMode, SeenAccount, StepResult } from './messages';
+import type { FinalClick, LogLine, ManualRound, MusicSource, PostMode, Progress, RoundSummary, SeenAccount, StepResult } from './messages';
 
 /** What the extension remembers (chrome.storage.local). The access token never leaves this store and the API calls. */
 export interface Settings {
@@ -35,6 +35,12 @@ export interface Settings {
   tiktokSeen: SeenAccount | null;
   /** Set when a round stopped because Studio showed another (or no confirmed) TikTok account. */
   accountProblem: string | null;
+  /** The post in progress, for the popup. */
+  progress: Progress | null;
+  /** What the last round did (until the next one starts). */
+  summary: RoundSummary | null;
+  /** The three-screen explanation was shown once. */
+  onboarded: boolean;
   log: LogLine[];
   /** Local date (YYYY-MM-DD) on which the extension last started (or checked) the day's drop. */
   dayStartedOn: string | null;
@@ -70,7 +76,7 @@ export interface PendingReport {
 
 // Every install (and every update from ≤ 0.3, whose postMode mixed "when" and "how") starts with
 // automatic planning off.
-const DEFAULTS: Settings = { token: null, automatic: false, postMode: 'schedule', round: null, testMode: false, music: true, musicSource: 'recommended', slowUpload: false, account: null, tiktokSeen: null, accountProblem: null, log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
+const DEFAULTS: Settings = { token: null, automatic: false, postMode: 'schedule', round: null, testMode: false, music: true, musicSource: 'recommended', slowUpload: false, account: null, tiktokSeen: null, accountProblem: null, progress: null, summary: null, onboarded: false, log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {

@@ -303,4 +303,20 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(() => LinkTikTokAccountInput.parse({ handle: 'not a handle!' })).toThrow();
   });
 
+  it('gives the confirmation screen the drop’s numbers before and while it is planned', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const drop = { ...dropFor(4), inProgress: 2 };
+    const { user, scheduler } = serviceFor(drop);
+    const before = await scheduler.overview(user);
+    expect(before).toMatchObject({ runId: drop.runId, runDate: '2026-12-07', planDate: '2026-12-08', total: 6, toPlan: 4, inProgress: 2, scheduled: 0, unusable: 1 });
+    expect(new Date(before.firstAt!).getTime()).toBeLessThan(new Date(before.lastAt!).getTime());
+    // Planning (a "now" claim) keeps the times the overview promised.
+    const claim = await scheduler.claim(user, { now: true });
+    if (claim.state !== 'task') throw new Error('expected a task');
+    await scheduler.report(user, claim.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+    const after = await scheduler.overview(user);
+    expect(after).toMatchObject({ total: 6, toPlan: 3, scheduled: 1, inProgress: 2 });
+    const rows = await db.scheduledPost.findMany({ where: { userId: user, status: { not: 'skipped' } }, orderBy: { scheduledAt: 'asc' } });
+    expect(rows[0]!.scheduledAt.toISOString()).toBe(before.firstAt);
+  });
 });

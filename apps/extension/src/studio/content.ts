@@ -1,4 +1,4 @@
-import type { AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, PingAnswer, PingRequest, ScheduleRequest, ShowcaseReadRequest, StepResult, StudioPage } from '../messages';
+import type { AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, PingAnswer, PingRequest, ProgressMessage, ScheduleRequest, ShowcaseReadRequest, StepResult, StudioPage } from '../messages';
 import { readTikTokAccount, type AccountRead } from './account';
 import { readShowcase, type ShowcaseRead } from '../showcase/reader';
 import { STUDIO } from './selectors';
@@ -64,6 +64,10 @@ chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadReq
     music: message.music ?? 'off',
     slowUpload: message.slowUpload === true,
     announce: (click) => announceFinalClick(message.task.id, click),
+    onProgress: (phase, uploadAttempt) => {
+      const progress: ProgressMessage = { type: 'progress', taskId: message.task.id, phase, uploadAttempt };
+      void chrome.runtime.sendMessage(progress).catch(() => undefined);
+    },
   })
     .then(sendResponse)
     .finally(() => {

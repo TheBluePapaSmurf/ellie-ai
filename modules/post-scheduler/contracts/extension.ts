@@ -126,6 +126,34 @@ export interface SchedulerStatusDto {
   posts: ScheduledPostDto[];
 }
 
+/**
+ * The newest drop as the extension's confirmation screen shows it ("25 posts for Wed 10 Dec,
+ * 05:10–23:40"). Times are the plan (or the tasks' times once they exist), in ISO.
+ */
+export interface DropOverviewDto {
+  runId: string | null;
+  /** Local date the drop was made, and the local date its posts are planned on (the next day). */
+  runDate: string | null;
+  planDate: string | null;
+  timezone: string | null;
+  /** Posts of the drop (finished + still being made; unusable ones not counted). */
+  total: number;
+  /** Finished and not yet handled: what "Inplannen" would do now. */
+  toPlan: number;
+  /** Still being made: planned as soon as they are ready. */
+  inProgress: number;
+  scheduled: number;
+  drafts: number;
+  /** Failed: "Mislukte opnieuw proberen" gives them a fresh round. */
+  failed: number;
+  /** May be in TikTok already: check TikTok Studio, never tried again. */
+  unconfirmed: number;
+  /** Posts that can't be posted (a missing image or caption). */
+  unusable: number;
+  firstAt: string | null;
+  lastAt: string | null;
+}
+
 // ---- Connecting the extension (window messages on APP_URL/extension/connect) ----
 
 /** The extension's content script announces itself on the connect page. */

@@ -4,7 +4,8 @@ import { keepTabAwake, type AwakeTab } from './awake';
 import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
 import { LOST_CONTACT_WAIT_MS, leftForm, onUploadForm, outcomeAfterLostContact } from './delivery';
 import { accountMismatchText, sameTikTokAccount, type SchedulerAccountDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { AccountCheck, AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
+import type { AccountCheck, AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ProgressMessage, ProgressPhase, RoundSummary, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
+import { plainReason } from './reasons';
 import type { AccountRead } from './studio/account';
 import type { ShowcaseRead } from './showcase/reader';
 import { addLog, appUrl, loadSettings, saveSettings, type PendingReport, type PostRef } from './settings';
@@ -44,13 +45,24 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 /** Final-click announcements of the post in progress, by task id. */
 const finalClicks = new Map<string, FinalClick>();
 
-chrome.runtime.onMessage.addListener((message: TokenMessage | PopupMessage | FinalClickMessage | AccountSeenMessage, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: TokenMessage | PopupMessage | FinalClickMessage | AccountSeenMessage | ProgressMessage, sender, sendResponse) => {
   void handle(message, sender).then(sendResponse, (error: unknown) => sendResponse({ error: String(error) }));
   return true;
 });
 
-async function handle(message: TokenMessage | PopupMessage | FinalClickMessage | AccountSeenMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
+async function handle(message: TokenMessage | PopupMessage | FinalClickMessage | AccountSeenMessage | ProgressMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
   switch (message.type) {
+    case 'progress': {
+      if (!sender.tab || !onUploadForm(sender.tab.url ?? sender.url)) throw new Error('Not a TikTok Studio tab');
+      const { progress } = await loadSettings();
+      if (progress?.taskId === message.taskId) await setPhase(message.phase, message.uploadAttempt ?? progress.uploadAttempt);
+      return { ok: true };
+    }
+    case 'overview':
+      return ellie.overview();
+    case 'onboarded':
+      await saveSettings({ onboarded: true });
+      return state();
     case 'account-seen': {
       if (!sender.tab || !(sender.tab.url ?? sender.url ?? '').startsWith('https://www.tiktok.com/tiktokstudio')) throw new Error('Not a TikTok Studio tab');
       await saveSettings({ tiktokSeen: { ...message.account, at: new Date().toISOString() } });
@@ -86,7 +98,7 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage |
       if (from !== new URL(expected).origin || new URL(message.appUrl).origin !== new URL(expected).origin) throw new Error('Wrong Ellie address');
       if (!message.token.startsWith('ellie_ext_')) throw new Error('Not an Ellie token');
       await saveSettings({ token: message.token });
-      await addLog('Connected to Ellie', 'ok');
+      await addLog('Gekoppeld aan Ellie.', 'ok');
       void tick('alarm');
       return { ok: true };
     }
@@ -97,19 +109,25 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage |
       return state();
     case 'plan-now': {
       const at = Date.now();
-      await saveSettings({ round: { mode: message.postMode, startedAt: at, lastActiveAt: at, retry: true }, testMode: false });
-      await addLog(message.postMode === 'draft' ? 'Saving the newest drop’s posts as drafts…' : 'Scheduling the newest drop’s posts…', 'info');
+      // The number the confirmation screen showed, for "Post 3 van 25" (best effort).
+      const overview = await ellie.overview().catch(() => null);
+      const planned = overview ? overview.toPlan + overview.inProgress : undefined;
+      await saveSettings({ round: { mode: message.postMode, startedAt: at, lastActiveAt: at, retry: true, planned, handled: 0 }, testMode: false, summary: null, accountProblem: null });
+      await addLog(message.postMode === 'draft' ? 'Gestart: de posts van de nieuwste drop worden als concept opgeslagen.' : 'Gestart: de posts van de nieuwste drop worden ingepland.', 'info');
       // While a post is running the round continues right after it (the next-post alarm).
       if (!busy) void tick('press');
       return state();
     }
-    case 'stop':
+    case 'stop': {
+      const { round } = await loadSettings();
       await saveSettings({ automatic: false, round: null });
-      await addLog(busy ? 'Stopped. The post in progress is finished first; nothing after it.' : 'Stopped: nothing is planned until you start it again.', 'info');
+      await addLog(busy ? 'Gestopt. De post die nu bezig is wordt nog afgemaakt, daarna niets meer.' : 'Gestopt. Er wordt niets ingepland tot je weer op start klikt.', 'info');
+      if (round) await finishRound(round.mode, 'Je hebt het inplannen gestopt.');
       return state();
+    }
     case 'set-automatic':
       await saveSettings({ automatic: message.automatic });
-      await addLog(message.automatic ? 'Automatic: the extension starts the drop and plans its posts by itself.' : 'Only on your click: the extension does nothing by itself.', 'info');
+      await addLog(message.automatic ? 'Automatisch: de extensie start elke dag de drop en plant de posts zelf in.' : 'Alleen op jouw klik: de extensie doet niets uit zichzelf.', 'info');
       if (message.automatic && !busy) void tick('alarm');
       return state();
     case 'set-post-mode':
@@ -121,15 +139,15 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage |
       return state();
     case 'set-music':
       await saveSettings({ music: message.music, musicSource: message.musicSource });
-      await addLog(message.music ? `Posts get a royalty-free sound (${message.musicSource === 'library' ? 'top 50' : 'recommended, else top 50'}).` : 'Posts get no sound.', 'info');
+      await addLog(message.music ? `Posts krijgen een royaltyvrij nummer (${message.musicSource === 'library' ? 'top 50' : 'aanbevolen, anders top 50'}).` : 'Posts krijgen geen muziek.', 'info');
       return state();
     case 'set-slow-upload':
       await saveSettings({ slowUpload: message.slowUpload });
       await addLog(message.slowUpload ? 'Rustig uploaden staat aan: foto’s gaan één voor één, met langere pauzes.' : 'Rustig uploaden staat uit: foto’s gaan tegelijk (één voor één alleen bij een nieuwe poging).', 'info');
       return state();
     case 'disconnect':
-      await saveSettings({ token: null });
-      await addLog('Disconnected');
+      await saveSettings({ token: null, account: null });
+      await addLog('Losgekoppeld van Ellie.');
       return state();
     case 'shop-state':
       return shopState();
@@ -166,7 +184,7 @@ async function shopState(notice: string | null = null): Promise<ShopState> {
 async function startShopImport(): Promise<ShopState> {
   try {
     await ellie.startShopImport();
-    await addLog('TikTok Shop import started', 'info');
+    await addLog('TikTok Shop-import gestart.', 'info');
     return shopState();
   } catch (failure) {
     // 409 = one is already running: the state shows its progress.
@@ -196,6 +214,9 @@ async function state(): Promise<PopupState> {
     account: settings.token ? settings.account : null,
     tiktokSeen: settings.tiktokSeen,
     accountProblem: settings.accountProblem,
+    progress: busy ? settings.progress : null,
+    summary: settings.summary,
+    onboarded: settings.onboarded,
     busy,
     log: settings.log,
   };
@@ -269,8 +290,8 @@ async function checkAccountNow(): Promise<AccountCheck> {
 }
 
 const POST_MODE_LOG: Record<PostMode, string> = {
-  schedule: 'Posts are scheduled in TikTok Studio.',
-  draft: 'Posts are saved as TikTok drafts to check first.',
+  schedule: 'Posts worden ingepland in TikTok.',
+  draft: 'Posts worden als concept opgeslagen, zodat je ze eerst zelf controleert.',
 };
 
 /** What started a round: an alarm (every few minutes, or the next post), "Start today's drop", or "Plan the drop now". */
@@ -298,9 +319,11 @@ async function tick(trigger: Trigger): Promise<void> {
     await sendPendingReport();
     let round = settings.round;
     if (round && Date.now() - round.lastActiveAt > ROUND_IDLE_MS) {
+      const mode = round.mode;
       round = null;
       await saveSettings({ round: null });
-      await addLog('Stopped planning the drop: nothing new to plan for 3 hours.', 'info');
+      await addLog('Gestopt met inplannen: al 3 uur niets nieuws om in te plannen.', 'info');
+      await finishRound(mode, 'Al 3 uur waren er geen nieuwe posts om in te plannen.');
     }
     if (settings.automatic || trigger === 'start-day') await startDay(settings.dayStartedOn, trigger === 'start-day');
     // Not automatic: only a manual round plans posts.
@@ -315,14 +338,15 @@ async function tick(trigger: Trigger): Promise<void> {
       const doneText =
         claim.state === 'done'
           ? claim.needsCheck > 0
-            ? `The drop is done, but ${claim.needsCheck} post(s) failed or may not have been saved: check them in Ellie and TikTok Studio`
-            : 'The drop is fully planned (for tomorrow)'
+            ? `Klaar, maar ${claim.needsCheck} ${claim.needsCheck === 1 ? 'post is' : 'posts zijn'} mislukt of misschien niet opgeslagen. Kijk hieronder waarom.`
+            : 'Klaar: de hele drop is ingepland (voor morgen).'
           : null;
       if (round && doneText) {
         await saveSettings({ round: null });
         await addLog(doneText, claim.state === 'done' && claim.needsCheck > 0 ? 'bad' : 'ok');
+        await finishRound(round.mode, null);
       } else if (trigger === 'press') {
-        await addLog('No finished posts to plan yet. They are planned as soon as they are ready (the extension keeps checking; Stop ends it).', 'info');
+        await addLog('Er zijn nog geen posts klaar om in te plannen. Ze worden ingepland zodra ze klaar zijn (de extensie blijft kijken; Stoppen beëindigt het).', 'info');
       } else if (trigger === 'start-day' && doneText) {
         await addLog(doneText, 'info');
       }
@@ -334,24 +358,31 @@ async function tick(trigger: Trigger): Promise<void> {
     }
     const started = Date.now();
     const ref: PostRef = { id: claim.task.id, productName: claim.task.productName, scheduledAt: claim.task.scheduledAt };
-    await saveSettings({ inFlight: { task: ref, startedAt: started, finalClick: null } });
+    await saveSettings({
+      inFlight: { task: ref, startedAt: started, finalClick: null },
+      progress: { taskId: ref.id, productName: ref.productName, index: (round?.handled ?? 0) + 1, total: round?.planned ?? null, phase: 'opening', uploadAttempt: 0 },
+    });
     const result = await keepingAwake(() =>
       scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off', slowUpload: settings.slowUpload }),
     );
     // Stored first: when Ellie can't be reached now, the result goes before the next claim.
-    await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null });
+    await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null, progress: null });
+    // A round counts the posts it handled (the one given back for the account check doesn't count).
+    const current = (await loadSettings()).round;
+    if (current && !(result.outcome === 'blocked')) await saveSettings({ round: { ...current, handled: (current.handled ?? 0) + 1 } });
     finalClicks.delete(claim.task.id);
     await sendPendingReport();
     if (result.outcome === 'blocked' && result.step === 'tiktok-account') {
       // Stops before the first post of this account: nothing more until the user solves it.
       await saveSettings({ automatic: false, round: null, accountProblem: result.error });
+      await finishRound(mode, result.error);
       return;
     }
     if (result.outcome === 'scheduled' || result.outcome === 'tested') await saveSettings({ accountProblem: null });
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
       await saveSettings({ automatic: false, round: null, testMode: false });
-      await addLog('Test finished: check the Studio tab. Planning is stopped.', 'info');
+      await addLog('Test klaar: kijk in het TikTok-tabblad hoe de post is ingevuld. Het inplannen is gestopt.', 'info');
       return;
     }
     if (result.outcome === 'scheduled' || result.outcome === 'failed') {
@@ -361,12 +392,13 @@ async function tick(trigger: Trigger): Promise<void> {
   } catch (error) {
     if (error instanceof ApiFailure && error.status === 401) {
       await saveSettings({ token: null });
-      await addLog('The connection with Ellie was revoked. Connect again from the admin center.', 'bad');
+      await addLog('De koppeling met Ellie is ingetrokken. Koppel de extensie opnieuw via de extensiepagina in Ellie.', 'bad');
     } else {
-      await addLog(`Ellie unreachable: ${String(error instanceof Error ? error.message : error)}`, 'bad');
+      await addLog(`Ellie was niet bereikbaar. Controleer je internet; de extensie probeert het later opnieuw. (${String(error instanceof Error ? error.message : error)})`, 'bad');
     }
   } finally {
     busy = false;
+    await saveSettings({ progress: null });
   }
 }
 
@@ -401,10 +433,10 @@ async function startDay(startedOn: string | null, manual: boolean): Promise<void
   }
   await saveSettings({ dayStartedOn: today });
   const messages: Record<Exclude<typeof result.state, 'due'>, [string, 'ok' | 'info' | 'bad']> = {
-    started: ['Today’s Daily Drop is being made. Its posts are scheduled for tomorrow once it’s ready.', 'ok'],
-    already: ['Today’s Daily Drop was already made.', 'info'],
-    disabled: ['Daily Drops are switched off in Ellie.', 'info'],
-    'not-set-up': ['Set up Daily Drops in Ellie first.', 'bad'],
+    started: ['Ellie maakt nu de drop van vandaag. Zodra hij klaar is, kun je hem inplannen voor morgen.', 'ok'],
+    already: ['De drop van vandaag is al gemaakt.', 'info'],
+    disabled: ['Daily Drops staan uit in Ellie.', 'info'],
+    'not-set-up': ['Stel eerst Daily Drops in, in Ellie.', 'bad'],
   };
   if (result.state === 'due') return;
   const [text, tone] = messages[result.state];
@@ -427,11 +459,11 @@ const SHOWCASE_POLL_MS = 10_000;
 async function syncShowcase(): Promise<void> {
   const read = await readShowcaseInStudio();
   if (!read.ok) {
-    await addLog(`Showcase not read: ${read.error}`, 'bad');
+    await addLog('Je showcase kon niet worden gelezen in TikTok Studio. De drop gebruikt de producten die Ellie al heeft.', 'bad');
     return;
   }
   if (read.products.length === 0) {
-    await addLog('Your showcase is empty (or TikTok showed no products).', 'info');
+    await addLog('Je showcase is leeg (of TikTok liet geen producten zien).', 'info');
     return;
   }
   let started: ShopImportDto | null = null;
@@ -445,20 +477,20 @@ async function syncShowcase(): Promise<void> {
     }
   } catch (failure) {
     const busyImport = failure instanceof ApiFailure && failure.status === 409;
-    await addLog(busyImport ? 'Showcase not imported: another product import is still running.' : `Showcase not sent to Ellie: ${messageOf(failure)}`, busyImport ? 'info' : 'bad');
+    await addLog(busyImport ? 'Showcase niet geïmporteerd: er loopt al een productimport.' : 'Je showcase kon niet naar Ellie worden gestuurd. Probeer het later nog eens.', busyImport ? 'info' : 'bad');
     return;
   }
-  await addLog(`Showcase read: ${read.products.length} products, Ellie is importing them…`, 'info');
+  await addLog(`Showcase gelezen: ${read.products.length} producten, Ellie zet ze nu klaar…`, 'info');
   const done = started ? await waitForImport(started.id) : null;
   if (!done) {
-    await addLog('The showcase import is taking long; the drop starts with the products Ellie has now.', 'info');
+    await addLog('Het klaarzetten van je showcase duurt lang; de drop start met de producten die Ellie nu heeft.', 'info');
     return;
   }
-  const conflicts = done.conflicts.length ? ` · ${done.conflicts.length} to check on the Products page` : '';
+  const conflicts = done.conflicts.length ? ` · ${done.conflicts.length} om na te kijken op de pagina Producten` : '';
   await addLog(
     done.status === 'done'
-      ? `Showcase imported: ${done.created} new, ${done.updated} updated, ${done.unchanged} unchanged${done.failed ? `, ${done.failed} failed` : ''}${conflicts}`
-      : 'The showcase import failed in Ellie.',
+      ? `Showcase klaar: ${done.created} nieuw, ${done.updated} bijgewerkt, ${done.unchanged} ongewijzigd${done.failed ? `, ${done.failed} overgeslagen` : ''}${conflicts}`
+      : 'Het klaarzetten van je showcase is mislukt in Ellie.',
     done.status === 'done' ? 'ok' : 'bad',
   );
 }
@@ -500,7 +532,7 @@ async function runExclusive(job: () => Promise<void>): Promise<void> {
   try {
     await job();
   } catch (error) {
-    await addLog(messageOf(error), 'bad');
+    await addLog(`Er ging iets mis: ${messageOf(error)}`, 'bad');
   } finally {
     busy = false;
   }
@@ -539,7 +571,7 @@ async function sendPendingReport(): Promise<void> {
   } catch (failure) {
     if (failure instanceof ApiFailure && (failure.status === 404 || failure.status === 409)) {
       await saveSettings({ pendingReport: null });
-      await addLog(`${pendingReport.task.productName}: Ellie had already closed this post (${failure.message})`, 'info');
+      await addLog(`${pendingReport.task.productName}: Ellie had deze post al afgesloten.`, 'info');
       return;
     }
     throw failure;
@@ -549,34 +581,34 @@ async function sendPendingReport(): Promise<void> {
 
 async function report({ task, result, seconds }: PendingReport): Promise<void> {
   // More than one upload attempt: TikTok didn't store every photo the first time.
-  if ((result.uploadAttempts ?? 0) > 1) await addLog(`${task.productName}: foto's ${result.uploadAttempts} keer geüpload`, 'info');
+  if ((result.uploadAttempts ?? 0) > 1) await addLog(`${task.productName}: TikTok sloeg niet meteen alle foto’s op; ${result.uploadAttempts} keer geüpload.`, 'info');
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
     await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem });
     if (result.savedAs === 'draft' && result.productLinked) {
-      await addLog(`${task.productName}: saved as draft with product link (planned ${time}) · ${seconds} s. Check it in TikTok Studio → Drafts.`, 'ok');
+      await addLog(`${task.productName}: als concept opgeslagen, met product (gepland ${time}). Kijk in TikTok Studio bij Concepten.`, 'ok');
     } else if (result.savedAs === 'draft') {
-      await addLog(`${task.productName}: saved as draft (planned ${time}) · ${seconds} s. Add the product link in TikTok Studio and schedule it.`, 'info');
-      await addLog(`${task.productName}: no product link – ${result.linkProblem ?? 'unknown reason'}`, 'bad');
+      await addLog(`${task.productName}: als concept opgeslagen zonder product (gepland ${time}). Koppel het product in TikTok Studio en plan de post daar in.`, 'bad');
     } else {
-      await addLog(`${task.productName}: scheduled ${time} · ${seconds} s`, 'ok');
+      await addLog(`${task.productName}: ingepland op ${time} (${Math.max(1, Math.round(seconds / 60))} min)`, 'ok');
     }
     await logMusic(task, result);
   } else if (result.outcome === 'tested') {
     await ellie.report(task.id, { outcome: 'blocked', step: 'test-mode', error: 'Test run: stopped before scheduling' });
-    const would = result.savedAs === 'draft' ? 'would be saved as draft' : 'would be scheduled';
+    const would = result.savedAs === 'draft' ? 'zou als concept worden opgeslagen' : 'zou worden ingepland';
     await logMusic(task, result);
-    await addLog(`${task.productName}: test ${result.productLinked ? `with product link (${would})` : `without product link, would be saved as draft – ${result.linkProblem ?? 'unknown reason'}`}`, result.productLinked ? 'ok' : 'bad');
+    await addLog(`${task.productName}: test ${result.productLinked ? `met product (${would})` : 'zonder product (zou als concept worden opgeslagen)'}`, result.productLinked ? 'ok' : 'bad');
   } else {
     await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error });
-    await addLog(`${task.productName}: ${result.step} – ${result.error}`, result.outcome === 'blocked' ? 'info' : 'bad');
+    const again = result.outcome === 'blocked' ? ' De post komt later opnieuw aan de beurt.' : '';
+    await addLog(`${task.productName}: niet ingepland. ${plainReason(result.step, result.error)}${again}`, result.outcome === 'blocked' ? 'info' : 'bad');
   }
 }
 
 /** The post's sound, or why it has none (nothing when music is off). */
 async function logMusic(task: { productName: string }, result: MusicResult): Promise<void> {
-  if (result.music) await addLog(`${task.productName}: sound “${result.music}”`, 'ok');
-  else if (result.musicProblem) await addLog(`${task.productName}: no sound – ${result.musicProblem}`, 'bad');
+  if (result.music) await addLog(`${task.productName}: muziek “${result.music}”`, 'ok');
+  else if (result.musicProblem) await addLog(`${task.productName}: geen muziek toegevoegd (geen geschikt royaltyvrij nummer gevonden)`, 'info');
 }
 
 /** Opens TikTok Studio in a background tab and lets the content script do the post. */
@@ -593,7 +625,7 @@ async function scheduleInStudio(task: PostTaskDto, run: PostRun): Promise<StepRe
   // When TikTok's page crashes ("Something went wrong") the post starts over once in a fresh tab.
   let result = await attemptInStudio(task, images, run);
   if (result.outcome === 'failed' && result.step === 'studio-crashed') {
-    await addLog(`${task.productName}: TikTok Studio crashed, trying again`, 'info');
+    await addLog(`${task.productName}: TikTok Studio liep vast, de extensie probeert het opnieuw.`, 'info');
     result = await attemptInStudio(task, images, run);
   }
   return result;
@@ -609,6 +641,7 @@ async function attemptInStudio(task: PostTaskDto, images: TaskImage[], run: Post
     try {
       await waitForTab(tabId);
       await pingTab(tabId);
+      await setPhase('account');
     } catch (error) {
       // Nothing was sent yet: safe to try again later.
       result = { outcome: 'blocked', step: 'tab', error: messageOf(error) };
@@ -630,10 +663,39 @@ async function attemptInStudio(task: PostTaskDto, images: TaskImage[], run: Post
   }
 }
 
+/** Moves the popup's progress line on (only for the post in progress). */
+async function setPhase(phase: ProgressPhase, uploadAttempt = 0): Promise<void> {
+  const { progress } = await loadSettings();
+  if (progress) await saveSettings({ progress: { ...progress, phase, uploadAttempt } });
+}
+
+/**
+ * The round's summary for the popup: how many of the drop's posts are in TikTok, and every post
+ * that failed (with its reason in plain Dutch). Best effort: Ellie unreachable = no summary.
+ */
+async function finishRound(mode: PostMode, stoppedBecause: string | null): Promise<void> {
+  try {
+    const { posts } = await ellie.status();
+    const problems = (status: string) => posts.filter((p) => p.status === status).map((p) => ({ productName: p.productName, reason: plainReason(status === 'unconfirmed' ? 'unconfirmed' : p.step, p.error) }));
+    const summary: RoundSummary = {
+      at: new Date().toISOString(),
+      mode,
+      scheduled: posts.filter((p) => p.status === 'scheduled').length,
+      drafts: posts.filter((p) => p.status === 'draft').length,
+      failed: problems('failed'),
+      unconfirmed: problems('unconfirmed'),
+      stoppedBecause,
+    };
+    await saveSettings({ summary });
+  } catch {
+    // The log still says what happened.
+  }
+}
+
 /** Keeps the extension's own Studio tab working off screen (awake.ts); a failure is logged once per tab. */
 async function awakeTab(tabId: number): Promise<AwakeTab> {
   const awake = await keepTabAwake(tabId);
-  if (awake.problem) await addLog(`The Studio tab couldn’t be kept active in the background (${awake.problem}): keep it on screen for this post.`, 'info');
+  if (awake.problem) await addLog('Het TikTok-tabblad kan niet op de achtergrond doorwerken (heb je op Annuleren geklikt bij de balk bovenin?). Houd het tabblad deze keer in beeld.', 'info');
   return awake;
 }
 

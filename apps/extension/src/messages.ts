@@ -23,6 +23,43 @@ export interface ManualRound {
   lastActiveAt: number;
   /** The button was just pressed: the first claim gives failed posts a fresh round. */
   retry: boolean;
+  /** Posts the confirmation screen announced (for "Post 3 van 25"); absent = unknown. */
+  planned?: number;
+  /** Posts this round has handled so far. */
+  handled?: number;
+}
+
+/** Where the post in progress is, for the popup ("Post 3 van 25 – foto’s uploaden…"). */
+export type ProgressPhase = 'opening' | 'account' | 'upload' | 'description' | 'music' | 'product' | 'time' | 'saving';
+
+export interface Progress {
+  taskId: string;
+  productName: string;
+  index: number;
+  total: number | null;
+  phase: ProgressPhase;
+  /** Upload attempt (1–3) while uploading. */
+  uploadAttempt: number;
+}
+
+/** Studio tab → service worker while it fills in a post. */
+export interface ProgressMessage {
+  type: 'progress';
+  taskId: string;
+  phase: ProgressPhase;
+  uploadAttempt?: number;
+}
+
+/** What the last round achieved, shown in the popup until the next one starts. */
+export interface RoundSummary {
+  at: string;
+  mode: PostMode;
+  scheduled: number;
+  drafts: number;
+  failed: { productName: string; reason: string }[];
+  unconfirmed: { productName: string; reason: string }[];
+  /** Why the round stopped early (wrong TikTok account, Stop, …), or null when it finished. */
+  stoppedBecause: string | null;
 }
 
 export interface ScheduleRequest {
@@ -129,6 +166,10 @@ export type PopupMessage =
   /** "This TikTok account belongs to this Ellie account" (first time, or a deliberate change). */
   | { type: 'link-account'; handle: string; displayName: string | null }
   | { type: 'unlink-account' }
+  /** The newest drop's numbers (status line, confirmation screen). */
+  | { type: 'overview' }
+  /** The first-time explanation was read. */
+  | { type: 'onboarded' }
   | { type: 'disconnect' }
   | { type: 'shop-state' }
   | { type: 'shop-import' }
@@ -161,6 +202,9 @@ export interface PopupState {
   tiktokSeen: SeenAccount | null;
   /** Why the last round stopped because of the TikTok account (shown until it's solved). */
   accountProblem: string | null;
+  progress: Progress | null;
+  summary: RoundSummary | null;
+  onboarded: boolean;
   busy: boolean;
   log: LogLine[];
 }

@@ -14,11 +14,17 @@ import {
   SLOT_STEP_MINUTES,
   type ClaimInput,
   type ClaimResultDto,
+  type DropOverviewDto,
   type ScheduledPostDto,
   type SchedulerStatusDto,
   type TaskResultInput,
 } from '../contracts';
 import { freePlannedSlot, nextFreeSlot, planSlots, spreadPick, zonedTime, type SlotRules } from '../domain/slots';
+
+/** The local calendar date (YYYY-MM-DD) of a moment in a time zone. */
+function localDate(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
 import { afterFailure, shownStatus } from '../domain/tasks';
 
 const MINUTE = 60_000;
@@ -181,6 +187,48 @@ export class PostSchedulerService {
     const rows = await this.db.scheduledPost.findMany({ where: { userId, runId: latest.runId }, orderBy: { scheduledAt: 'asc' }, select: ROW_SELECT });
     const now = this.clock.now();
     return { runId: latest.runId, posts: rows.map((row) => this.toDto(row, now)) };
+  }
+
+  /**
+   * The newest drop before planning it: how many posts, for which day, first and last time. Times
+   * of posts that have tasks come from the tasks; the rest from the same plan `ensureTasks` uses.
+   */
+  async overview(userId: string): Promise<DropOverviewDto> {
+    const empty: DropOverviewDto = { runId: null, runDate: null, planDate: null, timezone: null, total: 0, toPlan: 0, inProgress: 0, scheduled: 0, drafts: 0, failed: 0, unconfirmed: 0, unusable: 0, firstAt: null, lastAt: null };
+    const now = this.clock.now();
+    const drop = await this.daily.completeDrop(userId, undefined, { partial: true });
+    if (!drop || drop.expiresAt <= now) return empty;
+    const rows = await this.db.scheduledPost.findMany({ where: { userId, runId: drop.runId }, select: { entryId: true, status: true, scheduledAt: true, expiresAt: true } });
+    const byEntry = new Map(rows.map((row) => [row.entryId, row]));
+    const count = (status: string) => rows.filter((row) => shownStatus(row.status, row.expiresAt, now) === status).length;
+    const unusable = new Set([...drop.unusable.map((u) => u.entryId), ...rows.filter((r) => r.status === 'skipped').map((r) => r.entryId)]);
+    const fresh = drop.posts.filter((p) => !byEntry.has(p.entryId) && !unusable.has(p.entryId));
+    const open = rows.filter((row) => row.status === 'waiting' || row.status === 'claimed' || row.status === 'failed');
+    const plan = planSlots(rows.length + fresh.length + drop.unusable.filter((u) => !byEntry.has(u.entryId)).length + drop.inProgress, zonedTime(drop.runDate, 12, 0, drop.timezone), drop.runId, {
+      ...this.rules(drop.timezone),
+      startDay: SCHEDULE_DAY_OFFSET,
+    });
+    // Posts without a task yet: the plan's times (spread like ensureTasks; beside existing tasks, its free times).
+    const taken = new Set(rows.map((row) => row.scheduledAt.getTime()));
+    const freshTimes = rows.length === 0 ? spreadPick(plan, fresh.length) : plan.filter((at) => !taken.has(at.getTime())).slice(0, fresh.length);
+    const times = [...open.map((row) => row.scheduledAt), ...freshTimes].sort((a, b) => a.getTime() - b.getTime());
+    const known = new Set([...drop.posts.map((p) => p.entryId), ...drop.unusable.map((u) => u.entryId), ...rows.map((r) => r.entryId)]);
+    return {
+      runId: drop.runId,
+      runDate: drop.runDate,
+      planDate: plan[0] ? localDate(plan[0], drop.timezone) : null,
+      timezone: drop.timezone,
+      total: known.size + drop.inProgress - unusable.size,
+      toPlan: fresh.length + rows.filter((row) => row.status === 'waiting').length + count('failed'),
+      inProgress: drop.inProgress,
+      scheduled: count('scheduled'),
+      drafts: count('draft'),
+      failed: count('failed'),
+      unconfirmed: count('unconfirmed'),
+      unusable: unusable.size,
+      firstAt: times[0]?.toISOString() ?? null,
+      lastAt: times.at(-1)?.toISOString() ?? null,
+    };
   }
 
   /**

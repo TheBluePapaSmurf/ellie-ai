@@ -11,6 +11,13 @@ export const postSchedulerMessages = {
       expired: 'TikTok: not scheduled in time',
       noProductLink: 'no product link',
     },
+    summary: {
+      ready: 'Today’s drop: {total, plural, one {# post} other {# posts}} ready',
+      making: 'Today’s drop: {ready} of {total} posts ready (the rest is being made)',
+      planDay: 'scheduled for {day}',
+      inTikTok: '{done} of {total} in TikTok',
+      needsCheck: '{count} to check',
+    },
     connect: {
       title: 'Connect the Chrome extension',
       intro: 'The Ellie extension schedules your finished Daily Drops in TikTok Studio, in your own Chrome. Connect it once to your Ellie account.',
