@@ -97,6 +97,7 @@ export type PopupMessage =
   | { type: 'set-post-mode'; postMode: PostMode }
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'set-music'; music: boolean; musicSource: MusicSource }
+  | { type: 'set-slow-upload'; slowUpload: boolean }
   | { type: 'disconnect' }
   | { type: 'shop-state' }
   | { type: 'shop-import' }
@@ -122,6 +123,7 @@ export interface PopupState {
   testMode: boolean;
   music: boolean;
   musicSource: MusicSource;
+  slowUpload: boolean;
   busy: boolean;
   log: LogLine[];
 }

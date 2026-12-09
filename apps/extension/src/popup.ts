@@ -84,6 +84,7 @@ function render(state: PopupState) {
       </div>
       <p class="muted">Plant alleen deze drop, voor morgen: wat klaar is meteen, de rest zodra het klaar is. Mislukte posts worden opnieuw geprobeerd. Daarna stopt de extensie.</p>
     </fieldset>
+    <label><input type="checkbox" id="slow" ${state.slowUpload ? 'checked' : ''}/> Rustig uploaden (voor tragere computers)</label>
     <label><input type="checkbox" id="test" ${state.testMode ? 'checked' : ''}/> Testmodus (stopt vóór “Schedule”)</label>
     <div class="row">
       <button id="run" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Bezig…' : state.automatic ? 'Nu controleren' : 'Drop van vandaag starten'}</button>
@@ -106,6 +107,7 @@ function render(state: PopupState) {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="music-source"]')) {
     input.onchange = () => void send({ type: 'set-music', music: music.checked, musicSource: input.value as MusicSource }).then(render);
   }
+  (document.getElementById('slow') as HTMLInputElement).onchange = (e) => void send({ type: 'set-slow-upload', slowUpload: (e.target as HTMLInputElement).checked }).then(render);
   (document.getElementById('test') as HTMLInputElement).onchange = (e) => void send({ type: 'set-test-mode', testMode: (e.target as HTMLInputElement).checked }).then(render);
   document.getElementById('run')!.onclick = () => void send({ type: 'run-now' }).then(render);
   document.getElementById('plan-now')!.onclick = () => void send({ type: 'plan-now', postMode: 'schedule' }).then(render);

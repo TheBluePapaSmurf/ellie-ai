@@ -22,6 +22,12 @@ export interface Settings {
    */
   music: boolean;
   musicSource: MusicSource;
+  /**
+   * "Rustig uploaden (voor tragere computers)": photos go in one at a time, each stored before the
+   * next, with longer pauses throughout. Per computer (chrome.storage.local), off by default; with
+   * it off only a retry after a photo TikTok didn't store goes one at a time.
+   */
+  slowUpload: boolean;
   log: LogLine[];
   /** Local date (YYYY-MM-DD) on which the extension last started (or checked) the day's drop. */
   dayStartedOn: string | null;
@@ -57,7 +63,7 @@ export interface PendingReport {
 
 // Every install (and every update from ≤ 0.3, whose postMode mixed "when" and "how") starts with
 // automatic planning off.
-const DEFAULTS: Settings = { token: null, automatic: false, postMode: 'schedule', round: null, testMode: false, music: true, musicSource: 'recommended', log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
+const DEFAULTS: Settings = { token: null, automatic: false, postMode: 'schedule', round: null, testMode: false, music: true, musicSource: 'recommended', slowUpload: false, log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {

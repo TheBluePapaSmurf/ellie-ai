@@ -102,6 +102,10 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage, 
       await saveSettings({ music: message.music, musicSource: message.musicSource });
       await addLog(message.music ? `Posts get a royalty-free sound (${message.musicSource === 'library' ? 'top 50' : 'recommended, else top 50'}).` : 'Posts get no sound.', 'info');
       return state();
+    case 'set-slow-upload':
+      await saveSettings({ slowUpload: message.slowUpload });
+      await addLog(message.slowUpload ? 'Rustig uploaden staat aan: foto’s gaan één voor één, met langere pauzes.' : 'Rustig uploaden staat uit: foto’s gaan tegelijk (één voor één alleen bij een nieuwe poging).', 'info');
+      return state();
     case 'disconnect':
       await saveSettings({ token: null });
       await addLog('Disconnected');
@@ -157,7 +161,7 @@ function messageOf(failure: unknown): string {
 
 async function state(): Promise<PopupState> {
   const settings = await loadSettings();
-  return { connected: Boolean(settings.token), appUrl: await appUrl(), automatic: settings.automatic, postMode: settings.postMode, round: settings.round, testMode: settings.testMode, music: settings.music, musicSource: settings.musicSource, busy, log: settings.log };
+  return { connected: Boolean(settings.token), appUrl: await appUrl(), automatic: settings.automatic, postMode: settings.postMode, round: settings.round, testMode: settings.testMode, music: settings.music, musicSource: settings.musicSource, slowUpload: settings.slowUpload, busy, log: settings.log };
 }
 
 const POST_MODE_LOG: Record<PostMode, string> = {
@@ -228,7 +232,7 @@ async function tick(trigger: Trigger): Promise<void> {
     const ref: PostRef = { id: claim.task.id, productName: claim.task.productName, scheduledAt: claim.task.scheduledAt };
     await saveSettings({ inFlight: { task: ref, startedAt: started, finalClick: null } });
     const result = await keepingAwake(() =>
-      scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off', slowUpload: false }),
+      scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off', slowUpload: settings.slowUpload }),
     );
     // Stored first: when Ellie can't be reached now, the result goes before the next claim.
     await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null });

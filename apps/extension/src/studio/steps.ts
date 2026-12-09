@@ -4,7 +4,7 @@ import { descriptionComplete, missingFromDescription } from './description';
 import { hashtagList, suggestionToChoose } from './hashtag-list';
 import { cleanLinkName } from './link-name';
 import { nameScreen } from './name-screen';
-import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, setPace, sleep, topModal, visible, waitFor } from './dom';
+import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, pacedSleep, setPace, sleep, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { STUDIO } from './selectors';
@@ -250,7 +250,7 @@ async function uploadOneByOne(images: TaskImage[]): Promise<string | null> {
     if (!(await storedWithin(i + 1, UPLOAD_MARKER_MAX_MS + UPLOAD_WAIT_PER_IMAGE_MS))) {
       return `TikTok didn’t store photo ${i + 1} of ${images.length}${photoState().failedShown ? ' (TikTok shows an upload error)' : ''}`;
     }
-    await sleep(ONE_BY_ONE_PAUSE_MS);
+    await pacedSleep(ONE_BY_ONE_PAUSE_MS);
     await pause();
   }
   return allPhotosStored(images.length) ? null : photoProblem(images.length);

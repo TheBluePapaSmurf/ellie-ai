@@ -19,6 +19,9 @@ export function setPace(factor: number): void {
   pace = factor > 0 ? factor : 1;
 }
 
+/** A fixed wait, stretched like every pause when uploading slowly. */
+export const pacedSleep = (ms: number) => sleep(ms * pace);
+
 /** A short, slightly random pause between actions (human pace). */
 export const pause = (min = 250, max = 600) => sleep((min + Math.random() * (max - min)) * pace);
 
