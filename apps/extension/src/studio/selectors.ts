@@ -13,6 +13,13 @@ export const STUDIO = {
   /** Shown on TikTok's login page instead of Studio. */
   loginHints: ['/login', 'passport'],
 
+  /**
+   * VERIFY (not captured yet): where Studio shows the logged-in account's @handle and name. Only
+   * used when the page data and TikTok's account endpoint give nothing (studio/account.ts).
+   */
+  accountHandle: '[data-e2e="profile-unique-id"], [data-e2e="user-unique-id"], [class*="uniqueId"], [class*="UniqueId"], [data-unique-id]',
+  accountName: '[data-e2e="profile-nickname"], [data-e2e="user-nickname"], [class*="nickname"], [class*="Nickname"]',
+
   /** The post form (after the photos are uploaded). */
   form: '[data-e2e="caption_container"]',
   /** One per photo; `data-id` holds TikTok's stored image ("…tos-…") once the upload is done. */

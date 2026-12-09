@@ -33,3 +33,18 @@ model ScheduledPost {
   @@index([userId, runId, scheduledAt])
   @@map("tiktok_post_tasks")
 }
+
+/// The TikTok account this Ellie user schedules for, confirmed once in the extension ("this TikTok
+/// account belongs to this Ellie account"). The extension stops before the first post when Studio
+/// shows another account (a colleague's laptop, a second account).
+model TikTokAccountLink {
+  userId      String   @id @map("user_id")
+  /// TikTok @handle without "@", lower case (normalizeHandle).
+  handle      String
+  /// The name TikTok shows next to the handle, for the popup.
+  displayName String?  @map("display_name")
+  confirmedAt DateTime @map("confirmed_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("tiktok_account_links")
+}

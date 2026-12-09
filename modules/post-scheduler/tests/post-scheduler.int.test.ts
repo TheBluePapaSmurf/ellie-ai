@@ -7,6 +7,8 @@ import { newId, type Clock } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import type { CompleteDailyDrop, DailyPosts } from '@ellie/mod-daily/contracts';
 import { PostSchedulerService } from '../api/post-scheduler.service';
+import { TikTokAccountService } from '../api/tiktok-account.service';
+import { LinkTikTokAccountInput } from '../contracts';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 
@@ -50,6 +52,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
 
   afterAll(async () => {
     await db.scheduledPost.deleteMany({ where: { userId: { in: users } } });
+    await db.tikTokAccountLink.deleteMany({ where: { userId: { in: users } } });
     await db.$disconnect();
   });
 
@@ -285,4 +288,19 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const status = await scheduler.status(user);
     expect(status.posts.find((p) => p.status !== 'skipped')?.status).toBe('expired');
   });
+
+  it('remembers the TikTok account an Ellie account schedules for, and lets it change', async () => {
+    const { user } = serviceFor(null);
+    const accounts = new TikTokAccountService(db, clock);
+    const me = { id: user, email: 'tester@example.com', name: 'Tester', role: 'user' as const };
+    expect(await accounts.get(me)).toEqual({ ellie: { name: 'Tester', email: 'tester@example.com' }, tiktok: null });
+    const linked = await accounts.link(me, LinkTikTokAccountInput.parse({ handle: '@Glow.Shop', displayName: 'Glow' }));
+    expect(linked.tiktok).toMatchObject({ handle: 'glow.shop', displayName: 'Glow' });
+    // A deliberate change replaces it (one link per Ellie account).
+    expect((await accounts.link(me, LinkTikTokAccountInput.parse({ handle: 'other_shop' }))).tiktok?.handle).toBe('other_shop');
+    expect(await db.tikTokAccountLink.count({ where: { userId: user } })).toBe(1);
+    expect((await accounts.unlink(me)).tiktok).toBeNull();
+    expect(() => LinkTikTokAccountInput.parse({ handle: 'not a handle!' })).toThrow();
+  });
+
 });

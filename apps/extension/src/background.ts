@@ -3,7 +3,9 @@ import { ApiFailure, ellie } from './api';
 import { keepTabAwake, type AwakeTab } from './awake';
 import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
 import { LOST_CONTACT_WAIT_MS, leftForm, onUploadForm, outcomeAfterLostContact } from './delivery';
-import type { FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
+import { accountMismatchText, sameTikTokAccount, type SchedulerAccountDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import type { AccountCheck, AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
+import type { AccountRead } from './studio/account';
 import type { ShowcaseRead } from './showcase/reader';
 import { addLog, appUrl, loadSettings, saveSettings, type PendingReport, type PostRef } from './settings';
 
@@ -42,13 +44,32 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 /** Final-click announcements of the post in progress, by task id. */
 const finalClicks = new Map<string, FinalClick>();
 
-chrome.runtime.onMessage.addListener((message: TokenMessage | PopupMessage | FinalClickMessage, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: TokenMessage | PopupMessage | FinalClickMessage | AccountSeenMessage, sender, sendResponse) => {
   void handle(message, sender).then(sendResponse, (error: unknown) => sendResponse({ error: String(error) }));
   return true;
 });
 
-async function handle(message: TokenMessage | PopupMessage | FinalClickMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
+async function handle(message: TokenMessage | PopupMessage | FinalClickMessage | AccountSeenMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
   switch (message.type) {
+    case 'account-seen': {
+      if (!sender.tab || !(sender.tab.url ?? sender.url ?? '').startsWith('https://www.tiktok.com/tiktokstudio')) throw new Error('Not a TikTok Studio tab');
+      await saveSettings({ tiktokSeen: { ...message.account, at: new Date().toISOString() } });
+      return { ok: true };
+    }
+    case 'check-account':
+      return checkAccountNow();
+    case 'link-account': {
+      const account = await ellie.linkAccount(message.handle, message.displayName);
+      await saveSettings({ account, accountProblem: null });
+      await addLog(`TikTok-account @${account.tiktok?.handle ?? message.handle} hoort nu bij dit Ellie-account.`, 'ok');
+      return state();
+    }
+    case 'unlink-account': {
+      const account = await ellie.unlinkAccount();
+      await saveSettings({ account });
+      await addLog('Het TikTok-account is losgekoppeld. Bij de volgende keer inplannen bevestig je opnieuw welk account erbij hoort.', 'info');
+      return state();
+    }
     case 'final-click': {
       // Only a TikTok Studio tab speaks for a post; the announcement is kept before the click happens.
       if (!sender.tab || !onUploadForm(sender.tab.url ?? sender.url)) throw new Error('Not a TikTok Studio tab');
@@ -160,8 +181,91 @@ function messageOf(failure: unknown): string {
 }
 
 async function state(): Promise<PopupState> {
+  if (Date.now() - accountFetchedAt > ACCOUNT_REFRESH_MS) await refreshAccount();
   const settings = await loadSettings();
-  return { connected: Boolean(settings.token), appUrl: await appUrl(), automatic: settings.automatic, postMode: settings.postMode, round: settings.round, testMode: settings.testMode, music: settings.music, musicSource: settings.musicSource, slowUpload: settings.slowUpload, busy, log: settings.log };
+  return {
+    connected: Boolean(settings.token),
+    appUrl: await appUrl(),
+    automatic: settings.automatic,
+    postMode: settings.postMode,
+    round: settings.round,
+    testMode: settings.testMode,
+    music: settings.music,
+    musicSource: settings.musicSource,
+    slowUpload: settings.slowUpload,
+    account: settings.token ? settings.account : null,
+    tiktokSeen: settings.tiktokSeen,
+    accountProblem: settings.accountProblem,
+    busy,
+    log: settings.log,
+  };
+}
+
+/** The popup header asks Ellie who is connected at most this often (the popup refreshes every 3 s). */
+const ACCOUNT_REFRESH_MS = 60_000;
+let accountFetchedAt = 0;
+
+async function refreshAccount(): Promise<SchedulerAccountDto | null> {
+  const { token } = await loadSettings();
+  if (!token) return null;
+  accountFetchedAt = Date.now();
+  try {
+    const account = await ellie.account();
+    await saveSettings({ account });
+    return account;
+  } catch {
+    return (await loadSettings()).account;
+  }
+}
+
+/**
+ * Whether this Studio tab may post for this Ellie account: the logged-in TikTok account must be the
+ * one the user confirmed. Null = fine; otherwise why not (in plain Dutch, for the popup).
+ */
+async function accountProblemIn(tabId: number): Promise<string | null> {
+  const read = await readAccountIn(tabId);
+  if (read.ok) await saveSettings({ tiktokSeen: { ...read.account, at: new Date().toISOString() } });
+  const account = await ellie.account();
+  accountFetchedAt = Date.now();
+  await saveSettings({ account });
+  if (!read.ok) return 'Ellie kan niet zien op welk TikTok-account je bent ingelogd. Open TikTok Studio, controleer dat je bent ingelogd en probeer het opnieuw.';
+  if (!account.tiktok) return `Bevestig eerst dat @${read.account.handle} bij dit Ellie-account hoort: klik op “Inplannen naar TikTok”.`;
+  if (!sameTikTokAccount(read.account.handle, account.tiktok.handle)) return accountMismatchText(read.account.handle, account.tiktok.handle);
+  return null;
+}
+
+async function readAccountIn(tabId: number): Promise<AccountRead> {
+  const request: AccountReadRequest = { type: 'read-account' };
+  try {
+    return ((await withTimeout(chrome.tabs.sendMessage(tabId, request) as Promise<AccountRead>, 25_000)) as AccountRead | null) ?? { ok: false, error: 'TikTok Studio didn’t answer' };
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  }
+}
+
+/** For the confirmation screen: reads the logged-in account in a background Studio tab (≈ 5–15 s). */
+async function checkAccountNow(): Promise<AccountCheck> {
+  const account = await refreshAccount().catch(() => null);
+  const base = { ellie: account?.ellie ?? null, linked: account?.tiktok ?? null };
+  if (busy) {
+    // A post is running in its own tab: the account was checked there just now.
+    const { tiktokSeen } = await loadSettings();
+    return { ...base, seen: tiktokSeen, error: tiktokSeen ? null : 'Even geduld: er wordt al een post ingepland.' };
+  }
+  const tab = await chrome.tabs.create({ url: STUDIO_URL, active: false });
+  const tabId = tab.id!;
+  try {
+    await waitForTab(tabId);
+    await pingTab(tabId);
+    const read = await readAccountIn(tabId);
+    if (!read.ok) return { ...base, seen: null, error: 'TikTok Studio laat niet zien welk account is ingelogd. Ben je in deze Chrome ingelogd op TikTok?' };
+    await saveSettings({ tiktokSeen: { ...read.account, at: new Date().toISOString() } });
+    return { ...base, seen: read.account, error: null };
+  } catch (error) {
+    return { ...base, seen: null, error: `TikTok Studio ging niet open (${messageOf(error)}). Ben je in deze Chrome ingelogd op TikTok?` };
+  } finally {
+    await chrome.tabs.remove(tabId).catch(() => undefined);
+  }
 }
 
 const POST_MODE_LOG: Record<PostMode, string> = {
@@ -238,6 +342,12 @@ async function tick(trigger: Trigger): Promise<void> {
     await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null });
     finalClicks.delete(claim.task.id);
     await sendPendingReport();
+    if (result.outcome === 'blocked' && result.step === 'tiktok-account') {
+      // Stops before the first post of this account: nothing more until the user solves it.
+      await saveSettings({ automatic: false, round: null, accountProblem: result.error });
+      return;
+    }
+    if (result.outcome === 'scheduled' || result.outcome === 'tested') await saveSettings({ accountProblem: null });
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
       await saveSettings({ automatic: false, round: null, testMode: false });
@@ -502,6 +612,12 @@ async function attemptInStudio(task: PostTaskDto, images: TaskImage[], run: Post
     } catch (error) {
       // Nothing was sent yet: safe to try again later.
       result = { outcome: 'blocked', step: 'tab', error: messageOf(error) };
+      return result;
+    }
+    // Never post for someone else: the logged-in TikTok account must be the confirmed one.
+    const wrongAccount = await accountProblemIn(tabId);
+    if (wrongAccount) {
+      result = { outcome: 'blocked', step: 'tiktok-account', error: wrongAccount };
       return result;
     }
     result = await sendScheduleOnce(tabId, { type: 'schedule', task, images, ...run });

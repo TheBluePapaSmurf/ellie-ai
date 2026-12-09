@@ -1,4 +1,5 @@
-import type { FinalClick, FinalClickMessage, PingAnswer, PingRequest, ScheduleRequest, ShowcaseReadRequest, StepResult, StudioPage } from '../messages';
+import type { AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, PingAnswer, PingRequest, ScheduleRequest, ShowcaseReadRequest, StepResult, StudioPage } from '../messages';
+import { readTikTokAccount, type AccountRead } from './account';
 import { readShowcase, type ShowcaseRead } from '../showcase/reader';
 import { STUDIO } from './selectors';
 import { schedulePost } from './steps';
@@ -19,7 +20,30 @@ async function announceFinalClick(taskId: string, click: FinalClick): Promise<vo
   await chrome.runtime.sendMessage(message);
 }
 
-chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadRequest | PingRequest, _sender, sendResponse: (result: StepResult | ShowcaseRead | PingAnswer) => void) => {
+/** The logged-in account; the page may need a few seconds before it knows (≤ 15 s). */
+async function accountWithin(ms = 15_000): Promise<AccountRead> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const read = await readTikTokAccount();
+    if (read.ok || Date.now() > until) return read;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}
+
+// Any Studio page the user opens tells the popup which TikTok account is logged in on this computer.
+setTimeout(() => {
+  void accountWithin(10_000).then((read) => {
+    if (!read.ok) return;
+    const message: AccountSeenMessage = { type: 'account-seen', account: read.account };
+    return chrome.runtime.sendMessage(message);
+  });
+}, 2000);
+
+chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadRequest | PingRequest | AccountReadRequest, _sender, sendResponse: (result: StepResult | ShowcaseRead | PingAnswer | AccountRead) => void) => {
+  if (message?.type === 'read-account') {
+    void accountWithin().then(sendResponse);
+    return true;
+  }
   if (message?.type === 'ping') {
     sendResponse({ page: running ? 'form' : studioPage() });
     return false;

@@ -1,4 +1,5 @@
-import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import type { PostTaskDto, SchedulerAccountDto, TikTokAccountDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import type { TikTokAccount } from './studio/account';
 import type { ShopImportDto } from '@ellie/mod-products/contracts/extension';
 
 /** A downloaded image handed to the TikTok Studio content script (base64: messages are JSON). */
@@ -78,6 +79,31 @@ export interface FinalClickMessage extends FinalClick {
   taskId: string;
 }
 
+/** Service worker → Studio tab: which TikTok account is logged in? (answers an AccountRead) */
+export interface AccountReadRequest {
+  type: 'read-account';
+}
+
+/** Studio tab → service worker, when a Studio page loads: the account it shows (for the popup header). */
+export interface AccountSeenMessage {
+  type: 'account-seen';
+  account: TikTokAccount;
+}
+
+/** The logged-in TikTok account as the extension last saw it in TikTok Studio. */
+export interface SeenAccount extends TikTokAccount {
+  at: string;
+}
+
+/** For the confirmation screen: both accounts, checked just now in a background Studio tab. */
+export interface AccountCheck {
+  ellie: SchedulerAccountDto['ellie'] | null;
+  linked: TikTokAccountDto | null;
+  /** Null when Studio didn't show the account (logged out?): `error` says why. */
+  seen: TikTokAccount | null;
+  error: string | null;
+}
+
 /** From the connect page's content script. */
 export interface TokenMessage {
   type: 'token';
@@ -98,6 +124,11 @@ export type PopupMessage =
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'set-music'; music: boolean; musicSource: MusicSource }
   | { type: 'set-slow-upload'; slowUpload: boolean }
+  /** Opens Studio in a background tab and reads the logged-in account (confirmation screen). */
+  | { type: 'check-account' }
+  /** "This TikTok account belongs to this Ellie account" (first time, or a deliberate change). */
+  | { type: 'link-account'; handle: string; displayName: string | null }
+  | { type: 'unlink-account' }
   | { type: 'disconnect' }
   | { type: 'shop-state' }
   | { type: 'shop-import' }
@@ -124,6 +155,12 @@ export interface PopupState {
   music: boolean;
   musicSource: MusicSource;
   slowUpload: boolean;
+  /** Who is connected: the Ellie account (null until Ellie answered) and the linked TikTok account. */
+  account: SchedulerAccountDto | null;
+  /** The TikTok account last seen in Studio on this computer. */
+  tiktokSeen: SeenAccount | null;
+  /** Why the last round stopped because of the TikTok account (shown until it's solved). */
+  accountProblem: string | null;
   busy: boolean;
   log: LogLine[];
 }

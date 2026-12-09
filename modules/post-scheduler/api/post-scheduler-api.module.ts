@@ -5,6 +5,7 @@ import { ExtensionPackager } from '../server';
 import { ExtensionAccessGuard, ExtensionDownloadController } from './extension-download.controller';
 import { PostSchedulerController } from './post-scheduler.controller';
 import { PostSchedulerService } from './post-scheduler.service';
+import { TikTokAccountService } from './tiktok-account.service';
 import { EXTENSION_PACKAGER } from './tokens';
 
 export interface PostSchedulerApiOptions {
@@ -22,6 +23,7 @@ export class PostSchedulerApiModule {
       controllers: [PostSchedulerController, ExtensionDownloadController],
       providers: [
         PostSchedulerService,
+        TikTokAccountService,
         ExtensionAccessGuard,
         {
           provide: EXTENSION_PACKAGER,

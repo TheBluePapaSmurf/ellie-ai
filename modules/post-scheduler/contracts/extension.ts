@@ -162,3 +162,37 @@ export type TaskResult =
       musicProblem?: string | null;
     }
   | { outcome: 'failed' | 'blocked'; step: string; error: string };
+
+// ---- The TikTok account this Ellie account schedules for ----
+
+/** GET: who is connected (Ellie + the linked TikTok account); PUT: link/replace; DELETE: unlink. */
+export const SCHEDULER_ACCOUNT_API = `${POST_SCHEDULER_API}/account`;
+
+export interface TikTokAccountDto {
+  /** Without "@", lower case. */
+  handle: string;
+  displayName: string | null;
+  confirmedAt: string;
+}
+
+export interface SchedulerAccountDto {
+  ellie: { name: string; email: string };
+  /** Null = not confirmed yet: the extension asks once before the first post. */
+  tiktok: TikTokAccountDto | null;
+}
+
+/** A TikTok handle as stored and compared: no "@", no spaces, lower case (TikTok handles ignore case). */
+export function normalizeHandle(handle: string): string {
+  return handle.trim().replace(/^@+/, '').trim().toLowerCase();
+}
+
+export function sameTikTokAccount(a: string, b: string): boolean {
+  return normalizeHandle(a) !== '' && normalizeHandle(a) === normalizeHandle(b);
+}
+
+/** What the extension says when Studio is logged in to another TikTok account than the linked one. */
+export function accountMismatchText(loggedIn: string, linked: string): string {
+  const seen = `@${normalizeHandle(loggedIn)}`;
+  const own = `@${normalizeHandle(linked)}`;
+  return `Je bent op TikTok ingelogd als ${seen}, maar dit Ellie-account plant in voor ${own}. Log in als ${own} of koppel een ander Ellie-account.`;
+}
