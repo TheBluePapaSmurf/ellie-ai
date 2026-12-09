@@ -55,6 +55,26 @@ export const SafeAreaData = z.object({
 });
 export type SafeAreaData = z.infer<typeof SafeAreaData>;
 
+/** Post-template slide formats: 9:16 fills the phone (Studio posts), 3:4 (Daily Drops, user decision 2026-12-09). */
+export type PostAspectRatio = '9:16' | '3:4';
+
+/**
+ * Where TikTok's app covers a post slide, as fractions of the IMAGE height (top bar, caption zone).
+ * A 9:16 slide fills the screen: the top bar covers ≈ 6 %, the caption the bottom fifth. A 3:4 slide
+ * is shown with bars above and below it on a 9:16 screen (it is 75 % of the screen height): the top bar
+ * falls on the bar above, the caption only reaches the bottom tenth of the image. The ONE place for
+ * this: the planner, the image prompt (PostSlideLayer) and the editor's text placement use it.
+ */
+export const POST_SAFE_ZONE: Readonly<Record<PostAspectRatio, { top: number; bottom: number }>> = {
+  '9:16': { top: 0.06, bottom: 0.2 },
+  '3:4': { top: 0.03, bottom: 0.1 },
+};
+
+/** The safe zone for a slide's aspect ratio (anything else = 9:16, the strictest). */
+export function postSafeZone(aspectRatio: string | null | undefined): { top: number; bottom: number } {
+  return POST_SAFE_ZONE[aspectRatio as PostAspectRatio] ?? POST_SAFE_ZONE['9:16'];
+}
+
 export const TextRole = z.enum(['headline', 'price', 'cta']);
 export type TextRole = z.infer<typeof TextRole>;
 

@@ -2,7 +2,7 @@
 
 exports[`carousel slides > conversion / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -35,7 +35,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a large title reading "Thermo panty met fleece" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Nu verkrijgbaar via het winkelmandje" with a shopping-cart icon. These 6 texts are the ONLY words on the slide, each shown once: "Thermo panty met fleece", "Easy to use", "High quality", "Lasts long", "Affordable and reliable", "Nu verkrijgbaar via het winkelmandje". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -48,7 +48,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [
@@ -75,7 +75,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > conversion / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -108,7 +108,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a large title reading "Thermo panty met fleece" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Nu verkrijgbaar via het winkelmandje" with a shopping-cart icon. These 6 texts are the ONLY words on the slide, each shown once: "Thermo panty met fleece", "Easy to use", "High quality", "Lasts long", "Affordable and reliable", "Nu verkrijgbaar via het winkelmandje". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -121,7 +121,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [
@@ -148,7 +148,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay conversion 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -181,7 +181,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Text is added to this photo later, around its focus. The focus (the person with the product) stands in the right half of the frame, inside the safe area; the left part of the frame is calm background (wall, room, street, soft blur). The image is a clean photograph with NO text, letters, numbers, labels, logos, badges, buttons, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is).
 
@@ -194,7 +194,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [
@@ -242,7 +242,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay problem 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -272,7 +272,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Text is added to this photo later, around its focus. The focus (the person, head to toe as far as shown) stays inside the central safe area, with a little calm background around it (wall, sky, street, soft blur). The image is a clean photograph with NO text, letters, numbers, labels, logos, badges, buttons, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is).
 
@@ -285,7 +285,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [],
@@ -311,7 +311,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay solution 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -344,7 +344,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Text is added to this photo later, around its focus. The focus (the person and the product) stays inside the central safe area, with a little calm background around it (wall, sky, street, soft blur). Add a circular close-up inset in the lower-left corner that shows: A close-up of the product showing its quality material and finish, as a photo only. The image is a clean photograph with NO text, letters, numbers, labels, logos, badges, buttons, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is).
 
@@ -357,7 +357,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [
@@ -392,7 +392,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -422,7 +422,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a headline label reading "Het probleem:" in the upper part, and speech-bubble or caption cards reading "Je wilt zó graag een rokje aan…" and "…maar je krijgt koude benen.", placed beside the person, optionally with a small arrow towards the problem. These 3 texts are the ONLY words on the slide, each shown once: "Het probleem:", "Je wilt zó graag een rokje aan…", "…maar je krijgt koude benen.". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -435,7 +435,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [],
@@ -453,7 +453,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -483,7 +483,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a headline label reading "Het probleem:" in the upper part, and speech-bubble or caption cards reading "Je wilt zó graag een rokje aan…" and "…maar je krijgt koude benen.", placed beside the person, optionally with a small arrow towards the problem. These 3 texts are the ONLY words on the slide, each shown once: "Het probleem:", "Je wilt zó graag een rokje aan…", "…maar je krijgt koude benen.". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -496,7 +496,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [],
@@ -514,7 +514,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -547,7 +547,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a headline label reading "The solution", then large text lines reading "Thermo panty met fleece makes it easy." and "Made to last, simple to use.". Add a circular close-up inset that shows: A close-up of the product showing its quality material and finish., linked to the product with a small arrow. The inset is a photo only: no text, label or caption in it or beside it. These 3 texts are the ONLY words on the slide, each shown once: "The solution", "Thermo panty met fleece makes it easy.", "Made to last, simple to use.". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -560,7 +560,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [
@@ -587,7 +587,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -620,7 +620,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a headline label reading "The solution", then large text lines reading "Thermo panty met fleece makes it easy." and "Made to last, simple to use.". Add a circular close-up inset that shows: A close-up of the product showing its quality material and finish., linked to the product with a small arrow. The inset is a photo only: no text, label or caption in it or beside it. These 3 texts are the ONLY words on the slide, each shown once: "The solution", "Thermo panty met fleece makes it easy.", "Made to last, simple to use.". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Style the text and graphics in a clean, modern and legible way that matches the colours and mood of the photo. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -633,7 +633,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [

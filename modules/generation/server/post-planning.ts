@@ -39,6 +39,8 @@ export interface PostPlanRequest {
   productShot?: ProductShot;
   direction?: string;
   avatarId?: string;
+  /** The slides' format (default 9:16); Daily Drops ask for 3:4. */
+  aspectRatio?: string;
   /** Overrides the product's own offer. */
   offer?: Offer;
   /** Templates allowed for an automatic choice (default: every active one). */
@@ -128,6 +130,7 @@ export class PostPlanning {
       recentHooks: recent,
       photoCount: Math.min(PLANNER_PHOTOS, product.images.length),
       ...(request.direction ? { direction: request.direction } : {}),
+      ...(request.aspectRatio ? { aspectRatio: request.aspectRatio } : {}),
       avatar: request.avatarId ? await this.describeAvatar(userId, request.avatarId) : null,
     };
     const photos = await Promise.all(

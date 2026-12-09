@@ -9,7 +9,7 @@ exports[`brand house style in prompts > gives carousel slides the brand look ins
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -42,7 +42,7 @@ Camera at eye level, straight-on perspective. Shot with a 35mm lens, natural per
 
 Soft natural daylight from a nearby window, gentle shadows. Photorealistic commercial photography with true-to-life colours and materials and physically believable light and shadows, like a real photo taken by a skilled photographer; any people have natural, unretouched skin with visible pores and fine texture.
 
-Keep the product and important details inside the central area, away from the bottom sixth and the right-hand edge.
+Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.
 
 Design the copy into the image: a large title reading "Matcha Whisk Set" at the top; a vertical list of benefit labels, each with a simple icon and a short text: a check mark icon with "Easy to use"; a star icon with "High quality"; a clock icon with "Lasts long"; a small sticker or badge reading "Affordable and reliable"; and at the bottom a wide call-to-action button reading "Nu verkrijgbaar via het winkelmandje" with a shopping-cart icon. These 6 texts are the ONLY words on the slide, each shown once: "Matcha Whisk Set", "Easy to use", "High quality", "Lasts long", "Affordable and reliable", "Nu verkrijgbaar via het winkelmandje". Do not add, repeat or paraphrase any other words, numbers or labels in the design (text printed on the product itself stays exactly as it is). Design all text and graphics in the brand's house style (premium, calm, Japanese minimal). Headlines: elegant high-contrast serif. Other text: light humanist sans-serif. Colours: brand colour #2F5D3A, secondary #C9B27C, accent #D96C2C for highlights such as buttons and badges, text #1B1B1B on panels of #F3EEE3. Graphic style: thin gold outlines, soft rounded corners, washi-paper texture. All text stays readable against what is behind it. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text. Every piece of text is spelled exactly as written (keep the accents and punctuation), fully legible on a phone, and inside the safe area. The graphics feel designed for this brand, not like a generic template. Add no other text, logos or watermarks.
 
@@ -55,7 +55,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
     "lenses/35mm": 1,
     "lighting/natural": 1,
     "negative-prompts/general": 1,
-    "safe-areas/tiktok-3-4": 1,
+    "safe-areas/tiktok-3-4": 2,
     "styles/realistic": 2,
   },
   "references": [
@@ -92,7 +92,7 @@ exports[`brand house style in prompts > styles in-model text in the house style;
     "secondary": "#C9B27C",
     "text": "#1B1B1B",
   },
-  "engineVersion": "1.23.0",
+  "engineVersion": "1.24.0",
   "layerTrace": [
     "subject",
     "product-consistency",

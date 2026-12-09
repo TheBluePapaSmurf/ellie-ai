@@ -1,3 +1,4 @@
+import { postSafeZone } from '@ellie/mod-prompt-library/contracts';
 import type { BrandPalette, FocusBox, PostSlideContent, StickerLayer, TextLayer } from '../contracts';
 import {
   BODY,
@@ -48,11 +49,12 @@ export function postLayers(
   const cta = content.cta?.replace(/\s*(?:👇|⬇️|⬇|↓|👉|➡️|➡|→)+\s*$/u, '').trim();
   // With a call to action, the copy stays above it.
   // With a swipe arrow, the copy keeps the right edge free for it (and stays centred).
-  const sides = content.swipeArrow ? SWIPE_SIDES : REGION;
+  const zone = safeZone(aspectRatio);
+  const sides = content.swipeArrow ? SWIPE_SIDES : zone.region;
   // The button picks its spot first (never on the product or a face); the copy stays above it.
-  const button = cta ? placeButton(cta, content.focus ?? [], ratio, measure, look.button) : null;
-  const copyBottom = button ? Math.min(CTA_TOP, button.top - BUTTON_GAP) : SAFE_BOTTOM;
-  const region: Rect = { ...REGION, x: sides.x, w: sides.w, h: copyBottom - REGION.y };
+  const button = cta ? placeButton(cta, content.focus ?? [], ratio, measure, look.button, zone) : null;
+  const copyBottom = button ? Math.min(zone.ctaTop, button.top - BUTTON_GAP) : zone.safeBottom;
+  const region: Rect = { ...zone.region, x: sides.x, w: sides.w, h: copyBottom - zone.region.y };
   const fit = new Fitter(region, ratio, measure);
   const layers: TextLayer[] = [];
   const stickers: StickerLayer[] = [];
@@ -159,13 +161,24 @@ export function postLayers(
   return { layers: layers.slice(0, 16), stickers };
 }
 
-/** Where copy may go: below TikTok's top bar, above its caption zone (the bottom fifth). */
-const REGION: Rect = { x: 0.05, y: 0.06, w: 0.9, h: 0.74 };
+/**
+ * Where copy may go: below TikTok's top bar, above its caption zone (`postSafeZone`: the bottom
+ * fifth of a 9:16 slide, the bottom tenth of a 3:4 one). A call to action takes the band just
+ * above the caption zone.
+ */
+interface SafeZone {
+  region: Rect;
+  safeBottom: number;
+  ctaTop: number;
+}
+const CTA_BAND = 0.1;
+function safeZone(aspectRatio: string): SafeZone {
+  const { top, bottom } = postSafeZone(aspectRatio);
+  const safeBottom = 1 - bottom;
+  return { region: { x: 0.05, y: top, w: 0.9, h: safeBottom - top }, safeBottom, ctaTop: safeBottom - CTA_BAND };
+}
 /** Left and right edge of the copy when the swipe arrow (x 0.92) is on the slide. */
 const SWIPE_SIDES = { x: 0.08, w: 0.8 };
-const SAFE_BOTTOM = 0.8;
-/** A call to action takes the band just above the caption zone. */
-const CTA_TOP = 0.7;
 
 const BODY_POST: Font = { ...BODY, size: 0.034 };
 const OUTLINE_FONT: Font = { ...HEADING, size: 0.042 };
@@ -227,9 +240,10 @@ const BUTTON_GAP = 0.015;
  * faces only (it may sit on a body or background); then higher up, step by step, clear of the
  * product and faces. Without a free spot it stays centred in the band.
  */
-function placeButton(text: string, focus: readonly FocusBox[], ratio: number, measure: MeasureEm, fill: Fill): { layer: TextLayer; half: number; top: number } | null {
-  const bar = new Fitter({ x: 0.15, y: CTA_TOP, w: 0.7, h: SAFE_BOTTOM - CTA_TOP }, ratio, measure);
-  const [layer] = bar.stackBetween([[bar.layer('cta', 'cta', text, { ...HEADING, size: 0.036 }, fill)]], CTA_TOP + 0.01, SAFE_BOTTOM - 0.01, 'center');
+function placeButton(text: string, focus: readonly FocusBox[], ratio: number, measure: MeasureEm, fill: Fill, zone: SafeZone): { layer: TextLayer; half: number; top: number } | null {
+  const { ctaTop, safeBottom } = zone;
+  const bar = new Fitter({ x: 0.15, y: ctaTop, w: 0.7, h: safeBottom - ctaTop }, ratio, measure);
+  const [layer] = bar.stackBetween([[bar.layer('cta', 'cta', text, { ...HEADING, size: 0.036 }, fill)]], ctaTop + 0.01, safeBottom - 0.01, 'center');
   if (!layer) return null;
   const half = bar.width(layer) / 2;
   const h = bar.height(layer);

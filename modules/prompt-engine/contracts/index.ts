@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.23.0';
+export const ENGINE_VERSION = '1.24.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -1151,6 +1151,8 @@ export interface PostPlanInput {
   direction?: string;
   /** Description of the saved avatar, when one is used: people must match it. */
   avatar?: string | null;
+  /** The slides' format: '9:16' (default, Studio posts) or '3:4' (Daily Drops). */
+  aspectRatio?: string;
 }
 
 /** Port: writes the post planner request, parses and checks the answer (server-side only). */

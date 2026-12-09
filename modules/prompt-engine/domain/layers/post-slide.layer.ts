@@ -1,4 +1,5 @@
 import { supportsReferenceRole } from '@ellie/mod-models/contracts';
+import { postSafeZone } from '@ellie/mod-prompt-library/contracts';
 import {
   parseChatLine,
   postChatPhoto,
@@ -73,7 +74,12 @@ const TWO_QUEUES =
 const NO_TEXT =
   'The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is).';
 
-const SAFE = 'Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.';
+/** The strip TikTok's caption covers: the bottom fifth of a 9:16 slide, only the bottom tenth of a 3:4 one. */
+function safeLine(aspectRatio: string): string {
+  const bottom = postSafeZone(aspectRatio).bottom;
+  const strip = bottom >= 0.2 ? 'bottom fifth' : 'bottom tenth';
+  return `Keep faces and the product out of the ${strip} of the frame, where the app shows its caption.`;
+}
 
 const CONTACT_NAMES: Record<string, readonly string[]> = {
   nl: ['Sanne', 'Lotte', 'Daan', 'Noa', 'Fleur', 'Bram', 'Iris', 'Jesse', 'Mila', 'Thijs'],
@@ -124,7 +130,8 @@ export class PostSlideLayer implements PromptLayer {
       return;
     }
 
-    const intro = `Slide ${post.index + 1} of a ${shapes.length}-slide TikTok Shop photo carousel (9:16).`;
+    const ratio = input.aspectRatio === '3:4' ? '3:4' : '9:16';
+    const intro = `Slide ${post.index + 1} of a ${shapes.length}-slide TikTok Shop photo carousel (${ratio}).`;
     const kind = shape.image === 'collage' && slide.tekst.length < 3 ? IMAGE_KIND.photo : IMAGE_KIND[shape.image];
     const shot = shape.usesShot && slide.toont_product && !input.avatar ? shotLine(post.choice) : null;
     const audience = shape.image !== 'collage' ? audienceRule : null;
@@ -153,7 +160,7 @@ export class PostSlideLayer implements PromptLayer {
       }
     }
 
-    draft.add('text', this.name, `${SPACE[shape.layout]} ${NO_TEXT} ${SAFE}`);
+    draft.add('text', this.name, `${SPACE[shape.layout]} ${NO_TEXT} ${safeLine(ratio)}`);
     draft.addNegative('text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words');
     if (!slide.toont_product) draft.addNegative(`${product}, product packaging`);
     if (shape.image === 'meme') draft.addNegative('celebrity, famous person, cartoon character, mascot');

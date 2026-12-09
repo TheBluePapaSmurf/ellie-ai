@@ -20,6 +20,7 @@ import {
   type ProductAudience,
   type ProductShot,
 } from '../contracts';
+import { postSafeZone } from '@ellie/mod-prompt-library/contracts';
 import { reviewPostPlan } from './copy-check';
 import { feedbackBlock } from './copy-principles';
 
@@ -58,7 +59,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.6.0';
+  readonly version = 'post-planner-1.7.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -88,7 +89,7 @@ export class PostPlannerV1 implements PostPlanner {
         '- Het product ziet er precies zo uit als op de productfoto\'s: zelfde vorm, kleur en logo.',
         '- Maak het productbeeld volgens de instelling, tenzij het template iets anders voorschrijft.',
         '- Staat er een doelgroep bij de instellingen, dan draagt of gebruikt alleen iemand uit die doelgroep het product, op elke slide. Een vrouw draagt geen mannenproduct en een man geen vrouwenproduct (hakken, make-up, jurken); de ander mag het wel cadeau geven.',
-        '- Beeldformaat is 9:16 voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste 20%.',
+        formatLine(input.aspectRatio),
         '- Schrijf elke "beeldprompt" in het Engels: wat de camera ziet (plek, persoon, actie, licht, sfeer), in één tot drie zinnen, zonder tekst, borden met woorden of logo\'s van andere merken.',
         '- Zet "toont_product" op true als het product op dat beeld te zien is.',
       ].join('\n'),
@@ -173,6 +174,13 @@ function settingsBlock(input: PostPlanInput): string {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** The slides' format and the strip TikTok covers with its caption (3:4 leaves far more room than 9:16). */
+function formatLine(aspectRatio: string | undefined): string {
+  const ratio = aspectRatio === '3:4' ? '3:4' : '9:16';
+  const bottom = Math.round(postSafeZone(ratio).bottom * 100);
+  return `- Beeldformaat is ${ratio} voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste ${bottom}%.`;
 }
 
 /** The product shot in words; a shot of the other gender (chosen by the user) becomes a gift. */

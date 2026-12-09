@@ -240,7 +240,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       templateId: POST_SLIDE_TEMPLATE_ID,
       modelKey: model.key,
       quality: model.qualityOptions[0]?.key ?? 'standard',
-      aspectRatio: aspectRatioFor(model, POST_ASPECT_RATIO),
+      aspectRatio: aspectRatioFor(model, postAspectRatio(options.purpose)),
       text: { mode: 'none' },
       ...(input.avatarId ? { avatarId: input.avatarId } : {}),
       ...(input.selfConsent ? { selfConsent: input.selfConsent } : {}),
@@ -276,6 +276,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     if (!this.postPlanner) throw new ValidationError('Posts are not available');
     const planned = await this.postPlanner.plan(userId, {
       productId: request.productId,
+      aspectRatio: postAspectRatio(options.purpose),
       language: request.language,
       ...(request.templateId ? { templateId: request.templateId } : {}),
       ...(request.allowed ? { allowed: request.allowed } : {}),
@@ -807,6 +808,11 @@ function withLineHeadline(settings: GenerationSettings, line: JobLine): Generati
 }
 
 /** The template's own aspect ratio when the model has it; otherwise the model's first (Daily Drops pick for the user). */
+/** Daily Drop posts are 3:4 (user decision 2026-12-09); Studio and bulk posts fill the phone (9:16). */
+function postAspectRatio(purpose: GenerationPurpose | undefined): string {
+  return purpose === 'daily' ? DAILY_ASPECT_RATIO : POST_ASPECT_RATIO;
+}
+
 function aspectRatioFor(model: ModelSpec, preferred: string): string {
   return (model.aspectRatios as readonly string[]).includes(preferred) ? preferred : (model.aspectRatios[0] ?? preferred);
 }

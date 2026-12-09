@@ -254,6 +254,11 @@ describe('PostPlannerV1', () => {
     expect(planner.request(input(choice('meme', 2))).prompt).not.toContain('Doelgroep:');
   });
 
+  it('names the format and its caption strip: 9:16 by default, 3:4 for Daily Drops', () => {
+    expect(planner.request(input(choice('meme', 2))).system).toContain('Beeldformaat is 9:16 voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste 20%.');
+    expect(planner.request(input(choice('meme', 2), { aspectRatio: '3:4' })).system).toContain('Beeldformaat is 3:4 voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste 10%.');
+  });
+
   it('writes English for what_do_you_mean', () => {
     expect(planner.request(input(choice('what_do_you_mean', 2))).system).toContain('in het Engels');
   });
@@ -303,13 +308,13 @@ describe('PostSlideLayer (image prompts)', async () => {
   const engine = new PromptEngine();
   const product = { name: 'Fleece longsleeve', brand: 'Cosy', description: 'Zachte fleece.', priceCents: 2495, referenceImageIds: ['p1', 'p2'] };
 
-  const build = (c: PostChoice, index: number, extra: Partial<NonNullable<import('../contracts').PromptInput['post']>> = {}) =>
+  const build = (c: PostChoice, index: number, extra: Partial<NonNullable<import('../contracts').PromptInput['post']>> = {}, aspectRatio = '9:16') =>
     engine.build(
       {
         template,
         model: OPENAI as never,
         product,
-        aspectRatio: '9:16',
+        aspectRatio,
         quality: 'medium',
         text: { mode: 'none' },
         post: { plan: samplePostPlan(c, product), choice: c, index, language: 'nl', seed: 'post-1', slideOneRef: 'post-slide-1', ...extra },
@@ -327,6 +332,16 @@ describe('PostSlideLayer (image prompts)', async () => {
         }
       }
     }
+  });
+
+  it('a 3:4 slide (Daily Drops) says so and keeps only the bottom tenth free', () => {
+    const tall = build(choice('meme', 2), 1).positive;
+    const daily = build(choice('meme', 2), 1, {}, '3:4').positive;
+    expect(tall).toContain('photo carousel (9:16)');
+    expect(tall).toContain('out of the bottom fifth of the frame');
+    expect(daily).toContain('photo carousel (3:4)');
+    expect(daily).toContain('out of the bottom tenth of the frame');
+    expect(daily).not.toContain('bottom fifth');
   });
 
   it('sends product photos only to slides that show the product', () => {
