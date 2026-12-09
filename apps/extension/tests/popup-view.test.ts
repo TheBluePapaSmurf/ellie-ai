@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DropOverviewDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import { dayText, dropStatusText, progressText, summaryHtml, whoHtml } from '../src/popup-view';
+import { dayText, dropStatusText, postNumber, progressText, summaryHtml, whoHtml } from '../src/popup-view';
 import { durationText, plainReason } from '../src/reasons';
 
 const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -60,5 +60,22 @@ describe('popup texts (plain Dutch)', () => {
     expect(durationText(25, false)).toBe('ongeveer 1 uur en 5 minuten');
     expect(durationText(4, false)).toBe('ongeveer 10 minuten');
     expect(durationText(4, true)).toBe('ongeveer 16 minuten');
+  });
+});
+
+describe('postNumber', () => {
+  const round = { mode: 'schedule' as const, startedAt: 0, lastActiveAt: 0, retry: false, planned: 9, handled: 2, handledIds: ['a', 'b'] };
+  it('numbers a new post after the handled ones', () => {
+    expect(postNumber(round, 'c')).toEqual({ index: 3, total: 9 });
+  });
+  it('keeps the number of a post that is tried again (after a crash)', () => {
+    expect(postNumber(round, 'b')).toEqual({ index: 2, total: 9 });
+  });
+  it('never shows a total below the post number ("Post 11 van 9")', () => {
+    const many = { ...round, handledIds: Array.from({ length: 10 }, (_, i) => `p${i}`) };
+    expect(postNumber(many, 'new')).toEqual({ index: 11, total: 11 });
+  });
+  it('has no total without a planned count', () => {
+    expect(postNumber(null, 'x')).toEqual({ index: 1, total: null });
   });
 });

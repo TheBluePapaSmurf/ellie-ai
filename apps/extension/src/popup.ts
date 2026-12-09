@@ -80,6 +80,8 @@ function render(state: PopupState) {
 
 function renderMain(state: PopupState, who: string) {
   const working = state.round !== null || (state.busy && state.progress !== null);
+  // Stop was pressed: no round and not automatic, but the running post is still being finished.
+  const stopping = state.round === null && !state.automatic && state.busy;
   const status = overview ? `<p class="status">${escape(dropStatusText(overview))}</p>` : '';
   const problem = state.accountProblem
     ? `<div class="card warn"><p>${escape(state.accountProblem)}</p><button id="change-account">TikTok-account controleren of wijzigen</button></div>`
@@ -89,7 +91,7 @@ function renderMain(state: PopupState, who: string) {
         <p><strong>${escape(state.progress ? progressText(state.progress) : state.round ? 'Wachten op posts die nog gemaakt worden…' : 'Bezig…')}</strong></p>
         ${state.progress ? `<p class="muted">${escape(state.progress.productName)}</p>` : ''}
         <p class="muted">${escape(WHILE_PLANNING_TEXT)}</p>
-        <button id="stop">Stoppen</button>
+        ${stopping ? '<p><strong>Wordt gestopt</strong> <span class="muted">– de post die nu bezig is wordt nog afgemaakt, daarna niets meer.</span></p>' : '<button id="stop">Stoppen</button>'}
       </div>`
     : `<button class="primary big" id="plan" ${state.busy ? 'disabled' : ''}>Inplannen naar TikTok</button>`;
   const summary = !working && state.summary ? summaryHtml(state.summary, escape) : '';

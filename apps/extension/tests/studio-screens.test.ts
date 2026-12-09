@@ -67,7 +67,7 @@ describe('photos in the form (captured HTML)', () => {
   it('counts the stored photos and finds every photo’s delete button', async () => {
     const { allPhotosStored, photoState } = await import('../src/studio/steps');
     document.body.innerHTML = fixture('studio-fixture.html');
-    expect(photoState()).toEqual({ count: 2, stored: 2, firstMissing: 0, failedShown: false });
+    expect(photoState()).toEqual({ count: 2, stored: 2, unknown: 0, failed: 0, firstMissing: 0, failedShown: false });
     expect(allPhotosStored(2)).toBe(true);
     // Exactly Ellie's number: one too few or too many is never "complete".
     expect(allPhotosStored(3)).toBe(false);
@@ -79,7 +79,45 @@ describe('photos in the form (captured HTML)', () => {
     const { allPhotosStored, photoState } = await import('../src/studio/steps');
     document.body.innerHTML = fixture('studio-fixture.html');
     document.querySelectorAll(STUDIO.photoItem)[1]!.setAttribute('data-id', 'blob:https://www.tiktok.com/abc');
-    expect(photoState()).toMatchObject({ count: 2, stored: 1, firstMissing: 2 });
+    expect(photoState()).toMatchObject({ count: 2, stored: 1, unknown: 1, firstMissing: 2 });
     expect(allPhotosStored(2)).toBe(false);
+  });
+
+  // A FRESH upload (captured 2026-12-09): data-id stays "file_…"; page-bridge.ts copies TikTok's
+  // React state onto the item.
+  function freshItems(states: Array<[string, string] | null>): void {
+    document.body.innerHTML = states
+      .map((state, i) => {
+        const attrs = state ? ` ${STUDIO.photoStatusAttr}="${state[0]}" ${STUDIO.photoUriAttr}="${state[1]}"` : '';
+        return `<div class="photoItem-UG1zR_" data-id="file_1796824734595_${i}"${attrs}></div>`;
+      })
+      .join('');
+  }
+
+  it('a fresh upload counts as stored by TikTok’s own state, not by data-id', async () => {
+    const { allPhotosStored, photoState } = await import('../src/studio/steps');
+    freshItems([['success', 'tos-no1a-i-photomode-no/1019ec2d'], ['success', 'tos-no1a-i-photomode-no/2a2b']]);
+    expect(photoState()).toMatchObject({ count: 2, stored: 2, unknown: 0, failed: 0 });
+    expect(allPhotosStored(2)).toBe(true);
+  });
+
+  it('still uploading or failed is never stored, not even when unknown photos are accepted', async () => {
+    const { allPhotosStored, photoState } = await import('../src/studio/steps');
+    freshItems([['success', 'tos-a'], ['uploading', '']]);
+    expect(photoState()).toMatchObject({ stored: 1, unknown: 0, failed: 0, firstMissing: 2 });
+    expect(allPhotosStored(2, document, true)).toBe(false);
+    freshItems([['success', 'tos-a'], ['fail', '']]);
+    expect(photoState()).toMatchObject({ stored: 1, failed: 1, failedShown: true });
+    expect(allPhotosStored(2, document, true)).toBe(false);
+  });
+
+  it('without readable state (no bridge) the photos only count when the caller accepts unknown ones', async () => {
+    const { allPhotosStored, photoState } = await import('../src/studio/steps');
+    freshItems([null, null, null]);
+    expect(photoState()).toMatchObject({ count: 3, stored: 0, unknown: 3 });
+    expect(allPhotosStored(3)).toBe(false);
+    expect(allPhotosStored(3, document, true)).toBe(true);
+    // The number must still be exact.
+    expect(allPhotosStored(2, document, true)).toBe(false);
   });
 });

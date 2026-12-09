@@ -1,5 +1,5 @@
 import type { DropOverviewDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { PopupState, Progress, ProgressPhase, RoundSummary } from './messages';
+import type { ManualRound, PopupState, Progress, ProgressPhase, RoundSummary } from './messages';
 
 /**
  * The popup's texts and blocks as HTML (pure, so they are tested without Chrome). Plain Dutch for
@@ -110,3 +110,15 @@ export const HELP_SCREENS: { title: string; body: string }[] = [
 /** Shown while planning: what the debugger bar means, so nobody clicks Cancel in a fright. */
 export const WHILE_PLANNING_TEXT =
   'Laat het TikTok-tabblad met rust tot de extensie klaar is. Zie je bovenin Chrome “Ellie – TikTok Studio scheduler is foutopsporing aan het uitvoeren”? Dat is normaal en veilig: zo werkt TikTok ook als het tabblad niet in beeld is. Klik in die balk niet op Annuleren.';
+
+/**
+ * "Post 3 van 25": a post tried again (after a crash, or a failed one on retry) keeps its number,
+ * and the total never shows less than the post number (posts finished during the round add up).
+ */
+export function postNumber(round: ManualRound | null | undefined, taskId: string): { index: number; total: number | null } {
+  const ids = round?.handledIds ?? [];
+  const seen = ids.indexOf(taskId);
+  const index = seen >= 0 ? seen + 1 : ids.length + 1;
+  const total = round?.planned ?? null;
+  return { index, total: total === null ? null : Math.max(total, index) };
+}

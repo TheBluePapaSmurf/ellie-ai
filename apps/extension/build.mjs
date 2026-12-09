@@ -21,6 +21,7 @@ await build({
   entryPoints: {
     background: 'src/background.ts',
     studio: 'src/studio/content.ts',
+    'studio-bridge': 'src/studio/page-bridge.ts',
     connect: 'src/connect.ts',
     popup: 'src/popup.ts',
   },
