@@ -41,9 +41,14 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     source: 'edited' as const,
   };
   const imageId = newId();
-  // Gemini Flash, pinned to 1 credit per image so the ledger arithmetic doesn't follow price changes.
-  const seedModel = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')!;
-  const model = { ...seedModel, qualityOptions: seedModel.qualityOptions.map((q) => ({ ...q, creditCost: 1 })) };
+  // GPT Image 2.5 Flare, pinned to 1 credit and $0.09 per image so the ledger and at-cost arithmetic
+  // don't follow price changes.
+  const seedModel = loadSeedModels().find((m) => m.key === 'openai-gpt-image-2-5-flare')!;
+  const model = {
+    ...seedModel,
+    qualityOptions: seedModel.qualityOptions.map((q) => ({ ...q, creditCost: 1 })),
+    params: { ...seedModel.params, costPerImageUsd: 0.09 },
+  };
 
   const modelsSource: ModelSource = {
     get: async (key) => {
@@ -82,7 +87,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       new PrismaMediaAssetReader(db),
     );
     const registry = new ProviderAdapterRegistry();
-    registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'google' }));
+    registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'openai' }));
     const urls = new CachedUrlSigner(storage, new InMemoryCache());
     const mediaWriter = new PrismaMediaAssetWriter(db, storage, urls);
     const overlay = new EditorService({
@@ -682,7 +687,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
   });
 
   describe('custom plan (pay-as-you-go at cost)', () => {
-    /** Gemini Flash: $0.09 × 0.9 €/$ × 1.05 cloud overhead = €0.08505 per image. */
+    /** The test model at $0.09 per image × 0.9 €/$ × 1.05 cloud overhead = €0.08505 per image. */
     const FLASH_MICROS = 85_050;
     const customUser = async (terms: { marginBps?: number; monthlyCapCents?: number | null } = {}) => {
       const user = newUser();

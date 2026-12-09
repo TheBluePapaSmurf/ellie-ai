@@ -22,7 +22,7 @@ import { TEMPLATE_PREVIEWS_DIR } from '@ellie/mod-templates/server';
  */
 const env = loadEnv(baseEnv.extend(aiEnv.shape));
 const CATEGORIES: PresetCategory[] = ['styles', 'lighting', 'camera', 'lenses', 'composition', 'environments', 'poses', 'avatars'];
-const MODEL_KEY = 'google-gemini-3-1-flash-image';
+const MODEL_KEY = 'openai-gpt-image-2-5-flare';
 const PRODUCT = 'a plain orange aluminium drink can with a simple white orange-slice logo and no other text';
 const CONCURRENCY = 3;
 
@@ -133,7 +133,7 @@ async function main() {
   }
   if (env.AI_FAKE_PROVIDERS) throw new Error('AI_FAKE_PROVIDERS=true would save placeholder squares. Set it to false to generate real previews.');
 
-  const adapter = createProviderRegistry({ openaiApiKey: env.OPENAI_API_KEY, openaiProject: env.OPENAI_PROJECT_ID, googleApiKey: env.GOOGLE_AI_API_KEY, fake: false }).get(model.provider);
+  const adapter = createProviderRegistry({ openaiApiKey: env.OPENAI_API_KEY, openaiProject: env.OPENAI_PROJECT_ID, fake: false }).get(model.provider);
   const queue = [...todo];
   const failed: string[] = [];
   const worker = async () => {

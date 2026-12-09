@@ -11,7 +11,7 @@ import { PromptEngine } from '../domain/prompt-engine';
 const presets = loadSeedPresets();
 const models = loadSeedModels();
 const OPENAI = models.find((m) => m.key === 'openai-gpt-image-2')! as ModelSpec;
-const GOOGLE = models.find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
+const FLARE = models.find((m) => m.key === 'openai-gpt-image-2-5-flare')! as ModelSpec;
 const template = findTemplate('whatsapp-chat')!;
 const engine = new PromptEngine();
 const writer = new ChatWriterV1();
@@ -45,8 +45,8 @@ const input = (overrides: Partial<PromptInput> = {}): PromptInput => ({
 });
 
 describe('whatsapp chat', () => {
-  for (const m of [OPENAI, GOOGLE]) {
-    it(`prompt / ${m.provider}`, () => {
+  for (const m of [OPENAI, FLARE]) {
+    it(`prompt / ${m.key}`, () => {
       expect(engine.build(input({ model: m }), presets)).toMatchSnapshot();
     });
   }

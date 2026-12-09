@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MIN_USAGE_INVOICE_CENTS, invoiceTotalCents, usageInvoiceLines, usagePeriodLabel } from '../domain/usage-invoice';
 
 describe('usage invoice lines', () => {
-  const name = (key: string) => ({ flare: 'GPT Image 2.5 Flare', flash: 'Gemini 3.1 Flash' })[key] ?? key;
+  const name = (key: string) => ({ flare: 'GPT Image 2.5 Flare', flash: 'GPT Image 2' })[key] ?? key;
 
   it('one line per model in cents, rounded per line; the total is the sum of the lines', () => {
     const lines = usageInvoiceLines(
@@ -15,7 +15,7 @@ describe('usage invoice lines', () => {
     );
     expect(lines).toEqual([
       { description: '100 images · GPT Image 2.5 Flare (at cost)', amountCents: 473 },
-      { description: '3 images · Gemini 3.1 Flash (at cost)', amountCents: 26 },
+      { description: '3 images · GPT Image 2 (at cost)', amountCents: 26 },
     ]);
     expect(invoiceTotalCents(lines)).toBe(499);
   });

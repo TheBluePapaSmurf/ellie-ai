@@ -2,7 +2,7 @@ import { ValidationError } from '@ellie/core';
 import { providerParams, type ModelProvider } from '@ellie/mod-models/contracts';
 import type { PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { ENGINE_VERSION, TextSettings, chatPhotoMessage, type PromptBuilder, type PromptInput, type PromptSpec, type RevisionInput } from '../contracts';
-import { GooglePromptFormatter, OpenAIPromptFormatter, type PromptFormatter } from './formatters';
+import { OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
 import { ChatScreenLayer } from './layers/chat-screen.layer';
@@ -37,7 +37,7 @@ export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new NegativePromptLayer(),
 ];
 
-export const DEFAULT_FORMATTERS: readonly PromptFormatter[] = [new OpenAIPromptFormatter(), new GooglePromptFormatter()];
+export const DEFAULT_FORMATTERS: readonly PromptFormatter[] = [new OpenAIPromptFormatter()];
 
 /**
  * The Prompt Engine. Pure and deterministic: same input + same presets ⇒ same PromptSpec.

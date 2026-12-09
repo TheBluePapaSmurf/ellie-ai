@@ -7,7 +7,7 @@ const valid = {
   attributes: { gender: 'gender-female', ageRange: 'age-35-44' },
   photos: photos(8),
   consent: true,
-  modelKey: 'google-gemini-3-1-flash-image',
+  modelKey: 'openai-gpt-image-2-5-flare',
   quality: 'standard',
 };
 

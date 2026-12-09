@@ -1,5 +1,4 @@
 import { FakeImageAdapter } from './fake/fake-image-adapter';
-import { GeminiImageAdapter } from './google/gemini-image-adapter';
 import { OpenAIImageAdapter } from './openai/openai-image-adapter';
 import type { ProviderAdapter, ProviderId } from './provider-adapter';
 import { ProviderAdapterRegistry } from './provider-registry';
@@ -7,7 +6,6 @@ import { ProviderAdapterRegistry } from './provider-registry';
 export interface ProviderConfig {
   openaiApiKey?: string;
   openaiProject?: string;
-  googleApiKey?: string;
   /** Route every provider to the free fake adapter (local dev, CI, E2E). */
   fake: boolean;
 }
@@ -25,7 +23,6 @@ export function createProviderRegistry(config: ProviderConfig): ProviderAdapterR
   if (config.openaiApiKey) {
     registry.register(new OpenAIImageAdapter({ apiKey: config.openaiApiKey, project: config.openaiProject }));
   }
-  if (config.googleApiKey) registry.register(new GeminiImageAdapter({ apiKey: config.googleApiKey }));
   return registry;
 }
 

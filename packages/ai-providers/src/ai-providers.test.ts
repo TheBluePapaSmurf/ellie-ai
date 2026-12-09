@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FakeImageAdapter, ProviderAdapterRegistry, ProviderError, supportsBatch } from './index';
+import { FakeImageAdapter, ProviderAdapterRegistry, ProviderError, supportsBatch, jsonAnswer } from './index';
 import { parseBatchLine } from './openai/openai-image-adapter';
 
 const request = {
@@ -60,5 +60,21 @@ describe('batch requests', () => {
     expect(blocked.state === 'failed' && blocked.error.kind).toBe('content_policy');
     const busy = parseBatchLine(JSON.stringify({ response: { status_code: 500, body: { error: { message: 'oops' } } } }));
     expect(busy.state === 'failed' && busy.error.kind).toBe('unavailable');
+  });
+});
+
+describe('jsonAnswer (OpenAI text responses)', () => {
+  it('takes the first message text that parses as JSON, skipping an extra empty message', () => {
+    const output = [
+      { type: 'reasoning' },
+      { type: 'message', content: [{ type: 'output_text', text: '' }] },
+      { type: 'message', content: [{ type: 'output_text', text: '{"slides":3}' }] },
+    ];
+    expect(jsonAnswer(output)).toEqual({ slides: 3 });
+  });
+
+  it('answers undefined when no message holds JSON', () => {
+    expect(jsonAnswer([{ type: 'message', content: [{ type: 'output_text', text: 'sorry' }] }])).toBeUndefined();
+    expect(jsonAnswer([])).toBeUndefined();
   });
 });

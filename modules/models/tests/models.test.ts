@@ -7,13 +7,13 @@ import { SeedModels } from '../server/seed-models';
 import seed from '../seed/models.json';
 
 const models = SeedModels.parse(seed);
-const flash = models.find((m) => m.key === 'google-gemini-3-1-flash-image')!;
+const flare = models.find((m) => m.key === 'openai-gpt-image-2-5-flare')!;
 
 describe('seed data', () => {
-  it('is valid, with unique keys and at least one enabled model per provider', () => {
+  it('is valid, with unique keys, OpenAI only (no Gemini for images or text)', () => {
     expect(new Set(models.map((m) => m.key)).size).toBe(models.length);
     expect(models.some((m) => m.provider === 'openai' && m.enabled)).toBe(true);
-    expect(models.some((m) => m.provider === 'google' && m.enabled)).toBe(true);
+    expect(models.filter((m) => m.provider !== 'openai')).toEqual([]);
   });
 
   it('gives every image model formats and prices, and has a text model for planning', () => {
@@ -27,32 +27,32 @@ describe('seed data', () => {
 
 describe('model rules', () => {
   it('charges half (rounded up) for batch delivery', () => {
-    expect(creditCostFor(flash, 'standard', 'batch')).toBe(20);
-    expect(creditCostFor(flash, 'standard', 'direct')).toBe(40);
+    expect(creditCostFor(flare, 'standard', 'batch')).toBe(10);
+    expect(creditCostFor(flare, 'standard', 'direct')).toBe(20);
     expect(batchCreditCost(75)).toBe(38);
     expect(batchCreditCost(20)).toBe(10);
   });
 
   it('allows adjusting (EDIT_SOURCE) only for models with the editing capability', () => {
-    expect(supportsReferenceRole(flash, 'EDIT_SOURCE')).toBe(true);
-    expect(supportsReferenceRole({ ...flash, capabilities: ['image'] }, 'EDIT_SOURCE')).toBe(false);
+    expect(supportsReferenceRole(flare, 'EDIT_SOURCE')).toBe(true);
+    expect(supportsReferenceRole({ ...flare, capabilities: ['image'] }, 'EDIT_SOURCE')).toBe(false);
   });
 
   it('prices per quality and rejects unknown qualities', () => {
-    expect(creditCostFor(flash, 'standard')).toBe(40);
-    expect(() => creditCostFor(flash, 'ultra')).toThrow(ValidationError);
+    expect(creditCostFor(flare, 'standard')).toBe(20);
+    expect(() => creditCostFor(flare, 'ultra')).toThrow(ValidationError);
   });
 
   it('rejects unsupported aspect ratios and disabled models', () => {
-    expect(() => assertModelSupports(flash, { aspectRatio: '9:16', quality: 'standard' })).not.toThrow();
-    expect(() => assertModelSupports(flash, { aspectRatio: '2:1', quality: 'standard' })).toThrow();
+    expect(() => assertModelSupports(flare, { aspectRatio: '9:16', quality: 'standard' })).not.toThrow();
+    expect(() => assertModelSupports(flare, { aspectRatio: '2:1', quality: 'standard' })).toThrow();
     expect(() =>
-      assertModelSupports({ ...flash, enabled: false }, { aspectRatio: '9:16', quality: 'standard' }),
+      assertModelSupports({ ...flare, enabled: false }, { aspectRatio: '9:16', quality: 'standard' }),
     ).toThrow(/not available/);
   });
 
   it('treats the product reference as universal and other roles as opt-in', () => {
-    const plain: ModelSpec = { ...flash, referenceRoles: [] };
+    const plain: ModelSpec = { ...flare, referenceRoles: [] };
     expect(supportsReferenceRole(plain, 'PRODUCT_REFERENCE')).toBe(true);
     expect(supportsReferenceRole(plain, 'AVATAR_IDENTITY_REFERENCE')).toBe(false);
   });
@@ -71,7 +71,7 @@ describe('ModelRegistry', () => {
     expect(b.some((m) => m.capabilities.includes('text'))).toBe(false);
 
     now = 2000;
-    await registry.get(flash.key);
+    await registry.get(flare.key);
     expect(findMany).toHaveBeenCalledTimes(2);
     await expect(registry.get('nope')).rejects.toThrow(/not found/);
   });

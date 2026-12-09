@@ -12,7 +12,6 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
     "openai": "^7.65.0"
   }
 }

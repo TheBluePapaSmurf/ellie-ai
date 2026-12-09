@@ -1,5 +1,5 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
-import { FakeTextAdapter, FakeTranscriber, GeminiTextAdapter, OpenAITranscriber, TextModelRegistry, type Transcriber } from '@ellie/ai-providers';
+import { FakeTextAdapter, FakeTranscriber, OpenAITextAdapter, OpenAITranscriber, TextModelRegistry, type Transcriber } from '@ellie/ai-providers';
 import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
 import { TEXT_MODELS, TRANSCRIBER } from '@ellie/nest-kit';
 import type { ApiEnv } from './env';
@@ -24,8 +24,8 @@ export class AiModule {
 }
 
 function createTextModels(env: ApiEnv): TextModelRegistry {
-  if (env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY) return new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer));
-  return new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY })]);
+  if (env.AI_FAKE_PROVIDERS || !env.OPENAI_API_KEY) return new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer));
+  return new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY, project: env.OPENAI_PROJECT_ID })]);
 }
 
 function createTranscriber(env: ApiEnv): Transcriber {

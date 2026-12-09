@@ -35,7 +35,7 @@ pnpm copy:eval --label=v2
 pnpm copy:compare --a=v1 --b=v2
 ```
 
-- `--dry-run` lists the cases and prints the first request. Text only: a full run is 32 cases and at most 64 text-model calls (Gemini Flash, a few cents). No images, no database.
+- `--dry-run` lists the cases and prints the first request. Text only: a full run is 32 cases and at most 64 text-model calls (the first text model, `gpt-6-luna`: a few cents). No images, no database.
 - `--only` filters per dimension: `--only='matcha,nl'` = matcha in Dutch, both kinds. In PowerShell put the value in quotes, or the comma splits it.
 - Runs resume like `quality:eval` (`--force` runs cases again). Results: `eval/runs/copy-<label>.json`.
 - Testing a change to the principles or the checks? Make the baseline from the previous commit (git worktree), same as for engine changes.

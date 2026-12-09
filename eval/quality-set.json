@@ -1,7 +1,7 @@
 {
   "description": "Fixed evaluation set for generation quality. Same products, scenarios and models on every run, so two runs differ only in what you changed (preset versions, engine code). Product photos are optional: put them in eval/products/<id>/ (cover first, sorted by file name).",
   "aspectRatio": "9:16",
-  "models": ["google-gemini-3-1-flash-image", "openai-gpt-image-2"],
+  "models": ["openai-gpt-image-2-5-flare", "openai-gpt-image-2"],
   "products": [
     {
       "id": "serum",

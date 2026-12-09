@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, createProviderRegistry, type BinaryImage, type ProviderId } from '@ellie/ai-providers';
+import { FakeTextAdapter, OpenAITextAdapter, TextModelRegistry, createProviderRegistry, type BinaryImage, type ProviderId } from '@ellie/ai-providers';
 import { createThumbnail } from '@ellie/imaging';
 import { aiEnv, baseEnv, loadEnv } from '@ellie/config';
 import { costPerImageUsd, providerParams, type ModelSpec } from '@ellie/mod-models/contracts';
@@ -214,7 +214,6 @@ async function main() {
   const registry = createProviderRegistry({
     openaiApiKey: env.OPENAI_API_KEY,
     openaiProject: env.OPENAI_PROJECT_ID,
-    googleApiKey: env.GOOGLE_AI_API_KEY,
     fake: env.AI_FAKE_PROVIDERS,
   });
   const save = () => writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, updatedAt: new Date().toISOString() }, null, 2)}\n`);
@@ -267,7 +266,7 @@ async function main() {
 async function productLooks(
   products: readonly { id: string; brand: string; name: string; description: string | null }[],
   cached: Record<string, string>,
-  env: { AI_FAKE_PROVIDERS: boolean; GOOGLE_AI_API_KEY?: string },
+  env: { AI_FAKE_PROVIDERS: boolean; OPENAI_API_KEY?: string; OPENAI_PROJECT_ID?: string },
   dryRun: boolean,
 ): Promise<Record<string, string>> {
   const looks: Record<string, string> = { ...cached };
@@ -281,7 +280,7 @@ async function productLooks(
   if (!model) throw new Error('No text model in the seed models');
   const registry = env.AI_FAKE_PROVIDERS
     ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
-    : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY! })]);
+    : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY!, project: env.OPENAI_PROJECT_ID })]);
   const writer = new ProductLookWriterV1();
   for (const product of todo) {
     const photos = [...productPhotos(product.id).values()].slice(0, PRODUCT_LOOK_PHOTOS);

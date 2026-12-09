@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Redis } from 'ioredis';
-import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
+import { FakeTextAdapter, OpenAITextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
 import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/server';
 import { PrismaUserDirectory } from '@ellie/mod-auth/server';
@@ -70,13 +70,12 @@ async function main() {
     fake: env.AI_FAKE_PROVIDERS,
     openaiApiKey: env.OPENAI_API_KEY,
     openaiProject: env.OPENAI_PROJECT_ID,
-    googleApiKey: env.GOOGLE_AI_API_KEY,
   });
   // Text models: carousel photo focus (vision) and Daily Drops (planning, captions).
   const textModels =
-    env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY
+    env.AI_FAKE_PROVIDERS || !env.OPENAI_API_KEY
       ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
-      : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY })]);
+      : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY, project: env.OPENAI_PROJECT_ID })]);
   logger.info({ fakeProviders: env.AI_FAKE_PROVIDERS }, 'AI providers configured');
 
   // --- module services ---

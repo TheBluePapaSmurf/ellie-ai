@@ -24,7 +24,7 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Auth: every API route requires a session (global SessionGuard); mark open routes with `@Public()`.
 - Seeds: `pnpm db:seed` (apps/worker/src/seed.ts) inserts models + prompt presets idempotently; never overwrites admin edits. To change a preset, add a new `version` in modules/prompt-library/seed.
 - Template example images: `modules/templates/previews/<id>.webp` (committed; `pnpm presets:previews --only=templates`). `pnpm db:seed` uploads them under content-hashed keys; the templates API reads the folder once at startup (`TemplateDto.previewUrl`, `GET /api/templates/previews` incl. internal templates such as the carousel for Daily Drops).
-- Preset example images: `pnpm presets:previews` generates them ONCE (real Gemini Flash, ≈ $0.08 each; `--dry-run`, `--only=styles/anime`, `--force`) into modules/prompt-library/seed/previews (committed). `pnpm db:seed` uploads them per environment under content-hashed keys and links every version; no generation needed on deploy.
+- Preset example images: `pnpm presets:previews` generates them ONCE (real GPT Image 2.5 Flare, the model's `costPerImageUsd` each; the committed ones were made with Gemini before 2026-12-09; `--dry-run`, `--only=styles/anime`, `--force`) into modules/prompt-library/seed/previews (committed). `pnpm db:seed` uploads them per environment under content-hashed keys and links every version; no generation needed on deploy.
 - Quality evaluation (see eval/README.md): `pnpm quality:eval --label=… [--pin=styles/ugc@1]` runs the fixed set in eval/quality-set.json through the real engine + models (paid; `--dry-run` first); `pnpm quality:compare --a=… --b=…` makes a blind A/B sheet. Judge a preset or engine change with it before shipping.
 - Prompt text is server-only: `PresetDto`/`AiModelDto` must never carry fragments, rate limits or provider ids (tests enforce).
 - Prompt Engine changes: update snapshots with `pnpm vitest run -u` and review the diff; bump `ENGINE_VERSION` when output changes.
@@ -42,6 +42,11 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - GCS lifecycle rule: delete `.zip` objects (`matchesSuffix: [".zip"]`) older than 1 day — media zip exports; their download links last 15 minutes.
 - Cloud Run service account needs `iam.serviceAccounts.signBlob` on itself to create V4 signed URLs.
 
+## AI providers: OpenAI only (user decision 2026-12-09)
+- Gemini is NOT used for any image or text generation (too expensive); it may come back only for a future video studio. `packages/ai-providers` has only OpenAI adapters (+ fake): `OpenAIImageAdapter`, `OpenAITextAdapter` (Responses API, non-strict `json_schema`, images as data URLs, picks the first message that parses as JSON, drops `temperature` for models that refuse it), `OpenAITranscriber`. No `GOOGLE_AI_API_KEY`.
+- Text model = registry row `openai-text-luna` (`gpt-6-luna`, $0.10/$0.50 per 1M tokens); callers take the first enabled `text` model by `sortOrder`, so swapping it is an admin/registry change. Migration `20261213120000_remove_gemini` disabled the `google` rows (kept: old jobs, media and usage charges name them), added the text row and moved `daily_schedules`/`avatars` off Gemini keys. `ModelProvider` keeps `google` for those rows only; there is no Google prompt formatter or adapter.
+- Judged with `pnpm copy:eval --label=luna-v2` vs `copy-v2` (Gemini): 32/32 cases, 0 review notes left either way; blind sheet `eval/runs/copy-compare-copy-v2-vs-luna-v2.html`.
+
 ## Generation pipeline (phase 4)
 - Flow: API validates + builds prompts → ONE transaction (credit holds + job/items + outbox) → outbox relay (worker) → BullMQ → GenerationProcessor.
 - Item status machine lives in `modules/generation/domain/lifecycle.ts`; never write statuses that `canTransition` doesn't allow.
@@ -49,7 +54,7 @@ Plan & architecture: `docs/PLAN.md` (source of truth for scope and phasing).
 - Uncertain provider outcomes (possibly billed): max 1 retry; the user is charged once per item (hold per item).
 - `pnpm test:int` runs pipeline tests against a SEPARATE database (`ellie_test`, override with TEST_DATABASE_URL; migrated automatically) so a running dev worker never races test data. Needs `pnpm infra:up`. CI runs them too.
 - Dev restarts (nodemon, see nodemon.json) kill in-flight jobs hard on Windows; recovery takes model timeout + 60s (redelivery) or ≤5 min (reconciler). Don't use `node --watch`: it also watches node_modules and restarts spuriously on Windows.
-- `AI_FAKE_PROVIDERS=true` (default) = free fake images; set false in .env and restart the worker for real OpenAI/Gemini calls.
+- `AI_FAKE_PROVIDERS=true` (default) = free fake images; set false in .env and restart the worker for real OpenAI calls.
 
 ## Media & editor (phase 5)
 - Media assets keep the ORIGINAL untouched; an edit is a JSON layer document (editor module) rendered server-side into the asset's "display" version (media module owns storage + variants).

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`whatsapp chat > prompt / google 1`] = `
+exports[`whatsapp chat > prompt / openai-gpt-image-2 1`] = `
 {
   "engineVersion": "1.23.0",
   "layerTrace": [
@@ -8,20 +8,26 @@ exports[`whatsapp chat > prompt / google 1`] = `
     "product-consistency",
     "content-rules",
     "negative",
-    "format:google",
+    "format:openai",
   ],
   "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
   },
   "positive": "A realistic, full-screen smartphone screenshot of a one-to-one chat in a WhatsApp-style messaging app, used as a TikTok Shop ad. It must look exactly like a real screenshot: a flat, pixel-sharp app interface filling the whole image, straight on, with the system font of the phone, no phone frame, no hands, no perspective, no reflections.
 
-From top to bottom: the phone status bar (time "21:22", signal, wifi and battery icons); the chat header with a back arrow, a round profile picture with the initial "D", the name "Daan" in bold with "online" below it, and video-call and phone icons on the right; the chat area on the classic beige chat wallpaper with a faint doodle pattern; at the bottom the message bar with a "Bericht" field, an emoji icon and a round green microphone button.
-
-Use the attached images as references: image 1 shows the product (reproduce it exactly).
+Reference images: image 1 shows the product (reproduce it exactly).
 
 The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+From top to bottom: the phone status bar (time "21:22", signal, wifi and battery icons); the chat header with a back arrow, a round profile picture with the initial "D", the name "Daan" in bold with "online" below it, and video-call and phone icons on the right; the chat area on the classic beige chat wallpaper with a faint doodle pattern; at the bottom the message bar with a "Bericht" field, an emoji icon and a round green microphone button.
 
 The conversation, top to bottom. First a small centred date chip reading "Vandaag". Messages from Daan are white bubbles on the left; my messages are light-green bubbles on the right with two small blue check marks. Every bubble has its time in small grey digits in its lower-right corner. Consecutive messages from the same sender sit close together.
 1. Left, white bubble (21:14): "Yo man, hoe ruik jij altijd zo lekker?? 👀"
@@ -34,7 +40,7 @@ The conversation, top to bottom. First a small centred date chip reading "Vandaa
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Do not include: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "negative-prompts/general": 1,
   },
@@ -50,7 +56,7 @@ Do not include: phone bezel, hands holding a phone, tilted or angled screen, per
 }
 `;
 
-exports[`whatsapp chat > prompt / openai 1`] = `
+exports[`whatsapp chat > prompt / openai-gpt-image-2-5-flare 1`] = `
 {
   "engineVersion": "1.23.0",
   "layerTrace": [
