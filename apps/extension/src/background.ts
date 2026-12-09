@@ -5,6 +5,7 @@ import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/cont
 import { LOST_CONTACT_WAIT_MS, leftForm, onUploadForm, outcomeAfterLostContact } from './delivery';
 import { accountMismatchText, sameTikTokAccount, type SchedulerAccountDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import type { AccountCheck, AccountReadRequest, AccountSeenMessage, FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ProgressMessage, ProgressPhase, RoundSummary, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
+import { postNumber } from './popup-view';
 import { plainReason } from './reasons';
 import type { AccountRead } from './studio/account';
 import type { ShowcaseRead } from './showcase/reader';
@@ -119,7 +120,9 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage |
       return state();
     }
     case 'stop': {
-      const { round } = await loadSettings();
+      const { round, automatic } = await loadSettings();
+      // Pressed again while the running post is being finished: already stopping, nothing new to say.
+      if (!round && !automatic) return state();
       await saveSettings({ automatic: false, round: null });
       await addLog(busy ? 'Gestopt. De post die nu bezig is wordt nog afgemaakt, daarna niets meer.' : 'Gestopt. Er wordt niets ingepland tot je weer op start klikt.', 'info');
       if (round) await finishRound(round.mode, 'Je hebt het inplannen gestopt.');
@@ -143,7 +146,7 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage |
       return state();
     case 'set-slow-upload':
       await saveSettings({ slowUpload: message.slowUpload });
-      await addLog(message.slowUpload ? 'Rustig uploaden staat aan: foto’s gaan één voor één, met langere pauzes.' : 'Rustig uploaden staat uit: foto’s gaan tegelijk (één voor één alleen bij een nieuwe poging).', 'info');
+      await addLog(message.slowUpload ? 'Rustig uploaden staat aan: TikTok krijgt meer tijd per foto en de extensie wacht langer tussen de stappen.' : 'Rustig uploaden staat uit: normale snelheid.', 'info');
       return state();
     case 'disconnect':
       await saveSettings({ token: null, account: null });
@@ -360,7 +363,7 @@ async function tick(trigger: Trigger): Promise<void> {
     const ref: PostRef = { id: claim.task.id, productName: claim.task.productName, scheduledAt: claim.task.scheduledAt };
     await saveSettings({
       inFlight: { task: ref, startedAt: started, finalClick: null },
-      progress: { taskId: ref.id, productName: ref.productName, index: (round?.handled ?? 0) + 1, total: round?.planned ?? null, phase: 'opening', uploadAttempt: 0 },
+      progress: { taskId: ref.id, productName: ref.productName, ...postNumber(round, ref.id), phase: 'opening', uploadAttempt: 0 },
     });
     const result = await keepingAwake(() =>
       scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off', slowUpload: settings.slowUpload }),
@@ -369,7 +372,10 @@ async function tick(trigger: Trigger): Promise<void> {
     await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null, progress: null });
     // A round counts the posts it handled (the one given back for the account check doesn't count).
     const current = (await loadSettings()).round;
-    if (current && !(result.outcome === 'blocked')) await saveSettings({ round: { ...current, handled: (current.handled ?? 0) + 1 } });
+    if (current && !(result.outcome === 'blocked') && !(current.handledIds ?? []).includes(ref.id)) {
+      const handledIds = [...(current.handledIds ?? []), ref.id];
+      await saveSettings({ round: { ...current, handled: handledIds.length, handledIds } });
+    }
     finalClicks.delete(claim.task.id);
     await sendPendingReport();
     if (result.outcome === 'blocked' && result.step === 'tiktok-account') {
@@ -783,3 +789,4 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 }
+

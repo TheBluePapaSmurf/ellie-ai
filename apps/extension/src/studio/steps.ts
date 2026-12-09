@@ -151,10 +151,19 @@ export interface UploadOptions {
  */
 async function upload(images: TaskImage[], options: UploadOptions): Promise<number> {
   let problem = '';
+  missingSince = null;
+  formAddsPhotos = null;
   for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
     options.onAttempt?.(attempt);
     if (attempt > 1) await removePhotos();
-    const outcome = options.slow || attempt > 1 ? await uploadOneByOne(images) : await uploadAll(images);
+    let outcome = (options.slow || attempt > 1) && formAddsPhotos !== false ? await uploadOneByOne(images) : await uploadAll(images, options.slow);
+    if (outcome === NO_ADD_FIELD) {
+      // TikTok's form has no upload field of its own (its "+" opens a file dialog, which the
+      // extension never does): all photos go in again at once, from the upload page.
+      formAddsPhotos = false;
+      await removePhotos();
+      outcome = await uploadAll(images, options.slow);
+    }
     if (!outcome) {
       await pause(500, 900);
       return attempt;
@@ -192,18 +201,47 @@ function photoProblem(expected: number): string {
   return `TikTok didn’t store ${which}${state.failedShown ? ' (TikTok shows an upload error)' : ''}`;
 }
 
+/**
+ * While photos go in, TikTok shows a loading screen with neither the upload field nor the form for a
+ * few seconds (the upload page is replaced by the form). That is not a crash: only a page that stays
+ * without both for CRASH_GRACE_MS counts as TikTok's error page.
+ */
+export const CRASH_GRACE_MS = 15_000;
+let missingSince: number | null = null;
+/** Whether the form has an upload field that ADDS a photo (null = not seen yet on this page). */
+let formAddsPhotos: boolean | null = null;
+/** uploadOneByOne's answer when the form has no upload field to add the next photo with. */
+const NO_ADD_FIELD = 'no-add-field';
+
 function crashCheck(): void {
-  if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
+  if (!studioCrashed()) {
+    missingSince = null;
+    return;
+  }
+  const now = Date.now();
+  missingSince ??= now;
+  if (now - missingSince >= CRASH_GRACE_MS) {
+    missingSince = null;
+    throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
+  }
 }
 
-/** The upload field: the empty upload page's, or the form's own (adds a photo). Never clicks a file dialog open. */
+/**
+ * The upload page's field (also after every photo was removed: TikTok then shows the upload page
+ * again, or its Photos tab brings it back). Never clicks a file dialog open.
+ */
 async function photoInput(): Promise<HTMLInputElement | null> {
-  if (!document.querySelector(STUDIO.fileInput) && !document.querySelector(STUDIO.form)) {
+  if (!document.querySelector(STUDIO.fileInput)) {
     const tab = byText(document, STUDIO.photosTab, STUDIO.photosTabTexts);
     if (tab) click(tab);
     await pause();
   }
   return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.fileInput), 'upload', '', 20_000).catch(() => null);
+}
+
+/** The form's own upload field (adds a photo), if TikTok has one in the page. */
+async function formPhotoInput(): Promise<HTMLInputElement | null> {
+  return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.fileInput), 'upload', '', 5_000).catch(() => null);
 }
 
 function putFiles(input: HTMLInputElement, images: readonly TaskImage[]): void {
@@ -214,7 +252,7 @@ function putFiles(input: HTMLInputElement, images: readonly TaskImage[]): void {
 }
 
 /** All photos at once (the normal, fast way). Null = done; otherwise why not. */
-async function uploadAll(images: TaskImage[]): Promise<string | null> {
+async function uploadAll(images: TaskImage[], slow = false): Promise<string | null> {
   const input = await photoInput();
   if (!input) return 'The photo upload field wasn’t found';
   putFiles(input, images);
@@ -234,7 +272,8 @@ async function uploadAll(images: TaskImage[]): Promise<string | null> {
   if (!shown) return `TikTok didn’t accept the photos (${photoProblem(images.length)})`;
   // TikTok stores the photos after the form appears; filling in too early loses work (TikTok redraws
   // the form). A fixed wait per photo, then a while longer for the "stored" marker.
-  const settled = Date.now() + UPLOAD_WAIT_PER_IMAGE_MS * images.length;
+  // "Rustig uploaden" without one-at-a-time (no upload field in the form): TikTok gets longer per photo.
+  const settled = Date.now() + UPLOAD_WAIT_PER_IMAGE_MS * images.length * (slow ? SLOW_PACE : 1);
   while (Date.now() < settled) {
     crashCheck();
     if (allPhotosStored(images.length)) break;
@@ -249,8 +288,9 @@ async function uploadAll(images: TaskImage[]): Promise<string | null> {
  */
 async function uploadOneByOne(images: TaskImage[]): Promise<string | null> {
   for (const [i, image] of images.entries()) {
-    const input = await photoInput();
-    if (!input) return `The upload field for photo ${i + 1} wasn’t found`;
+    const input = i === 0 ? await photoInput() : await formPhotoInput();
+    if (!input) return i === 0 ? 'The photo upload field wasn’t found' : NO_ADD_FIELD;
+    if (i > 0) formAddsPhotos = true;
     putFiles(input, [image]);
     const added = await waitFor(
       () => {

@@ -25,8 +25,10 @@ export interface ManualRound {
   retry: boolean;
   /** Posts the confirmation screen announced (for "Post 3 van 25"); absent = unknown. */
   planned?: number;
-  /** Posts this round has handled so far. */
+  /** Posts this round has handled so far (each post once, also when it was tried twice). */
   handled?: number;
+  /** Ids of the posts this round handled (a post retried after a crash counts once). */
+  handledIds?: string[];
 }
 
 /** Where the post in progress is, for the popup ("Post 3 van 25 – foto’s uploaden…"). */
