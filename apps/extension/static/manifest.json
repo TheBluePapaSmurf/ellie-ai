@@ -7,6 +7,7 @@
   "host_permissions": ["__APP__/*", "https://www.tiktok.com/*", "https://storage.googleapis.com/*", "__DEV_STORAGE__"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
+    { "matches": ["https://www.tiktok.com/tiktokstudio/*"], "js": ["studio-bridge.js"], "run_at": "document_idle", "world": "MAIN" },
     { "matches": ["https://www.tiktok.com/tiktokstudio/*"], "js": ["studio.js"], "run_at": "document_idle" },
     { "matches": ["__APP__/extension/connect*", "__APP__/admin/extension/connect*"], "js": ["connect.js"], "run_at": "document_idle" }
   ],

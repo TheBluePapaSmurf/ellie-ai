@@ -4,9 +4,10 @@ import { descriptionComplete, missingFromDescription } from './description';
 import { hashtagList, suggestionToChoose } from './hashtag-list';
 import { cleanLinkName } from './link-name';
 import { nameScreen } from './name-screen';
-import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, pacedSleep, setPace, sleep, topModal, visible, waitFor } from './dom';
+import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, pacedSleep, setPace, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
+import { isFailedStatus } from './photo-asset';
 import { STUDIO } from './selectors';
 
 /** How long to wait for TikTok's suggestion list after a typed hashtag. */
@@ -16,6 +17,12 @@ export const HASHTAG_LIST_WAIT_MS = 4_000;
 export const UPLOAD_WAIT_PER_IMAGE_MS = 30_000;
 /** After that, at most this long for TikTok's "photo stored" marker (a background tab may never show it). */
 export const UPLOAD_MARKER_MAX_MS = 60_000;
+/**
+ * Only when TikTok's photo state can't be read at all (page-bridge.ts found no React data, e.g. after a
+ * TikTok update): the photos count as stored once the number is right and this long per photo passed
+ * (how 0.4.0 worked). A photo TikTok reports as failed or still uploading never counts.
+ */
+export const UNKNOWN_SETTLE_PER_IMAGE_MS = 10_000;
 /** Upload attempts in all: the first, then at most 2 fresh uploads (one photo at a time). */
 export const UPLOAD_ATTEMPTS = 3;
 /** Pause after each stored photo when uploading one at a time. */
@@ -173,23 +180,50 @@ async function upload(images: TaskImage[], options: UploadOptions): Promise<numb
   throw new StepError('upload', `${problem} (after ${UPLOAD_ATTEMPTS} upload attempts)`);
 }
 
-/** The photos in the form, how many TikTok stored, and the first one it didn't (1-based, 0 = none). */
-export function photoState(root: ParentNode = document): { count: number; stored: number; firstMissing: number; failedShown: boolean } {
+export interface PhotoState {
+  count: number;
+  /** TikTok reports these stored (`success` + a `tos-` uri, or a restored draft's `tos-` id). */
+  stored: number;
+  /** No state readable at all (page-bridge.ts saw no React data for them). */
+  unknown: number;
+  /** TikTok reports these as failed. */
+  failed: number;
+  /** The first photo that isn't stored (1-based, 0 = none). */
+  firstMissing: number;
+  failedShown: boolean;
+}
+
+/** One photo item: stored, failed, still busy (TikTok reports a state) or unknown (no state). */
+function itemState(item: Element): 'stored' | 'failed' | 'busy' | 'unknown' {
+  if ((item.getAttribute('data-id') ?? '').includes(STUDIO.uploadedMarker)) return 'stored';
+  const status = item.getAttribute(STUDIO.photoStatusAttr);
+  if (status === null) return 'unknown';
+  if (status === STUDIO.photoStoredStatus && (item.getAttribute(STUDIO.photoUriAttr) ?? '').includes(STUDIO.uploadedMarker)) return 'stored';
+  return isFailedStatus(status) ? 'failed' : 'busy';
+}
+
+/** The photos in the form and what TikTok reports for them. */
+export function photoState(root: ParentNode = document): PhotoState {
   const items = Array.from(root.querySelectorAll(STUDIO.photoItem));
-  const isStored = (item: Element) => (item.getAttribute('data-id') ?? '').includes(STUDIO.uploadedMarker);
-  const missing = items.findIndex((item) => !isStored(item));
+  const states = items.map(itemState);
+  const count = (state: string) => states.filter((s) => s === state).length;
   return {
     count: items.length,
-    stored: items.filter(isStored).length,
-    firstMissing: missing + 1,
-    failedShown: items.some((item) => !isStored(item) && item.querySelector(STUDIO.photoFailed) !== null),
+    stored: count('stored'),
+    unknown: count('unknown'),
+    failed: count('failed'),
+    firstMissing: states.findIndex((s) => s !== 'stored') + 1,
+    failedShown: count('failed') > 0 || items.some((item, i) => states[i] !== 'stored' && item.querySelector(STUDIO.photoFailed) !== null),
   };
 }
 
-/** Exactly `expected` photos, all stored by TikTok. */
-export function allPhotosStored(expected: number, root: ParentNode = document): boolean {
+/**
+ * Exactly `expected` photos, all stored by TikTok. `acceptUnknown`: photos whose state can't be read
+ * count as stored too (only after UNKNOWN_SETTLE_PER_IMAGE_MS per photo; never failed or busy ones).
+ */
+export function allPhotosStored(expected: number, root: ParentNode = document, acceptUnknown = false): boolean {
   const state = photoState(root);
-  return state.count === expected && state.stored === expected;
+  return state.count === expected && state.stored + (acceptUnknown ? state.unknown : 0) === expected;
 }
 
 /** Why the photos aren't complete, in one line (for the log and Ellie). */
@@ -236,12 +270,12 @@ async function photoInput(): Promise<HTMLInputElement | null> {
     if (tab) click(tab);
     await pause();
   }
-  return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.fileInput), 'upload', '', 20_000).catch(() => null);
+  return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.addPhotosInput), 'upload', '', 20_000).catch(() => null);
 }
 
 /** The form's own upload field (adds a photo), if TikTok has one in the page. */
 async function formPhotoInput(): Promise<HTMLInputElement | null> {
-  return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.fileInput), 'upload', '', 5_000).catch(() => null);
+  return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.addPhotosInput), 'upload', '', 5_000).catch(() => null);
 }
 
 function putFiles(input: HTMLInputElement, images: readonly TaskImage[]): void {
@@ -273,13 +307,11 @@ async function uploadAll(images: TaskImage[], slow = false): Promise<string | nu
   // TikTok stores the photos after the form appears; filling in too early loses work (TikTok redraws
   // the form). A fixed wait per photo, then a while longer for the "stored" marker.
   // "Rustig uploaden" without one-at-a-time (no upload field in the form): TikTok gets longer per photo.
-  const settled = Date.now() + UPLOAD_WAIT_PER_IMAGE_MS * images.length * (slow ? SLOW_PACE : 1);
-  while (Date.now() < settled) {
-    crashCheck();
-    if (allPhotosStored(images.length)) break;
-    await sleep(1000);
-  }
-  return (await storedWithin(images.length, UPLOAD_MARKER_MAX_MS)) ? null : photoProblem(images.length);
+  // TikTok reports each photo's state (page-bridge.ts): usually stored within seconds. A photo TikTok
+  // reports as failed ends the wait at once; a photo still uploading gets the full time.
+  const pace = slow ? SLOW_PACE : 1;
+  const stored = await storedWithin(images.length, UPLOAD_WAIT_PER_IMAGE_MS * images.length * pace + UPLOAD_MARKER_MAX_MS, UNKNOWN_SETTLE_PER_IMAGE_MS * images.length * pace);
+  return stored ? null : photoProblem(images.length);
 }
 
 /**
@@ -307,21 +339,26 @@ async function uploadOneByOne(images: TaskImage[]): Promise<string | null> {
     if (!added) return `TikTok didn’t accept photo ${i + 1} of ${images.length}`;
     // The field must ADD a photo: one that replaced the previous ones would leave a half carousel.
     if (photoState().count !== i + 1) return `TikTok shows ${photoState().count} photos after adding photo ${i + 1} of ${images.length}`;
-    if (!(await storedWithin(i + 1, UPLOAD_MARKER_MAX_MS + UPLOAD_WAIT_PER_IMAGE_MS))) {
+    if (!(await storedWithin(i + 1, UPLOAD_MARKER_MAX_MS + UPLOAD_WAIT_PER_IMAGE_MS, UNKNOWN_SETTLE_PER_IMAGE_MS * SLOW_PACE))) {
       return `TikTok didn’t store photo ${i + 1} of ${images.length}${photoState().failedShown ? ' (TikTok shows an upload error)' : ''}`;
     }
     await pacedSleep(ONE_BY_ONE_PAUSE_MS);
     await pause();
   }
-  return allPhotosStored(images.length) ? null : photoProblem(images.length);
+  return allPhotosStored(images.length, document, true) ? null : photoProblem(images.length);
 }
 
-/** Waits until exactly `count` photos are in the form and all stored. */
-async function storedWithin(count: number, timeoutMs: number): Promise<boolean> {
+/**
+ * Waits until exactly `count` photos are in the form and all stored. False at once when TikTok reports
+ * a failed photo. Photos without readable state count as stored after `unknownSettleMs`.
+ */
+async function storedWithin(count: number, timeoutMs: number, unknownSettleMs = 0): Promise<boolean> {
+  const acceptUnknownAt = Date.now() + unknownSettleMs;
   return waitFor(
     () => {
       crashCheck();
-      return allPhotosStored(count);
+      if (photoState().failed > 0) throw new StepError('upload', 'TikTok reports a failed photo');
+      return allPhotosStored(count, document, Date.now() >= acceptUnknownAt);
     },
     'upload',
     '',
@@ -344,7 +381,9 @@ async function removePhotos(): Promise<void> {
     if (!last) return;
     const remove = last.querySelector(STUDIO.photoDelete);
     if (!remove) throw new StepError('upload', 'A photo that TikTok didn’t store couldn’t be removed (no delete button)');
-    click(remove);
+    // A plain click only: pointer/mouse-down would reach TikTok's draggable photo row and may start a
+    // drag that moves photos instead of removing one.
+    (remove as HTMLElement).click();
     await pause(300, 600);
     // TikTok may ask to confirm removing a photo; its primary button removes it (never posts).
     const confirm = topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary);

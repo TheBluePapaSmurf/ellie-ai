@@ -10,6 +10,11 @@ export const STUDIO = {
   photosTab: '[role="tab"]',
   photosTabTexts: ['Photos', 'Foto’s', "Foto's"],
   fileInput: 'input[type="file"][accept*="image"]',
+  /**
+   * The field that ADDS photos (`multiple`). The form also has a single-photo field (no `multiple`)
+   * that REPLACES a photo: a photo put there vanished again (measured 2026-12-09). Never use that one.
+   */
+  addPhotosInput: 'input[type="file"][accept*="image"][multiple]',
   /** Shown on TikTok's login page instead of Studio. */
   loginHints: ['/login', 'passport'],
 
@@ -22,9 +27,16 @@ export const STUDIO = {
 
   /** The post form (after the photos are uploaded). */
   form: '[data-e2e="caption_container"]',
-  /** One per photo; `data-id` holds TikTok's stored image ("…tos-…") once the upload is done. */
+  /**
+   * One per photo. A fresh upload's `data-id` is `file_…` and STAYS that; TikTok's state lives in React
+   * (`asset.status` 'success', `asset.uri` 'tos-…'), copied onto the item by page-bridge.ts as the two
+   * attributes below. A restored draft's `data-id` holds the stored image ("backfill:tos-…").
+   */
   photoItem: '[class*="photoItem-"]',
   uploadedMarker: 'tos-',
+  photoStatusAttr: 'data-ellie-status',
+  photoUriAttr: 'data-ellie-uri',
+  photoStoredStatus: 'success',
   /** The photo's trash button (fixture: `deleteButton-…`, aria-label "Delete photo"). */
   photoDelete: '[class*="deleteButton-"]',
   /**
