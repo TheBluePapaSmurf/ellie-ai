@@ -121,3 +121,43 @@ describe('photos in the form (captured HTML)', () => {
     expect(allPhotosStored(2, document, true)).toBe(false);
   });
 });
+
+describe('ready for an action', () => {
+  it('TikTok’s idle buttons (loading-false) are ready; disabled, busy or loading ones are not', async () => {
+    const { ready } = await import('../src/studio/dom');
+    document.body.innerHTML = `
+      <button id="idle"><div class="Button__content Button__content--loading-false">Volgende</div></button>
+      <button id="loading"><div class="Button__content Button__content--loading-true">Volgende</div></button>
+      <button id="disabled" disabled>Volgende</button>
+      <button id="aria" aria-disabled="true">Volgende</button>
+      <div aria-busy="true"><button id="busy">Volgende</button></div>
+      <button id="spinner"><span class="TUXSpinner"></span></button>`;
+    const byId = (id: string) => document.getElementById(id);
+    expect(ready(byId('idle'))).toBe(true);
+    for (const id of ['loading', 'disabled', 'aria', 'busy', 'spinner']) expect(ready(byId(id)), id).toBe(false);
+    expect(ready(null)).toBe(false);
+  });
+});
+
+describe('settle', () => {
+  it('waits until the page stops changing, at most the maximum', async () => {
+    const { settle } = await import('../src/studio/dom');
+    document.body.innerHTML = '<div id="x"></div>';
+    const x = document.getElementById('x')!;
+    let changes = 0;
+    const timer = setInterval(() => {
+      if (++changes <= 3) x.textContent = String(changes);
+    }, 100);
+    const waited = await settle(200, 2_000);
+    clearInterval(timer);
+    expect(changes).toBeGreaterThanOrEqual(3);
+    expect(waited).toBeGreaterThanOrEqual(450);
+    expect(waited).toBeLessThan(1_500);
+    // A page that never goes quiet: the maximum.
+    const busy = setInterval(() => (x.textContent = String(Math.random())), 50);
+    const capped = await settle(200, 600);
+    clearInterval(busy);
+    expect(capped).toBeGreaterThanOrEqual(590);
+    expect(capped).toBeLessThan(1_000);
+  });
+});

@@ -4,7 +4,7 @@ import { descriptionComplete, missingFromDescription } from './description';
 import { hashtagList, suggestionToChoose } from './hashtag-list';
 import { cleanLinkName } from './link-name';
 import { nameScreen } from './name-screen';
-import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, pacedSleep, setPace, topModal, visible, waitFor } from './dom';
+import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pressKey, ready, resetWaits, setInputValue, settled, topModal, waitFor, waitReady } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { isFailedStatus } from './photo-asset';
@@ -25,8 +25,6 @@ export const UPLOAD_MARKER_MAX_MS = 60_000;
 export const UNKNOWN_SETTLE_PER_IMAGE_MS = 10_000;
 /** Upload attempts in all: the first, then at most 2 fresh uploads (one photo at a time). */
 export const UPLOAD_ATTEMPTS = 3;
-/** Pause after each stored photo when uploading one at a time. */
-export const ONE_BY_ONE_PAUSE_MS = 3_000;
 /** The last check before the final click waits this long for photos TikTok is still storing. */
 const FINAL_PHOTO_CHECK_MS = 30_000;
 /** Times the description is written again when TikTok lost (part of) it. */
@@ -43,18 +41,13 @@ export interface PostOptions {
   testMode: boolean;
   asDraft: boolean;
   music?: MusicChoice;
-  /** "Rustig uploaden": photos one at a time, and calmer pauses throughout. */
-  slowUpload?: boolean;
   announce?: AnnounceFinalClick;
   /** Where the post is (for the popup); never fails the post. */
   onProgress?: (phase: ProgressPhase, uploadAttempt?: number) => void;
 }
 
-/** Pauses are this much longer with "Rustig uploaden". */
-export const SLOW_PACE = 1.8;
-
 export async function schedulePost(task: PostTaskDto, images: TaskImage[], options: PostOptions): Promise<StepResult> {
-  const { testMode, asDraft, music = 'off', slowUpload = false, announce = async () => undefined } = options;
+  const { testMode, asDraft, music = 'off', announce = async () => undefined } = options;
   const progress = (phase: ProgressPhase, uploadAttempt?: number) => {
     try {
       options.onProgress?.(phase, uploadAttempt);
@@ -64,12 +57,11 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], optio
   };
   const caption = postCaption(task.caption);
   const hashtags = postHashtags(task.hashtags);
-  setPace(slowUpload ? SLOW_PACE : 1);
+  const waitLog = resetWaits();
   let uploadAttempts = 0;
   try {
     await ensureLoggedIn();
     await upload(images, {
-      slow: slowUpload,
       onAttempt: (attempt) => {
         uploadAttempts = attempt;
         progress('upload', attempt);
@@ -100,15 +92,18 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], optio
     };
     if (testMode) {
       await step(prepare);
-      return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts };
+      return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary() };
     }
-    const finalClick: FinalClick = { productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts };
+    const finalClick: FinalClick = { productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary() };
     const final: FinalStep = { prepare, announce: () => announce(finalClick) };
     await step(() => (savedAs === 'scheduled' ? confirmSchedule(final) : saveDraft(final)));
-    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts };
+    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary() };
   } catch (error) {
-    if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message, uploadAttempts };
-    return { outcome: 'failed', step: 'unexpected', error: String(error instanceof Error ? error.message : error), uploadAttempts };
+    // The longest waits go along with the error: where the post got stuck, and for how long.
+    const waited = waitLog.longest();
+    const withWaits = (message: string) => (waited ? `${message} [longest waits: ${waited}]` : message);
+    if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: withWaits(error.message), uploadAttempts, waits: waitLog.summary() };
+    return { outcome: 'failed', step: 'unexpected', error: withWaits(String(error instanceof Error ? error.message : error)), uploadAttempts, waits: waitLog.summary() };
   }
 }
 
@@ -143,8 +138,6 @@ async function ensureLoggedIn(): Promise<void> {
 }
 
 export interface UploadOptions {
-  /** "Rustig uploaden": every attempt one photo at a time (otherwise only the retries). */
-  slow: boolean;
   /** Called when an attempt starts (1-based), for the popup's progress line. */
   onAttempt?: (attempt: number) => void;
 }
@@ -152,7 +145,7 @@ export interface UploadOptions {
 /**
  * Puts the post's photos in the form and makes sure TikTok STORED every one of them; a post is
  * never saved with fewer photos than Ellie has (a half carousel). The first attempt sends all
- * photos at once (unless `slow`); when a photo isn't stored in time, every photo is removed and
+ * photos at once; when a photo isn't stored in time, every photo is removed and
  * uploaded again one at a time, at most UPLOAD_ATTEMPTS attempts in all. Returns the attempts used;
  * after the last one the post fails with the reason. A crashed Studio stays its own error.
  */
@@ -163,16 +156,16 @@ async function upload(images: TaskImage[], options: UploadOptions): Promise<numb
   for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
     options.onAttempt?.(attempt);
     if (attempt > 1) await removePhotos();
-    let outcome = (options.slow || attempt > 1) && formAddsPhotos !== false ? await uploadOneByOne(images) : await uploadAll(images, options.slow);
+    let outcome = attempt > 1 && formAddsPhotos !== false ? await uploadOneByOne(images) : await uploadAll(images);
     if (outcome === NO_ADD_FIELD) {
       // TikTok's form has no upload field of its own (its "+" opens a file dialog, which the
       // extension never does): all photos go in again at once, from the upload page.
       formAddsPhotos = false;
       await removePhotos();
-      outcome = await uploadAll(images, options.slow);
+      outcome = await uploadAll(images);
     }
     if (!outcome) {
-      await pause(500, 900);
+      await settled('upload');
       return attempt;
     }
     problem = outcome;
@@ -267,8 +260,10 @@ function crashCheck(): void {
 async function photoInput(): Promise<HTMLInputElement | null> {
   if (!document.querySelector(STUDIO.fileInput)) {
     const tab = byText(document, STUDIO.photosTab, STUDIO.photosTabTexts);
-    if (tab) click(tab);
-    await pause();
+    if (tab) {
+      click(tab);
+      await settled('upload');
+    }
   }
   return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.addPhotosInput), 'upload', '', 20_000).catch(() => null);
 }
@@ -276,6 +271,32 @@ async function photoInput(): Promise<HTMLInputElement | null> {
 /** The form's own upload field (adds a photo), if TikTok has one in the page. */
 async function formPhotoInput(): Promise<HTMLInputElement | null> {
   return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.addPhotosInput), 'upload', '', 5_000).catch(() => null);
+}
+
+/** How long TikTok gets to react to files in its upload field before they are offered again. */
+export const FILES_TAKEN_MS = 5_000;
+/** Times the same files are offered when TikTok doesn't react (its handler wasn't attached yet). */
+const FILE_OFFERS = 3;
+
+/**
+ * Puts files into TikTok's upload field and makes sure TikTok TOOK them: the field must be settled
+ * first (TikTok attaches its handler a moment after the field appears; files put in before that are
+ * silently lost), and afterwards the page must react (the field is replaced by the loading screen /
+ * form, or the form shows more photos). No reaction = offered again, at most FILE_OFFERS times.
+ */
+async function offerFiles(find: () => Promise<HTMLInputElement | null>, images: readonly TaskImage[]): Promise<boolean> {
+  const before = photoState().count;
+  for (let offer = 0; offer < FILE_OFFERS; offer++) {
+    const input = await find();
+    if (!input) return false;
+    await settled('upload');
+    if (!input.isConnected) continue;
+    putFiles(input, images);
+    await settled('upload');
+    const taken = await waitFor(() => !input.isConnected || photoState().count > before, 'upload', '', FILES_TAKEN_MS).catch(() => false);
+    if (taken) return true;
+  }
+  return false;
 }
 
 function putFiles(input: HTMLInputElement, images: readonly TaskImage[]): void {
@@ -286,10 +307,9 @@ function putFiles(input: HTMLInputElement, images: readonly TaskImage[]): void {
 }
 
 /** All photos at once (the normal, fast way). Null = done; otherwise why not. */
-async function uploadAll(images: TaskImage[], slow = false): Promise<string | null> {
-  const input = await photoInput();
-  if (!input) return 'The photo upload field wasn’t found';
-  putFiles(input, images);
+async function uploadAll(images: TaskImage[]): Promise<string | null> {
+  if (!(await photoInput())) return 'The photo upload field wasn’t found';
+  if (!(await offerFiles(photoInput, images))) return 'TikTok didn’t take the photos from its upload field';
   // The form appears once TikTok has the photos, one item per photo.
   const shown = await waitFor(
     () => {
@@ -309,21 +329,20 @@ async function uploadAll(images: TaskImage[], slow = false): Promise<string | nu
   // "Rustig uploaden" without one-at-a-time (no upload field in the form): TikTok gets longer per photo.
   // TikTok reports each photo's state (page-bridge.ts): usually stored within seconds. A photo TikTok
   // reports as failed ends the wait at once; a photo still uploading gets the full time.
-  const pace = slow ? SLOW_PACE : 1;
-  const stored = await storedWithin(images.length, UPLOAD_WAIT_PER_IMAGE_MS * images.length * pace + UPLOAD_MARKER_MAX_MS, UNKNOWN_SETTLE_PER_IMAGE_MS * images.length * pace);
+  const stored = await storedWithin(images.length, UPLOAD_WAIT_PER_IMAGE_MS * images.length + UPLOAD_MARKER_MAX_MS, UNKNOWN_SETTLE_PER_IMAGE_MS * images.length);
   return stored ? null : photoProblem(images.length);
 }
 
 /**
- * One photo at a time: each one stored before the next goes in, with a calm pause in between
- * (slower computers, and every retry). Null = done; otherwise why not.
+ * One photo at a time (the retries): each one stored, and the page settled, before the next goes in.
+ * Null = done; otherwise why not.
  */
 async function uploadOneByOne(images: TaskImage[]): Promise<string | null> {
   for (const [i, image] of images.entries()) {
-    const input = i === 0 ? await photoInput() : await formPhotoInput();
-    if (!input) return i === 0 ? 'The photo upload field wasn’t found' : NO_ADD_FIELD;
+    const find = i === 0 ? photoInput : formPhotoInput;
+    if (!(await find())) return i === 0 ? 'The photo upload field wasn’t found' : NO_ADD_FIELD;
     if (i > 0) formAddsPhotos = true;
-    putFiles(input, [image]);
+    if (!(await offerFiles(find, [image]))) return `TikTok didn’t take photo ${i + 1} of ${images.length} from its upload field`;
     const added = await waitFor(
       () => {
         crashCheck();
@@ -339,11 +358,10 @@ async function uploadOneByOne(images: TaskImage[]): Promise<string | null> {
     if (!added) return `TikTok didn’t accept photo ${i + 1} of ${images.length}`;
     // The field must ADD a photo: one that replaced the previous ones would leave a half carousel.
     if (photoState().count !== i + 1) return `TikTok shows ${photoState().count} photos after adding photo ${i + 1} of ${images.length}`;
-    if (!(await storedWithin(i + 1, UPLOAD_MARKER_MAX_MS + UPLOAD_WAIT_PER_IMAGE_MS, UNKNOWN_SETTLE_PER_IMAGE_MS * SLOW_PACE))) {
+    if (!(await storedWithin(i + 1, UPLOAD_MARKER_MAX_MS + UPLOAD_WAIT_PER_IMAGE_MS, UNKNOWN_SETTLE_PER_IMAGE_MS))) {
       return `TikTok didn’t store photo ${i + 1} of ${images.length}${photoState().failedShown ? ' (TikTok shows an upload error)' : ''}`;
     }
-    await pacedSleep(ONE_BY_ONE_PAUSE_MS);
-    await pause();
+    await settled('upload');
   }
   return allPhotosStored(images.length, document, true) ? null : photoProblem(images.length);
 }
@@ -384,10 +402,13 @@ async function removePhotos(): Promise<void> {
     // A plain click only: pointer/mouse-down would reach TikTok's draggable photo row and may start a
     // drag that moves photos instead of removing one.
     (remove as HTMLElement).click();
-    await pause(300, 600);
+    await settled('remove-photo');
     // TikTok may ask to confirm removing a photo; its primary button removes it (never posts).
     const confirm = topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary);
-    if (confirm) click(confirm);
+    if (confirm) {
+      click(confirm);
+      await settled('remove-photo');
+    }
     const gone = await waitFor(() => photoState().count < items.length, 'upload', '', 10_000).catch(() => false);
     if (!gone) throw new StepError('upload', 'A photo that TikTok didn’t store couldn’t be removed');
   }
@@ -417,7 +438,7 @@ async function ensureDescription(caption: string, hashtags: readonly string[]): 
     const editor = await descriptionEditor();
     if (descriptionComplete(editorText(editor), caption, hashtags)) return;
     await writeDescription(editor, caption, hashtags);
-    await pause(600, 900);
+    await settled('description');
     if (descriptionComplete(editorText(await descriptionEditor()), caption, hashtags)) return;
   }
   const shown = document.querySelector(STUDIO.description);
@@ -432,12 +453,13 @@ async function ensureDescription(caption: string, hashtags: readonly string[]): 
  */
 async function writeDescription(editor: HTMLElement, caption: string, hashtags: readonly string[]): Promise<void> {
   await pasteText(editor, caption);
-  await pause(400, 700);
+  await settled('description');
   for (const [i, tag] of hashtags.entries()) {
     const editor = await descriptionEditor();
     // A chosen suggestion already ends with a space.
     const separator = i === 0 ? '\n\n' : /\s$/.test(editorText(editor)) ? '' : ' ';
     await pasteAtEnd(editor, `${separator}${tag}`);
+    await settled('hashtag');
     await chooseHashtagSuggestion(tag);
   }
 }
@@ -452,10 +474,12 @@ async function chooseHashtagSuggestion(tag: string): Promise<void> {
   const item = await waitFor(() => suggestionToChoose(tag), 'description', '', HASHTAG_LIST_WAIT_MS).catch(() => null);
   if (item) click(item);
   else if (hashtagList()) pressKey(await descriptionEditor(), 'Escape');
+  await settled('hashtag');
   // The list lies over other fields: carry on only once it is closed.
   if (await waitFor(() => !hashtagList(), 'description', '', 2_000).catch(() => false)) return;
   // Still open (no fitting suggestion, Escape ignored): a space after the hashtag ends the lookup.
   await pasteAtEnd(await descriptionEditor(), ' ');
+  await settled('hashtag');
   await waitFor(() => !hashtagList(), 'description', '', 2_000).catch(() => false);
 }
 
@@ -465,13 +489,12 @@ async function markAiGenerated(): Promise<void> {
   if (!input || input.checked) return;
   const toggle = document.querySelector(STUDIO.aiContentSwitchClick) ?? input;
   click(toggle);
-  await pause();
+  await settled('ai-label');
   // A first-time explanation may ask to confirm.
-  const modal = topModal(STUDIO.modal);
-  const confirm = modal?.querySelector(STUDIO.modalPrimary);
+  const confirm = await waitReady(() => topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary), 'ai-label', '', 1_000).catch(() => null);
   if (confirm) {
     click(confirm);
-    await pause();
+    await settled('ai-label');
   }
 }
 
@@ -499,7 +522,7 @@ export async function chooseMusic(choice: Exclude<MusicChoice, 'off'>): Promise<
     if (!add) throw new StepError('music', 'The “Add sound” button wasn’t found (a sound is already set?)');
     click(add);
     await waitFor(() => document.querySelector(STUDIO.musicPicker), 'music', 'The sound picker didn’t open', 10_000);
-    await pause(600, 1000);
+    await settled('music');
 
     if (choice === 'recommended') {
       const recommended = await recommendedTracks(recommendUrls);
@@ -620,11 +643,13 @@ async function pickTrack(track: Track): Promise<boolean> {
     search.focus();
     setInputValue(search, searchQuery(track));
     pressKey(search, 'Enter');
+    await settled('music');
     row = await waitFor(() => rowIn(picker.querySelector(STUDIO.musicSearchResults)), 'music', '', 8_000).catch(() => null);
   }
-  const use = row?.querySelector(STUDIO.musicUseButton);
+  const use = row ? await waitReady(() => row!.querySelector(STUDIO.musicUseButton), 'music', '', 5_000).catch(() => null) : null;
   if (!use) return false;
   click(use);
+  await settled('music');
   // "Use" closes the picker and shows the track in the Sound field.
   // The row was found by id, so whatever title the field shows is this track.
   const chosen = await waitFor(() => !document.querySelector(STUDIO.musicPicker) && chosenSound(), 'music', '', 10_000).catch(() => null);
@@ -635,7 +660,7 @@ async function closeMusicPicker(): Promise<void> {
   const close = document.querySelector(STUDIO.musicPickerClose);
   if (!close) return;
   click(close);
-  await pause();
+  await settled('music');
 }
 
 export interface LinkOutcome {
@@ -647,18 +672,19 @@ export interface LinkOutcome {
 /** Add link → Products → this product. Never fails the post: closes the dialog and says why. */
 async function linkProduct(productId: string, productName: string): Promise<LinkOutcome> {
   try {
-    const add = await waitFor(() => document.querySelector(STUDIO.addLinkButton), 'product-link', 'No “Add link” button', 10_000);
+    const add = await waitReady(() => document.querySelector(STUDIO.addLinkButton), 'product-link', 'No “Add link” button', 10_000);
     click(add);
     const typeModal = await waitFor(() => topModal(STUDIO.modal), 'product-link', 'The link dialog didn’t open', 10_000);
-    await pause();
-    const next = await waitFor(() => typeModal.querySelector(STUDIO.modalPrimary), 'product-link', 'No “Next” in the link dialog', 10_000);
+    await settled('product-link');
+    const next = await waitReady(() => typeModal.querySelector(STUDIO.modalPrimary), 'product-link', 'No “Next” in the link dialog', 10_000);
     click(next);
-    const search = await waitFor(() => topModal(STUDIO.modal)?.querySelector<HTMLInputElement>(STUDIO.productSearch), 'product-link', 'The product list didn’t open', 15_000);
+    const search = await waitReady(() => topModal(STUDIO.modal)?.querySelector<HTMLInputElement>(STUDIO.productSearch), 'product-link', 'The product list didn’t open', 15_000);
+    await settled('product-link');
     const row = await findProductRow(search, productId, productName);
     click(row.querySelector(STUDIO.productRadio) ?? row);
-    await pause();
-    click(await waitFor(() => enabled(topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Next” after choosing the product'));
-    await pause(600, 1000);
+    await settled('product-link');
+    click(await waitReady(() => topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary), 'product-link', 'No “Next” after choosing the product'));
+    await settled('product-link');
     // The last screen (product name) confirms with its primary button ("Add"). TikTok refuses names
     // with emoji or odd symbols, so the name is cleaned first (and once more strictly if refused).
     await nameAndAdd(productName);
@@ -680,7 +706,7 @@ async function nameAndAdd(productName: string): Promise<void> {
   if (!screen) {
     // No name field (TikTok fills it itself): just confirm, but never on the product list itself.
     if (modal()?.querySelector(STUDIO.productRow)) throw new StepError('product-link', 'The product-name screen didn’t open');
-    click(await waitFor(() => enabled(modal()?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Add” for the product name', 10_000));
+    click(await waitReady(() => modal()?.querySelector(STUDIO.modalPrimary), 'product-link', 'No “Add” for the product name', 10_000));
     await waitFor(() => !modal(), 'product-link', 'The product dialog didn’t close', 10_000);
     return;
   }
@@ -694,15 +720,16 @@ async function nameAndAdd(productName: string): Promise<void> {
     const current = nameScreen(modal()) ?? screen;
     current.input.focus();
     setInputValue(current.input, name);
-    // TikTok checks the name while it is typed. "Add" stays ACTIVE for a refused name, so only the
-    // field's error marks tell (name-screen.ts).
-    await pause(900, 1_200);
+    // TikTok checks the name while it is typed (debounced, maybe a request). "Add" stays ACTIVE for a
+    // refused name, so only the field's error marks tell (name-screen.ts): wait for the page to go
+    // quiet a little longer than usual before reading them.
+    await settled('product-name', 800);
     const before = current.refused();
     if (before) {
       tried.push(`“${name}”: ${before}`);
       continue;
     }
-    const add = enabled(modal()?.querySelector(STUDIO.modalPrimary));
+    const add = await waitReady(() => modal()?.querySelector(STUDIO.modalPrimary), 'product-name', '', 2_000).catch(() => null);
     if (!add) {
       tried.push(`“${name}”: “Add” is disabled`);
       continue;
@@ -737,6 +764,7 @@ async function findProductRow(search: HTMLInputElement, productId: string, produ
   for (const query of [productId, productName.slice(0, 60)]) {
     setInputValue(search, query);
     pressKey(search, 'Enter');
+    await settled('product-search');
     const found = await attempt(8_000);
     if (found) return found;
   }
@@ -756,15 +784,17 @@ async function closeModals(): Promise<void> {
     const cancel = modal.querySelector(STUDIO.modalSecondary);
     if (cancel) click(cancel);
     else pressKey(document.body, 'Escape');
-    await pause();
+    await settled('close-dialog');
   }
 }
 
 async function setSchedule(slot: LocalSlot): Promise<void> {
   const radio = await waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.scheduleRadio), 'schedule', 'The “Schedule” option wasn’t found');
-  if (!radio.checked) click(radio.closest('label') ?? radio);
-  await waitFor(() => picker(1), 'schedule', 'The date and time pickers didn’t appear', 10_000);
-  await pause();
+  if (!radio.checked) {
+    click(radio.closest('label') ?? radio);
+    await settled('schedule');
+  }
+  await waitReady(() => picker(1), 'schedule', 'The date and time pickers didn’t appear', 10_000);
   await pickDate(slot);
   await pickTime(slot);
 
@@ -780,13 +810,13 @@ function picker(index: 0 | 1): HTMLElement | null {
 }
 
 function enabled(button: Element | null | undefined): HTMLElement | null {
-  if (!button || button.getAttribute('aria-disabled') === 'true' || (button as HTMLButtonElement).disabled) return null;
-  return button as HTMLElement;
+  return ready(button) ? (button as HTMLElement) : null;
 }
 
 async function pickDate(slot: LocalSlot): Promise<void> {
   click(picker(0)!);
-  await waitFor(() => document.querySelector(STUDIO.dateCell), 'schedule-date', 'The calendar didn’t open', 10_000);
+  await waitReady(() => document.querySelector(STUDIO.dateCell), 'schedule-date', 'The calendar didn’t open', 10_000);
+  await settled('schedule-date');
   for (let guard = 0; guard < 12; guard++) {
     const month = document.querySelector(STUDIO.dateTitleMonth)?.textContent ?? '';
     const shown = parseCalendarTitle(month, document.querySelector(STUDIO.dateTitleYear)?.textContent ?? '');
@@ -796,21 +826,21 @@ async function pickDate(slot: LocalSlot): Promise<void> {
     const arrow = document.querySelector(steps > 0 ? STUDIO.dateNext : STUDIO.datePrev);
     if (!arrow) throw new StepError('schedule-date', 'The calendar has no month arrows');
     click(arrow);
-    await pause(250, 500);
+    await settled('schedule-date');
   }
   const cells = Array.from(document.querySelectorAll<HTMLElement>(STUDIO.dateCell));
   const index = dayCellIndex(cells.map((c) => c.textContent ?? ''), slot.day);
   if (index < 0) throw new StepError('schedule-date', `Day ${slot.day} isn’t in the calendar`);
   const cell = cells[index]!;
   click(cell.querySelector(STUDIO.dateDay) ?? cell);
-  await pause();
+  await settled('schedule-date');
 }
 
 async function pickTime(slot: LocalSlot): Promise<void> {
   click(picker(1)!);
   const columns = await waitFor(
     () => {
-      const found = Array.from(document.querySelectorAll<HTMLElement>(STUDIO.timeColumn)).filter(visible);
+      const found = Array.from(document.querySelectorAll<HTMLElement>(STUDIO.timeColumn)).filter((column) => ready(column));
       return found.length >= 2 ? found : null;
     },
     'schedule-time',
@@ -819,14 +849,15 @@ async function pickTime(slot: LocalSlot): Promise<void> {
   );
   const hour = byText(columns[0]!, STUDIO.timeItem, slot.hour);
   if (!hour) throw new StepError('schedule-time', `Hour ${slot.hour} isn’t available`);
+  await settled('schedule-time');
   click(hour);
-  await pause(300, 600);
+  await settled('schedule-time');
   const minute = byText(columns[1]!, STUDIO.timeItem, slot.minute);
   if (!minute) throw new StepError('schedule-time', `Minute ${slot.minute} isn’t available (5-minute steps)`);
   click(minute);
-  await pause(300, 600);
+  await settled('schedule-time');
   pressKey(document.body, 'Escape');
-  await pause();
+  await settled('schedule-time');
 }
 
 /** The footer's "Save draft" button (never "Discard"), once TikTok enables it. */
@@ -852,7 +883,7 @@ interface FinalStep {
 async function saveDraft(final: FinalStep): Promise<void> {
   // Like Schedule, the button waits until TikTok has the photos.
   await waitFor(draftButton, 'draft', 'The “Save draft” button isn’t ready (photos still uploading?)', 180_000);
-  await pause(400, 800);
+  await settled('draft');
   await final.prepare();
   const button = await waitFor(draftButton, 'draft', 'The “Save draft” button isn’t ready', 10_000);
   const before = location.href;
@@ -879,7 +910,7 @@ async function saveDraft(final: FinalStep): Promise<void> {
 async function confirmSchedule(final: FinalStep): Promise<void> {
   // This is also where a still-running photo upload is waited out (the button is disabled until then).
   await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready (photos still uploading?)', 180_000);
-  await pause(400, 800);
+  await settled('confirm');
   await final.prepare();
   const button = await waitFor(() => enabled(document.querySelector(STUDIO.footerPrimary)), 'confirm', 'The “Schedule” button isn’t ready', 10_000);
   // Safety: only click when the form is set to "Schedule" and the button isn't a "Post" button.

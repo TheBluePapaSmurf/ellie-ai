@@ -57,9 +57,8 @@ describe('popup texts (plain Dutch)', () => {
   });
 
   it('estimates how long planning takes', () => {
-    expect(durationText(25, false)).toBe('ongeveer 1 uur en 5 minuten');
-    expect(durationText(4, false)).toBe('ongeveer 10 minuten');
-    expect(durationText(4, true)).toBe('ongeveer 16 minuten');
+    expect(durationText(25)).toBe('ongeveer 1 uur en 5 minuten');
+    expect(durationText(4)).toBe('ongeveer 10 minuten');
   });
 });
 

@@ -27,8 +27,8 @@ export function leftForm(url: string | undefined, page: StudioPage | null): bool
 export function outcomeAfterLostContact(finalClick: FinalClick | null, left: boolean, reason: string): StepResult {
   if (!finalClick) return { outcome: 'blocked', step: 'tab', error: reason };
   if (left) {
-    const { productLinked, linkProblem, savedAs, music, musicProblem, uploadAttempts } = finalClick;
-    return { outcome: 'scheduled', productLinked, linkProblem, savedAs, music, musicProblem, uploadAttempts };
+    const { productLinked, linkProblem, savedAs, music, musicProblem, uploadAttempts, waits } = finalClick;
+    return { outcome: 'scheduled', productLinked, linkProblem, savedAs, music, musicProblem, uploadAttempts, waits };
   }
   return {
     outcome: 'failed',

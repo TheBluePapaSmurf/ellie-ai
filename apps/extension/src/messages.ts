@@ -74,8 +74,6 @@ export interface ScheduleRequest {
   asDraft: boolean;
   /** Which sound to add; 'off' = none. */
   music: 'off' | MusicSource;
-  /** "Rustig uploaden" (this computer): photos one at a time, calmer pauses. */
-  slowUpload: boolean;
 }
 
 /** recommended: a royalty-free sound from TikTok's "For you" list, else from the royalty-free top 50; library: only the top 50. */
@@ -90,6 +88,8 @@ export interface MusicResult {
 /** Upload attempts the post needed (1 = the first went fine; 0/absent = it never got to the upload). */
 export interface UploadInfo {
   uploadAttempts?: number;
+  /** How long the post waited for TikTok, per kind of step ("upload 4.2 s · description 1.1 s"). */
+  waits?: string;
 }
 
 export type StepResult =
@@ -162,7 +162,6 @@ export type PopupMessage =
   | { type: 'set-post-mode'; postMode: PostMode }
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'set-music'; music: boolean; musicSource: MusicSource }
-  | { type: 'set-slow-upload'; slowUpload: boolean }
   /** Opens Studio in a background tab and reads the logged-in account (confirmation screen). */
   | { type: 'check-account' }
   /** "This TikTok account belongs to this Ellie account" (first time, or a deliberate change). */
@@ -197,7 +196,6 @@ export interface PopupState {
   testMode: boolean;
   music: boolean;
   musicSource: MusicSource;
-  slowUpload: boolean;
   /** Who is connected: the Ellie account (null until Ellie answered) and the linked TikTok account. */
   account: SchedulerAccountDto | null;
   /** The TikTok account last seen in Studio on this computer. */
