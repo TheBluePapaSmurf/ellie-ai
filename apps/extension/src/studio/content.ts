@@ -62,7 +62,6 @@ chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadReq
     testMode: message.testMode,
     asDraft: message.asDraft,
     music: message.music ?? 'off',
-    slowUpload: message.slowUpload === true,
     announce: (click) => announceFinalClick(message.task.id, click),
     onProgress: (phase, uploadAttempt) => {
       const progress: ProgressMessage = { type: 'progress', taskId: message.task.id, phase, uploadAttempt };

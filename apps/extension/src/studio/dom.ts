@@ -12,26 +12,127 @@ export class StepError extends Error {
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let pace = 1;
+/** A short, slightly random pause (human pace); never used to wait for TikTok, see settle(). */
+export const pause = (min = 250, max = 600) => sleep(min + Math.random() * (max - min));
 
-/** Stretches every pause (slow uploading: "Rustig uploaden" for slower computers). */
-export function setPace(factor: number): void {
-  pace = factor > 0 ? factor : 1;
+/** The page counts as settled once nothing changed for this long. */
+export const SETTLE_QUIET_MS = 400;
+/** settle() never waits longer than this (a page with a running animation never goes quiet). */
+export const SETTLE_MAX_MS = 4_000;
+
+/**
+ * Waits until TikTok has processed the last action: the page (DOM, attributes, text) didn't change
+ * for `quietMs`, at most `maxMs`. A fixed pause is the same length on a fast and a slow computer; this
+ * follows the page itself. Returns how long it waited (ms). Afterwards, CHECK that the action worked.
+ */
+export function settle(quietMs = SETTLE_QUIET_MS, maxMs = SETTLE_MAX_MS, root: Node = document.body ?? document.documentElement): Promise<number> {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    let quietTimer: ReturnType<typeof setTimeout> | undefined;
+    const done = () => {
+      observer.disconnect();
+      clearTimeout(quietTimer);
+      clearTimeout(maxTimer);
+      resolve(Date.now() - started);
+    };
+    const restart = () => {
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(done, quietMs);
+    };
+    const observer = new MutationObserver(restart);
+    observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    const maxTimer = setTimeout(done, maxMs);
+    restart();
+  });
 }
 
-/** A fixed wait, stretched like every pause when uploading slowly. */
-export const pacedSleep = (ms: number) => sleep(ms * pace);
+/**
+ * Shown by CSS (not display:none / visibility:hidden / content-visibility, also through a parent).
+ * Layout-free, so it also holds in a background tab; without checkVisibility (tests) = shown.
+ */
+function shown(el: Element): boolean {
+  const check = (el as Element & { checkVisibility?: (options?: object) => boolean }).checkVisibility;
+  return typeof check === 'function' ? check.call(el, { visibilityProperty: true }) : true;
+}
 
-/** A short, slightly random pause between actions (human pace). */
-export const pause = (min = 250, max = 600) => sleep((min + Math.random() * (max - min)) * pace);
+/**
+ * Ready for an action: in the page, visible, not disabled (also aria-disabled / a disabled fieldset),
+ * not busy (aria-busy, or a loading spinner inside).
+ */
+export function ready(el: Element | null | undefined): boolean {
+  if (!el || !el.isConnected || !shown(el)) return false;
+  if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('fieldset[disabled]')) return false;
+  if (el.closest('[aria-busy="true"]')) return false;
+  // A shown spinner or loading state. TikTok's buttons ALWAYS carry `Button__content--loading-false`
+  // (captured fixtures): only a loading class that isn't "-false" counts.
+  const busy = (node: Element) => typeof node.className === 'string' && /loading(?!-false)|spinner/i.test(node.className) && shown(node);
+  if (busy(el) || Array.from(el.querySelectorAll('[class*="loading" i], [class*="spinner" i]')).some(busy)) return false;
+  return true;
+}
 
+/** Waits for the element `find` returns to be ready (see ready()), not for a fixed time. */
+export function waitReady<T extends Element>(find: () => T | null | undefined, step: string, message: string, timeoutMs = 20_000): Promise<T> {
+  return waitFor(() => {
+    const el = find();
+    return el && ready(el) ? el : null;
+  }, step, message, timeoutMs);
+}
+
+/** How long each kind of wait took in this post (for the log). */
+export class WaitLog {
+  private readonly waits: Array<{ name: string; ms: number }> = [];
+
+  add(name: string, ms: number): void {
+    this.waits.push({ name, ms });
+  }
+
+  /** Total per name, in order of first appearance: "upload 4.2 s · description 1.1 s". */
+  summary(): string {
+    const totals = new Map<string, number>();
+    for (const { name, ms } of this.waits) totals.set(name, (totals.get(name) ?? 0) + ms);
+    return Array.from(totals, ([name, ms]) => `${name} ${(ms / 1000).toFixed(1)} s`).join(' · ');
+  }
+
+  /** The longest single waits (for a failed post's report). */
+  longest(count = 3): string {
+    return [...this.waits]
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, count)
+      .map(({ name, ms }) => `${name} ${(ms / 1000).toFixed(1)} s`)
+      .join(', ');
+  }
+}
+
+/** The current post's wait log (one post at a time per tab). */
+export let waits = new WaitLog();
+export function resetWaits(): WaitLog {
+  waits = new WaitLog();
+  return waits;
+}
+
+/** Waits for the page to settle after an action and records how long that took under `name`. */
+export async function settled(name: string, quietMs = SETTLE_QUIET_MS, maxMs = SETTLE_MAX_MS): Promise<number> {
+  const ms = await settle(quietMs, maxMs);
+  waits.add(name, ms);
+  return ms;
+}
+
+/**
+ * Polls until `find` answers (every 100 ms). The time spent is recorded under `step` in the post's
+ * wait log, also when it gives up.
+ */
 export async function waitFor<T>(find: () => T | null | undefined | false, step: string, message: string, timeoutMs = 20_000): Promise<T> {
-  const until = Date.now() + timeoutMs;
-  for (;;) {
-    const found = find();
-    if (found) return found;
-    if (Date.now() > until) throw new StepError(step, message);
-    await sleep(250);
+  const started = Date.now();
+  const until = started + timeoutMs;
+  try {
+    for (;;) {
+      const found = find();
+      if (found) return found;
+      if (Date.now() > until) throw new StepError(step, message);
+      await sleep(100);
+    }
+  } finally {
+    waits.add(step, Date.now() - started);
   }
 }
 
