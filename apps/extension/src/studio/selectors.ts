@@ -32,11 +32,24 @@ export const STUDIO = {
   productRow: 'tr.product-tb-row',
   productRadio: 'input[type="radio"]',
   /**
-   * VERIFY (needs the captured HTML of the link dialog's last screen): the product-name field and
-   * the error TikTok shows for a refused name. Guessed from TikTok's TUX components.
+   * The link dialog's last screen ("Productnaam", captured 2026-12-09: tests/studio-name-fixture.html).
+   * The product search field shares the input class: it is the name screen only when no product rows
+   * are shown. A refused name: `aria-invalid="true"` on the input / `data-has-error="true"` on the
+   * box, reason in `.TUXFormField-error`. "Add" stays ACTIVE for a refused name. Max 30 characters
+   * (TikTok's counter; the input has no maxlength).
    */
-  productNameInput: 'input.TUXTextInputCore-input[type="text"], textarea',
-  productNameError: '[role="alert"], [class*="error" i], [class*="Error"]',
+  productNameInput: '.TUXFormField.TUXTextInput input.TUXTextInputCore-input',
+  productNameBox: '.TUXInputBox',
+  productNameError: '.TUXFormField-error',
+
+  /**
+   * TikTok's hashtag suggestions (captured 2026-12-09: tests/studio-hashtag-fixture.html): a popover
+   * directly under <body>, outside the description. Compare `.hash-tag-topic` only (not the post
+   * count) and never trust `focused` / `aria-selected`: TikTok marks other tags than the typed one.
+   */
+  hashtagList: '.mention-list-popover',
+  hashtagItem: '.hashtag-suggestion-item',
+  hashtagTopic: '.hash-tag-topic',
 
   /**
    * The "Sound" field (Dec 2026, photo posts): a form item without data-e2e, found by its label.

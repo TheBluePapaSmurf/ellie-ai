@@ -17,10 +17,21 @@ export function missingFromDescription(fieldText: string, caption: string, hasht
   const missing: string[] = [];
   const wanted = normalise(caption);
   if (wanted && !field.includes(wanted)) missing.push('caption');
-  // A hashtag counts when it stands on its own: "#fit" isn't found inside "#fitness".
-  const words = new Set(field.split(/[\s]+/).map((w) => w.replace(/[.,!?;:]+$/, '')));
-  for (const tag of hashtags) if (!words.has(normalise(tag))) missing.push(tag);
+  // A hashtag counts when it stands on its own ("#fit" isn't found inside "#fitness"), or as the
+  // suggestion TikTok replaced it with (the same word + ≤ 2 letters, pickHashtag's rule).
+  const words = field.split(/[\s]+/).map((w) => w.replace(/[.,!?;:]+$/, ''));
+  for (const tag of hashtags) if (!words.some((word) => fitsHashtag(normalise(tag), word))) missing.push(tag);
   return missing;
+}
+
+/** `candidate` is `wanted` or the same word with at most 2 more letters (both with or without #). */
+function fitsHashtag(wanted: string, candidate: string): boolean {
+  const clean = (tag: string) => tag.trim().replace(/^#+/, '').toLowerCase();
+  const target = clean(wanted);
+  const tag = clean(candidate);
+  if (!target || !tag) return false;
+  if (tag === target) return true;
+  return tag.startsWith(target) && tag.length - target.length <= 2 && /^\p{L}+$/u.test(tag.slice(target.length));
 }
 
 export function descriptionComplete(fieldText: string, caption: string, hashtags: readonly string[]): boolean {
@@ -39,7 +50,7 @@ export function pickHashtag(wanted: string, suggestions: readonly string[]): str
   const options = suggestions.map((s) => ({ raw: s, tag: clean(s) }));
   const exact = options.find((o) => o.tag === target);
   if (exact) return exact.raw;
-  const close = options.filter((o) => o.tag.startsWith(target) && o.tag.length - target.length <= 2 && /^\p{L}+$/u.test(o.tag.slice(target.length)));
+  const close = options.filter((o) => fitsHashtag(target, o.tag));
   close.sort((a, b) => a.tag.length - b.tag.length);
   return close[0]?.raw ?? null;
 }

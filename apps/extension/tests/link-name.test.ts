@@ -5,13 +5,14 @@ describe('cleanLinkName', () => {
   it.each([
     ['🔥 Sportlegging® ™ (zwart)!', 'Sportlegging zwart'],
     ['“Luxe” \'Badjas\' "XL"', 'Luxe Badjas XL'],
-    ['Crème brûlée geurkaars', 'Creme brulee geurkaars'],
+    ['Crème brûlée geurkaars', 'Crème brûlée geurkaars'],
+    ['Achaté Vlekkenreiniger PRO$®™', 'Achaté Vlekkenreiniger PRO'],
     ['𝐒𝐮𝐩𝐞𝐫 Ｓｏｆｔ deken', 'Super Soft deken'],
     ['Thermosfles – RVS/Bamboe & Glas', 'Thermosfles RVS Bamboe Glas'],
     ['Kussen\nmet\tvulling​', 'Kussen met vulling'],
     ['Haarband. Zacht , elastisch', 'Haarband Zacht elastisch'],
     ['Яблоко Appel 苹果', 'Appel'],
-    ['Straße Großpack', 'Strasse Grosspack'],
+    ['Straße Großpack', 'Straße Großpack'],
     ['#1 Best $$$ deal ~ ^ | < > { } [ ] @ * ? %', '1 Best deal'],
     ['HEREN SHIRT XL', 'Heren shirt XL'],
     ['DAMES T-SHIRT 2XL KATOEN', 'Dames t shirt 2XL katoen'],
@@ -41,6 +42,13 @@ describe('cleanLinkName', () => {
     expect(cleanLinkName('Lamp LED HDMI kabel XXL')).toBe('Lamp LED HDMI kabel XXL');
     expect(cleanLinkName('Oorbellen 1,5 cm goud', { strict: true })).toBe('Oorbellen cm goud');
     expect(cleanLinkName('Set van 3, 50 ml', { strict: true })).toBe('Set van 3 50 ml');
+  });
+
+  it('keeps accents on the first try (TikTok only refused ® and ™) and drops them on the strict one', () => {
+    expect(cleanLinkName('Achaté Vlekkenreiniger PRO$®™', { strict: true })).toBe('Achate Vlekkenreiniger PRO');
+    expect(cleanLinkName('Crème brûlée geurkaars', { strict: true })).toBe('Creme brulee geurkaars');
+    expect(cleanLinkName('Straße Großpack', { strict: true })).toBe('Strasse Grosspack');
+    expect(cleanLinkName('ÉCLAT SÉRUM VISAGE')).toBe('Éclat sérum visage');
   });
 
   it('strict leaves only letters, digits and single spaces', () => {

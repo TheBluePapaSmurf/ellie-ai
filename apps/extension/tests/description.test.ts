@@ -16,6 +16,10 @@ describe('description check', () => {
   it('does not find a hashtag inside a longer one', () => {
     expect(missingFromDescription(`${caption} #fitness`, caption, ['#fit'])).toEqual(['#fit']);
   });
+
+  it('counts the suggestion TikTok replaced the hashtag with (same word, ≤ 2 more letters)', () => {
+    expect(missingFromDescription(`${caption} #hardloopshirts #gym`, caption, ['#hardloopshirt', '#gym'])).toEqual([]);
+  });
 });
 
 describe('hashtag suggestions', () => {

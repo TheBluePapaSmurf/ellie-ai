@@ -4,17 +4,18 @@
  * field is short. Every attempt starts from the ORIGINAL title.
  *
  * - emoji, icons, ®, ™, symbols and quotes go; - / & line breaks, hidden characters and loose dots or
- *   commas become a space; fancy letters and accents become plain letters (é → e); letters of other
- *   alphabets go;
+ *   commas become a space; fancy letters become plain ones (𝐒 → S); accents stay on the first try
+ *   (TikTok refused ® and ™, not é) and become plain letters on the strict one (é → e); letters of
+ *   other alphabets go;
  * - a name in (nearly) all capitals is written normally ("HEREN SHIRT XL" → "Heren shirt XL"), and
  *   in a mixed title a shouting word of 5+ letters too ("OORBELLEN Goud" → "Oorbellen Goud");
  * - at most `maxLength` characters (30 unless the field says less), cut at a whole word;
  *   nothing left → "Product".
- * `strict` (second try after TikTok refused the name): only letters, digits and single spaces; a
+ * `strict` (second try after TikTok refused the name): only plain letters, digits and single spaces; a
  * decimal number ("1,5 cm") is dropped there, because "1 5 cm" would be wrong.
  */
 
-/** Our own limit; not confirmed by TikTok: the field's maxlength wins when it is smaller. */
+/** TikTok's limit (its counter shows "29/30"); a smaller maxlength on the field wins. */
 export const LINK_NAME_MAX = 30;
 export const LINK_NAME_FALLBACK = 'Product';
 
@@ -29,14 +30,18 @@ const SIZE = /^(?:\d*X{0,4}[SML]|XXS|\d*XL)$/;
 
 export function cleanLinkName(title: string, options: { strict?: boolean; maxLength?: number } = {}): string {
   const max = Math.max(1, Math.min(LINK_NAME_MAX, options.maxLength && options.maxLength > 0 ? options.maxLength : LINK_NAME_MAX));
-  let text = title
-    // Marks first: NFKD would turn ™ into "TM".
-    .replace(/[®™©℠]/g, '')
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .replace(/[ßæÆøØœŒłŁđĐþÞı]/g, (c) => LETTERS[c] ?? '')
-    // Quotes and apostrophes (also curly ones) and ®/™ disappear without a space ("Men's" → "Mens").
-    .replace(/['"‘’‚‛“”„‟`´®™©℠]/g, '');
+  // Marks first: NFKC/NFKD would turn ™ into "TM".
+  let text = title.replace(/[®™©℠]/g, '');
+  text = options.strict
+    ? // Plain letters only: accents off (é → e), ß/æ/ø… spelled out.
+      text
+        .normalize('NFKD')
+        .replace(/\p{M}+/gu, '')
+        .replace(/[ßæÆøØœŒłŁđĐþÞı]/g, (c) => LETTERS[c] ?? '')
+    : // Fancy letters (𝐒, Ｓ) become plain ones, accents stay (TikTok accepted é; it refused ® and ™).
+      text.normalize('NFKC');
+  // Quotes and apostrophes (also curly ones) disappear without a space ("Men's" → "Mens").
+  text = text.replace(/['"‘’‚‛“”„‟`´]/g, '');
 
   // Decimal numbers ("1,5" / "2.5"): dropped on the strict try ("1 5 cm" would be wrong); on the
   // first try parked as a letters-and-digits token that the clean-up below leaves alone.
@@ -45,10 +50,10 @@ export function cleanLinkName(title: string, options: { strict?: boolean; maxLen
     ? text.replace(/\d+[.,]\d+/g, ' ')
     : text.replace(/\d+[.,]\d+/g, (number) => `${DECIMAL}${decimals.push(number) - 1}${DECIMAL}`);
 
-  // Everything that isn't a plain Latin letter or a digit becomes a space (other alphabets, emoji,
-  // symbols, - / &, line breaks, hidden characters, loose dots and commas).
+  // Everything that isn't a Latin letter (strict: a plain one) or a digit becomes a space (other
+  // alphabets, emoji, symbols such as $, - / &, line breaks, hidden characters, loose dots and commas).
   text = text
-    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .replace(options.strict ? /[^A-Za-z0-9]+/g : /[^\p{Script=Latin}0-9]+/gu, ' ')
     .replace(/ +/g, ' ')
     .trim();
 
@@ -61,12 +66,12 @@ export function cleanLinkName(title: string, options: { strict?: boolean; maxLen
 
 /** "HEREN SHIRT XL" → "Heren shirt XL": only for names in (nearly) all capitals. */
 function calmCapitals(text: string): string {
-  const letters = text.split(DECIMAL).join('').replace(/[^A-Za-z]/g, '');
+  const letters = text.split(DECIMAL).join('').replace(/\P{L}/gu, '');
   if (letters.length < 4) return text;
-  const upper = letters.replace(/[^A-Z]/g, '').length;
+  const upper = letters.replace(/\P{Lu}/gu, '').length;
   // A mixed title: only shouting words of 5+ letters calm down ("OORBELLEN Goud"); short ones
   // (LED, HDMI, XXL) are usually abbreviations or sizes.
-  if (upper / letters.length < 0.8) return text.split(' ').map((word) => (/^[A-Z]{5,}$/.test(word) ? word.charAt(0) + word.slice(1).toLowerCase() : word)).join(' ');
+  if (upper / letters.length < 0.8) return text.split(' ').map((word) => (/^\p{Lu}{5,}$/u.test(word) ? word.charAt(0) + word.slice(1).toLowerCase() : word)).join(' ');
   return text
     .split(' ')
     .map((word, i) => {

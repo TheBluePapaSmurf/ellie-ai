@@ -1,11 +1,16 @@
 import { postCaption, postHashtags, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import type { FinalClick, ScheduleRequest, StepResult, TaskImage } from '../messages';
 import { descriptionComplete, missingFromDescription } from './description';
+import { hashtagList, suggestionToChoose } from './hashtag-list';
 import { cleanLinkName } from './link-name';
+import { nameScreen } from './name-screen';
 import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, sleep, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { STUDIO } from './selectors';
+
+/** How long to wait for TikTok's suggestion list after a typed hashtag. */
+export const HASHTAG_LIST_WAIT_MS = 4_000;
 
 /** Fixed time TikTok gets per photo to store it, before the form is filled in. */
 export const UPLOAD_WAIT_PER_IMAGE_MS = 30_000;
@@ -164,7 +169,10 @@ async function writeDescription(editor: HTMLElement, caption: string, hashtags: 
   await pasteText(editor, caption);
   await pause(400, 700);
   for (const [i, tag] of hashtags.entries()) {
-    await pasteAtEnd(await descriptionEditor(), `${i === 0 ? '\n\n' : ' '}${tag}`);
+    const editor = await descriptionEditor();
+    // A chosen suggestion already ends with a space.
+    const separator = i === 0 ? '\n\n' : /\s$/.test(editorText(editor)) ? '' : ' ';
+    await pasteAtEnd(editor, `${separator}${tag}`);
     await chooseHashtagSuggestion(tag);
   }
 }
@@ -174,9 +182,16 @@ async function writeDescription(editor: HTMLElement, caption: string, hashtags: 
  * is that hashtag or the same word with ≤ 2 more letters (pickHashtag). No fitting suggestion =
  * the text stays as it is.
  */
-async function chooseHashtagSuggestion(_tag: string): Promise<void> {
-  // Filled in once the suggestion list's HTML is captured (selectors.ts + fixture).
-  await pause(300, 500);
+async function chooseHashtagSuggestion(tag: string): Promise<void> {
+  // The list (under <body>) may first still show the previous word: wait for a fitting row.
+  const item = await waitFor(() => suggestionToChoose(tag), 'description', '', HASHTAG_LIST_WAIT_MS).catch(() => null);
+  if (item) click(item);
+  else if (hashtagList()) pressKey(await descriptionEditor(), 'Escape');
+  // The list lies over other fields: carry on only once it is closed.
+  if (await waitFor(() => !hashtagList(), 'description', '', 2_000).catch(() => false)) return;
+  // Still open (no fitting suggestion, Escape ignored): a space after the hashtag ends the lookup.
+  await pasteAtEnd(await descriptionEditor(), ' ');
+  await waitFor(() => !hashtagList(), 'description', '', 2_000).catch(() => false);
 }
 
 /** TikTok's "AI-generated content" label (required for AI images). Best effort. */
@@ -396,41 +411,43 @@ async function linkProduct(productId: string, productName: string): Promise<Link
  */
 async function nameAndAdd(productName: string): Promise<void> {
   const modal = () => topModal(STUDIO.modal);
-  const input = await waitFor(() => modal()?.querySelector<HTMLInputElement>(STUDIO.productNameInput), 'product-link', '', 5_000).catch(() => null);
-  if (!input) {
-    // No name field (TikTok fills it itself): just confirm.
+  const screen = await waitFor(() => nameScreen(modal()), 'product-link', '', 5_000).catch(() => null);
+  if (!screen) {
+    // No name field (TikTok fills it itself): just confirm, but never on the product list itself.
+    if (modal()?.querySelector(STUDIO.productRow)) throw new StepError('product-link', 'The product-name screen didn’t open');
     click(await waitFor(() => enabled(modal()?.querySelector(STUDIO.modalPrimary)), 'product-link', 'No “Add” for the product name', 10_000));
     await waitFor(() => !modal(), 'product-link', 'The product dialog didn’t close', 10_000);
     return;
   }
-  const original = input.value.trim() || productName;
-  const maxLength = input.maxLength > 0 ? input.maxLength : undefined;
+  // The shop title (TikTok's prefilled value may be cut off mid-word at 30 characters).
+  const original = productName.trim() || screen.input.value.trim();
+  const maxLength = screen.input.maxLength > 0 ? screen.input.maxLength : undefined;
   const tried: string[] = [];
   for (const strict of [false, true]) {
     const name = cleanLinkName(original, { strict, maxLength });
-    if (tried.includes(name)) continue;
-    tried.push(name);
-    const field = modal()?.querySelector<HTMLInputElement>(STUDIO.productNameInput) ?? input;
-    field.focus();
-    setInputValue(field, name);
-    await pause(500, 800);
-    const add = enabled(modal()?.querySelector(STUDIO.modalPrimary));
-    if (!add) continue;
-    // An error still showing may belong to the previous name: only what happens after the click counts.
-    click(add);
-    if (await waitFor(() => !modal(), 'product-link', '', 4_000).catch(() => false)) return;
-    if (nameRefused()) continue;
-    if (await waitFor(() => !modal() || nameRefused(), 'product-link', '', 6_000).catch(() => false)) {
-      if (!modal()) return;
+    if (tried.some((t) => t.startsWith(`“${name}”`))) continue;
+    const current = nameScreen(modal()) ?? screen;
+    current.input.focus();
+    setInputValue(current.input, name);
+    // TikTok checks the name while it is typed. "Add" stays ACTIVE for a refused name, so only the
+    // field's error marks tell (name-screen.ts).
+    await pause(900, 1_200);
+    const before = current.refused();
+    if (before) {
+      tried.push(`“${name}”: ${before}`);
+      continue;
     }
+    const add = enabled(modal()?.querySelector(STUDIO.modalPrimary));
+    if (!add) {
+      tried.push(`“${name}”: “Add” is disabled`);
+      continue;
+    }
+    click(add);
+    const outcome = await waitFor(() => (!modal() ? 'closed' : nameScreen(modal())?.refused()), 'product-link', '', 10_000).catch(() => null);
+    if (outcome === 'closed') return;
+    tried.push(`“${name}”: ${outcome ?? 'the dialog stayed open'}`);
   }
-  throw new StepError('product-link', `TikTok refused the product name (tried “${tried.join('”, “')}”)`);
-}
-
-/** The name screen shows an error for the typed name. */
-function nameRefused(): boolean {
-  const error = topModal(STUDIO.modal)?.querySelector<HTMLElement>(STUDIO.productNameError);
-  return Boolean(error && visible(error) && (error.textContent ?? '').trim());
+  throw new StepError('product-link', `TikTok refused the product name (${tried.join('; ')})`);
 }
 
 /**
