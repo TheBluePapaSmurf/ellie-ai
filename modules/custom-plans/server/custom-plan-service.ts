@@ -11,6 +11,7 @@ import {
   type CustomPlanDirectory,
   type CustomPlanMembers,
   type CustomPlanUsageDto,
+  type UsageChargeReader,
   type UsageLine,
   type UsageStatements,
   type UsageTx,
@@ -34,7 +35,7 @@ const round4 = (eur: number): number => Math.round(eur * 10_000) / 10_000;
  * Custom plans: the admin write path (assign/remove), the user's usage summary, the admin
  * directory read port and the statements billing invoices from.
  */
-export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements {
+export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements, UsageChargeReader {
   constructor(private readonly deps: CustomPlanServiceDeps) {}
 
   private get db(): DbClient {
@@ -143,6 +144,16 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         ];
       }),
     };
+  }
+
+  // ---- UsageChargeReader (generation's usage report) ----
+
+  async capturedBetween(userId: string, from: Date, to: Date): Promise<Map<string, number>> {
+    const rows = await this.db.usageCharge.findMany({
+      where: { userId, status: 'captured', createdAt: { gte: from, lt: to } },
+      select: { id: true, priceMicros: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.priceMicros]));
   }
 
   // ---- UsageStatements (billing) ----

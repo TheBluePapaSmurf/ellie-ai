@@ -102,6 +102,17 @@ export interface CustomPlanMembers {
 
 export const CUSTOM_PLAN_MEMBERS = Symbol('CUSTOM_PLAN_MEMBERS');
 
+/**
+ * What each generation item of a user was billed (charge id = item id), for the usage report.
+ * Only captured charges: held ones aren't billed yet, released ones never are.
+ */
+export interface UsageChargeReader {
+  /** Item id → price in micro-euros, for charges created in [from, to). */
+  capturedBetween(userId: string, from: Date, to: Date): Promise<Map<string, number>>;
+}
+
+export const USAGE_CHARGE_READER = Symbol('USAGE_CHARGE_READER');
+
 // ---- Billing port (monthly invoices) ----
 
 /** Opaque database transaction handle (the caller's transaction). */

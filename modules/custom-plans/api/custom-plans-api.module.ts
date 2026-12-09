@@ -8,6 +8,7 @@ import {
   AssignCustomPlanInput,
   CUSTOM_PLAN_DIRECTORY,
   CUSTOM_PLAN_MEMBERS,
+  USAGE_CHARGE_READER,
   USAGE_STATEMENTS,
   type AdminCustomPlanDto,
   type CustomPlanUsageDto,
@@ -56,8 +57,8 @@ class AdminCustomPlanController {
 
 /**
  * Global: the credits ledger picks up METERED_FUNDING, admin reads CUSTOM_PLAN_DIRECTORY, Daily Drops
- * reads CUSTOM_PLAN_MEMBERS and
- * billing reads USAGE_STATEMENTS, all by their contract tokens.
+ * reads CUSTOM_PLAN_MEMBERS, billing reads USAGE_STATEMENTS and generation's usage report reads
+ * USAGE_CHARGE_READER, all by their contract tokens.
  */
 @Module({})
 export class CustomPlansApiModule {
@@ -76,8 +77,9 @@ export class CustomPlansApiModule {
         { provide: CUSTOM_PLAN_DIRECTORY, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: CUSTOM_PLAN_MEMBERS, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: USAGE_STATEMENTS, useExisting: CUSTOM_PLAN_SERVICE },
+        { provide: USAGE_CHARGE_READER, useExisting: CUSTOM_PLAN_SERVICE },
       ],
-      exports: [METERED_FUNDING, CUSTOM_PLAN_DIRECTORY, CUSTOM_PLAN_MEMBERS, USAGE_STATEMENTS],
+      exports: [METERED_FUNDING, CUSTOM_PLAN_DIRECTORY, CUSTOM_PLAN_MEMBERS, USAGE_STATEMENTS, USAGE_CHARGE_READER],
     };
   }
 }
