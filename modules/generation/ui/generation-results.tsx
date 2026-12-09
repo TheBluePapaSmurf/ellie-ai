@@ -7,6 +7,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, cn } from '@ellie/ui';
 import type { GenerationItemDto, GenerationJobDto } from '../contracts';
 import { AdjustPanel, VersionSwitcher, findShown, newestVersion } from './adjust-panel';
+import { JobCost } from './job-cost';
 import { useCancelGeneration, useLiveGeneration, useRecentGenerations } from './use-generation';
 
 const RATIO: Record<string, number> = { '9:16': 9 / 16, '3:4': 3 / 4, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };
@@ -68,6 +69,7 @@ export function GenerationResults({ jobId, fallbackType = 'single', empty }: { j
           </li>
         ))}
       </ul>
+      <JobCost job={job} />
     </section>
   );
 }

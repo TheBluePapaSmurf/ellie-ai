@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOUD_OVERHEAD, microsToEur, monthStartUtc, usagePriceMicros } from '../contracts';
-import { bpsToPct, eurToCents, pctToBps, withinCap } from '../domain/cap';
+import { bpsToPct, eurToCents, pctToBps, settledPriceMicros, withinCap } from '../domain/cap';
 import { linesTotalMicros, mergeLines } from '../domain/usage';
 
 describe('usage pricing', () => {
@@ -48,5 +48,14 @@ describe('usage lines', () => {
       { modelKey: 'flash', images: 1, totalMicros: 85_050 },
     ]);
     expect(linesTotalMicros(lines)).toBe(226_800);
+  });
+});
+
+describe('settling a hold', () => {
+  it('bills the real price when lower or equal, never more than the hold', () => {
+    expect(settledPriceMicros(50_000, 30_000)).toBe(30_000); // lower: the difference goes back
+    expect(settledPriceMicros(50_000, 50_000)).toBe(50_000);
+    expect(settledPriceMicros(50_000, 80_000)).toBe(50_000); // higher: capped at the hold (logged)
+    expect(settledPriceMicros(50_000, -1)).toBe(0);
   });
 });

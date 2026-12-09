@@ -83,3 +83,34 @@ export interface AiCostStats {
 }
 
 export const AI_COST_STATS = Symbol('AI_COST_STATS');
+
+// ---- Up-front estimates (holds, the Studio's "± per image") ----
+
+/** Headroom on an estimate, so the real cost is almost never higher than what was held. */
+export const ESTIMATE_HEADROOM = 1.2;
+/** Fewest priced calls a level of history needs before its average is trusted. */
+export const ESTIMATE_MIN_SAMPLES = 3;
+
+export interface ImageCostQuery {
+  modelKey: string;
+  delivery: Delivery;
+  /** Omitted = any format (e.g. a price list per model). */
+  aspectRatio?: string;
+  quality?: string;
+  /** Reference photos sent with the image (input tokens grow with them). Omitted = any. */
+  referenceCount?: number;
+}
+
+export interface ImageCostEstimate {
+  /** USD per image incl. ESTIMATE_HEADROOM; null = the model has no costs (can't be priced). */
+  usd: number | null;
+  /** history: average of recent priced images; typical: the model's typical call; none: no costs. */
+  basis: 'history' | 'typical' | 'none';
+}
+
+/** Port: what one image will probably cost (recent average of like images + headroom). */
+export interface AiCostEstimator {
+  estimateImage(query: ImageCostQuery): Promise<ImageCostEstimate>;
+}
+
+export const AI_COST_ESTIMATOR = Symbol('AI_COST_ESTIMATOR');

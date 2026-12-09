@@ -3,8 +3,8 @@ import type { DbClient } from '@ellie/db';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { DB, LOGGER } from '@ellie/nest-kit';
 import type { Logger } from '@ellie/observability';
-import { AI_CALL_LOG, AI_COST_STATS } from '../contracts';
-import { PrismaAiCallLog, PrismaAiCostStats } from '../server';
+import { AI_CALL_LOG, AI_COST_ESTIMATOR, AI_COST_STATS } from '../contracts';
+import { PrismaAiCallLog, PrismaAiCostStats, PrismaCostEstimator } from '../server';
 
 export interface AiUsageApiOptions {
   /** Euros per US dollar (provider prices are in USD). */
@@ -25,8 +25,9 @@ export class AiUsageApiModule {
           inject: [DB, MODEL_SOURCE, LOGGER],
         },
         { provide: AI_COST_STATS, useFactory: (db: DbClient) => new PrismaAiCostStats(db), inject: [DB] },
+        { provide: AI_COST_ESTIMATOR, useFactory: (db: DbClient, models: ModelSource) => new PrismaCostEstimator(db, models), inject: [DB, MODEL_SOURCE] },
       ],
-      exports: [AI_CALL_LOG, AI_COST_STATS],
+      exports: [AI_CALL_LOG, AI_COST_STATS, AI_COST_ESTIMATOR],
     };
   }
 }

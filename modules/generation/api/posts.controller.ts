@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
+import { AI_COST_ESTIMATOR, type AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
 import { NotFoundError } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
@@ -25,8 +26,9 @@ export class PostsController {
     @Inject(DB) db: DbClient,
     @Inject(CREDIT_LEDGER) ledger: CreditLedger,
     @Inject(MODEL_SOURCE) models: ModelSource,
+    @Inject(AI_COST_ESTIMATOR) costs: AiCostEstimator,
   ) {
-    this.batches = new PostBatches(db, ledger, models);
+    this.batches = new PostBatches(db, ledger, models, costs);
   }
 
   /** Templates switched on in the prompt library. */

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeImageAdapter, ProviderAdapterRegistry, type ProviderErrorKind } from '@ellie/ai-providers';
 import { AppError, InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
-import { PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
+import { PrismaAiCallLog, PrismaCostEstimator } from '@ellie/mod-ai-usage/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
@@ -94,6 +94,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       new PromptEngine(),
       views,
       new PrismaMediaAssetReader(db),
+      new PrismaCostEstimator(db, models),
     );
     const registry = new ProviderAdapterRegistry();
     registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'openai' }));
@@ -685,7 +686,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const ledger = new PrismaCreditLedger(db, 50);
       const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
       const presets = loadSeedPresets();
-      const service = new GenerationService(db, ledger, modelsSource, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), avatars);
+      const service = new GenerationService(db, ledger, modelsSource, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), new PrismaCostEstimator(db, modelsSource), avatars);
       const job = await service.createCarousel(user, { ...carousel(), avatarId: newId() });
       const all = await items(job.id);
       expect(all.map((i) => i.status)).toEqual(['queued', 'queued', 'queued']);
@@ -699,6 +700,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
   describe('custom plan (pay-as-you-go at cost)', () => {
     /** The test model at $0.09 per image × 0.9 €/$ × 1.05 cloud overhead = €0.08505 per image. */
     const FLASH_MICROS = 85_050;
+    /** What's held up front: the estimate ($0.09 history or typical call) + 20% headroom. */
+    const HOLD_MICROS = Math.round(FLASH_MICROS * 1.2);
     const customUser = async (terms: { marginBps?: number; monthlyCapCents?: number | null } = {}) => {
       const user = newUser();
       await db.customPlan.create({ data: { userId: user, marginBps: terms.marginBps ?? 0, monthlyCapCents: terms.monthlyCapCents ?? null, assignedBy: 'test-admin' } });
@@ -713,8 +716,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       await db.creditAccount.update({ where: { userId: user }, data: { balance: 0 } }); // no credits at all
       const job = await service.create(user, input(2));
       expect((await charges(user)).map((c) => [c.status, c.priceMicros])).toEqual([
-        ['held', FLASH_MICROS],
-        ['held', FLASH_MICROS],
+        ['held', HOLD_MICROS],
+        ['held', HOLD_MICROS],
       ]);
       for (const it of job.items) {
         await processor.process(it.id);
@@ -725,6 +728,13 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
         ['captured', FLASH_MICROS],
       ]);
       expect(await ledger.balance(user)).toMatchObject({ balance: 0, reserved: 0, funding: 'custom' });
+      // The job shows what it really cost: the billed euros (less than what was held up front).
+      const billed = {
+        capturedFor: async (_u: string, ids: readonly string[]) =>
+          new Map((await db.usageCharge.findMany({ where: { id: { in: [...ids] }, status: 'captured' } })).map((c) => [c.id, c.priceMicros])),
+      };
+      const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()), billed);
+      expect((await views.job(user, job.id))!.spent).toEqual({ credits: 0, eur: (2 * FLASH_MICROS) / 1_000_000 });
       // Each attempt's cost is recorded once, from the provider's tokens (duplicate delivery included).
       const calls = await db.aiCall.findMany({ where: { userId: user } });
       expect(calls.map((c) => [c.kind, c.costMicroUsd, c.costMicroEur, c.estimated, c.inputTokens, c.outputTokens])).toEqual([
@@ -752,7 +762,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const user = await customUser({ marginBps: 1000, monthlyCapCents: 20 }); // +10%, €0.20 a month
       const { service } = setup(new FakeImageAdapter());
       await service.create(user, input());
-      expect((await charges(user))[0]!.priceMicros).toBe(Math.round(FLASH_MICROS * 1.1));
+      expect((await charges(user))[0]!.priceMicros).toBe(Math.round(HOLD_MICROS * 1.1));
       const error = await service.create(user, input(2)).catch((e: unknown) => e);
       expect((error as AppError).code).toBe('PAYMENT_REQUIRED');
       expect((error as AppError).details).toMatchObject({ reason: 'monthly_cap' });
@@ -772,7 +782,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
         products: [{ productId, count: 1 }],
         delivery: 'batch',
       });
-      expect((await charges(user))[0]).toMatchObject({ priceMicros: Math.round(FLASH_MICROS / 2), providerCostMicroUsd: 45_000 });
+      // Held at the batch estimate ($0.045 + 20%); capture bills the real batch cost.
+      expect((await charges(user))[0]).toMatchObject({ priceMicros: Math.round((FLASH_MICROS / 2) * 1.2), providerCostMicroUsd: 54_000 });
     });
 
     it('revisions: free for credit users, billed at cost on a custom plan', async () => {

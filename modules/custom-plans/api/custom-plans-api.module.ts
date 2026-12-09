@@ -3,12 +3,15 @@ import type { DbClient } from '@ellie/db';
 import { USER_DIRECTORY, type UserDirectory } from '@ellie/mod-auth/contracts';
 import { METERED_FUNDING } from '@ellie/mod-credits/contracts';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
-import { CurrentUser, DB, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import { CurrentUser, DB, LOGGER, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
+import type { Logger } from '@ellie/observability';
+import { AI_COST_ESTIMATOR, type AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
 import {
   AssignCustomPlanInput,
   CUSTOM_PLAN_DIRECTORY,
   CUSTOM_PLAN_MEMBERS,
   USAGE_CHARGE_READER,
+  USAGE_PRICER,
   USAGE_STATEMENTS,
   type AdminCustomPlanDto,
   type CustomPlanUsageDto,
@@ -70,16 +73,22 @@ export class CustomPlansApiModule {
       providers: [
         {
           provide: CUSTOM_PLAN_SERVICE,
-          inject: [DB, MODEL_SOURCE, USER_DIRECTORY],
-          useFactory: (db: DbClient, models: ModelSource, users: UserDirectory) => new CustomPlanService({ db, models, users, fxRate: options.usdEurRate }),
+          inject: [DB, MODEL_SOURCE, USER_DIRECTORY, AI_COST_ESTIMATOR],
+          useFactory: (db: DbClient, models: ModelSource, users: UserDirectory, costs: AiCostEstimator) =>
+            new CustomPlanService({ db, models, users, fxRate: options.usdEurRate, costs }),
         },
-        { provide: METERED_FUNDING, inject: [DB], useFactory: (db: DbClient) => new PrismaMeteredFunding(db, options.usdEurRate) },
+        {
+          provide: METERED_FUNDING,
+          inject: [DB, LOGGER],
+          useFactory: (db: DbClient, logger: Logger) => new PrismaMeteredFunding(db, options.usdEurRate, undefined, logger.child({ component: 'custom-plans' })),
+        },
         { provide: CUSTOM_PLAN_DIRECTORY, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: CUSTOM_PLAN_MEMBERS, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: USAGE_STATEMENTS, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: USAGE_CHARGE_READER, useExisting: CUSTOM_PLAN_SERVICE },
+        { provide: USAGE_PRICER, useExisting: CUSTOM_PLAN_SERVICE },
       ],
-      exports: [METERED_FUNDING, CUSTOM_PLAN_DIRECTORY, CUSTOM_PLAN_MEMBERS, USAGE_STATEMENTS, USAGE_CHARGE_READER],
+      exports: [METERED_FUNDING, CUSTOM_PLAN_DIRECTORY, CUSTOM_PLAN_MEMBERS, USAGE_STATEMENTS, USAGE_CHARGE_READER, USAGE_PRICER],
     };
   }
 }

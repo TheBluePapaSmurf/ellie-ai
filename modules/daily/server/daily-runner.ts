@@ -1,8 +1,9 @@
 import { AppError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
-import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
-import { creditCostFor, estimatedImageCostUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { DAILY_ASPECT_RATIO, MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
+import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
+import { creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
 import type { CatalogProduct, ProductCatalog, ProductLooks, ProductNames } from '@ellie/mod-products/contracts';
 import {
   CART_CTA,
@@ -28,6 +29,8 @@ export interface DailyRunnerDeps {
   jobs: GenerationJobs;
   ledger: CreditLedger;
   models: ModelSource;
+  /** Up-front cost of an image (recent average + headroom), for the drop's cover check. */
+  costs: AiCostEstimator;
   copy: DailyCopy;
   /** Short spoken names for the picked products, before copy and images (long shop titles read badly). */
   names?: ProductNames;
@@ -148,9 +151,12 @@ export class DailyRunner {
     const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
     const perImage = model ? creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard') : null;
     const credits = perImage === null ? null : perImage * images;
+    const estimate = model
+      ? (await this.deps.costs.estimateImage({ modelKey: model.key, delivery: 'direct', aspectRatio: DAILY_ASPECT_RATIO, quality: model.qualityOptions[0]?.key ?? 'standard' })).usd
+      : null;
     // What the drop will hold, image by image (direct price: the conservative estimate).
     const holds: CreditHold[] = model
-      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: estimatedImageCostUsd(model), modelKey: model.key }))
+      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: estimate, modelKey: model.key }))
       : [];
     // Only the pins that made it into this drop are used up; the others wait for the next one.
     const inDrop = new Set(productIds);

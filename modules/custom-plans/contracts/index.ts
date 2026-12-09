@@ -109,9 +109,18 @@ export const CUSTOM_PLAN_MEMBERS = Symbol('CUSTOM_PLAN_MEMBERS');
 export interface UsageChargeReader {
   /** Item id → price in micro-euros, for charges created in [from, to). */
   capturedBetween(userId: string, from: Date, to: Date): Promise<Map<string, number>>;
+  /** Item id → billed price in micro-euros, for these items' captured charges. */
+  capturedFor(userId: string, itemIds: readonly string[]): Promise<Map<string, number>>;
 }
 
 export const USAGE_CHARGE_READER = Symbol('USAGE_CHARGE_READER');
+
+/** The user's price for a provider cost (cost × rate × 1.05 × margin); null = not on a custom plan. */
+export interface UsagePricer {
+  priceEur(userId: string, providerCostUsd: number): Promise<number | null>;
+}
+
+export const USAGE_PRICER = Symbol('USAGE_PRICER');
 
 // ---- Billing port (monthly invoices) ----
 

@@ -1,7 +1,8 @@
 import { AppError, NotFoundError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
-import { creditCostFor, estimatedImageCostUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
+import { creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
 import { MAX_PAID_POST_SLIDES } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { writeOutbox } from '@ellie/queue';
@@ -25,6 +26,7 @@ export class PostBatches {
     private readonly db: DbClient,
     private readonly ledger: CreditLedger,
     private readonly models: ModelSource,
+    private readonly costs: AiCostEstimator,
   ) {}
 
   async create(userId: string, input: CreatePostBatchInput): Promise<PostBatchDto> {
@@ -35,7 +37,7 @@ export class PostBatches {
     // Up front with the most a post can cost (3 paid slides); the real holds happen per post.
     const delivery = input.delivery;
     const amount = creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard', delivery);
-    const cost = estimatedImageCostUsd(model, delivery);
+    const { usd: cost } = await this.costs.estimateImage({ modelKey: model.key, delivery, aspectRatio: '9:16', quality: model.qualityOptions[0]?.key ?? 'standard' });
     const holds = Array.from({ length: total * MAX_PAID_POST_SLIDES }, (_, i) => ({
       referenceId: `post-batch-check-${i}`,
       amount,

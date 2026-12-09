@@ -8,6 +8,7 @@ import { Button, cn } from '@ellie/ui';
 import type { GenerationItemDto, GenerationJobDto } from '../contracts';
 import { newestVersion } from './adjust-panel';
 import { StageItem } from './generation-results';
+import { JobCost } from './job-cost';
 import { useCancelGeneration, useLiveGeneration } from './use-generation';
 
 const DONE = new Set(['succeeded', 'failed', 'cancelled']);
@@ -76,6 +77,7 @@ export function BulkProgress({ jobId }: { jobId: string | null }) {
           {counts.failed > 0 ? ` · ${t('failed', { count: counts.failed })}` : ''}
           {counts.cancelled > 0 ? ` · ${t('cancelled', { count: counts.cancelled })}` : ''}
         </p>
+        <JobCost job={job} className="text-sm text-ink-muted tabular-nums" />
         {connection === 'reconnecting' ? <p className="text-xs text-ink-muted">{t('reconnecting')}</p> : null}
         {job.delivery === 'batch' && finished < total ? <p className="text-xs text-ink-muted">{t('batchNote')}</p> : null}
         {reasons.length > 0 ? (

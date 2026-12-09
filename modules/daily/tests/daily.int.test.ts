@@ -19,7 +19,7 @@ import type { CatalogProduct, ProductCatalog, ProductReader } from '@ellie/mod-p
 import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
 import { CarouselPlannerV1, ChatWriterV1, PostCopywriterV1, PostPlannerV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
-import { PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
+import { PrismaAiCallLog, PrismaCostEstimator } from '@ellie/mod-ai-usage/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
@@ -83,10 +83,12 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const planner = new CarouselPlanningService(products, models, new CarouselPlannerV1(), textModels, storage, { all: async () => presets });
     const chats = new ChatPlanningService(products, models, new ChatWriterV1(), textModels, storage);
     const posts = new PostPlanningService(db, products, models, new PostPlannerV1(), textModels, storage, { all: async () => presets });
-    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, undefined, planner, chats, posts);
+    const costs = new PrismaCostEstimator(db, models);
+    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, costs, undefined, planner, chats, posts);
     const logger = createLogger({ service: 'test', level: 'silent' });
     library = new MediaLibrary(db, storage, urls);
     runner = new DailyRunner({
+      costs,
       db,
       catalog: productCatalog,
       requester: generation,
@@ -154,7 +156,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
   it('leaves an extension-started schedule to the extension, which starts the day once', async () => {
     await maintenance.startDue();
     expect((await db.dailySchedule.findUniqueOrThrow({ where: { userId: extensionUser } })).lastRunDate).toBeNull();
-    const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library);
+    const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library, {} as never);
     expect((await service.extensionStatus(extensionUser)).state).toBe('due');
     const first = await service.startFromExtension(extensionUser);
     expect(first.state).toBe('started');
@@ -167,7 +169,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const early = `test-${newId()}`;
     await db.dailySchedule.create({ data: { userId: early, enabled: true, runHour: 23, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: ['meme'], startBy: 'extension' } });
     try {
-      const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library);
+      const service = new DailyService(db, {} as never, {} as never, {} as never, {} as never, runner, library, {} as never);
       expect((await service.extensionStatus(early)).state).toBe('due');
     } finally {
       await db.dailySchedule.delete({ where: { userId: early } });
@@ -176,7 +178,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
 
   it('clears today’s drop so the extension can start it again', async () => {
     const jobs = { jobs: async () => [], cancel: async () => undefined } as never;
-    const service = new DailyService(db, {} as never, jobs, {} as never, {} as never, runner, library);
+    const service = new DailyService(db, {} as never, jobs, {} as never, {} as never, runner, library, {} as never);
     const runDate = (await db.dailySchedule.findUniqueOrThrow({ where: { userId: extensionUser } })).lastRunDate!;
     await runner.run(extensionUser, runDate); // no credits: a skipped run, still today's drop
     expect(await db.dailyRun.count({ where: { userId: extensionUser, runDate } })).toBe(1);
@@ -205,7 +207,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     });
     try {
       const jobs = { jobs: async () => [], cancel: async () => undefined } as never;
-      const service = new DailyService(db, {} as never, jobs, {} as never, {} as never, runner, library);
+      const service = new DailyService(db, {} as never, jobs, {} as never, {} as never, runner, library, {} as never);
       expect(await service.clearToday(user)).toEqual({ cleared: true, images: 0 });
       expect((await db.dailyRun.findMany({ where: { userId: user }, select: { runDate: true } })).map((r) => r.runDate)).toEqual(['2000-01-01']);
       expect(await service.today(user)).toEqual({ run: null });

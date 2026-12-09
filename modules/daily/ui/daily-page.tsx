@@ -2,7 +2,7 @@
 
 import { Check, Copy, Download, X } from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, Button, FormError, cn } from '@ellie/ui';
 import { formatOffer, type CarouselLanguage, type Offer } from '@ellie/mod-prompt-engine/contracts';
@@ -253,6 +253,7 @@ function RunNow() {
   const preview = useDailyPreview(asking);
   const run = useRunDailyNow();
   const [error, setError] = useState<string | null>(null);
+  const format = useFormatter();
 
   if (!asking) {
     return (
@@ -270,7 +271,7 @@ function RunNow() {
       {p && p.canRunToday ? (
         <p className="text-sm">
           {p.funding === 'custom'
-            ? t('previewCustom', { products: p.products, images: p.images })
+            ? t('previewCustom', { products: p.products, images: p.images, eur: p.eur === null ? '—' : format.number(p.eur, { style: 'currency', currency: 'EUR', maximumFractionDigits: p.eur < 1 ? 3 : 2 }) })
             : t('preview', { products: p.products, images: p.images, credits: p.credits, available: p.available })}
         </p>
       ) : null}

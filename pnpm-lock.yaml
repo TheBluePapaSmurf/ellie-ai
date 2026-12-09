@@ -891,6 +891,9 @@ importers:
       '@ellie/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../auth
@@ -903,6 +906,9 @@ importers:
       '@ellie/nest-kit':
         specifier: workspace:*
         version: link:../../packages/nest-kit
+      '@ellie/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ellie/ui':
         specifier: workspace:*
         version: link:../../packages/ui

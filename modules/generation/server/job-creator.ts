@@ -2,7 +2,8 @@ import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { MediaAssetReader } from '@ellie/mod-media/contracts';
-import { assertModelSupports, creditCostFor, estimatedImageCostUsd, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
+import { assertModelSupports, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import {
   formatOffer,
   postSlideShapes,
@@ -57,10 +58,6 @@ import { staggerOffsetsMs } from '../domain/schedule';
 import type { StoredReference } from './generation-processor';
 import { refreshJobStatus, type JobViews } from './job-views';
 
-/** Up-front estimate of one image at the provider (batch prices for batch); null when the model has no costs set. */
-function providerCostFor(model: ModelSpec, delivery: Delivery): number | null {
-  return estimatedImageCostUsd(model, delivery);
-}
 
 /** Upper bound on queued + running items per user (protects the queue from runaway batches). */
 const MAX_ACTIVE_ITEMS_PER_USER = 400;
@@ -108,6 +105,8 @@ export interface JobCreatorDeps {
   prompts: PromptBuilder;
   views: JobViews;
   assets: MediaAssetReader;
+  /** Up-front cost of an image (recent average + headroom): what a hold reserves on a custom plan. */
+  costs: AiCostEstimator;
   avatars?: AvatarSource;
   /** Needed for Daily Drop carousels (planned by the text model). */
   carouselPlanner?: CarouselPlanning;
@@ -131,6 +130,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   protected readonly prompts: PromptBuilder;
   protected readonly views: JobViews;
   protected readonly assets: MediaAssetReader;
+  protected readonly costs: AiCostEstimator;
   protected readonly avatars?: AvatarSource;
   protected readonly carouselPlanner?: CarouselPlanning;
   protected readonly chatPlanner?: ChatPlanning;
@@ -145,6 +145,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     this.prompts = deps.prompts;
     this.views = deps.views;
     this.assets = deps.assets;
+    this.costs = deps.costs;
     this.avatars = deps.avatars;
     this.carouselPlanner = deps.carouselPlanner;
     this.chatPlanner = deps.chatPlanner;
@@ -458,7 +459,6 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     }
     const delivery: Delivery = job.delivery ?? 'direct';
     const costPerImage = creditCostFor(model, settings.quality, delivery);
-    const providerCostUsd = providerCostFor(model, delivery);
     const total = lines.reduce((sum, line) => sum + line.count, 0);
 
     const [products, presets, active] = await Promise.all([
@@ -495,12 +495,17 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     // Slides Ellie draws herself (post chat screens) cost nothing.
     const costOf = (item: { spec: PromptSpec }) => (item.spec.rendered ? 0 : costPerImage);
     const creditCost = items.reduce((sum, item) => sum + costOf(item), 0);
+    // What each image will probably cost at the provider: its reference photos weigh in.
+    const estimate = (referenceCount: number) =>
+      this.costs.estimateImage({ modelKey: model.key, delivery, aspectRatio: settings.aspectRatio, quality: settings.quality, referenceCount });
+    const counts = [...new Set(items.map((item) => item.references.length))];
+    const estimates = new Map(await Promise.all(counts.map(async (n) => [n, (await estimate(n)).usd] as const)));
 
     await this.db.$transaction(async (tx) => {
       await this.ledger.reserve(
         tx,
         userId,
-        items.map((item) => ({ referenceId: item.id, amount: costOf(item), providerCostUsd: item.spec.rendered ? 0 : providerCostUsd, modelKey: model.key })),
+        items.map((item) => ({ referenceId: item.id, amount: costOf(item), providerCostUsd: item.spec.rendered ? 0 : (estimates.get(item.references.length) ?? null), modelKey: model.key })),
       );
       await tx.generationJob.create({
         data: {
@@ -722,6 +727,13 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
 
     const rootId = source.revisionRootId ?? source.id;
     const revisionId = newId();
+    const { usd: revisionCostUsd } = await this.costs.estimateImage({
+      modelKey: model.key,
+      delivery: 'direct',
+      aspectRatio: source.job.aspectRatio,
+      quality: source.job.quality,
+      referenceCount: references.length,
+    });
     await this.db.$transaction(async (tx) => {
       // One revision at a time per image chain: the lock makes the free-allowance check exact.
       await tx.$queryRaw`SELECT id FROM generation_items WHERE id = ${rootId}::uuid FOR UPDATE`;
@@ -730,7 +742,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         throw new ValidationError(`You’ve used the ${FREE_REVISIONS_PER_IMAGE} adjustments for this image`);
       }
       await this.ledger.reserve(tx, userId, [
-        { referenceId: revisionId, amount: 0, providerCostUsd: providerCostFor(model, 'direct'), modelKey: model.key },
+        { referenceId: revisionId, amount: 0, providerCostUsd: revisionCostUsd, modelKey: model.key },
       ]);
       const last = await tx.generationItem.aggregate({ where: { jobId: source.jobId }, _max: { index: true } });
       await tx.generationItem.create({

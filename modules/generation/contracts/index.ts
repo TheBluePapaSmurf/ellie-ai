@@ -355,7 +355,10 @@ export interface GenerationJobDto {
   modelKey: string;
   productId: string | null;
   aspectRatio: string;
+  /** Held up front (estimate). */
   creditCost: number;
+  /** What it really cost so far: credits of finished images; euros billed on a custom plan (null = not billed in euros). */
+  spent: { credits: number; eur: number | null };
   createdAt: string;
   items: GenerationItemDto[];
   /** Post templates: which template, how many slides, the hook and the caption (item index = slide). */

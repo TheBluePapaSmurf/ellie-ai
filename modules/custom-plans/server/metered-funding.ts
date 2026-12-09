@@ -2,7 +2,8 @@ import { AppError, ValidationError } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
 import type { CaptureActual, CreditHold, MeteredFunding, TransactionHandle } from '@ellie/mod-credits/contracts';
 import { microsToEur, monthStartUtc, usagePriceMicros } from '../contracts';
-import { withinCap } from '../domain/cap';
+import { settledPriceMicros, withinCap } from '../domain/cap';
+import type { Logger } from '@ellie/observability';
 
 export class MonthlyCapReachedError extends AppError {
   constructor(capEur: number, usedEur: number) {
@@ -30,6 +31,7 @@ export class PrismaMeteredFunding implements MeteredFunding {
     private readonly db: DbClient,
     private readonly fxRate: number,
     private readonly now: () => Date = () => new Date(),
+    private readonly logger?: Pick<Logger, 'warn'>,
   ) {}
 
   async isMetered(userId: string): Promise<boolean> {
@@ -66,11 +68,19 @@ export class PrismaMeteredFunding implements MeteredFunding {
     const tx = handle as TxClient;
     const cost = actual?.providerCostUsd;
     if (to === 'captured' && cost !== undefined && Number.isFinite(cost) && cost >= 0) {
-      // Billed at what the provider really charged (tokens), at the rate and margin of the hold.
-      const [held] = await tx.$queryRaw<{ fx_rate: number; margin_bps: number }[]>`
-        SELECT fx_rate, margin_bps FROM usage_charges WHERE id = ${referenceId}::uuid AND status = 'held' FOR UPDATE`;
+      // Billed at what the provider really charged (tokens), at the rate and margin of the hold, and
+      // never more than was held: the customer never pays more than the estimate shown up front.
+      const [held] = await tx.$queryRaw<{ fx_rate: number; margin_bps: number; price_micros: number; user_id: string }[]>`
+        SELECT fx_rate, margin_bps, price_micros, user_id FROM usage_charges WHERE id = ${referenceId}::uuid AND status = 'held' FOR UPDATE`;
       if (held) {
-        const priceMicros = usagePriceMicros(cost, { fxRate: held.fx_rate, marginBps: held.margin_bps });
+        const actualMicros = usagePriceMicros(cost, { fxRate: held.fx_rate, marginBps: held.margin_bps });
+        const priceMicros = settledPriceMicros(held.price_micros, actualMicros);
+        if (actualMicros > held.price_micros) {
+          this.logger?.warn(
+            { referenceId, userId: held.user_id, heldMicros: held.price_micros, actualMicros, overMicros: actualMicros - held.price_micros },
+            'usage charge capped at the hold (real cost was higher than the estimate)',
+          );
+        }
         await tx.$executeRaw`
           UPDATE usage_charges SET status = 'captured', settled_at = now(),
             provider_cost_micro_usd = ${Math.round(cost * 1_000_000)}, price_micros = ${priceMicros}

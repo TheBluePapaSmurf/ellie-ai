@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeTextAdapter, ProviderError, TextModelRegistry, type TextModelAdapter } from '@ellie/ai-providers';
 import type { AiCallInput, AiCallLog } from '../contracts';
-import { priceCall, toMicroEur } from '../domain/pricing';
+import { estimateImageUsd, priceCall, toMicroEur } from '../domain/pricing';
 import { MeteredTextModels } from '../server/metered-adapters';
 
 const costs = {
@@ -76,5 +76,21 @@ describe('MeteredTextModels', () => {
     const broken = new MeteredTextModels(new TextModelRegistry([], new FakeTextAdapter(() => ({ ok: true }))), { record: async () => { throw new Error('db down'); } }, { warn });
     await expect(broken.get('openai').generateJson(request, { meta })).resolves.toMatchObject({ json: { ok: true } });
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe('estimateImageUsd', () => {
+  const typical = 0.03;
+  it('takes the most specific level with enough samples, plus headroom', () => {
+    const levels = [
+      { averageUsd: 0.05, samples: 2 }, // exact match: too few
+      { averageUsd: 0.02, samples: 5 }, // same format/quality
+      { averageUsd: 0.04, samples: 50 },
+    ];
+    expect(estimateImageUsd(levels, typical, 1.2, 3)).toEqual({ usd: 0.024, basis: 'history' });
+  });
+  it('falls back to the typical call, and to nothing without costs', () => {
+    expect(estimateImageUsd([{ averageUsd: null, samples: 0 }], typical, 1.2, 3)).toEqual({ usd: 0.036, basis: 'typical' });
+    expect(estimateImageUsd([], null, 1.2, 3)).toEqual({ usd: null, basis: 'none' });
   });
 });

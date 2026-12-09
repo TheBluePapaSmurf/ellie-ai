@@ -101,6 +101,16 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     expect(await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).toBe(false);
     expect(await db.usageCharge.findUniqueOrThrow({ where: { id: d.referenceId } })).toMatchObject({ status: 'captured', providerCostMicroUsd: 20_000, priceMicros: 18_900 });
 
+    // Equal to the hold: the hold's price. Higher than the hold: never more than the hold (logged).
+    const e = hold();
+    await db.$transaction((tx) => ledger.reserve(tx, customUser, [e]));
+    await db.$transaction((tx) => ledger.capture(tx, e.referenceId, { providerCostUsd: 0.05 }));
+    expect(await db.usageCharge.findUniqueOrThrow({ where: { id: e.referenceId } })).toMatchObject({ providerCostMicroUsd: 50_000, priceMicros: 47_250 });
+    const f = hold();
+    await db.$transaction((tx) => ledger.reserve(tx, customUser, [f]));
+    await db.$transaction((tx) => ledger.capture(tx, f.referenceId, { providerCostUsd: 0.08 }));
+    expect(await db.usageCharge.findUniqueOrThrow({ where: { id: f.referenceId } })).toMatchObject({ status: 'captured', providerCostMicroUsd: 80_000, priceMicros: 47_250 });
+
     // Removing the plan doesn't strand a running image: it settles as usage.
     const c = hold();
     await db.$transaction((tx) => ledger.reserve(tx, customUser, [c]));
@@ -129,8 +139,9 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     // Models without a cost price aren't offered on a custom plan.
     const { prices } = await plans.usage(user);
     expect(prices.map((p) => p.modelKey)).toEqual(['flare']);
-    expect(prices[0]!.directEur).toBeCloseTo(0.04725, 3);
-    expect(prices[0]!.batchEur).toBeCloseTo(0.023625, 3);
+    // About a typical image + 20% headroom (no estimator here: the typical call).
+    expect(prices[0]!.directEur).toBeCloseTo(0.0567, 4);
+    expect(prices[0]!.batchEur).toBeCloseTo(0.0284, 4); // 0.02835, shown to 4 decimals
     expect(await plans.forUsers([user])).toEqual([expect.objectContaining({ monthSpentEur: 0.09 })]);
   });
 

@@ -34,3 +34,25 @@ export function priceCall(args: {
 /** USD → whole micro-euros. */
 export const toMicroEur = (usd: number, fxRate: number): number => Math.round(usd * fxRate * 1_000_000);
 export const toMicroUsd = (usd: number): number => Math.round(usd * 1_000_000);
+
+/** One level of history: its average (USD) and how many priced calls it rests on. */
+export interface HistoryLevel {
+  averageUsd: number | null;
+  samples: number;
+}
+
+/**
+ * The up-front estimate of an image: the most specific level of recent history with enough
+ * samples (exact match → same format/quality → same model), else the typical call; plus headroom.
+ */
+export function estimateImageUsd(
+  levels: readonly HistoryLevel[],
+  typicalUsd: number | null,
+  headroom: number,
+  minSamples: number,
+): { usd: number | null; basis: 'history' | 'typical' | 'none' } {
+  const level = levels.find((l) => l.averageUsd !== null && l.samples >= minSamples);
+  if (level) return { usd: level.averageUsd! * headroom, basis: 'history' };
+  if (typicalUsd !== null) return { usd: typicalUsd * headroom, basis: 'typical' };
+  return { usd: null, basis: 'none' };
+}

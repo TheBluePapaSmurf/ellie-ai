@@ -67,7 +67,7 @@ export const dailyMessages = {
     run: {
       now: 'Make today’s drop now',
       preview: '{products, plural, one {# product} other {# products}} · {images, plural, one {# image} other {# images}} · {credits} credits (you have {available})',
-      previewCustom: '{products, plural, one {# product} other {# products}} · {images, plural, one {# image} other {# images}} · billed at cost on your custom plan',
+      previewCustom: '{products, plural, one {# product} other {# products}} · {images, plural, one {# image} other {# images}} · ± {eur}, billed at the real AI cost on your custom plan (never more)',
       overCap: 'This drop would go over your monthly limit.',
       confirm: 'Confirm and make it',
       cancel: 'Cancel',

@@ -16,7 +16,7 @@ import { loadSeedModels } from '@ellie/mod-models/server';
 import { PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import type { ProductReader } from '@ellie/mod-products/contracts';
-import { PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
+import { PrismaAiCallLog, PrismaCostEstimator } from '@ellie/mod-ai-usage/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
@@ -57,6 +57,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
       new PromptEngine(),
       new JobViews(db, reader, urls),
       reader,
+      new PrismaCostEstimator(db, models),
       new PrismaAvatarSource(db, reader),
     );
     avatars = new AvatarsService({ db, generation, presets: { all: async () => presets }, assets: reader, urls, storage, models });

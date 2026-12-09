@@ -1,7 +1,8 @@
 import { NotFoundError } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
 import type { UserDirectory } from '@ellie/mod-auth/contracts';
-import { estimatedImageCostUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { ESTIMATE_HEADROOM, type AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
+import { estimatedImageCostUsd, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import {
   microsToEur,
   monthStartUtc,
@@ -13,6 +14,7 @@ import {
   type CustomPlanUsageDto,
   type UsageChargeReader,
   type UsageLine,
+  type UsagePricer,
   type UsageStatements,
   type UsageTx,
 } from '../contracts';
@@ -24,6 +26,8 @@ export interface CustomPlanServiceDeps {
   models: ModelSource;
   users: UserDirectory;
   fxRate: number;
+  /** Up-front cost of an image (recent average + headroom); without it the model's typical call + headroom. */
+  costs?: AiCostEstimator;
   now?: () => Date;
 }
 
@@ -35,7 +39,7 @@ const round4 = (eur: number): number => Math.round(eur * 10_000) / 10_000;
  * Custom plans: the admin write path (assign/remove), the user's usage summary, the admin
  * directory read port and the statements billing invoices from.
  */
-export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements, UsageChargeReader {
+export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements, UsageChargeReader, UsagePricer {
   constructor(private readonly deps: CustomPlanServiceDeps) {}
 
   private get db(): DbClient {
@@ -131,10 +135,8 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         images: line.images,
         eur: round2(microsToEur(line.totalMicros)),
       })),
-      prices: models.flatMap((m) => {
-        // A typical image: what's actually billed comes from each image's own tokens.
-        const direct = estimatedImageCostUsd(m, 'direct');
-        const batch = estimatedImageCostUsd(m, 'batch');
+      prices: (await Promise.all(models.map(async (m) => [m, await this.estimate(m, 'direct'), await this.estimate(m, 'batch')] as const))).flatMap(([m, direct, batch]) => {
+        // About what an image costs (recent average + headroom); what's billed comes from each image's own tokens.
         if (direct === null || batch === null) return [];
         return [
           {
@@ -148,7 +150,30 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     };
   }
 
-  // ---- UsageChargeReader (generation's usage report) ----
+  /** USD per image as the Studio would hold it, for the price list. */
+  private async estimate(model: ModelSpec, delivery: Delivery): Promise<number | null> {
+    if (this.deps.costs) return (await this.deps.costs.estimateImage({ modelKey: model.key, delivery })).usd;
+    const typical = estimatedImageCostUsd(model, delivery);
+    return typical === null ? null : typical * ESTIMATE_HEADROOM;
+  }
+
+  // ---- UsagePricer (the Studio's "± € per image") ----
+
+  async priceEur(userId: string, providerCostUsd: number): Promise<number | null> {
+    const plan = await this.db.customPlan.findUnique({ where: { userId }, select: { marginBps: true } });
+    if (!plan) return null;
+    return microsToEur(usagePriceMicros(providerCostUsd, { fxRate: this.deps.fxRate, marginBps: plan.marginBps }));
+  }
+
+  // ---- UsageChargeReader (generation's usage report, a job's real cost) ----
+
+  async capturedFor(userId: string, itemIds: readonly string[]): Promise<Map<string, number>> {
+    const rows = await this.db.usageCharge.findMany({
+      where: { userId, status: 'captured', id: { in: [...itemIds] } },
+      select: { id: true, priceMicros: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.priceMicros]));
+  }
 
   async capturedBetween(userId: string, from: Date, to: Date): Promise<Map<string, number>> {
     const rows = await this.db.usageCharge.findMany({

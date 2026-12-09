@@ -8,6 +8,7 @@ import { createPrismaClient, type DbClient } from '@ellie/db';
 import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import { PrismaAiCallLog } from '../server/prisma-ai-call-log';
 import { PrismaAiCostStats } from '../server/prisma-ai-cost-stats';
+import { PrismaCostEstimator } from '../server/prisma-cost-estimator';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 
@@ -81,5 +82,22 @@ describe.runIf(RUN)('AI call log (PostgreSQL)', () => {
     const row = stats.find((s) => s.modelKey === modelKey)!;
     expect(row).toMatchObject({ calls: 6, estimatedCalls: 3 });
     expect(row.costUsd).toBeCloseTo(0.031 + 0.0141 + 0.011 + 0.01255 + 0.031 + 0.004, 6);
+  });
+
+  it('estimates an image up front from recent like images + 20%, else the typical call', async () => {
+    const query = { modelKey, delivery: 'direct' as const, aspectRatio: '3:4', quality: 'standard', referenceCount: 1 };
+    // Two priced 3:4 images so far: too few to trust, so the typical call ($0.031) + 20%.
+    const before = await new PrismaCostEstimator(db, models).estimateImage(query);
+    expect(before.basis).toBe('typical');
+    expect(before.usd).toBeCloseTo(0.0372, 6);
+
+    // A third priced image (1,000 × $8 + 200 × $30 per 1M = $0.014): the 3:4 average now counts.
+    await log.record({ ...image, referenceCount: 1, outcome: 'succeeded', usage: { inputTokens: 1_000, outputTokens: 200 } });
+    const after = await new PrismaCostEstimator(db, models).estimateImage(query);
+    expect(after.basis).toBe('history');
+    expect(after.usd).toBeCloseTo(((0.0141 + 0.011 + 0.014) / 3) * 1.2, 6);
+
+    // A model without token prices can't be estimated (and so can't be used on a custom plan).
+    expect(await new PrismaCostEstimator(db, models).estimateImage({ ...query, modelKey: 'unknown-model' })).toEqual({ usd: null, basis: 'none' });
   });
 });
