@@ -173,35 +173,39 @@ export class DailyService {
   }
 
   /**
-   * "Clear today's drop" (testing, experimenting): cancels what is still running, deletes its
-   * images (hidden at once, files purged) and the run with its entries, and frees the day, so the
-   * next start (Run now, the extension, or the hourly tick) makes a fresh drop today. Consumed pins
-   * stay consumed; posts already scheduled in TikTok stay there.
+   * "Clear the drop" (testing, experimenting): clears EVERY drop that is still live, not only
+   * today's: a drop lives 24 h, so yesterday evening's drop is still shown (and handed to the
+   * extension) after today's is cleared. Cancels what is still running, deletes the images (hidden
+   * at once, files purged) and the runs with their entries, and frees today, so the next start
+   * (Run now, the extension, or the hourly tick) makes a fresh drop today. Consumed pins stay
+   * consumed; posts already scheduled in TikTok stay there; their open tasks are skipped by the
+   * scheduler because the drop is gone.
    */
   async clearToday(userId: string): Promise<DailyClearDto> {
     const schedule = await this.db.dailySchedule.findUnique({ where: { userId }, select: { timezone: true, lastRunDate: true } });
     if (!schedule) throw new ValidationError('Save your Daily Drop settings first');
     const today = localNow(new Date(), schedule.timezone).date;
-    const run = await this.db.dailyRun.findUnique({
-      where: { userId_runDate: { userId, runDate: today } },
+    const now = new Date();
+    const runs = await this.db.dailyRun.findMany({
+      where: { userId, OR: [{ runDate: today }, { status: { not: 'expired' }, expiresAt: { gt: now } }] },
       select: { id: true, status: true, createdAt: true, entries: { select: { jobId: true } } },
     });
-    if (run?.status === 'planning' && Date.now() - run.createdAt.getTime() < PLANNING_GRACE_MS) {
-      throw new ConflictError('Today’s drop is still being planned. Try again in a minute.');
+    if (runs.some((run) => run.status === 'planning' && now.getTime() - run.createdAt.getTime() < PLANNING_GRACE_MS)) {
+      throw new ConflictError('A drop is still being planned. Try again in a minute.');
     }
-    if (!run && schedule.lastRunDate !== today) return { cleared: false, images: 0 };
+    if (runs.length === 0 && schedule.lastRunDate !== today) return { cleared: false, images: 0 };
 
+    const jobIds = [...new Set(runs.flatMap((run) => run.entries.flatMap((e) => (e.jobId ? [e.jobId] : []))))];
     let images = 0;
-    if (run) {
-      const jobIds = [...new Set(run.entries.flatMap((e) => (e.jobId ? [e.jobId] : [])))];
+    if (jobIds.length > 0) {
       for (const job of await this.generations.jobs(userId, jobIds)) {
         if (job.status === 'queued' || job.status === 'running') await this.generations.cancel(userId, job.id);
       }
       images = (await this.retention.removeForJobs(userId, jobIds)).deleted;
     }
-    // Frees the day only if nobody claimed it again meanwhile (same claim rule as queueRun).
+    // Frees today only if nobody claimed it again meanwhile (same claim rule as queueRun).
     await this.db.$transaction([
-      ...(run ? [this.db.dailyRun.deleteMany({ where: { id: run.id, userId } })] : []),
+      this.db.dailyRun.deleteMany({ where: { userId, id: { in: runs.map((run) => run.id) } } }),
       this.db.dailySchedule.updateMany({ where: { userId, lastRunDate: today }, data: { lastRunDate: null } }),
     ]);
     return { cleared: true, images };

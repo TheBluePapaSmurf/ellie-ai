@@ -190,6 +190,29 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(new Set(keys.map((k) => k.dedupe_key)).size).toBe(2);
   });
 
+  it('also clears yesterday evening’s drop that is still live, never an expired one', async () => {
+    const user = `test-${newId()}`;
+    await db.dailySchedule.create({ data: { userId: user, enabled: true, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: TEMPLATES } });
+    const in12h = new Date(Date.now() + 12 * 3600_000);
+    const ago = new Date(Date.now() - 3600_000);
+    await db.dailyRun.createMany({
+      data: [
+        { id: newId(), userId: user, runDate: '2000-01-02', status: 'generating', expiresAt: in12h }, // "yesterday", still live
+        { id: newId(), userId: user, runDate: '2000-01-01', status: 'expired', expiresAt: ago },
+      ],
+    });
+    try {
+      const jobs = { jobs: async () => [], cancel: async () => undefined } as never;
+      const service = new DailyService(db, {} as never, jobs, {} as never, {} as never, runner, library);
+      expect(await service.clearToday(user)).toEqual({ cleared: true, images: 0 });
+      expect((await db.dailyRun.findMany({ where: { userId: user }, select: { runDate: true } })).map((r) => r.runDate)).toEqual(['2000-01-01']);
+      expect(await service.today(user)).toEqual({ run: null });
+    } finally {
+      await db.dailyRun.deleteMany({ where: { userId: user } });
+      await db.dailySchedule.delete({ where: { userId: user } });
+    }
+  });
+
   it('makes no automatic drop once it is switched off, and frees the day; "Run now" still works', async () => {
     const off = `test-${newId()}`;
     await db.dailySchedule.create({ data: { userId: off, enabled: true, productCount: 2, runHour: 7, timezone: 'Europe/Amsterdam', modelKey: model.key, templates: TEMPLATES } });
