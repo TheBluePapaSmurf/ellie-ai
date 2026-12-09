@@ -123,7 +123,6 @@ function renderMain(state: PopupState, who: string) {
       </fieldset>
       <fieldset>
         <legend>Deze computer</legend>
-        <label><input type="checkbox" id="slow" ${state.slowUpload ? 'checked' : ''}/> Rustig uploaden (voor tragere computers)</label>
         <label><input type="checkbox" id="test" ${state.testMode ? 'checked' : ''}/> Testmodus (vult één post in en stopt vóór het inplannen)</label>
       </fieldset>
       <fieldset>
@@ -168,7 +167,6 @@ function renderMain(state: PopupState, who: string) {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="music-source"]')) {
     input.onchange = () => void send({ type: 'set-music', music: music.checked, musicSource: input.value as MusicSource }).then(render);
   }
-  (document.getElementById('slow') as HTMLInputElement).onchange = (e) => void send({ type: 'set-slow-upload', slowUpload: (e.target as HTMLInputElement).checked }).then(render);
   (document.getElementById('test') as HTMLInputElement).onchange = (e) => void send({ type: 'set-test-mode', testMode: (e.target as HTMLInputElement).checked }).then(render);
   on('run', () => void send({ type: 'run-now' }).then(render));
   on('showcase', () => void send({ type: 'showcase-sync' }).then(render));
@@ -238,7 +236,7 @@ function renderConfirm(state: PopupState, who: string, v: Extract<View, { name: 
           <dt>Voor</dt><dd>${o.planDate ? escape(dayText(o.planDate)) : '—'}</dd>
           <dt>Tijden</dt><dd>${o.firstAt && o.lastAt ? `eerste om ${timeText(o.firstAt, o.timezone)}, laatste om ${timeText(o.lastAt, o.timezone)}` : '—'}</dd>
           <dt>Hoe</dt><dd>${state.postMode === 'draft' ? 'als concept opslaan (je plant ze zelf in)' : 'inplannen; TikTok plaatst ze op de tijd'}</dd>
-          <dt>Duur</dt><dd>${escape(durationText(posts + o.inProgress, state.slowUpload))}</dd>
+          <dt>Duur</dt><dd>${escape(durationText(posts + o.inProgress))}</dd>
         </dl>${o.failed ? `<p class="muted">Daarvan ${o.failed} die eerder mislukten: die worden opnieuw geprobeerd.</p>` : ''}`
       : '<p class="muted">Er is nog geen drop om in te plannen. Je kunt toch starten: de extensie wacht tot de posts klaar zijn.</p>';
   const nothing = Boolean(o && o.runId && posts === 0 && o.inProgress === 0);

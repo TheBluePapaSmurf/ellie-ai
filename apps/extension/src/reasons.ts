@@ -3,7 +3,7 @@
  * technical step + message to Ellie; the user sees these sentences instead.
  */
 const BY_STEP: Record<string, string> = {
-  upload: 'TikTok sloeg een van de foto’s niet op, ook niet na 3 pogingen. Probeer “Rustig uploaden” onder Meer instellingen.',
+  upload: 'TikTok sloeg een van de foto’s niet op, ook niet na 3 pogingen.',
   photos: 'Niet alle foto’s stonden in TikTok, dus de post is niet ingepland (er komt nooit een halve carrousel online).',
   description: 'De tekst bij de post bleef niet staan in TikTok.',
   login: 'Je bent in deze Chrome niet ingelogd op TikTok.',
@@ -28,9 +28,9 @@ export function plainReason(step: string | null | undefined, error?: string | nu
   return (step && BY_STEP[step]) || 'Er ging iets mis in TikTok Studio.';
 }
 
-/** Roughly how long planning takes: about 2½ minutes per post (photos, text, link, time), slower with "Rustig uploaden". */
-export function durationText(posts: number, slowUpload: boolean): string {
-  const minutes = Math.max(1, Math.round(posts * (slowUpload ? 4 : 2.5)));
+/** Roughly how long planning takes: about 2½ minutes per post (photos, text, link, time). */
+export function durationText(posts: number): string {
+  const minutes = Math.max(1, Math.round(posts * 2.5));
   if (minutes < 60) return `ongeveer ${minutes} minuten`;
   const hours = Math.floor(minutes / 60);
   const rest = Math.round((minutes % 60) / 5) * 5;

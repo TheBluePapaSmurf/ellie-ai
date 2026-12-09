@@ -144,10 +144,6 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage |
       await saveSettings({ music: message.music, musicSource: message.musicSource });
       await addLog(message.music ? `Posts krijgen een royaltyvrij nummer (${message.musicSource === 'library' ? 'top 50' : 'aanbevolen, anders top 50'}).` : 'Posts krijgen geen muziek.', 'info');
       return state();
-    case 'set-slow-upload':
-      await saveSettings({ slowUpload: message.slowUpload });
-      await addLog(message.slowUpload ? 'Rustig uploaden staat aan: TikTok krijgt meer tijd per foto en de extensie wacht langer tussen de stappen.' : 'Rustig uploaden staat uit: normale snelheid.', 'info');
-      return state();
     case 'disconnect':
       await saveSettings({ token: null, account: null });
       await addLog('Losgekoppeld van Ellie.');
@@ -213,7 +209,6 @@ async function state(): Promise<PopupState> {
     testMode: settings.testMode,
     music: settings.music,
     musicSource: settings.musicSource,
-    slowUpload: settings.slowUpload,
     account: settings.token ? settings.account : null,
     tiktokSeen: settings.tiktokSeen,
     accountProblem: settings.accountProblem,
@@ -366,7 +361,7 @@ async function tick(trigger: Trigger): Promise<void> {
       progress: { taskId: ref.id, productName: ref.productName, ...postNumber(round, ref.id), phase: 'opening', uploadAttempt: 0 },
     });
     const result = await keepingAwake(() =>
-      scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off', slowUpload: settings.slowUpload }),
+      scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off' }),
     );
     // Stored first: when Ellie can't be reached now, the result goes before the next claim.
     await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null, progress: null });
@@ -585,9 +580,36 @@ async function sendPendingReport(): Promise<void> {
   await saveSettings({ pendingReport: null });
 }
 
+/** The wait summary in Dutch step names ("foto's 4,2 s · beschrijving 1,1 s"). */
+function waitsText(waits: string): string {
+  return waits.replace(/([a-z-]+) (\d+)\.(\d) s/g, (_all, name: string, whole: string, tenth: string) => `${WAIT_NAMES[name] ?? name} ${whole},${tenth} s`);
+}
+
+const WAIT_NAMES: Record<string, string> = {
+  upload: 'foto’s',
+  'remove-photo': 'foto’s verwijderen',
+  description: 'beschrijving',
+  hashtag: 'hashtags',
+  'ai-label': 'AI-label',
+  music: 'muziek',
+  'product-link': 'product',
+  'product-name': 'productnaam',
+  'product-search': 'product zoeken',
+  'close-dialog': 'venster sluiten',
+  schedule: 'inplannen',
+  'schedule-date': 'datum',
+  'schedule-time': 'tijd',
+  draft: 'concept opslaan',
+  confirm: 'inplanknop',
+  photos: 'foto’s controleren',
+  login: 'TikTok openen',
+};
+
 async function report({ task, result, seconds }: PendingReport): Promise<void> {
   // More than one upload attempt: TikTok didn't store every photo the first time.
   if ((result.uploadAttempts ?? 0) > 1) await addLog(`${task.productName}: TikTok sloeg niet meteen alle foto’s op; ${result.uploadAttempts} keer geüpload.`, 'info');
+  // Per step how long the post waited for TikTok (in seconds; for spotting a slow or stuck step).
+  if (result.waits) await addLog(`${task.productName}: wachttijd per stap (${seconds} s in totaal): ${waitsText(result.waits)}.`, 'info');
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
     await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem });
@@ -605,7 +627,7 @@ async function report({ task, result, seconds }: PendingReport): Promise<void> {
     await logMusic(task, result);
     await addLog(`${task.productName}: test ${result.productLinked ? `met product (${would})` : 'zonder product (zou als concept worden opgeslagen)'}`, result.productLinked ? 'ok' : 'bad');
   } else {
-    await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error });
+    await ellie.report(task.id, { outcome: result.outcome, step: result.step, error: result.error.slice(0, 500) });
     const again = result.outcome === 'blocked' ? ' De post komt later opnieuw aan de beurt.' : '';
     await addLog(`${task.productName}: niet ingepland. ${plainReason(result.step, result.error)}${again}`, result.outcome === 'blocked' ? 'info' : 'bad');
   }
@@ -715,20 +737,41 @@ async function download(url: string, type: string, name: string): Promise<TaskIm
   return { name: `${name}.${ext}`, type, base64: btoa(binary) };
 }
 
+/**
+ * Waits until the tab finished loading. The listener alone isn't enough: the tab is created (and the
+ * debugger attached) BEFORE this is called, so on a fast computer the page may already be complete and
+ * its "complete" event already gone. The tab's current status is checked once the listener is on.
+ */
 function waitForTab(tabId: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    let finished = false;
+    const finish = (error?: Error) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
       chrome.tabs.onUpdated.removeListener(listener);
-      reject(new Error('TikTok Studio didn’t load'));
-    }, 60_000);
+      if (error) reject(error);
+      else resolve();
+    };
+    // TikTok's page may never report "complete" (a hanging tracker) while the page itself works: after
+    // the wait, go on as long as the tab is still there; pingTab then decides (the content script
+    // answers once the page can be driven).
+    const timer = setTimeout(() => {
+      chrome.tabs.get(tabId).then(
+        () => finish(),
+        () => finish(new Error('TikTok Studio didn’t load')),
+      );
+    }, 45_000);
     const listener = (id: number, info: { status?: string }) => {
-      if (id === tabId && info.status === 'complete') {
-        clearTimeout(timer);
-        chrome.tabs.onUpdated.removeListener(listener);
-        resolve();
-      }
+      if (id === tabId && info.status === 'complete') finish();
     };
     chrome.tabs.onUpdated.addListener(listener);
+    chrome.tabs.get(tabId).then(
+      (tab) => {
+        if (tab.status === 'complete') finish();
+      },
+      () => finish(new Error('The TikTok Studio tab was closed')),
+    );
   });
 }
 
