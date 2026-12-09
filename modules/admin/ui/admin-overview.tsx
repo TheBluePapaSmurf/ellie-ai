@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { apiFetch, cn } from '@ellie/ui';
+import { StackedBarChart, apiFetch, cn } from '@ellie/ui';
 import { ADMIN_API, type AdminOverviewDto } from '../contracts';
 
 /** Chart colours validated for colour-vision deficiency and contrast (dataviz validator). */
@@ -89,87 +89,20 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-/** Stacked daily bars (succeeded + failed), hover tooltip, legend and an accessible table view. */
+/** Stacked daily bars (succeeded + failed) with tooltip, legend and table view (`StackedBarChart`). */
 function DailyChart({ data }: { data: AdminOverviewDto }) {
   const t = useTranslations('admin.overview');
-  const [hover, setHover] = useState<number | null>(null);
-  const days = data.daily;
-  const max = Math.max(1, ...days.map((d) => d.succeeded + d.failed));
-
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold">{t('daily')}</h2>
-        <ul className="flex gap-4 text-sm text-ink-muted" aria-label="Legend">
-          {(['succeeded', 'failed'] as const).map((s) => (
-            <li key={s} className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-sm" style={{ background: SERIES[s] }} />
-              {t(s)}
-            </li>
-          ))}
-        </ul>
-      </div>
-      {days.length === 0 ? (
-        <p className="text-sm text-ink-muted">{t('noData')}</p>
-      ) : (
-        <div className="relative rounded-[var(--radius-panel)] bg-surface p-5 ring-1 ring-line">
-          <div aria-hidden className="flex h-48 items-end gap-0.5 border-b border-line">
-            {days.map((d, i) => {
-              const total = d.succeeded + d.failed;
-              return (
-                <div
-                  key={d.day}
-                  className="flex h-full flex-1 cursor-default flex-col justify-end"
-                  onMouseEnter={() => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                >
-                  <div className={cn('mx-auto flex w-full max-w-6 flex-col gap-0.5', hover !== null && hover !== i && 'opacity-50')} style={{ height: `${(total / max) * 100}%` }}>
-                    {d.failed > 0 ? <div className="rounded-t-[4px]" style={{ background: SERIES.failed, flexGrow: d.failed }} /> : null}
-                    {d.succeeded > 0 ? (
-                      <div className={cn(d.failed === 0 && 'rounded-t-[4px]')} style={{ background: SERIES.succeeded, flexGrow: d.succeeded }} />
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div aria-hidden className="mt-2 flex justify-between text-xs text-ink-muted tabular-nums">
-            <span>{days[0]!.day}</span>
-            <span>{days.at(-1)!.day}</span>
-          </div>
-          {hover !== null ? (
-            <div role="tooltip" className={cn('pointer-events-none absolute top-3 rounded-md bg-ink px-3 py-2 text-xs text-white tabular-nums', hover >= days.length / 2 ? 'left-4' : 'right-4')}>
-              <div className="font-medium">{days[hover]!.day}</div>
-              <div>
-                {t('succeeded')}: {days[hover]!.succeeded}
-              </div>
-              <div>
-                {t('failed')}: {days[hover]!.failed}
-              </div>
-            </div>
-          ) : null}
-          <table className="sr-only">
-            <caption>{t('daily')}</caption>
-            <thead>
-              <tr>
-                <th>{t('columns.day')}</th>
-                <th>{t('succeeded')}</th>
-                <th>{t('failed')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => (
-                <tr key={d.day}>
-                  <td>{d.day}</td>
-                  <td>{d.succeeded}</td>
-                  <td>{d.failed}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <StackedBarChart
+      title={t('daily')}
+      barHeading={t('columns.day')}
+      emptyText={t('noData')}
+      series={[
+        { key: 'succeeded', label: t('succeeded'), color: SERIES.succeeded },
+        { key: 'failed', label: t('failed'), color: SERIES.failed },
+      ]}
+      bars={data.daily.map((d) => ({ key: d.day, label: d.day, values: { succeeded: d.succeeded, failed: d.failed } }))}
+    />
   );
 }
 

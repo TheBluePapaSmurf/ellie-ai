@@ -18,3 +18,4 @@ export {
   type PhotoUploads,
   type RejectedFile,
 } from './photo-grid';
+export { StackedBarChart, type ChartBar, type ChartSeries, type StackedBarChartProps } from './bar-chart';

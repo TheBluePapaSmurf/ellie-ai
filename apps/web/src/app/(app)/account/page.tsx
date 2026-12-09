@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { BillingPage } from '@ellie/mod-billing/ui';
 import { CustomPlanUsage } from '@ellie/mod-custom-plans/ui';
+import { UsageTable } from '@ellie/mod-generation/ui';
 import { ExtensionAccountCard } from '@ellie/mod-post-scheduler/ui';
 import { canUseDailyDrops } from '@/lib/daily-access';
 
@@ -13,7 +14,7 @@ export default async function AccountPage() {
   // BillingPage reads ?checkout=… (search params) on the client. A custom-plan user sees their usage instead of credits.
   return (
     <Suspense>
-      <BillingPage customPlan={<CustomPlanUsage />} extras={extension ? <ExtensionAccountCard /> : null} />
+      <BillingPage customPlan={<CustomPlanUsage />} usage={<UsageTable />} extras={extension ? <ExtensionAccountCard /> : null} />
     </Suspense>
   );
 }

@@ -79,6 +79,8 @@ model GenerationItem {
   @@index([jobId, index])
   @@index([status, updatedAt])
   @@index([revisionRootId])
+  /// Usage report (account page): a user's items per month.
+  @@index([userId, createdAt])
   @@map("generation_items")
 }
 

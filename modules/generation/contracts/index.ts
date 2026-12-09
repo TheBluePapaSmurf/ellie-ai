@@ -564,3 +564,69 @@ export interface GenerationStats {
 }
 
 export const GENERATION_STATS = Symbol('GENERATION_STATS');
+
+// ---------- Usage report (account page: what was made and billed, per day of a month) ----------
+
+/**
+ * What an item was for. Revisions count as their own kind (free for credit users), avatar
+ * portraits and Daily Drops by purpose, everything else by job type. Room for `video` later.
+ */
+export const USAGE_KINDS = ['single', 'bulk', 'post', 'carousel', 'chat', 'daily', 'avatar', 'revision'] as const;
+export type UsageKind = (typeof USAGE_KINDS)[number];
+
+/** A UTC calendar month, "2026-12". Days, caps and usage invoices all run in UTC. */
+export const UsageMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+export const UsageReportQuery = z.object({ month: UsageMonth.optional() });
+export type UsageReportQuery = z.infer<typeof UsageReportQuery>;
+
+/** Images made, what they cost and the provider tokens behind them. Failed images are never billed. */
+export interface UsageFigures {
+  /** Finished images (billed). */
+  images: number;
+  /** Failed for good (not billed). */
+  failed: number;
+  /** Still being made (billed when they succeed). */
+  inProgress: number;
+  /** Credits spent on finished images (credit funding). */
+  credits: number;
+  /** Euros billed for finished images, excl. VAT (custom plan). */
+  eur: number;
+  /** Tokens the image model used (input incl. reference photos, output), all attempts. */
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface UsageKindRow extends UsageFigures {
+  kind: UsageKind;
+}
+
+export interface UsageModelRow extends UsageFigures {
+  modelKey: string;
+  displayName: string;
+  /** Position in the model registry (sortOrder), stable across months: charts colour a model by it. */
+  order: number;
+}
+
+export interface UsageDayDto extends UsageFigures {
+  /** UTC date, "2026-12-09". */
+  day: string;
+  byKind: UsageKindRow[];
+  byModel: UsageModelRow[];
+}
+
+export interface UsageReportDto {
+  month: string;
+  /** Every day of the month up to today (the whole month for past months), oldest first. */
+  days: UsageDayDto[];
+  totals: UsageFigures;
+  byKind: UsageKindRow[];
+  byModel: UsageModelRow[];
+  /** Which money columns apply: credits, euros or both (a plan change within the month). */
+  currencies: ('credits' | 'eur')[];
+  /** Oldest month with activity (for the month picker); null = nothing made yet. */
+  firstMonth: string | null;
+}
+
+export const USAGE_REPORT_API = '/api/usage';
+export const usageReportQueryKey = (month: string | undefined) => ['usage', 'report', month ?? 'current'] as const;
