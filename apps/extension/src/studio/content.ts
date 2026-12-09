@@ -34,7 +34,13 @@ chrome.runtime.onMessage.addListener((message: ScheduleRequest | ShowcaseReadReq
     return false;
   }
   running = true;
-  void schedulePost(message.task, message.images, message.testMode, message.asDraft, message.music ?? 'off', (click) => announceFinalClick(message.task.id, click))
+  void schedulePost(message.task, message.images, {
+    testMode: message.testMode,
+    asDraft: message.asDraft,
+    music: message.music ?? 'off',
+    slowUpload: message.slowUpload === true,
+    announce: (click) => announceFinalClick(message.task.id, click),
+  })
     .then(sendResponse)
     .finally(() => {
       running = false;

@@ -23,10 +23,10 @@ export const MAX_DAYS_AHEAD = 10;
 export const SCHEDULE_DAY_OFFSET = 1;
 /**
  * A claimed task returns to the queue when the extension doesn't report back within this time.
- * Longer than the extension's own task timeout (12 min) plus its upload waits, so a slow post is
- * never handed out twice.
+ * Longer than the extension's own task timeout (25 min, incl. up to 3 upload attempts), so a slow
+ * post is never handed out twice.
  */
-export const LEASE_MINUTES = 30;
+export const LEASE_MINUTES = 40;
 export const MAX_ATTEMPTS = 3;
 /** TikTok Studio's description limit (caption + hashtags). */
 export const MAX_DESCRIPTION = 4000;

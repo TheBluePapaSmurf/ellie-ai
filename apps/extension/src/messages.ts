@@ -34,6 +34,8 @@ export interface ScheduleRequest {
   asDraft: boolean;
   /** Which sound to add; 'off' = none. */
   music: 'off' | MusicSource;
+  /** "Rustig uploaden" (this computer): photos one at a time, calmer pauses. */
+  slowUpload: boolean;
 }
 
 /** recommended: a royalty-free sound from TikTok's "For you" list, else from the royalty-free top 50; library: only the top 50. */
@@ -45,10 +47,15 @@ export interface MusicResult {
   musicProblem: string | null;
 }
 
+/** Upload attempts the post needed (1 = the first went fine; 0/absent = it never got to the upload). */
+export interface UploadInfo {
+  uploadAttempts?: number;
+}
+
 export type StepResult =
-  | ({ outcome: 'scheduled'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult)
-  | { outcome: 'failed' | 'blocked'; step: string; error: string }
-  | ({ outcome: 'tested'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult);
+  | ({ outcome: 'scheduled'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult & UploadInfo)
+  | ({ outcome: 'failed' | 'blocked'; step: string; error: string } & UploadInfo)
+  | ({ outcome: 'tested'; productLinked: boolean; linkProblem: string | null; savedAs: 'scheduled' | 'draft' } & MusicResult & UploadInfo);
 
 /** Service worker → Studio tab: is the content script there, and what does the page show? */
 export interface PingRequest {

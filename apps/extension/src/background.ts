@@ -17,8 +17,12 @@ import { addLog, appUrl, loadSettings, saveSettings, type PendingReport, type Po
 
 const TICK_MINUTES = 5;
 const STUDIO_URL = 'https://www.tiktok.com/tiktokstudio/upload?tab=photo';
-/** One post may take this long in Studio (uploads wait 30 s per photo plus up to 60 s; see steps.ts). */
-const TASK_TIMEOUT_MS = 12 * 60_000;
+/**
+ * One post may take this long in Studio: up to 3 upload attempts (the first waits 30 s per photo plus
+ * up to 60 s, the retries go one photo at a time; see steps.ts), then the form. Ellie's lease
+ * (LEASE_MINUTES) is longer, so a slow post is never handed out twice.
+ */
+const TASK_TIMEOUT_MS = 25 * 60_000;
 /** Chrome stops an idle service worker after ~30 s: an extension API call every 20 s keeps it up during a post. */
 const KEEP_ALIVE_MS = 20_000;
 /** The content script may need a moment after the page completes: pings until it answers. */
@@ -223,7 +227,9 @@ async function tick(trigger: Trigger): Promise<void> {
     const started = Date.now();
     const ref: PostRef = { id: claim.task.id, productName: claim.task.productName, scheduledAt: claim.task.scheduledAt };
     await saveSettings({ inFlight: { task: ref, startedAt: started, finalClick: null } });
-    const result = await keepingAwake(() => scheduleInStudio(claim.task, settings.testMode, mode === 'draft', settings.music ? settings.musicSource : 'off'));
+    const result = await keepingAwake(() =>
+      scheduleInStudio(claim.task, { testMode: settings.testMode, asDraft: mode === 'draft', music: settings.music ? settings.musicSource : 'off', slowUpload: false }),
+    );
     // Stored first: when Ellie can't be reached now, the result goes before the next claim.
     await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null });
     finalClicks.delete(claim.task.id);
@@ -428,6 +434,8 @@ async function sendPendingReport(): Promise<void> {
 }
 
 async function report({ task, result, seconds }: PendingReport): Promise<void> {
+  // More than one upload attempt: TikTok didn't store every photo the first time.
+  if ((result.uploadAttempts ?? 0) > 1) await addLog(`${task.productName}: foto's ${result.uploadAttempts} keer geüpload`, 'info');
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
     await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem });
@@ -458,7 +466,10 @@ async function logMusic(task: { productName: string }, result: MusicResult): Pro
 }
 
 /** Opens TikTok Studio in a background tab and lets the content script do the post. */
-async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: boolean, music: ScheduleRequest['music']): Promise<StepResult> {
+/** How the post is filled in (everything of the schedule request but the post itself). */
+type PostRun = Omit<ScheduleRequest, 'type' | 'task' | 'images'>;
+
+async function scheduleInStudio(task: PostTaskDto, run: PostRun): Promise<StepResult> {
   let images: TaskImage[];
   try {
     images = await Promise.all(task.images.map((image, i) => download(image.url, image.contentType, `ellie-${task.id.slice(-6)}-${i + 1}`)));
@@ -466,15 +477,16 @@ async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: b
     return { outcome: 'failed', step: 'download', error: String(error instanceof Error ? error.message : error) };
   }
   // When TikTok's page crashes ("Something went wrong") the post starts over once in a fresh tab.
-  let result = await attemptInStudio(task, images, testMode, asDraft, music);
+  let result = await attemptInStudio(task, images, run);
   if (result.outcome === 'failed' && result.step === 'studio-crashed') {
     await addLog(`${task.productName}: TikTok Studio crashed, trying again`, 'info');
-    result = await attemptInStudio(task, images, testMode, asDraft, music);
+    result = await attemptInStudio(task, images, run);
   }
   return result;
 }
 
-async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean, music: ScheduleRequest['music']): Promise<StepResult> {
+async function attemptInStudio(task: PostTaskDto, images: TaskImage[], run: PostRun): Promise<StepResult> {
+  const { testMode } = run;
   const tab = await chrome.tabs.create({ url: STUDIO_URL, active: testMode });
   const tabId = tab.id!;
   const awake = await awakeTab(tabId);
@@ -488,7 +500,7 @@ async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode:
       result = { outcome: 'blocked', step: 'tab', error: messageOf(error) };
       return result;
     }
-    result = await sendScheduleOnce(tabId, { type: 'schedule', task, images, testMode, asDraft, music });
+    result = await sendScheduleOnce(tabId, { type: 'schedule', task, images, ...run });
     return result;
   } finally {
     // Test mode leaves the tab open to check it; a crashed page is closed before the retry.

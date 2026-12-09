@@ -12,8 +12,15 @@ export class StepError extends Error {
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+let pace = 1;
+
+/** Stretches every pause (slow uploading: "Rustig uploaden" for slower computers). */
+export function setPace(factor: number): void {
+  pace = factor > 0 ? factor : 1;
+}
+
 /** A short, slightly random pause between actions (human pace). */
-export const pause = (min = 250, max = 600) => sleep(min + Math.random() * (max - min));
+export const pause = (min = 250, max = 600) => sleep((min + Math.random() * (max - min)) * pace);
 
 export async function waitFor<T>(find: () => T | null | undefined | false, step: string, message: string, timeoutMs = 20_000): Promise<T> {
   const until = Date.now() + timeoutMs;

@@ -18,6 +18,14 @@ export const STUDIO = {
   /** One per photo; `data-id` holds TikTok's stored image ("…tos-…") once the upload is done. */
   photoItem: '[class*="photoItem-"]',
   uploadedMarker: 'tos-',
+  /** The photo's trash button (fixture: `deleteButton-…`, aria-label "Delete photo"). */
+  photoDelete: '[class*="deleteButton-"]',
+  /**
+   * VERIFY: how TikTok shows a photo it couldn't store (not captured yet). Guessed from TikTok's
+   * class naming, so it is ONLY used to word the reason: a photo counts as failed when it lacks the
+   * stored marker after the wait, never because of this selector.
+   */
+  photoFailed: '[class*="error-"], [class*="Error-"], [class*="fail"], [class*="Fail"], [class*="retry"], [class*="Retry"]',
   description: '[data-e2e="caption_container"] .public-DraftEditor-content[contenteditable="true"]',
 
   aiContentSwitch: '[data-e2e="aigc_container"] input[role="switch"]',

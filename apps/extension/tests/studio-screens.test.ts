@@ -62,3 +62,24 @@ describe('hashtag suggestion list (captured HTML)', () => {
     expect(suggestionToChoose('#gym')).toBeNull();
   });
 });
+
+describe('photos in the form (captured HTML)', () => {
+  it('counts the stored photos and finds every photo’s delete button', async () => {
+    const { allPhotosStored, photoState } = await import('../src/studio/steps');
+    document.body.innerHTML = fixture('studio-fixture.html');
+    expect(photoState()).toEqual({ count: 2, stored: 2, firstMissing: 0, failedShown: false });
+    expect(allPhotosStored(2)).toBe(true);
+    // Exactly Ellie's number: one too few or too many is never "complete".
+    expect(allPhotosStored(3)).toBe(false);
+    expect(allPhotosStored(1)).toBe(false);
+    expect(document.querySelectorAll(`${STUDIO.photoItem} ${STUDIO.photoDelete}`)).toHaveLength(2);
+  });
+
+  it('a photo without TikTok’s stored marker is missing (a half carousel is never complete)', async () => {
+    const { allPhotosStored, photoState } = await import('../src/studio/steps');
+    document.body.innerHTML = fixture('studio-fixture.html');
+    document.querySelectorAll(STUDIO.photoItem)[1]!.setAttribute('data-id', 'blob:https://www.tiktok.com/abc');
+    expect(photoState()).toMatchObject({ count: 2, stored: 1, firstMissing: 2 });
+    expect(allPhotosStored(2)).toBe(false);
+  });
+});
