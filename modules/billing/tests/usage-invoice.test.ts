@@ -37,6 +37,18 @@ describe('usage invoice lines', () => {
     ]);
   });
 
+  it('custom plans: one platform fee line per month', () => {
+    expect(
+      usageInvoiceLines(
+        [
+          { modelKey: 'platform:2026-12', images: 0, totalMicros: 7_500_000, platform: { month: '2026-12' } },
+          { modelKey: 'platform:2027-01', images: 0, totalMicros: 0, platform: { month: '2027-01' } },
+        ],
+        name,
+      ),
+    ).toEqual([{ description: 'Platform fee · December 2026', amountCents: 750 }]);
+  });
+
   it('small amounts are below Stripe’s minimum and carry over', () => {
     const lines = usageInvoiceLines([{ modelKey: 'flare', images: 1, totalMicros: 47_250 }], name);
     expect(invoiceTotalCents(lines)).toBeLessThan(MIN_USAGE_INVOICE_CENTS);

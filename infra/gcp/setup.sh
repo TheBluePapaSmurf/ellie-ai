@@ -40,7 +40,7 @@ step "APIs"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com redis.googleapis.com \
   artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com \
   iamcredentials.googleapis.com sts.googleapis.com compute.googleapis.com storage.googleapis.com \
-  cloudresourcemanager.googleapis.com billingbudgets.googleapis.com logging.googleapis.com
+  cloudresourcemanager.googleapis.com billingbudgets.googleapis.com logging.googleapis.com \n  bigquery.googleapis.com
 
 step "Network: default VPC with Private Google Access (Cloud Run reaches Redis and the internal API)"
 exists gcloud compute networks describe default || gcloud compute networks create default --subnet-mode=auto
@@ -111,6 +111,15 @@ for role in roles/cloudsql.client roles/secretmanager.secretAccessor roles/loggi
 done
 gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member="serviceAccount:${RUNTIME_SA}" --role=roles/storage.objectAdmin >/dev/null
 gcloud storage buckets add-iam-policy-binding "gs://${LOG_BUCKET}" --member="serviceAccount:${RUNTIME_SA}" --role=roles/storage.objectViewer >/dev/null
+# Cloud Billing export (docs/DEPLOY.md → "Cloud Billing export"): the dataset the console exports
+# into, readable by the worker (platform-fee suggestion, bill check). The export itself is turned on
+# in the console; it can't be scripted.
+exists bq --project_id="$PROJECT_ID" show --dataset "${PROJECT_ID}:billing_export" ||
+  bq --project_id="$PROJECT_ID" mk --dataset --location=EU "${PROJECT_ID}:billing_export" >/dev/null
+# Project level (the project holds no other BigQuery data); read-only.
+for role in roles/bigquery.jobUser roles/bigquery.dataViewer; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${RUNTIME_SA}" --role="$role" --condition=None >/dev/null
+done
 # V4 signed URLs without a key file: the runtime account signs blobs as itself.
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --member="serviceAccount:${RUNTIME_SA}" --role=roles/iam.serviceAccountTokenCreator >/dev/null
 # Deploys also read the database/Redis/project details and attach services to the VPC.

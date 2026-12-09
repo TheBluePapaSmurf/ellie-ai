@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import { adminCustomPlanPath, type AdminCustomPlanDto, type AssignCustomPlanInput } from '@ellie/mod-custom-plans/contracts';
+import { adminCustomPlanPath, adminUserPlatformFeePath, type AdminCustomPlanDto, type AssignCustomPlanInput, type PlatformFeeInput } from '@ellie/mod-custom-plans/contracts';
 import { ApiError, Button, FormError, apiFetch, cn } from '@ellie/ui';
 import { ADMIN_OVERCHARGE_API, ADMIN_USERS_API, OVERCHARGE_SINCE, type AdminUserDto, type AdminUsersPageDto, type OverchargeReportDto } from '../contracts';
 
@@ -170,10 +170,22 @@ function UserRow({ user }: { user: AdminUserDto }) {
   );
 }
 
+/** Next UTC month, e.g. "January 2027" (platform fee changes apply from then). */
+function nextMonthLabel(format: ReturnType<typeof useFormatter>): string {
+  const now = new Date();
+  return format.dateTime(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
 function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | null; warnSubscription: boolean; onDone: () => void }) {
   const t = useTranslations('admin.users');
+  const format = useFormatter();
   const queryClient = useQueryClient();
   const [cap, setCap] = useState(props.plan?.monthlyCapEur == null ? '' : String(props.plan.monthlyCapEur));
+  const fee = props.plan?.platformFee;
+  const initialFee = fee?.customNext ? String(fee.nextEur) : '';
+  const [feeDraft, setFeeDraft] = useState(initialFee);
+  const eur = (amount: number) => format.number(amount, { style: 'currency', currency: 'EUR' });
+  const nextMonth = nextMonthLabel(format);
   const [error, setError] = useState<string | null>(null);
   const done = () => {
     void queryClient.invalidateQueries({ queryKey: USERS_KEY });
@@ -181,7 +193,10 @@ function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | nu
   };
   const onError = (e: unknown) => setError(e instanceof ApiError ? e.message : String(e));
   const save = useMutation({
-    mutationFn: (input: AssignCustomPlanInput) => apiFetch<AdminCustomPlanDto>(adminCustomPlanPath(props.userId), { method: 'PUT', json: input }),
+    mutationFn: async (input: { plan: AssignCustomPlanInput; fee: PlatformFeeInput | null }) => {
+      await apiFetch<AdminCustomPlanDto>(adminCustomPlanPath(props.userId), { method: 'PUT', json: input.plan });
+      if (input.fee) await apiFetch<void>(adminUserPlatformFeePath(props.userId), { method: 'PUT', json: input.fee });
+    },
     onSuccess: done,
     onError,
   });
@@ -195,7 +210,9 @@ function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | nu
     setError(null);
     const capEur = cap.trim() === '' ? null : Number(cap.replace(',', '.'));
     if (capEur !== null && (!Number.isFinite(capEur) || capEur <= 0)) return setError(t('invalidCap'));
-    save.mutate({ monthlyCapEur: capEur });
+    const feeEur = feeDraft.trim() === '' ? null : Number(feeDraft.replace(',', '.'));
+    if (feeEur !== null && (!Number.isFinite(feeEur) || feeEur < 0)) return setError(t('invalidFee'));
+    save.mutate({ plan: { monthlyCapEur: capEur }, fee: feeDraft.trim() === initialFee ? null : { amountEur: feeEur } });
   };
   const busy = save.isPending || remove.isPending;
 
@@ -207,7 +224,17 @@ function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | nu
           <span className="text-ink-muted">{t('cap')}</span>
           <input inputMode="decimal" value={cap} placeholder={t('noCap')} onChange={(e) => setCap(e.target.value)} className="h-10 rounded-[var(--radius-control)] px-3 ring-1 ring-line ring-inset tabular-nums" />
         </label>
+        <label className="flex w-64 flex-col gap-1 text-sm">
+          <span className="text-ink-muted">{t('platformFee', { month: nextMonth })}</span>
+          <input inputMode="decimal" value={feeDraft} placeholder={t('platformFeeDefault')} onChange={(e) => setFeeDraft(e.target.value)} className="h-10 rounded-[var(--radius-control)] px-3 ring-1 ring-line ring-inset tabular-nums" />
+        </label>
       </div>
+      {fee ? (
+        <p className="text-xs text-ink-muted tabular-nums">
+          {t('platformFeeNow', { current: eur(fee.currentEur), month: nextMonth, next: eur(fee.nextEur), own: String(fee.customNext) })}
+        </p>
+      ) : null}
+      <p className="text-xs text-ink-muted">{t('platformFeeExplain')}</p>
       {props.warnSubscription ? <p className="text-sm text-danger">{t('subscriptionWarning')}</p> : null}
       <FormError message={error} />
       <div className="flex flex-wrap gap-2">

@@ -21,7 +21,9 @@ import {
   type UsageTx,
 } from '../contracts';
 import { eurToCents } from '../domain/cap';
+import { monthOf } from '../domain/platform-fee';
 import { mergeLines } from '../domain/usage';
+import { PlatformFees } from './platform-fees';
 
 export interface CustomPlanServiceDeps {
   db: DbClient;
@@ -43,6 +45,10 @@ const round4 = (eur: number): number => Math.round(eur * 10_000) / 10_000;
  */
 export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements, UsageChargeReader, UsagePricer {
   constructor(private readonly deps: CustomPlanServiceDeps) {}
+
+  private get fees(): PlatformFees {
+    return new PlatformFees({ db: this.deps.db, now: this.deps.now });
+  }
 
   private get db(): DbClient {
     return this.deps.db;
@@ -85,7 +91,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     if (userIds.length === 0) return [];
     const ids = [...userIds];
     const since = monthStartUtc(this.now());
-    const [plans, spent, cloud] = await Promise.all([
+    const [plans, spent, cloud, platform] = await Promise.all([
       this.db.customPlan.findMany({
         where: { userId: { in: ids } },
         select: { userId: true, monthlyCapCents: true, createdAt: true },
@@ -104,14 +110,21 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         where: { userId: { in: ids }, day: { gte: since } },
         _sum: { priceMicros: true },
       }),
+      this.db.platformFee.findMany({
+        where: { userId: { in: ids }, month: monthOf(since) },
+        select: { userId: true, priceMicros: true },
+      }),
     ]);
     const spentBy = new Map(spent.map((s) => [s.userId, s._sum.priceMicros ?? 0]));
     for (const c of cloud) spentBy.set(c.userId, (spentBy.get(c.userId) ?? 0) + (c._sum.priceMicros ?? 0));
+    for (const f of platform) spentBy.set(f.userId, (spentBy.get(f.userId) ?? 0) + f.priceMicros);
+    const terms = await this.fees.termsFor(plans.map((p) => p.userId));
     return plans.map((p) => ({
       userId: p.userId,
       monthlyCapEur: p.monthlyCapCents === null ? null : p.monthlyCapCents / 100,
       monthSpentEur: round2(microsToEur(spentBy.get(p.userId) ?? 0)),
       assignedAt: p.createdAt.toISOString(),
+      platformFee: terms.get(p.userId)!,
     }));
   }
 
@@ -148,7 +161,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
   async usage(userId: string): Promise<CustomPlanUsageDto> {
     const now = this.now();
     const since = monthStartUtc(now);
-    const [plan, rows, models, cloud] = await Promise.all([
+    const [plan, rows, models, cloud, platform] = await Promise.all([
       this.db.customPlan.findUnique({ where: { userId }, select: { monthlyCapCents: true } }),
       this.db.usageCharge.groupBy({
         by: ['modelKey', 'status'],
@@ -160,6 +173,10 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
       this.db.cloudCharge.aggregate({
         where: { userId, day: { gte: since } },
         _sum: { priceMicros: true },
+      }),
+      this.db.platformFee.findUnique({
+        where: { userId_month: { userId, month: monthOf(since) } },
+        select: { priceMicros: true },
       }),
     ]);
     const names = new Map(models.map((m) => [m.key, m.displayName]));
@@ -174,6 +191,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
       heldEur: round2(microsToEur(rows.filter((r) => r.status === 'held').reduce((sum, r) => sum + (r._sum.priceMicros ?? 0), 0))),
       images: captured.reduce((sum, r) => sum + r._count._all, 0),
       cloudEur: round2(microsToEur(cloud._sum.priceMicros ?? 0)),
+      platformEur: round2(microsToEur(platform?.priceMicros ?? 0)),
       byModel: mergeLines(
         captured.map((r) => ({
           modelKey: r.modelKey,
@@ -237,7 +255,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
   // ---- UsageStatements (billing) ----
 
   async usersWithUninvoiced(before: Date): Promise<string[]> {
-    const [images, cloud] = await Promise.all([
+    const [images, cloud, platform] = await Promise.all([
       this.db.usageCharge.findMany({
         where: { status: 'captured', invoiceId: null, createdAt: { lt: before } },
         distinct: ['userId'],
@@ -248,8 +266,13 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         distinct: ['userId'],
         select: { userId: true },
       }),
+      this.db.platformFee.findMany({
+        where: { invoiceId: null, month: { lt: monthOf(before) } },
+        distinct: ['userId'],
+        select: { userId: true },
+      }),
     ]);
-    return [...new Set([...images, ...cloud].map((r) => r.userId))];
+    return [...new Set([...images, ...cloud, ...platform].map((r) => r.userId))];
   }
 
   async pending(userId: string, before: Date): Promise<UsageLine[]> {
@@ -266,11 +289,15 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
       where: { userId, invoiceId: null, day: { lt: before } },
       data: { invoiceId },
     });
+    await tx.platformFee.updateMany({
+      where: { userId, invoiceId: null, month: { lt: monthOf(before) } },
+      data: { invoiceId },
+    });
     return this.lines(tx, userId, before, invoiceId);
   }
 
   async invoiceLines(invoiceId: string): Promise<UsageLine[]> {
-    const [rows, cloud] = await Promise.all([
+    const [rows, cloud, platform] = await Promise.all([
       this.db.usageCharge.groupBy({
         by: ['modelKey'],
         where: { invoiceId },
@@ -282,6 +309,11 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         _sum: { storageMicros: true, egressMicros: true, computeMicros: true },
         _count: { _all: true },
       }),
+      this.db.platformFee.findMany({
+        where: { invoiceId },
+        select: { month: true, priceMicros: true },
+        orderBy: { month: 'asc' },
+      }),
     ]);
     return [
       ...mergeLines(
@@ -292,11 +324,12 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         })),
       ),
       ...cloudLines(cloud),
+      ...platformLines(platform),
     ];
   }
 
   private async lines(client: DbClient | TxClient, userId: string, before: Date, invoiceId: string | null): Promise<UsageLine[]> {
-    const [rows, cloud] = await Promise.all([
+    const [rows, cloud, platform] = await Promise.all([
       client.usageCharge.groupBy({
         by: ['modelKey'],
         where: { userId, status: 'captured', invoiceId, createdAt: { lt: before } },
@@ -308,6 +341,11 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         _sum: { storageMicros: true, egressMicros: true, computeMicros: true },
         _count: { _all: true },
       }),
+      client.platformFee.findMany({
+        where: { userId, invoiceId, month: { lt: monthOf(before) } },
+        select: { month: true, priceMicros: true },
+        orderBy: { month: 'asc' },
+      }),
     ]);
     return [
       ...mergeLines(
@@ -318,6 +356,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         })),
       ),
       ...cloudLines(cloud),
+      ...platformLines(platform),
     ];
   }
 }
@@ -335,4 +374,11 @@ function cloudLines(sum: { _sum: { storageMicros: number | null; egressMicros: n
     totalMicros: totals[kind],
     cloud: { kind, days: sum._count._all },
   }));
+}
+
+/** One invoice line per platform fee month. */
+function platformLines(fees: readonly { month: string; priceMicros: number }[]): UsageLine[] {
+  return fees
+    .filter((f) => f.priceMicros > 0)
+    .map((f) => ({ modelKey: `platform:${f.month}`, images: 0, totalMicros: f.priceMicros, platform: { month: f.month } }));
 }

@@ -68,6 +68,8 @@ export interface CustomPlanUsageDto {
   images: number;
   /** Cloud costs booked this month (storage, downloads, compute; per finished day). */
   cloudEur: number;
+  /** This month's platform fee (booked on the first day, or prorated from the plan's start). */
+  platformEur: number;
   byModel: UsageByModelDto[];
   /** Per image, for every image model with a known cost price. */
   prices: ModelPriceDto[];
@@ -87,12 +89,61 @@ export type AssignCustomPlanInput = z.infer<typeof AssignCustomPlanInput>;
 export interface AdminCustomPlanDto {
   userId: string;
   monthlyCapEur: number | null;
-  /** Billed + in progress + cloud costs this UTC month. */
+  /** Billed + in progress + cloud costs + platform fee this UTC month. */
   monthSpentEur: number;
+  platformFee: PlatformFeeTermsDto;
   assignedAt: string;
 }
 
 export const adminCustomPlanPath = (userId: string): string => `/api/admin/users/${encodeURIComponent(userId)}/custom-plan`;
+
+// ---- Platform fee (fixed per customer per month; changes apply from NEXT month only) ----
+
+/** A customer's platform fee now and next month. */
+export interface PlatformFeeTermsDto {
+  /** This month's rate, € excl. VAT. */
+  currentEur: number;
+  /** Next month's rate (what an admin change made). */
+  nextEur: number;
+  /** True when next month uses the customer's own rate instead of the default. */
+  customNext: boolean;
+}
+
+/** Null = back to the default (for a customer's own rate). */
+export const PlatformFeeInput = z.object({ amountEur: z.number().min(0).max(10_000).nullable() });
+export type PlatformFeeInput = z.infer<typeof PlatformFeeInput>;
+
+export interface PlatformFeeGroupDto {
+  group: string;
+  costEur: number;
+  services: string[];
+}
+
+/** Last month's fixed costs shared by the users active then; null parts = no billing data. */
+export interface PlatformFeeSuggestionDto {
+  /** The month the costs are from ("2026-11"). */
+  month: string;
+  exportConfigured: boolean;
+  /** Fixed groups of the bill (database, redis, worker, web, network, other). */
+  groups: PlatformFeeGroupDto[];
+  /** Worker job time charged per use (taken off the worker's cost). */
+  workerJobsEur: number;
+  fixedEur: number | null;
+  activeUsers: number;
+  perUserEur: number | null;
+}
+
+export interface AdminPlatformFeeDto {
+  /** "2026-12". */
+  month: string;
+  nextMonth: string;
+  currentEur: number;
+  nextEur: number;
+  suggestion: PlatformFeeSuggestionDto;
+}
+
+export const ADMIN_PLATFORM_FEE_API = '/api/admin/platform-fee';
+export const adminUserPlatformFeePath = (userId: string): string => `/api/admin/users/${encodeURIComponent(userId)}/platform-fee`;
 
 /** A captured (billed or to be billed) charge, as the admin's overcharge check reads it. */
 export interface CapturedChargeRow {
@@ -162,6 +213,8 @@ export interface UsageLine {
   totalMicros: number;
   /** Set on cloud lines: what kind and over how many days. */
   cloud?: { kind: CloudCostKind; days: number };
+  /** Set on platform fee lines: the month ("2026-12") it's for. */
+  platform?: { month: string };
 }
 
 /**

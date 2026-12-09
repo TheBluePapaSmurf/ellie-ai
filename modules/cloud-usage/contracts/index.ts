@@ -157,3 +157,51 @@ export function cloudCostUsd(usage: Pick<CloudUsageRow, 'day' | 'storageBytes' |
       worker * (SERVICE_SIZES.worker.vcpu * prices.workerUsdPerVcpuSecond + SERVICE_SIZES.worker.memoryGib * prices.workerUsdPerGibSecond),
   };
 }
+
+// ---- The real bill (Cloud Billing export in BigQuery) ----
+
+/** Cost groups of the Google Cloud bill. */
+export const CLOUD_BILL_GROUPS = ['database', 'redis', 'api', 'worker', 'web', 'storage', 'network', 'other'] as const;
+export type CloudBillGroup = (typeof CLOUD_BILL_GROUPS)[number];
+
+/**
+ * Fixed costs (there whether or not anyone works): shared as the platform fee. The worker runs
+ * always; the part of it that jobs used is charged as compute and taken off (see `fixedCostsEur`).
+ * API and storage are variable: charged per use.
+ */
+export const FIXED_BILL_GROUPS: readonly CloudBillGroup[] = ['database', 'redis', 'worker', 'web', 'network', 'other'];
+
+export interface CloudBillGroupDto {
+  group: CloudBillGroup;
+  costEur: number;
+  services: string[];
+}
+
+/** Read port: the stored bill and the usage the platform fee is shared over. */
+export interface CloudBillStats {
+  /** Whether the billing export is configured (GCP_BILLING_EXPORT_TABLE). */
+  exportConfigured(): boolean;
+  /** The bill of a month per group; empty = not read (yet). */
+  month(month: string): Promise<CloudBillGroupDto[]>;
+  /** Users with any API or worker time in the month (the platform fee is shared over them). */
+  activeUsers(month: string): Promise<number>;
+  /** Worker job time of every user in the month, ms. */
+  workerMs(month: string): Promise<number>;
+}
+
+export const CLOUD_BILL_STATS = Symbol('CLOUD_BILL_STATS');
+
+/**
+ * Last month's fixed costs to share as the platform fee: the fixed groups minus what worker jobs
+ * used (already charged per use as compute), never below 0.
+ */
+export function fixedCostsEur(bill: readonly CloudBillGroupDto[], workerJobsEur: number): number {
+  const fixed = bill.filter((g) => FIXED_BILL_GROUPS.includes(g.group)).reduce((sum, g) => sum + g.costEur, 0);
+  return Math.max(0, fixed - workerJobsEur);
+}
+
+/** Worker job time priced at the unit prices, in euros. */
+export function workerJobsEur(workerMs: number, prices: CloudPrices, fxRate: number): number {
+  const seconds = workerMs / 1000;
+  return seconds * (SERVICE_SIZES.worker.vcpu * prices.workerUsdPerVcpuSecond + SERVICE_SIZES.worker.memoryGib * prices.workerUsdPerGibSecond) * fxRate;
+}

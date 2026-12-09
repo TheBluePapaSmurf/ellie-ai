@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { InMemoryStorage } from '@ellie/storage';
-import { CloudUsageCollector, PrismaCloudUsageStats, RedisCloudMeter, computeKey } from '../server';
+import { CloudBillImporter, CloudUsageCollector, PrismaCloudBillStats, PrismaCloudUsageStats, RedisCloudMeter, computeKey, type BillSource } from '../server';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 const REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15';
@@ -126,5 +126,82 @@ describe.runIf(RUN)('cloud usage collector (PostgreSQL + Redis)', () => {
       { userId: a, day: today, storageBytes: 700, egressBytes: 9, apiMs: 1_500, workerMs: 0 },
     ]);
     expect(await stats.forDay(today, [])).toEqual([]);
+  });
+});
+
+describe.runIf(RUN)('cloud bill (PostgreSQL + Redis)', () => {
+  let db: DbClient;
+  let redis: Redis;
+  const users = [`test-${newId()}`, `test-${newId()}`, `test-${newId()}`];
+  const month = '2031-05';
+  const quiet = { info: () => undefined, warn: () => undefined };
+  let reads: string[] = [];
+  const source: BillSource = {
+    rows: async (m) => {
+      reads.push(m);
+      return m === month
+        ? [
+            { service: 'Cloud SQL', ellieService: null, cost: 12.5, currency: 'EUR', usdRate: 0.92 },
+            { service: 'Cloud Run', ellieService: 'worker', cost: 30, currency: 'EUR', usdRate: 0.92 },
+            { service: 'Cloud Run', ellieService: 'api', cost: 2, currency: 'EUR', usdRate: 0.92 },
+          ]
+        : [];
+    },
+  };
+
+  beforeAll(async () => {
+    db = createPrismaClient(process.env.DATABASE_URL!, { poolSize: 2 });
+    redis = new Redis(REDIS_URL, { maxRetriesPerRequest: 3 });
+    await redis.flushdb();
+  });
+
+  afterAll(async () => {
+    await db.cloudBillMonth.deleteMany({ where: { month: { gte: '2031' } } });
+    await db.cloudUsageDay.deleteMany({ where: { userId: { in: users } } });
+    await redis.flushdb();
+    redis.disconnect();
+    await db.$disconnect();
+  });
+
+  it('stores the bill per group, replacing an earlier read; each month at most once a day', async () => {
+    const importer = (iso: string) => new CloudBillImporter({ db, redis, source, usdEurRate: 0.9, logger: quiet, now: () => new Date(iso) });
+    await importer('2031-05-20T10:00:00Z').run();
+    await importer('2031-05-20T11:00:00Z').run(); // same day: not read again
+    expect(reads).toEqual([month]);
+    // Early in the next month last month is read again too (the export settles late).
+    reads = [];
+    await importer('2031-06-02T10:00:00Z').run();
+    expect(reads).toEqual([month, '2031-06']);
+
+    const stats = new PrismaCloudBillStats(db, true);
+    expect(await stats.month(month)).toEqual([
+      { group: 'worker', costEur: 30, services: ['Cloud Run'] },
+      { group: 'database', costEur: 12.5, services: ['Cloud SQL'] },
+      { group: 'api', costEur: 2, services: ['Cloud Run'] },
+    ]);
+    expect(await stats.month('2031-06')).toEqual([]); // read, nothing in it: no rows
+  });
+
+  it('a configured export without data leaves nothing; no export = no reads at all', async () => {
+    const none = new CloudBillImporter({ db, redis, source: null, usdEurRate: 0.9, logger: quiet, now: () => new Date('2031-07-03T00:00:00Z') });
+    await none.run();
+    expect(await db.cloudBillMonth.count({ where: { month: { in: ['2031-06', '2031-07'] } } })).toBe(0);
+    expect(new PrismaCloudBillStats(db, false).exportConfigured()).toBe(false);
+  });
+
+  it('active users (any API or worker time) and worker job time of a month', async () => {
+    const [a, b, c] = users as [string, string, string];
+    await db.cloudUsageDay.createMany({
+      data: [
+        { userId: a, day: new Date('2031-05-01'), storageBytes: 10, apiMs: 100, workerMs: 0 },
+        { userId: a, day: new Date('2031-05-02'), apiMs: 0, workerMs: 4_000 },
+        { userId: b, day: new Date('2031-05-31'), apiMs: 0, workerMs: 6_000 },
+        { userId: c, day: new Date('2031-05-15'), storageBytes: 999, apiMs: 0, workerMs: 0 }, // storage only: not active
+        { userId: c, day: new Date('2031-06-01'), apiMs: 5, workerMs: 50 }, // next month
+      ],
+    });
+    const stats = new PrismaCloudBillStats(db, true);
+    expect(await stats.activeUsers(month)).toBe(2);
+    expect(await stats.workerMs(month)).toBe(10_000);
   });
 });

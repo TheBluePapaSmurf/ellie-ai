@@ -5,6 +5,7 @@
 #   PROJECT_ID=ellie-app-production bash infra/gcp/deploy.sh
 #
 # Optional: TAG (default: git short sha), ADMIN_EMAILS (users promoted to admin), OPENAI_PROJECT_ID,
+# GCP_BILLING_EXPORT_TABLE (project.billing_export.gcp_billing_export_v1_…, docs/DEPLOY.md),
 # SKIP_BUILD=1 (reuse images already pushed for TAG).
 set -euo pipefail
 
@@ -37,6 +38,7 @@ fi
 ENV_VARS="NODE_ENV=production,LOG_LEVEL=info,APP_URL=${APP_URL},REDIS_URL=redis://${REDIS_HOST}:6379"
 ENV_VARS+=",GCS_BUCKET=${PROJECT_ID}-media,GCS_USAGE_LOG_BUCKET=${PROJECT_ID}-media-logs,GCS_PROJECT_ID=${PROJECT_ID},AI_FAKE_PROVIDERS=false"
 [ -n "${OPENAI_PROJECT_ID:-}" ] && ENV_VARS+=",OPENAI_PROJECT_ID=${OPENAI_PROJECT_ID}"
+[ -n "${GCP_BILLING_EXPORT_TABLE:-}" ] && ENV_VARS+=",GCP_BILLING_EXPORT_TABLE=${GCP_BILLING_EXPORT_TABLE}"
 SECRETS="DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest"
 # Payments switch on once both Stripe secrets exist (docs/DEPLOY.md → "Payments (Stripe)").
 if gcloud secrets describe STRIPE_SECRET_KEY --project="$PROJECT_ID" >/dev/null 2>&1   && gcloud secrets describe STRIPE_WEBHOOK_SECRET --project="$PROJECT_ID" >/dev/null 2>&1; then
@@ -59,19 +61,19 @@ step "API (internal only; reached through the web app)"
 gcloud run deploy ellie-api "${COMMON[@]}" --image="$SERVER_IMAGE" \
   --add-cloudsql-instances="$CLOUD_SQL" --set-env-vars="ROLE=api,${ENV_VARS}" \
   --ingress=internal --allow-unauthenticated --timeout=3600 --cpu=1 --memory=1Gi \
-  --min-instances=0 --max-instances=3 --concurrency=80 --quiet
+  --min-instances=0 --max-instances=3 --concurrency=80 --labels=ellie-service=api --quiet
 
 step "Worker (always on: relays the outbox and processes generation jobs)"
 gcloud run deploy ellie-worker "${COMMON[@]}" --image="$SERVER_IMAGE" \
   --add-cloudsql-instances="$CLOUD_SQL" --set-env-vars="ROLE=worker,${ENV_VARS}" \
   --ingress=internal --no-allow-unauthenticated --no-cpu-throttling --cpu=1 --memory=2Gi \
-  --min-instances=1 --max-instances=1 --quiet
+  --min-instances=1 --max-instances=1 --labels=ellie-service=worker --quiet
 
 step "Web (public)"
 gcloud run deploy ellie-web --project="$PROJECT_ID" --region="$REGION" --image="$WEB_IMAGE" \
   --service-account="$WEB_SA" --set-env-vars="NODE_ENV=production,API_URL=${API_URL},APP_URL=${APP_URL}" \
   --network=default --subnet=default --vpc-egress=all-traffic \
-  --ingress=all --allow-unauthenticated --cpu=1 --memory=512Mi --min-instances=0 --max-instances=3 --quiet
+  --ingress=all --allow-unauthenticated --cpu=1 --memory=512Mi --min-instances=0 --max-instances=3 --labels=ellie-service=web --quiet
 
 step "Live"
 echo "App: ${APP_URL}"

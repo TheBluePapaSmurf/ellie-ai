@@ -34,6 +34,11 @@ export const storageEnv = z.object({
   GCS_USAGE_LOG_BUCKET: z.string().optional(),
   /** Object prefix of those logs (`--log-object-prefix`); default = the media bucket's name. */
   GCS_USAGE_LOG_PREFIX: z.string().optional(),
+  /**
+   * Cloud Billing export table in BigQuery (project.dataset.gcp_billing_export_v1_…). Unset = the
+   * real bill isn't read: no platform-fee suggestion, no bill check (docs/DEPLOY.md).
+   */
+  GCP_BILLING_EXPORT_TABLE: z.string().optional(),
 });
 
 export const aiEnv = z.object({

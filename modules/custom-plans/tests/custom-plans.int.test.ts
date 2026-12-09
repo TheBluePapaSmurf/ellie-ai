@@ -11,10 +11,13 @@ import type { ModelSource, ModelSpec } from '@ellie/mod-models/contracts';
 import {
   DEFAULT_CLOUD_PRICES,
   GIB,
+  type CloudBillGroupDto,
+  type CloudBillStats,
   type CloudUsageRow,
   type CloudUsageStats,
 } from '@ellie/mod-cloud-usage/contracts';
 import { CloudCostBooker } from '../server/cloud-cost-booker';
+import { PlatformFees } from '../server/platform-fees';
 import { CustomPlanService } from '../server/custom-plan-service';
 import { PrismaMeteredFunding } from '../server/metered-funding';
 
@@ -72,6 +75,8 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
   afterAll(async () => {
     await db.usageCharge.deleteMany({ where: { userId: { in: users } } });
     await db.cloudCharge.deleteMany({ where: { userId: { in: users } } });
+    await db.platformFee.deleteMany({ where: { OR: [{ userId: { in: users } }, { month: { gte: '2031' } }] } });
+    await db.platformFeeRate.deleteMany({ where: { effectiveMonth: { gte: '2031' } } });
     await db.customPlan.deleteMany({ where: { userId: { in: users } } });
     await db.creditTransaction.deleteMany({ where: { userId: { in: users } } });
     await db.creditReservation.deleteMany({ where: { userId: { in: users } } });
@@ -402,6 +407,122 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
       expect(await plans.invoiceLines(invoiceId)).toEqual(expected);
       expect(await plans.pending(user, before)).toEqual([]); // claimed once
       expect(await db.cloudCharge.count({ where: { userId: user, invoiceId: null } })).toBe(1);
+    });
+  });
+
+  /** Far-future months, so these default rates never touch the months other tests run in. */
+  describe('platform fees', () => {
+    const at = (iso: string) => () => new Date(iso);
+    const feesAt = (iso: string) => new PlatformFees({ db, now: at(iso) });
+
+    it('a change applies from next month only, never to a running month', async () => {
+      const user = newUser();
+      await plans.assign('admin-1', user, { monthlyCapEur: null });
+
+      // March 2031: setting €10 makes April's rate; March has none (€0) and books nothing.
+      await feesAt('2031-03-15T10:00:00Z').setNextRate('admin-1', 'default', 10);
+      expect(await feesAt('2031-03-15T10:00:00Z').bookDue()).toBe(0);
+      expect((await feesAt('2031-03-15T10:00:00Z').termsFor([user])).get(user)).toEqual({ currentEur: 0, nextEur: 10, customNext: false });
+
+      // 1 April: booked once, the full month (the plan started long before).
+      expect(await feesAt('2031-04-01T00:30:00Z').bookDue()).toBeGreaterThanOrEqual(1);
+      const april = await db.platformFee.findUniqueOrThrow({ where: { userId_month: { userId: user, month: '2031-04' } } });
+      expect(april).toMatchObject({ rateCents: 1000, days: 30, daysInMonth: 30, priceMicros: 10_000_000, invoiceId: null });
+
+      // A change in April is May's: April's fee stays as booked.
+      await feesAt('2031-04-10T09:00:00Z').setNextRate('admin-1', 'default', 20);
+      await feesAt('2031-04-10T09:00:00Z').setNextRate('admin-1', 'default', 15); // same month: replaces May's
+      await feesAt('2031-04-10T09:00:00Z').bookDue();
+      expect((await db.platformFee.findUniqueOrThrow({ where: { id: april.id } })).priceMicros).toBe(10_000_000);
+      expect((await feesAt('2031-04-10T09:00:00Z').termsFor([user])).get(user)).toEqual({ currentEur: 10, nextEur: 15, customNext: false });
+      expect(await db.platformFeeRate.count({ where: { scope: 'default', effectiveMonth: '2031-05' } })).toBe(1);
+    });
+
+    it("a customer's own amount goes before the default; empty = back to the default", async () => {
+      const user = newUser();
+      await plans.assign('admin-1', user, { monthlyCapEur: null });
+      await feesAt('2031-06-05T00:00:00Z').setNextRate('admin-1', 'default', 12);
+      await feesAt('2031-06-05T00:00:00Z').setNextRate('admin-1', user, 4.5);
+      expect((await feesAt('2031-06-20T00:00:00Z').termsFor([user])).get(user)).toEqual({ currentEur: 15, nextEur: 4.5, customNext: true }); // June: May's default (€15)
+      await feesAt('2031-07-01T00:00:00Z').bookDue();
+      expect((await db.platformFee.findUniqueOrThrow({ where: { userId_month: { userId: user, month: '2031-07' } } })).priceMicros).toBe(4_500_000);
+
+      await feesAt('2031-07-08T00:00:00Z').setNextRate('admin-1', user, null);
+      expect((await feesAt('2031-07-08T00:00:00Z').termsFor([user])).get(user)).toEqual({ currentEur: 4.5, nextEur: 12, customNext: false });
+    });
+
+    it('a plan that starts during the month pays the remaining days', async () => {
+      const user = newUser();
+      await plans.assign('admin-1', user, { monthlyCapEur: null });
+      await db.customPlan.update({ where: { userId: user }, data: { createdAt: new Date('2031-09-11T15:00:00Z') } });
+      await feesAt('2031-08-20T00:00:00Z').setNextRate('admin-1', 'default', 30);
+      await feesAt('2031-09-11T16:00:00Z').bookDue();
+      // 11–30 September = 20 of 30 days of €30.
+      expect(await db.platformFee.findUniqueOrThrow({ where: { userId_month: { userId: user, month: '2031-09' } } })).toMatchObject({ days: 20, daysInMonth: 30, priceMicros: 20_000_000 });
+    });
+
+    it('counts toward the monthly cap and shows on the usage summary', async () => {
+      const user = newUser();
+      await plans.assign('admin-1', user, { monthlyCapEur: 0.2 });
+      const month = new Date().toISOString().slice(0, 7);
+      await db.platformFee.create({ data: { userId: user, month, rateCents: 5, days: 31, daysInMonth: 31, priceMicros: 50_000 } });
+      expect(await ledger.canCover(user, [hold(), hold(), hold(), hold()])).toBe(false); // €0.05 fee + €0.18 > €0.20
+      expect(await ledger.canCover(user, [hold(), hold(), hold()])).toBe(true);
+      expect((await plans.usage(user)).platformEur).toBe(0.05);
+      expect(await plans.forUsers([user])).toEqual([expect.objectContaining({ monthSpentEur: 0.05 })]);
+    });
+
+    it("invoices an earlier month's fee once, as its own line", async () => {
+      const user = newUser();
+      await plans.assign('admin-1', user, { monthlyCapEur: null });
+      await db.platformFee.create({ data: { userId: user, month: '2026-11', rateCents: 800, days: 30, daysInMonth: 30, priceMicros: 8_000_000 } });
+      await db.platformFee.create({ data: { userId: user, month: '2026-12', rateCents: 800, days: 31, daysInMonth: 31, priceMicros: 8_000_000 } });
+      const before = new Date('2026-12-01T00:00:00Z');
+      expect(await plans.usersWithUninvoiced(before)).toContain(user);
+      const expected = [{ modelKey: 'platform:2026-11', images: 0, totalMicros: 8_000_000, platform: { month: '2026-11' } }];
+      expect(await plans.pending(user, before)).toEqual(expected);
+      const invoiceId = newId();
+      expect(await db.$transaction((tx) => plans.claim(tx, user, before, invoiceId))).toEqual(expected);
+      expect(await plans.invoiceLines(invoiceId)).toEqual(expected);
+      expect(await plans.pending(user, before)).toEqual([]);
+    });
+
+    it('suggests last month’s fixed costs per active user; without billing data only a message', async () => {
+      const billOf = (groups: CloudBillGroupDto[], configured = true): CloudBillStats => ({
+        exportConfigured: () => configured,
+        month: async (m) => (m === '2031-10' ? groups : []),
+        activeUsers: async () => 4,
+        workerMs: async () => 1_000_000_000, // 1,000,000 s × $0.000022 × 0.9 = €19.80
+      });
+      const admin = (bill: CloudBillStats) =>
+        new PlatformFees({ db, bill, prices: { current: async () => DEFAULT_CLOUD_PRICES }, fxRate: 0.9, now: at('2031-11-02T00:00:00Z') }).admin();
+
+      const full = await admin(
+        billOf([
+          { group: 'worker', costEur: 40, services: ['Cloud Run'] },
+          { group: 'database', costEur: 25, services: ['Cloud SQL'] },
+          { group: 'api', costEur: 9, services: ['Cloud Run'] }, // variable: charged per use
+          { group: 'storage', costEur: 3, services: ['Cloud Storage'] },
+        ]),
+      );
+      expect(full).toMatchObject({ month: '2031-11', nextMonth: '2031-12' });
+      expect(full.suggestion).toEqual({
+        month: '2031-10',
+        exportConfigured: true,
+        groups: [
+          { group: 'worker', costEur: 40, services: ['Cloud Run'] },
+          { group: 'database', costEur: 25, services: ['Cloud SQL'] },
+        ],
+        workerJobsEur: 19.8,
+        fixedEur: 45.2,
+        activeUsers: 4,
+        perUserEur: 11.3,
+      });
+
+      // A month without billing data: no amount, only the note (the export exists, data doesn't).
+      expect((await admin(billOf([]))).suggestion).toMatchObject({ exportConfigured: true, fixedEur: null, perUserEur: null, groups: [] });
+      // No export configured at all.
+      expect((await admin(billOf([], false))).suggestion).toMatchObject({ exportConfigured: false, fixedEur: null, perUserEur: null });
     });
   });
 });

@@ -9,6 +9,8 @@ export interface UsageLineInput {
   totalMicros: number;
   /** Cloud lines (custom plans): kind and number of booked days. */
   cloud?: { kind: 'storage' | 'egress' | 'compute'; days: number };
+  /** Platform fee lines (custom plans): the month ("2026-12") it's for. */
+  platform?: { month: string };
 }
 
 const CLOUD_LINE: Record<'storage' | 'egress' | 'compute', string> = {
@@ -23,14 +25,16 @@ export interface UsageInvoiceLine {
 }
 
 /**
- * One line per model and one per cloud cost kind, rounded to cents per line (the invoice total is
+ * One line per model, one per cloud cost kind and one per platform fee month, rounded to cents per line (the invoice total is
  * the sum of the lines).
  */
 export function usageInvoiceLines(lines: readonly UsageLineInput[], displayName: (modelKey: string) => string): UsageInvoiceLine[] {
   return lines
-    .filter((line) => (line.cloud ? line.totalMicros > 0 : line.images > 0))
+    .filter((line) => (line.cloud || line.platform ? line.totalMicros > 0 : line.images > 0))
     .map((line) => ({
-      description: line.cloud
+      description: line.platform
+        ? `Platform fee · ${usagePeriodLabel(new Date(Date.UTC(Number(line.platform.month.slice(0, 4)), Number(line.platform.month.slice(5, 7)), 1)))}`
+        : line.cloud
         ? `${CLOUD_LINE[line.cloud.kind]} · ${line.cloud.days} ${line.cloud.days === 1 ? 'day' : 'days'} (at cost)`
         : `${line.images} ${line.images === 1 ? 'image' : 'images'} · ${displayName(line.modelKey)} (at cost)`,
       amountCents: Math.round(line.totalMicros / 10_000),

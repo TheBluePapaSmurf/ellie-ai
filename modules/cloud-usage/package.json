@@ -17,6 +17,7 @@
     "@ellie/nest-kit": "workspace:*",
     "@ellie/observability": "workspace:*",
     "@ellie/storage": "workspace:*",
+    "@google-cloud/bigquery": "~9.6.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "ioredis": "^6.1.0",

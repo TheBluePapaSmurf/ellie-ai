@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { MIN_PLAN_MARGIN, planMargin, type AdminPlanDto, type UpdatePlanInput } from '@ellie/mod-billing/contracts';
 import { ADMIN_CLOUD_PRICES_API, CLOUD_PRICE_SOURCES, DEFAULT_CLOUD_PRICES, type CloudPrices, type CloudPricesDto } from '@ellie/mod-cloud-usage/contracts';
+import { ADMIN_PLATFORM_FEE_API, type AdminPlatformFeeDto, type PlatformFeeInput } from '@ellie/mod-custom-plans/contracts';
 import { ADMIN_CREDIT_SETTINGS_API, CREDIT_PRICES_QUERY_KEY, type CreditSettingsDto, type CreditSettingsInput } from '@ellie/mod-credits/contracts';
 import { ApiError, Button, FormError, apiFetch, cn } from '@ellie/ui';
 
@@ -17,6 +18,7 @@ export function AdminPlans() {
     <div className="flex flex-col gap-6">
       <CreditValueEditor plans={plans.data ?? []} />
       <CloudPricesEditor />
+      <PlatformFeeEditor />
       <p className="text-ink-muted">{t('intro')}</p>
       <div className="grid gap-4 md:grid-cols-3">{plans.data?.map((plan) => <PlanEditor key={plan.key} plan={plan} />)}</div>
     </div>
@@ -218,6 +220,104 @@ function CloudPricesEditor() {
           </span>
         ))}
       </p>
+    </section>
+  );
+}
+
+const monthLabel = (format: ReturnType<typeof useFormatter>, month: string): string =>
+  format.dateTime(new Date(`${month}-01T00:00:00Z`), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function PlatformFeeEditor() {
+  const t = useTranslations('admin.plans.platformFee');
+  const format = useFormatter();
+  const queryClient = useQueryClient();
+  const fee = useQuery({ queryKey: ['admin', 'platform-fee'], queryFn: () => apiFetch<AdminPlatformFeeDto>(ADMIN_PLATFORM_FEE_API) });
+  const [draft, setDraft] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (fee.data) setDraft(String(fee.data.nextEur));
+  }, [fee.data]);
+  const save = useMutation({
+    mutationFn: (input: PlatformFeeInput) => apiFetch<AdminPlatformFeeDto>(ADMIN_PLATFORM_FEE_API, { method: 'PUT', json: input }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['admin', 'platform-fee'], data);
+      setStatus({ ok: true, text: t('saved', { month: monthLabel(format, data.nextMonth) }) });
+    },
+    onError: (e) => setStatus({ ok: false, text: e instanceof ApiError ? e.message : String(e) }),
+  });
+  const data = fee.data;
+  if (!data || draft === null) return null;
+  const eur = (amount: number) => format.number(amount, { style: 'currency', currency: 'EUR' });
+  const amount = Number(draft.replace(',', '.'));
+  const valid = draft.trim() !== '' && Number.isFinite(amount) && amount >= 0 && amount <= 10_000;
+  const next = monthLabel(format, data.nextMonth);
+  const s = data.suggestion;
+  const from = monthLabel(format, s.month);
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-5 ring-1 ring-line">
+      <h2 className="font-display text-lg font-semibold">{t('title')}</h2>
+      <p className="text-sm text-ink-muted">{t('explain')}</p>
+      <p className="text-sm tabular-nums">{t('current', { month: monthLabel(format, data.month), amount: eur(data.currentEur) })}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex w-48 flex-col gap-1 text-sm">
+          <span className="text-ink-muted">{t('next', { month: next })}</span>
+          <input
+            inputMode="decimal"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="h-10 rounded-[var(--radius-control)] px-3 ring-1 ring-line ring-inset tabular-nums"
+          />
+        </label>
+        <Button size="sm" disabled={!valid || save.isPending} onClick={() => save.mutate({ amountEur: amount })}>
+          {t('save', { month: next })}
+        </Button>
+        {status?.ok ? (
+          <span role="status" className="text-sm text-cyc">
+            {status.text}
+          </span>
+        ) : (
+          <FormError message={status && !status.ok ? status.text : draft.trim() !== '' && !valid ? t('invalid') : null} />
+        )}
+      </div>
+      <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-backdrop p-4 text-sm">
+        <h3 className="font-medium">{t('suggestion.title', { month: from })}</h3>
+        {!s.exportConfigured ? (
+          <p className="text-ink-muted">{t('suggestion.noExport')}</p>
+        ) : s.fixedEur === null ? (
+          <p className="text-ink-muted">{t('suggestion.noData', { month: from })}</p>
+        ) : (
+          <>
+            <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1 tabular-nums">
+              {s.groups.map((g) => (
+                <div key={g.group} className="contents">
+                  <dt className="text-ink-muted" title={g.services.join(', ')}>
+                    {t(`suggestion.groups.${g.group}` as 'suggestion.groups.other')}
+                  </dt>
+                  <dd className="text-right">{eur(g.costEur)}</dd>
+                </div>
+              ))}
+              <dt className="text-ink-muted">{t('suggestion.workerJobs')}</dt>
+              <dd className="text-right">−{eur(s.workerJobsEur)}</dd>
+              <dt className="font-medium">{t('suggestion.fixed')}</dt>
+              <dd className="text-right font-medium">{eur(s.fixedEur)}</dd>
+            </dl>
+            <p className="text-ink-muted">{t('suggestion.activeUsers', { count: s.activeUsers })}</p>
+            {s.perUserEur === null ? (
+              <p className="text-ink-muted">{t('suggestion.noUsers')}</p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium tabular-nums">
+                  {t('suggestion.perUser')}: {eur(s.perUserEur)}
+                </span>
+                <Button size="sm" variant="secondary" disabled={save.isPending} onClick={() => setDraft(String(s.perUserEur))}>
+                  {t('suggestion.use', { amount: eur(s.perUserEur), month: next })}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

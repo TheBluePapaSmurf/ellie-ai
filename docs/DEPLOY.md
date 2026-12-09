@@ -61,6 +61,15 @@ the previous release.
 - The worker's hourly `cloud-usage` maintenance job reads them (signed-URL downloads per user), counts storage per user every 6 hours and moves API/worker compute time from Redis into `cloud_usage_days`. Admin → Cloud usage shows it.
 - Existing environment: run `setup.sh` once more (idempotent) before deploying this. Logs start from that moment; earlier downloads aren't known.
 
+## Cloud Billing export (platform-fee suggestion, bill check)
+The worker reads the real Google Cloud bill from the Billing export in BigQuery (hourly job, each month at most once a day; this month, plus last month during the first 5 days). Without it Admin → Plans shows no platform-fee suggestion, only a note. Turning it on (once; it can't be scripted):
+1. Run `infra/gcp/setup.sh` (idempotent): it enables the BigQuery API, creates the dataset `billing_export` (EU) and lets the runtime account read it (`bigquery.dataViewer` + `bigquery.jobUser` on the project, which holds no other BigQuery data).
+2. Console → **Billing** → pick the billing account of `ellie-app-production` → **Billing export** → **BigQuery export** → **Standard usage cost** → **Edit settings**: project `ellie-app-production`, dataset `billing_export` → **Save**. (You need Billing Account Administrator or Costs Manager on the billing account.)
+3. BigQuery creates `gcp_billing_export_v1_<BILLING_ACCOUNT_ID with _ instead of ->` within a few hours; data starts from that day (Google may backfill the current and previous month). Check: `bq ls ellie-app-production:billing_export`.
+4. GitHub → Settings → Variables → `GCP_BILLING_EXPORT_TABLE` = `ellie-app-production.billing_export.gcp_billing_export_v1_…`, then deploy. (`deploy.sh` passes it to API and worker.)
+- Cloud Run services carry the label `ellie-service` (api | worker | web, set by `deploy.sh`) so the bill can tell them apart; costs from before the first deploy with labels count as "other".
+- Groups: database (Cloud SQL), redis (Memorystore), api, worker, web, storage, network, other. FIXED = database, redis, worker, web, network, other; the platform-fee suggestion = last month's fixed costs − the worker time already charged per use (worker job time × unit prices), ÷ users with any API or worker time that month.
+
 ## Payments (Stripe)
 
 Billing stays off (plans visible, checkout/portal answer 503) until both Stripe secrets exist. To go live:

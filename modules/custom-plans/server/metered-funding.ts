@@ -133,10 +133,10 @@ export class PrismaMeteredFunding implements MeteredFunding {
     });
   }
 
-  /** Captured + held this UTC month (held items count: they'll most likely be billed) + booked cloud costs. */
+  /** Captured + held this UTC month (held items count: they'll most likely be billed) + booked cloud costs + the platform fee. */
   private async usedThisMonth(client: TxClient | DbClient, userId: string): Promise<number> {
     const since = monthStartUtc(this.now());
-    const [images, cloud] = await Promise.all([
+    const [images, cloud, platform] = await Promise.all([
       client.usageCharge.aggregate({
         where: { userId, status: { in: ['held', 'captured'] }, createdAt: { gte: since } },
         _sum: { priceMicros: true },
@@ -145,7 +145,11 @@ export class PrismaMeteredFunding implements MeteredFunding {
         where: { userId, day: { gte: since } },
         _sum: { priceMicros: true },
       }),
+      client.platformFee.aggregate({
+        where: { userId, month: since.toISOString().slice(0, 7) },
+        _sum: { priceMicros: true },
+      }),
     ]);
-    return (images._sum.priceMicros ?? 0) + (cloud._sum.priceMicros ?? 0);
+    return (images._sum.priceMicros ?? 0) + (cloud._sum.priceMicros ?? 0) + (platform._sum.priceMicros ?? 0);
   }
 }

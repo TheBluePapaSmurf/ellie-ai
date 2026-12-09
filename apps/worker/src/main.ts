@@ -7,7 +7,7 @@ import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/s
 import { PrismaUserDirectory } from '@ellie/mod-auth/server';
 import { StripeGateway, UsageInvoicer } from '@ellie/mod-billing/server';
 import { PrismaCreditLedger, PrismaCreditPricer } from '@ellie/mod-credits/server';
-import { CloudCostBooker, CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
+import { CloudCostBooker, CustomPlanService, PlatformFees, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService, renderChatScreen } from '@ellie/mod-editor/server';
@@ -34,7 +34,7 @@ import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostP
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
 import { createLogger, measureWork } from '@ellie/observability';
-import { CloudUsageCollector, PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '@ellie/mod-cloud-usage/server';
+import { BigQueryBillSource, CloudBillImporter, CloudUsageCollector, PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '@ellie/mod-cloud-usage/server';
 import type { Job } from 'bullmq';
 import {
   GracefulShutdown,
@@ -314,6 +314,18 @@ async function main() {
     fxRate: env.USD_EUR_RATE,
     logger: logger.child({ component: 'cloud-costs' }),
   });
+  // Custom plans: this month's platform fee, booked once per customer (from the month's first hour).
+  const platformFees = new PlatformFees({ db, logger: logger.child({ component: 'platform-fees' }) });
+  // The real Google Cloud bill per month (Billing export in BigQuery; none configured = skipped).
+  const billTable = env.GCP_BILLING_EXPORT_TABLE;
+  const billProject = env.GCS_PROJECT_ID ?? billTable?.split('.')[0];
+  const cloudBill = new CloudBillImporter({
+    db,
+    redis,
+    source: billTable && billProject ? new BigQueryBillSource(billTable, billProject) : null,
+    usdEurRate: env.USD_EUR_RATE,
+    logger: logger.child({ component: 'cloud-bill' }),
+  });
   // The shared product library's hourly sync was removed: clear its scheduler from Redis.
   await maintenanceQueue.removeJobScheduler('library-sync');
   const users = new PrismaUserDirectory(db);
@@ -336,6 +348,8 @@ async function main() {
       if (job.name === 'cloud-usage') {
         await cloudUsage.run();
         await cloudCosts.bookDue();
+        await platformFees.bookDue();
+        await cloudBill.run();
         return;
       }
       if (job.name === 'library-sync') return; // removed feature: a job queued before the deploy

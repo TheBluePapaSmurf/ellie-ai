@@ -5,8 +5,8 @@ import { finalize, type Observable } from 'rxjs';
 import type { DbClient } from '@ellie/db';
 import { CurrentUser, DB, LOGGER, REDIS, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import type { Logger } from '@ellie/observability';
-import { CLOUD_COST_STATS, CLOUD_METER, CLOUD_PRICES, CLOUD_USAGE_STATS, CloudPricesInput, type CloudMeter, type CloudPricesDto } from '../contracts';
-import { PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '../server';
+import { CLOUD_BILL_STATS, CLOUD_COST_STATS, CLOUD_METER, CLOUD_PRICES, CLOUD_USAGE_STATS, CloudPricesInput, type CloudMeter, type CloudPricesDto } from '../contracts';
+import { PrismaCloudBillStats, PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '../server';
 
 /** A request longer than this is a stream or a stuck client, not work: counted up to the cap. */
 const MAX_REQUEST_MS = 120_000;
@@ -65,6 +65,8 @@ class AdminCloudPricesController {
 export interface CloudUsageApiOptions {
   /** Euros per US dollar (USD_EUR_RATE): cloud prices are in USD. */
   usdEurRate: number;
+  /** GCP_BILLING_EXPORT_TABLE (only whether it's set matters here: the worker reads the bill). */
+  billingExportTable?: string;
 }
 
 /** Global: the interceptor meters every route; the stats ports feed the admin console. */
@@ -93,10 +95,15 @@ export class CloudUsageApiModule {
           useFactory: (db: DbClient, prices: PrismaCloudPrices) => new PrismaCloudUsageStats(db, { prices, fxRate: options.usdEurRate }),
         },
         { provide: CLOUD_COST_STATS, useExisting: CLOUD_USAGE_STATS },
+        {
+          provide: CLOUD_BILL_STATS,
+          inject: [DB],
+          useFactory: (db: DbClient) => new PrismaCloudBillStats(db, Boolean(options.billingExportTable)),
+        },
         { provide: APP_INTERCEPTOR, useClass: ComputeTimeInterceptor },
         MeterShutdown,
       ],
-      exports: [CLOUD_METER, CLOUD_USAGE_STATS, CLOUD_PRICES, CLOUD_COST_STATS],
+      exports: [CLOUD_METER, CLOUD_USAGE_STATS, CLOUD_PRICES, CLOUD_COST_STATS, CLOUD_BILL_STATS],
     };
   }
 }

@@ -40,3 +40,18 @@ model CloudPriceSettings {
 
   @@map("cloud_prices")
 }
+
+/// The real Google Cloud bill per UTC invoice month and cost group, from the Cloud Billing export
+/// in BigQuery (worker, re-read daily for this and last month). Micro-euros incl. credits/discounts.
+model CloudBillMonth {
+  month      String
+  /// database | redis | api | worker | web | storage | network | other (CLOUD_BILL_GROUPS).
+  group      String
+  costMicros BigInt   @map("cost_micros")
+  /// The services that went into this group, for the admin ("Cloud SQL, Cloud Run").
+  services   String[]
+  readAt     DateTime @map("read_at")
+
+  @@id([month, group])
+  @@map("cloud_bill_months")
+}
