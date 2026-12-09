@@ -262,7 +262,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     expect(await db.dailyPin.count({ where: { userId: user } })).toBe(0);
 
     const jobs = await db.generationJob.findMany({ where: { userId: user }, select: { id: true, purpose: true, type: true, aspectRatio: true } });
-    expect(jobs.map((j) => [j.type, j.purpose, j.aspectRatio])).toEqual(jobs.map(() => ['post', 'daily', '9:16']));
+    expect(jobs.map((j) => [j.type, j.purpose, j.aspectRatio])).toEqual(jobs.map(() => ['post', 'daily', '3:4']));
     // Each entry is its post: the template the drop chose, the hook it was written with, 2–3 slides.
     const posts = await db.post.findMany({ where: { userId: user }, select: { jobId: true, templateId: true, hook: true, slideCount: true, purpose: true } });
     expect(posts).toHaveLength(run.entries.length);
