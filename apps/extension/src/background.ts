@@ -1,5 +1,6 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
 import { ApiFailure, ellie } from './api';
+import { keepTabAwake, type AwakeTab } from './awake';
 import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
 import { LOST_CONTACT_WAIT_MS, leftForm, onUploadForm, outcomeAfterLostContact } from './delivery';
 import type { FinalClick, FinalClickMessage, MusicResult, PingAnswer, PingRequest, PopupMessage, PopupState, PostMode, ScheduleRequest, ShopState, ShowcaseReadRequest, StepResult, StudioPage, TaskImage, TokenMessage } from './messages';
@@ -7,10 +8,11 @@ import type { ShowcaseRead } from './showcase/reader';
 import { addLog, appUrl, loadSettings, saveSettings, type PendingReport, type PostRef } from './settings';
 
 /**
- * Service worker. Once a day, first: check the showcase (new/changed products go to Ellie), then
- * start the day's Daily Drop. Then, every few minutes, ask Ellie for the next finished Daily Drop post, opens TikTok
- * Studio in a background tab, lets the content script fill in and schedule the post, and reports
- * the outcome. One post at a time, at a human pace. Nothing is ever published right away.
+ * Service worker. Asks Ellie for finished Daily Drop posts, opens TikTok Studio in its own
+ * background tab (kept working off screen, awake.ts), lets the content script fill in and schedule
+ * the post (or save it as a draft) and reports the outcome. One post at a time, at a human pace.
+ * Nothing is ever published right away. By default it does nothing by itself: the user presses
+ * "Plan the drop now" (one drop, then it stops) or chooses automatic planning (tick).
  */
 
 const TICK_MINUTES = 5;
@@ -30,7 +32,7 @@ let busy = false;
 chrome.runtime.onInstalled.addListener(() => void chrome.alarms.create('tick', { periodInMinutes: TICK_MINUTES, delayInMinutes: 1 }));
 chrome.runtime.onStartup.addListener(() => void chrome.alarms.create('tick', { periodInMinutes: TICK_MINUTES, delayInMinutes: 1 }));
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === 'tick' || alarm.name === 'next') void tick(false);
+  if (alarm.name === 'tick' || alarm.name === 'next') void tick('alarm');
 });
 
 /** Final-click announcements of the post in progress, by task id. */
@@ -60,19 +62,30 @@ async function handle(message: TokenMessage | PopupMessage | FinalClickMessage, 
       if (!message.token.startsWith('ellie_ext_')) throw new Error('Not an Ellie token');
       await saveSettings({ token: message.token });
       await addLog('Connected to Ellie', 'ok');
-      void tick(false);
+      void tick('alarm');
       return { ok: true };
     }
     case 'state':
       return state();
     case 'run-now':
-      void tick(true);
+      void tick('start-day');
       return state();
-    case 'plan-now':
-      if (busy) return state();
-      await saveSettings({ postMode: message.postMode, testMode: false });
-      await addLog(message.postMode === 'draft' ? 'Saving the newest drop’s finished posts as drafts now…' : 'Scheduling the newest drop’s finished posts now…', 'info');
-      void tick(true, true);
+    case 'plan-now': {
+      const at = Date.now();
+      await saveSettings({ round: { mode: message.postMode, startedAt: at, lastActiveAt: at, retry: true }, testMode: false });
+      await addLog(message.postMode === 'draft' ? 'Saving the newest drop’s posts as drafts…' : 'Scheduling the newest drop’s posts…', 'info');
+      // While a post is running the round continues right after it (the next-post alarm).
+      if (!busy) void tick('press');
+      return state();
+    }
+    case 'stop':
+      await saveSettings({ automatic: false, round: null });
+      await addLog(busy ? 'Stopped. The post in progress is finished first; nothing after it.' : 'Stopped: nothing is planned until you start it again.', 'info');
+      return state();
+    case 'set-automatic':
+      await saveSettings({ automatic: message.automatic });
+      await addLog(message.automatic ? 'Automatic: the extension starts the drop and plans its posts by itself.' : 'Only on your click: the extension does nothing by itself.', 'info');
+      if (message.automatic && !busy) void tick('alarm');
       return state();
     case 'set-post-mode':
       await saveSettings({ postMode: message.postMode });
@@ -140,23 +153,30 @@ function messageOf(failure: unknown): string {
 
 async function state(): Promise<PopupState> {
   const settings = await loadSettings();
-  return { connected: Boolean(settings.token), appUrl: await appUrl(), postMode: settings.postMode, testMode: settings.testMode, music: settings.music, musicSource: settings.musicSource, busy, log: settings.log };
+  return { connected: Boolean(settings.token), appUrl: await appUrl(), automatic: settings.automatic, postMode: settings.postMode, round: settings.round, testMode: settings.testMode, music: settings.music, musicSource: settings.musicSource, busy, log: settings.log };
 }
 
 const POST_MODE_LOG: Record<PostMode, string> = {
-  off: 'Posts are left alone (automatic scheduling off).',
-  schedule: 'Finished posts are scheduled in TikTok Studio.',
-  draft: 'Finished posts are saved as TikTok drafts to check first.',
+  schedule: 'Posts are scheduled in TikTok Studio.',
+  draft: 'Posts are saved as TikTok drafts to check first.',
 };
 
+/** What started a round: an alarm (every few minutes, or the next post), "Start today's drop", or "Plan the drop now". */
+type Trigger = 'alarm' | 'start-day' | 'press';
+
+/** A manual round with nothing to do for this long stops by itself (a drop is made within 1–2 hours). */
+const ROUND_IDLE_MS = 3 * 60 * 60_000;
+
 /**
- * One round: the day's start (showcase check + drop, in every mode), then claim → schedule or
- * save as draft → report; continues with the next post after a pause. With posting off nothing
- * is claimed, also not by "Check now".
- * `now` ("Plan the drop now"): also the newest drop while it is still being made, with its
- * finished posts; the following ticks pick up the rest as they finish.
+ * One round: claim → schedule or save as draft → report; continues with the next post after a
+ * pause. What runs depends on the user's choice (Settings.automatic):
+ * - automatic: the day's start (showcase check + drop) and every finished post, by itself;
+ * - not automatic (default): nothing by itself. "Start today's drop" only starts the day; "Plan
+ *   the drop now" starts a manual round that plans the newest drop (its finished posts now, the
+ *   rest as they finish) and ends once that drop is handled, after ROUND_IDLE_MS without work, or
+ *   on Stop. Switching TikTok accounts or pausing therefore never surprises the user.
  */
-async function tick(manual: boolean, now = false): Promise<void> {
+async function tick(trigger: Trigger): Promise<void> {
   const settings = await loadSettings();
   if (busy || !settings.token) return;
   busy = true;
@@ -164,38 +184,54 @@ async function tick(manual: boolean, now = false): Promise<void> {
     // A post the previous run couldn't finish or report goes to Ellie first, so it is never made twice.
     await settleInFlight();
     await sendPendingReport();
-    await startDay(settings.dayStartedOn, manual);
-    if (settings.postMode === 'off') {
-      if (manual) await addLog('Automatic scheduling is off: choose “Schedule” or “Save as draft” to handle the drop’s posts.', 'info');
-      return;
+    let round = settings.round;
+    if (round && Date.now() - round.lastActiveAt > ROUND_IDLE_MS) {
+      round = null;
+      await saveSettings({ round: null });
+      await addLog('Stopped planning the drop: nothing new to plan for 3 hours.', 'info');
     }
-    const claim = await ellie.claim(now);
+    if (settings.automatic || trigger === 'start-day') await startDay(settings.dayStartedOn, trigger === 'start-day');
+    // Not automatic: only a manual round plans posts.
+    if (!settings.automatic && !round) return;
+    const mode = round?.mode ?? settings.postMode;
+    const claim = await ellie.claim({ now: round !== null, retry: round?.retry === true });
+    if (round?.retry) {
+      round = { ...round, retry: false };
+      await saveSettings({ round });
+    }
     if (claim.state !== 'task') {
-      if (manual) {
-        await addLog(
-          claim.state === 'done'
-            ? claim.needsCheck > 0
-              ? `Today’s drop is done, but ${claim.needsCheck} post(s) failed or may not have been saved: check them in Ellie and TikTok Studio`
-              : 'Today’s drop is fully planned (for tomorrow)'
-            : now
-              ? 'No finished posts to plan right now (no drop yet, or none of its posts is ready). Try again in a few minutes.'
-              : 'No finished drop to schedule yet. Use “Drop nu inplannen” to plan the posts that are ready.',
-        );
+      const doneText =
+        claim.state === 'done'
+          ? claim.needsCheck > 0
+            ? `The drop is done, but ${claim.needsCheck} post(s) failed or may not have been saved: check them in Ellie and TikTok Studio`
+            : 'The drop is fully planned (for tomorrow)'
+          : null;
+      if (round && doneText) {
+        await saveSettings({ round: null });
+        await addLog(doneText, claim.state === 'done' && claim.needsCheck > 0 ? 'bad' : 'ok');
+      } else if (trigger === 'press') {
+        await addLog('No finished posts to plan yet. They are planned as soon as they are ready (the extension keeps checking; Stop ends it).', 'info');
+      } else if (trigger === 'start-day' && doneText) {
+        await addLog(doneText, 'info');
       }
       return;
+    }
+    if (round) {
+      round = { ...round, lastActiveAt: Date.now() };
+      await saveSettings({ round });
     }
     const started = Date.now();
     const ref: PostRef = { id: claim.task.id, productName: claim.task.productName, scheduledAt: claim.task.scheduledAt };
     await saveSettings({ inFlight: { task: ref, startedAt: started, finalClick: null } });
-    const result = await keepingAwake(() => scheduleInStudio(claim.task, settings.testMode, settings.postMode === 'draft', settings.music ? settings.musicSource : 'off'));
+    const result = await keepingAwake(() => scheduleInStudio(claim.task, settings.testMode, mode === 'draft', settings.music ? settings.musicSource : 'off'));
     // Stored first: when Ellie can't be reached now, the result goes before the next claim.
     await saveSettings({ pendingReport: { task: ref, result, seconds: Math.round((Date.now() - started) / 1000) }, inFlight: null });
     finalClicks.delete(claim.task.id);
     await sendPendingReport();
     if (result.outcome === 'tested') {
       // Test mode: one post, then stop (the claim is given back).
-      await saveSettings({ postMode: 'off', testMode: false });
-      await addLog('Test finished: check the Studio tab. Automatic scheduling is paused.', 'info');
+      await saveSettings({ automatic: false, round: null, testMode: false });
+      await addLog('Test finished: check the Studio tab. Planning is stopped.', 'info');
       return;
     }
     if (result.outcome === 'scheduled' || result.outcome === 'failed') {
@@ -310,6 +346,7 @@ async function syncShowcase(): Promise<void> {
 async function readShowcaseInStudio(): Promise<ShowcaseRead> {
   const tab = await chrome.tabs.create({ url: STUDIO_URL, active: false });
   const tabId = tab.id!;
+  const awake = await awakeTab(tabId);
   try {
     await waitForTab(tabId);
     await pingTab(tabId);
@@ -318,6 +355,7 @@ async function readShowcaseInStudio(): Promise<ShowcaseRead> {
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   } finally {
+    await awake.release();
     await chrome.tabs.remove(tabId).catch(() => undefined);
   }
 }
@@ -439,6 +477,7 @@ async function scheduleInStudio(task: PostTaskDto, testMode: boolean, asDraft: b
 async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode: boolean, asDraft: boolean, music: ScheduleRequest['music']): Promise<StepResult> {
   const tab = await chrome.tabs.create({ url: STUDIO_URL, active: testMode });
   const tabId = tab.id!;
+  const awake = await awakeTab(tabId);
   let result: StepResult | undefined;
   try {
     try {
@@ -454,8 +493,16 @@ async function attemptInStudio(task: PostTaskDto, images: TaskImage[], testMode:
   } finally {
     // Test mode leaves the tab open to check it; a crashed page is closed before the retry.
     const crashed = result?.outcome === 'failed' && result.step === 'studio-crashed';
+    await awake.release();
     if (!testMode || crashed) await chrome.tabs.remove(tabId).catch(() => undefined);
   }
+}
+
+/** Keeps the extension's own Studio tab working off screen (awake.ts); a failure is logged once per tab. */
+async function awakeTab(tabId: number): Promise<AwakeTab> {
+  const awake = await keepTabAwake(tabId);
+  if (awake.problem) await addLog(`The Studio tab couldn’t be kept active in the background (${awake.problem}): keep it on screen for this post.`, 'info');
+  return awake;
 }
 
 async function download(url: string, type: string, name: string): Promise<TaskImage> {

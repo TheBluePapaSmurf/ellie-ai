@@ -41,7 +41,7 @@ export const postSchedulerMessages = {
       install4: 'Click “Load unpacked” and choose the ellie-extension folder.',
       install5: 'Connect it to your Ellie account:',
       connectLink: 'open the connect page',
-      install6: 'Log in to TikTok in the same Chrome. Try “Test mode” in the extension first: it fills in one post and stops before “Schedule”.',
+      install6: 'Log in to TikTok in the same Chrome. Try “Test mode” in the extension first: it fills in one post and stops before “Schedule”. While it works on a post, Chrome shows “Ellie started debugging this browser”: that keeps its own TikTok tab working in the background (also with Chrome minimised), so nobody has to watch it. Don’t click Cancel there.',
       warning: 'The extension works in TikTok Studio’s web page like a person would. When TikTok changes that page a step can stop working; the extension then reports which step. Automated use may be against TikTok’s terms: use it at a calm pace, on your own account.',
       connectedTitle: 'Connected browsers',
       noneConnected: 'No extension connected yet.',

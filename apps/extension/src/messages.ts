@@ -8,8 +8,21 @@ export interface TaskImage {
   base64: string;
 }
 
-/** off: the extension leaves posts alone; schedule: TikTok publishes them at their time; draft: saved as TikTok drafts. */
-export type PostMode = 'off' | 'schedule' | 'draft';
+/** How a post is handled: schedule (TikTok publishes it at its time) or draft (saved as a TikTok draft). */
+export type PostMode = 'schedule' | 'draft';
+
+/**
+ * "Plan the drop now" when automatic planning is off: plans the newest drop (its posts as they
+ * finish) and stops by itself once that drop is handled, after a long quiet spell, or on Stop.
+ */
+export interface ManualRound {
+  mode: PostMode;
+  startedAt: number;
+  /** Last moment the round had something to do (start, or a post handled). */
+  lastActiveAt: number;
+  /** The button was just pressed: the first claim gives failed posts a fresh round. */
+  retry: boolean;
+}
 
 export interface ScheduleRequest {
   type: 'schedule';
@@ -69,8 +82,11 @@ export interface TokenMessage {
 export type PopupMessage =
   | { type: 'state' }
   | { type: 'run-now' }
-  /** "Plan the drop now": switches to this mode and plans the newest drop's finished posts at once. */
-  | { type: 'plan-now'; postMode: Exclude<PostMode, 'off'> }
+  /** "Plan the drop now": a manual round for the newest drop, in this mode (settings stay as they are). */
+  | { type: 'plan-now'; postMode: PostMode }
+  /** Stops the manual round and automatic planning; the post in progress is finished first. */
+  | { type: 'stop' }
+  | { type: 'set-automatic'; automatic: boolean }
   | { type: 'set-post-mode'; postMode: PostMode }
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'set-music'; music: boolean; musicSource: MusicSource }
@@ -93,7 +109,9 @@ export interface LogLine {
 export interface PopupState {
   connected: boolean;
   appUrl: string;
+  automatic: boolean;
   postMode: PostMode;
+  round: ManualRound | null;
   testMode: boolean;
   music: boolean;
   musicSource: MusicSource;

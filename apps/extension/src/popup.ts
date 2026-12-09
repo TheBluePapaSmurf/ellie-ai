@@ -19,12 +19,16 @@ function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** What happens with a finished drop's posts (off by default). */
+/** How posts are handled. */
 const MODES: [PostMode, string][] = [
-  ['off', 'Uit (niets inplannen)'],
-  ['schedule', 'Automatisch inplannen'],
-  ['draft', 'Automatisch als concept opslaan (eerst zelf controleren)'],
+  ['schedule', 'Inplannen in TikTok'],
+  ['draft', 'Opslaan als concept (eerst zelf controleren)'],
 ];
+
+function roundText(round: NonNullable<PopupState['round']>): string {
+  const since = new Date(round.startedAt).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  return `Bezig sinds ${since}: de nieuwste drop wordt ${round.mode === 'draft' ? 'als concept opgeslagen' : 'ingepland'}. Posts die nog gemaakt worden volgen zodra ze klaar zijn; daarna stopt de extensie vanzelf.`;
+}
 
 /** Where the sound comes from; only tracks TikTok marks as royalty-free for commercial use. */
 const MUSIC_SOURCES: [MusicSource, string][] = [
@@ -52,9 +56,19 @@ function render(state: PopupState) {
   const log = state.log
     .map((line) => `<li><span class="${line.tone === 'ok' ? 'ok' : line.tone === 'bad' ? 'bad' : ''}">${escape(line.text)}</span><span class="muted">${new Date(line.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span></li>`)
     .join('');
+  const working = state.automatic || state.round !== null;
   app.innerHTML = `
+    <div class="status ${working ? 'on' : ''}">
+      <span>${state.round ? escape(roundText(state.round)) : state.automatic ? 'Automatisch: de extensie start de drop en plant de posts zelf in.' : 'De extensie doet niets uit zichzelf.'}</span>
+      ${working ? '<button id="stop">Stoppen</button>' : ''}
+    </div>
     <fieldset>
-      <legend>Klaar zijnde posts</legend>
+      <legend>Wanneer</legend>
+      <label><input type="radio" name="when" value="manual" ${state.automatic ? '' : 'checked'}/> Alleen als ik op een knop klik</label>
+      <label><input type="radio" name="when" value="auto" ${state.automatic ? 'checked' : ''}/> Automatisch, elke dag (start de drop en plant alles in)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Hoe</legend>
       ${MODES.map(([mode, label]) => `<label><input type="radio" name="mode" value="${mode}" ${state.postMode === mode ? 'checked' : ''}/> ${label}</label>`).join('')}
     </fieldset>
     <fieldset>
@@ -63,21 +77,26 @@ function render(state: PopupState) {
       ${MUSIC_SOURCES.map(([source, label]) => `<label><input type="radio" name="music-source" value="${source}" ${state.musicSource === source ? 'checked' : ''} ${state.music ? '' : 'disabled'}/> ${label}</label>`).join('')}
     </fieldset>
     <fieldset>
-      <legend>Laatste Daily Drop</legend>
+      <legend>Nieuwste Daily Drop</legend>
       <div class="row">
-        <button class="primary" id="plan-now" ${state.busy ? 'disabled' : ''}>Drop nu inplannen</button>
-        <button id="draft-now" ${state.busy ? 'disabled' : ''}>Drop nu als concept</button>
+        <button class="primary" id="plan-now" ${state.round ? 'disabled' : ''}>Drop nu inplannen</button>
+        <button id="draft-now" ${state.round ? 'disabled' : ''}>Drop nu als concept</button>
       </div>
-      <p class="muted">Plant de klaar zijnde posts van de laatst gemaakte drop direct in (voor morgen), ook als nog niet alles klaar is. De rest volgt vanzelf.</p>
+      <p class="muted">Plant alleen deze drop, voor morgen: wat klaar is meteen, de rest zodra het klaar is. Mislukte posts worden opnieuw geprobeerd. Daarna stopt de extensie.</p>
     </fieldset>
     <label><input type="checkbox" id="test" ${state.testMode ? 'checked' : ''}/> Testmodus (stopt vóór “Schedule”)</label>
     <div class="row">
-      <button class="primary" id="run" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Bezig…' : 'Nu controleren'}</button>
+      <button id="run" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Bezig…' : state.automatic ? 'Nu controleren' : 'Drop van vandaag starten'}</button>
       <button id="showcase" ${state.busy ? 'disabled' : ''}>Showcase ophalen</button>
       <button id="disconnect">Ontkoppelen</button>
     </div>
-    <p class="muted">Log in op TikTok in deze Chrome. Ellie plant alleen in of slaat op als concept; er wordt nooit direct gepost. De showcase en de Daily Drop starten in elke stand.</p>
+    <p class="muted">Log in op TikTok in deze Chrome, met het account waarop je wilt plannen. Ellie plant alleen in of slaat op als concept; er wordt nooit direct gepost.${state.automatic ? '' : ' “Drop van vandaag starten” leest eerst je showcase en laat Ellie de drop van vandaag maken (als dat nog niet gebeurd is).'}</p>
     <ul>${log || '<li class="muted">Nog niets gedaan.</li>'}</ul>`;
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="when"]')) {
+    input.onchange = () => void send({ type: 'set-automatic', automatic: input.value === 'auto' }).then(render);
+  }
+  const stop = document.getElementById('stop');
+  if (stop) stop.onclick = () => void send({ type: 'stop' }).then(render);
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
     input.onchange = () => void send({ type: 'set-post-mode', postMode: input.value as PostMode }).then(render);
   }
