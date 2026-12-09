@@ -70,6 +70,7 @@ export class PostSchedulerService {
    */
   async claim(userId: string, options: ClaimInput = {}): Promise<ClaimResultDto> {
     const now = this.clock.now();
+    if (options.retry) await this.retryFailed(userId, now);
     const leftovers = await this.db.scheduledPost.findMany({
       where: { userId, expiresAt: { gt: now }, ...claimable(now) },
       orderBy: { scheduledAt: 'asc' },
@@ -97,6 +98,19 @@ export class PostSchedulerService {
     // Failed, unconfirmed, or a last attempt that lapsed without a result: look at these in TikTok Studio.
     const needsCheck = await this.db.scheduledPost.count({ where: { ...where, status: { in: ['failed', 'unconfirmed', 'claimed', 'waiting'] } } });
     return { state: 'done', task: null, needsCheck };
+  }
+
+  /**
+   * "Plan the drop now" is the user asking to try again: posts that ran out of attempts (e.g. TikTok
+   * Studio didn't finish in time) get a fresh round. Only `failed`: an `unconfirmed` post may already
+   * exist in TikTok and is never handed out again. The extension sends `retry` only for the button
+   * press, so a post that keeps failing gets one round per press, never an endless loop.
+   */
+  private async retryFailed(userId: string, now: Date): Promise<void> {
+    await this.db.scheduledPost.updateMany({
+      where: { userId, status: 'failed', expiresAt: { gt: now } },
+      data: { status: 'waiting', attempts: 0, leaseUntil: null, step: null, error: null },
+    });
   }
 
   /** Leases the drop's next task, or null when it has none left (or lost every race). */

@@ -31,7 +31,7 @@ async function call<T>(path: string, init: { method: string; body?: unknown }): 
 export const ellie = {
   dailyStatus: () => call<DailyExtensionStartDto>(`${DAILY_EXTENSION_API}/status`, { method: 'GET' }),
   startDaily: () => call<DailyExtensionStartDto>(`${DAILY_EXTENSION_API}/start`, { method: 'POST' }),
-  claim: (now = false) => call<ClaimResultDto>(`${POST_SCHEDULER_API}/claim`, { method: 'POST', body: { now } }),
+  claim: (options: { now?: boolean; retry?: boolean } = {}) => call<ClaimResultDto>(`${POST_SCHEDULER_API}/claim`, { method: 'POST', body: options }),
   report: (taskId: string, result: TaskResult) => call<unknown>(`${POST_SCHEDULER_API}/tasks/${taskId}/result`, { method: 'POST', body: result }),
   shopConnections: () => call<ShopConnectionsDto>(SHOP_CONNECTIONS_API, { method: 'GET' }),
   latestShopImport: () => call<ShopImportOverviewDto>(`${PRODUCTS_API}/shop-import`, { method: 'GET' }),

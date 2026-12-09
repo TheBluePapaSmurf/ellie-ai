@@ -20,6 +20,10 @@ export const TaskResultInput = z.discriminatedUnion('outcome', [
 ]);
 export type TaskResultInput = z.infer<typeof TaskResultInput>;
 
-/** `now`: "Plan the drop now" — also the newest drop while it is still being made (its finished posts). */
-export const ClaimInput = z.object({ now: z.boolean().optional() }).default({});
+/**
+ * `now`: also the newest drop while it is still being made (its finished posts); the extension
+ * sends it for "Plan the drop now" and while that manual round runs.
+ * `retry`: the user pressed the button: failed posts get a fresh round of attempts.
+ */
+export const ClaimInput = z.object({ now: z.boolean().optional(), retry: z.boolean().optional() }).default({});
 export type ClaimInput = z.infer<typeof ClaimInput>;

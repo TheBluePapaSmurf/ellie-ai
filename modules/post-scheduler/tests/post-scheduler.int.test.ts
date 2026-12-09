@@ -105,6 +105,15 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const status = await scheduler.status(user);
     expect(status.posts.find((p) => p.id === second.task.id)).toMatchObject({ status: 'failed', step: 'upload' });
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 1 });
+
+    // A manual round's later claims (`now` alone) leave it failed: no endless retries.
+    expect(await scheduler.claim(user, { now: true })).toEqual({ state: 'done', task: null, needsCheck: 1 });
+    // "Drop nu inplannen" pressed: the failed post gets a fresh round of attempts.
+    const retried = await scheduler.claim(user, { now: true, retry: true });
+    if (retried.state !== 'task') throw new Error('expected a task');
+    expect(retried.task).toMatchObject({ id: second.task.id, attempt: 1 });
+    await scheduler.report(user, retried.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 0 });
   });
 
   it('never hands out an unconfirmed post again (the last click may have saved it)', async () => {
@@ -116,6 +125,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     expect(result).toMatchObject({ status: 'unconfirmed', step: 'unconfirmed' });
     now = new Date('2026-12-07T07:30:00Z'); // also after the lease would have run out
     expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 1 });
+    expect(await scheduler.claim(user, { now: true, retry: true })).toEqual({ state: 'done', task: null, needsCheck: 1 }); // not even on a retry
   });
 
   it('keeps why a post was scheduled without its product link', async () => {

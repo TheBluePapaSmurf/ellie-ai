@@ -1,14 +1,19 @@
-import type { FinalClick, LogLine, MusicSource, PostMode, StepResult } from './messages';
+import type { FinalClick, LogLine, ManualRound, MusicSource, PostMode, StepResult } from './messages';
 
 /** What the extension remembers (chrome.storage.local). The access token never leaves this store and the API calls. */
 export interface Settings {
   token: string | null;
   /**
-   * What happens with finished Daily Drop posts: nothing (off, the default), scheduled in TikTok
-   * Studio, or filled in completely and saved as a TikTok draft to check first. The day's start
-   * (showcase check + drop) runs in every mode.
+   * When the extension works by itself: false (the default) = only when the user presses a button
+   * ("Plan the drop now", "Start today's drop"); true = every few minutes it starts the day's drop
+   * (showcase check first) and plans every finished post. User decision 2026-12-09: automatic
+   * planning confused users who wanted to pause or switch TikTok accounts.
    */
+  automatic: boolean;
+  /** How posts are handled: scheduled in TikTok Studio, or filled in and saved as a draft to check first. */
   postMode: PostMode;
+  /** The manual "Plan the drop now" round in progress, or null. */
+  round: ManualRound | null;
   testMode: boolean;
   /**
    * Add a sound to every post the extension schedules or saves as a draft (also in test mode). Only
@@ -50,13 +55,17 @@ export interface PendingReport {
   seconds: number;
 }
 
-// postMode replaced `enabled` (on by default): every install starts with posting off.
-const DEFAULTS: Settings = { token: null, postMode: 'off', testMode: false, music: true, musicSource: 'recommended', log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
+// Every install (and every update from ≤ 0.3, whose postMode mixed "when" and "how") starts with
+// automatic planning off.
+const DEFAULTS: Settings = { token: null, automatic: false, postMode: 'schedule', round: null, testMode: false, music: true, musicSource: 'recommended', log: [], dayStartedOn: null, showcaseSyncedOn: null, inFlight: null, pendingReport: null };
 const MAX_LOG = 30;
 
 export async function loadSettings(): Promise<Settings> {
   const stored = (await chrome.storage.local.get(Object.keys(DEFAULTS) as (keyof Settings)[])) as Partial<Settings>;
-  return { ...DEFAULTS, ...stored };
+  const settings = { ...DEFAULTS, ...stored };
+  // Before 0.4 postMode also had 'off'.
+  if ((settings.postMode as string) !== 'draft') settings.postMode = 'schedule';
+  return settings;
 }
 
 export async function saveSettings(changes: Partial<Settings>): Promise<void> {
