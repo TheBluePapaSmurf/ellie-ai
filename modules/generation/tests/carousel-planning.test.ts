@@ -41,9 +41,9 @@ describe('CarouselPlanningService', () => {
   it('retries once after a temporary failure', async () => {
     let calls = 0;
     const flaky: TextModelAdapter = {
-      provider: 'google',
+      provider: 'openai',
       generateJson: async (req) => {
-        if (++calls === 1) throw new ProviderError('google', 'unavailable', 'deadline');
+        if (++calls === 1) throw new ProviderError('openai', 'unavailable', 'deadline');
         return { json: fakeCarouselPlanAnswer(req) };
       },
     };
@@ -52,7 +52,7 @@ describe('CarouselPlanningService', () => {
   });
 
   it('answers with a clear error when planning is unavailable', async () => {
-    const down: TextModelAdapter = { provider: 'google', generateJson: async () => { throw new ProviderError('google', 'unavailable', 'down'); } };
+    const down: TextModelAdapter = { provider: 'openai', generateJson: async () => { throw new ProviderError('openai', 'unavailable', 'down'); } };
     await expect(service(down).plan('u1', { productId: 'p1', language: 'en' })).rejects.toBeInstanceOf(AppError);
     await expect(service(new FakeTextAdapter(fakeCarouselPlanAnswer), []).plan('u1', { productId: 'p1', language: 'en' })).rejects.toThrow(/text model/);
   });
@@ -89,9 +89,9 @@ describe('CarouselPlanningService copy review', () => {
   it('keeps the first plan when the rewrite fails', async () => {
     let calls = 0;
     const adapter: TextModelAdapter = {
-      provider: 'google',
+      provider: 'openai',
       generateJson: async (req) => {
-        if (++calls === 2) throw new ProviderError('google', 'unavailable', 'deadline');
+        if (++calls === 2) throw new ProviderError('openai', 'unavailable', 'deadline');
         return { json: fakeCarouselPlanAnswer(req) };
       },
     };

@@ -12,7 +12,7 @@ Production runs on Google Cloud project **`ellie-app-production`** (region `euro
 | Redis | Memorystore `ellie-redis` (1 GB, private IP) |
 | Files | bucket `ellie-app-production-media` (uploads/ and .zip removed after 1 day) |
 | Images | Artifact Registry `europe-west4-docker.pkg.dev/ellie-app-production/ellie` |
-| Secrets | Secret Manager: DATABASE_URL, AUTH_SECRET, OPENAI_API_KEY, GOOGLE_AI_API_KEY (+ STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET once payments go live; + TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET, TIKTOK_SHOP_SERVICE_ID once the TikTok Shop connection goes live) |
+| Secrets | Secret Manager: DATABASE_URL, AUTH_SECRET, OPENAI_API_KEY (+ STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET once payments go live; + TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET, TIKTOK_SHOP_SERVICE_ID once the TikTok Shop connection goes live) |
 | Budget alert | €150/month (50%, 90%, 100%) |
 
 ## Deploying

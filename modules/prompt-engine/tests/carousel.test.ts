@@ -11,7 +11,7 @@ import { PromptEngine } from '../domain/prompt-engine';
 const presets = loadSeedPresets();
 const models = loadSeedModels();
 const OPENAI = models.find((m) => m.key === 'openai-gpt-image-2')! as ModelSpec;
-const GOOGLE = models.find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
+const FLARE = models.find((m) => m.key === 'openai-gpt-image-2-5-flare')! as ModelSpec;
 const carousel = findTemplate('product-carousel')!;
 const engine = new PromptEngine();
 const planner = new CarouselPlannerV1();
@@ -33,9 +33,9 @@ const slide = (role: (typeof CAROUSEL_ROLES)[number], overrides: Partial<PromptI
 });
 
 describe('carousel slides', () => {
-  for (const m of [OPENAI, GOOGLE]) {
+  for (const m of [OPENAI, FLARE]) {
     for (const role of CAROUSEL_ROLES) {
-      it(`${role} / ${m.provider}`, () => {
+      it(`${role} / ${m.key}`, () => {
         expect(engine.build(slide(role, { model: m }), presets)).toMatchSnapshot();
       });
     }
@@ -79,7 +79,7 @@ describe('carousel slides', () => {
   it('uses the plan persona, or the saved avatar, and slide 1 as identity reference when chained', () => {
     expect(engine.build(slide('solution'), presets).positive).toContain(plan.persona);
     const slideOne = { name: 'slide 1', attributes: {}, referenceImageId: 'slide-1' };
-    const chained = engine.build(slide('solution', { model: GOOGLE, avatar: slideOne }), presets);
+    const chained = engine.build(slide('solution', { model: FLARE, avatar: slideOne }), presets);
     expect(chained.references).toContainEqual({ role: 'AVATAR_IDENTITY_REFERENCE', imageId: 'slide-1' });
     expect(chained.positive).toContain(plan.persona);
     // A model not validated for identity references falls back to the persona text alone.

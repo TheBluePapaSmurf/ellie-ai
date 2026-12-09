@@ -11,7 +11,6 @@ const presets = loadSeedPresets();
 const models = loadSeedModels();
 const model = (key: string): ModelSpec => models.find((m) => m.key === key)!;
 const OPENAI = model('openai-gpt-image-2');
-const GOOGLE = model('google-gemini-3-1-flash-image');
 const FLARE = model('openai-gpt-image-2-5-flare');
 const productOnly = findTemplate('product-only')!;
 const person = findTemplate('person-with-product')!;
@@ -47,9 +46,9 @@ const TEXT_MODES: Record<string, TextSettings> = {
 
 describe('PromptEngine snapshots (template × provider × text mode)', () => {
   for (const template of [productOnly, person]) {
-    for (const m of [OPENAI, GOOGLE]) {
+    for (const m of [OPENAI, FLARE]) {
       for (const [modeName, text] of Object.entries(TEXT_MODES)) {
-        it(`${template.id} / ${m.provider} / ${modeName}`, () => {
+        it(`${template.id} / ${m.key} / ${modeName}`, () => {
           const spec = engine.build(
             base({ template, model: m, text, avatar: template.acceptsAvatar ? avatar : null }),
             presets,

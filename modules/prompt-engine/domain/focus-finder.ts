@@ -18,7 +18,7 @@ const MIN_SIDE = 0.02;
 
 /**
  * Finds what overlay text must never cover on a generated carousel photo: where things are, nothing
- * more (no identification of who a person is). Coordinates come back on Gemini's 0–1000 grid
+ * more (no identification of who a person is). Coordinates come back on a 0–1000 grid
  * (y first), which vision models locate most reliably.
  */
 export class FocusFinderV1 implements FocusFinder {

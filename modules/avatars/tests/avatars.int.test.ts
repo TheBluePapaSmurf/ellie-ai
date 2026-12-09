@@ -30,7 +30,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
   const user = `test-${newId()}`;
   const selfUser = `test-${newId()}`;
   const productId = newId();
-  const model = loadSeedModels().find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
+  const model = loadSeedModels().find((m) => m.key === 'openai-gpt-image-2-5-flare')! as ModelSpec;
 
   let avatars: AvatarsService;
   let generation: GenerationService;
@@ -60,7 +60,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     );
     avatars = new AvatarsService({ db, generation, presets: { all: async () => presets }, assets: reader, urls, storage, models });
     const registry = new ProviderAdapterRegistry();
-    registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'google' }));
+    registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'openai' }));
     processor = new GenerationProcessor({
       db,
       ledger,

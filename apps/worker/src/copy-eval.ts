@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { FakeTextAdapter, GeminiTextAdapter, TextModelRegistry, type BinaryImage, type ProviderId } from '@ellie/ai-providers';
+import { FakeTextAdapter, OpenAITextAdapter, TextModelRegistry, type BinaryImage, type ProviderId } from '@ellie/ai-providers';
 import { aiEnv, baseEnv, loadEnv } from '@ellie/config';
 import { draftWithReview } from '@ellie/mod-generation/server';
 import { loadSeedModels } from '@ellie/mod-models/server';
@@ -20,7 +20,7 @@ import { z } from 'zod';
  *   --dry-run             print the cases and the first request of one case; call nothing
  *
  * Text only: no database, no credits, no images generated. A case makes at most 2 text-model calls.
- * With AI_FAKE_PROVIDERS=true (or no GOOGLE_AI_API_KEY) it answers with fixed samples (script check only).
+ * With AI_FAKE_PROVIDERS=true (or no OPENAI_API_KEY) it answers with fixed samples (script check only).
  */
 const ROOT = join(__dirname, '..', '..', '..');
 const EVAL_DIR = join(ROOT, 'eval');
@@ -93,7 +93,7 @@ async function main() {
   const dryRun = args.includes('--dry-run');
   const force = args.includes('--force');
   const env = loadEnv(baseEnv.extend(aiEnv.shape));
-  const fake = env.AI_FAKE_PROVIDERS || !env.GOOGLE_AI_API_KEY;
+  const fake = env.AI_FAKE_PROVIDERS || !env.OPENAI_API_KEY;
 
   const planner: CarouselPlanner = writer === 'v1' ? new CarouselPlannerV1() : new CarouselPlannerV2();
   const headlines: HeadlineWriter = writer === 'v1' ? new HeadlineWriterV1() : new HeadlineWriterV2();
@@ -153,7 +153,7 @@ async function main() {
 
   const registry = fake
     ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
-    : new TextModelRegistry([new GeminiTextAdapter({ apiKey: env.GOOGLE_AI_API_KEY! })]);
+    : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY!, project: env.OPENAI_PROJECT_ID })]);
   const adapter = registry.get(model.provider as ProviderId);
   const save = () => writeFileSync(runPath, `${JSON.stringify({ ...run, updatedAt: new Date().toISOString() }, null, 2)}\n`);
 

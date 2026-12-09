@@ -57,17 +57,3 @@ export class OpenAIPromptFormatter implements PromptFormatter {
     return { positive: negative ? `${body}\n\nAvoid: ${negative}.` : body, negative };
   }
 }
-
-/** Gemini image models: narrative scene description first, then references and hard constraints. */
-export class GooglePromptFormatter implements PromptFormatter {
-  readonly provider = 'google' as const;
-
-  format(draft: PromptDraft): FormattedPrompt {
-    const refs = describeReferences(draft.references);
-    const body = paragraphs(draft, ['subject', 'scene', 'composition', 'brief', 'references', 'consistency', 'safe-area', 'text', 'variation', 'rules'], {
-      references: refs ? `Use the attached images as references: ${refs}.` : null,
-    });
-    const negative = draft.negatives.join(', ');
-    return { positive: negative ? `${body}\n\nDo not include: ${negative}.` : body, negative };
-  }
-}

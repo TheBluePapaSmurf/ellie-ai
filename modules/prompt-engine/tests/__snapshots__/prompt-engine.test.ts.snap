@@ -128,261 +128,7 @@ Avoid: changed product design, different label text, different logo, studio back
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / in-model 1`] = `
-{
-  "autoScene": [
-    "lighting",
-    "camera",
-    "lenses",
-    "composition",
-    "environments",
-  ],
-  "engineVersion": "1.23.0",
-  "layerTrace": [
-    "subject",
-    "product-consistency",
-    "avatar-consistency",
-    "scene",
-    "art-direction",
-    "safe-area",
-    "text",
-    "content-rules",
-    "negative",
-    "format:google",
-  ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
-  "params": {
-    "aspectRatio": "9:16",
-    "quality": "standard",
-  },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
-
-Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
-
-The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
-
-Use the attached images as references: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
-
-The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
-
-Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
-
-Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.
-
-Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
-
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
-  "presetVersions": {
-    "avatars/age-25-34": 1,
-    "avatars/ethnicity-east-asian": 1,
-    "avatars/gender-female": 2,
-    "avatars/hair-long-wavy": 1,
-    "avatars/outfit-casual": 1,
-    "negative-prompts/general": 1,
-    "negative-prompts/person-with-product": 1,
-    "poses/holding-product": 1,
-    "safe-areas/tiktok-9-16": 2,
-    "styles/ugc": 2,
-    "typography/cta-pill": 1,
-    "typography/headline-bold-top": 1,
-    "typography/price-badge": 1,
-  },
-  "references": [
-    {
-      "imageId": "img-front",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "img-back",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "img-label",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "avatar-portrait",
-      "role": "AVATAR_IDENTITY_REFERENCE",
-    },
-  ],
-  "scene": {
-    "poses": "holding-product",
-    "styles": "ugc",
-  },
-  "templateId": "person-with-product",
-  "templateVersion": "1.2.0",
-}
-`;
-
-exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / none 1`] = `
-{
-  "autoScene": [
-    "lighting",
-    "camera",
-    "lenses",
-    "composition",
-    "environments",
-  ],
-  "engineVersion": "1.23.0",
-  "layerTrace": [
-    "subject",
-    "product-consistency",
-    "avatar-consistency",
-    "scene",
-    "art-direction",
-    "safe-area",
-    "content-rules",
-    "negative",
-    "format:google",
-  ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
-  "params": {
-    "aspectRatio": "9:16",
-    "quality": "standard",
-  },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
-
-Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
-
-The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
-
-Use the attached images as references: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
-
-The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
-
-Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
-
-Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
-
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
-  "presetVersions": {
-    "avatars/age-25-34": 1,
-    "avatars/ethnicity-east-asian": 1,
-    "avatars/gender-female": 2,
-    "avatars/hair-long-wavy": 1,
-    "avatars/outfit-casual": 1,
-    "negative-prompts/general": 1,
-    "negative-prompts/no-text": 1,
-    "negative-prompts/person-with-product": 1,
-    "poses/holding-product": 1,
-    "safe-areas/tiktok-9-16": 2,
-    "styles/ugc": 2,
-  },
-  "references": [
-    {
-      "imageId": "img-front",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "img-back",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "img-label",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "avatar-portrait",
-      "role": "AVATAR_IDENTITY_REFERENCE",
-    },
-  ],
-  "scene": {
-    "poses": "holding-product",
-    "styles": "ugc",
-  },
-  "templateId": "person-with-product",
-  "templateVersion": "1.2.0",
-}
-`;
-
-exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / google / overlay 1`] = `
-{
-  "autoScene": [
-    "lighting",
-    "camera",
-    "lenses",
-    "composition",
-    "environments",
-  ],
-  "engineVersion": "1.23.0",
-  "layerTrace": [
-    "subject",
-    "product-consistency",
-    "avatar-consistency",
-    "scene",
-    "art-direction",
-    "safe-area",
-    "text",
-    "content-rules",
-    "negative",
-    "format:google",
-  ],
-  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
-  "overlayText": {
-    "headline": "Glow in 7 days",
-  },
-  "params": {
-    "aspectRatio": "9:16",
-    "quality": "standard",
-  },
-  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
-
-Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
-
-The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
-
-Use the attached images as references: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
-
-The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
-
-Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
-
-Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
-
-Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
-
-Do not include: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
-  "presetVersions": {
-    "avatars/age-25-34": 1,
-    "avatars/ethnicity-east-asian": 1,
-    "avatars/gender-female": 2,
-    "avatars/hair-long-wavy": 1,
-    "avatars/outfit-casual": 1,
-    "negative-prompts/general": 1,
-    "negative-prompts/no-text": 1,
-    "negative-prompts/person-with-product": 1,
-    "poses/holding-product": 1,
-    "safe-areas/tiktok-9-16": 2,
-    "styles/ugc": 2,
-  },
-  "references": [
-    {
-      "imageId": "img-front",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "img-back",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "img-label",
-      "role": "PRODUCT_REFERENCE",
-    },
-    {
-      "imageId": "avatar-portrait",
-      "role": "AVATAR_IDENTITY_REFERENCE",
-    },
-  ],
-  "scene": {
-    "poses": "holding-product",
-    "styles": "ugc",
-  },
-  "templateId": "person-with-product",
-  "templateVersion": "1.2.0",
-}
-`;
-
-exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / in-model 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai-gpt-image-2 / in-model 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -470,7 +216,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / none 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai-gpt-image-2 / none 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -553,7 +299,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai / overlay 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai-gpt-image-2 / overlay 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -642,7 +388,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / in-model 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai-gpt-image-2-5-flare / in-model 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -655,28 +401,35 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
   "layerTrace": [
     "subject",
     "product-consistency",
+    "avatar-consistency",
     "scene",
     "art-direction",
     "safe-area",
     "text",
     "content-rules",
     "negative",
-    "format:google",
+    "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
   },
-  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
-Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+Reference images: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
 
-Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
 
-Use the attached images as references: images 1–3 show the product (reproduce it exactly).
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
 
-The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -684,10 +437,16 @@ Add this text to the image, spelled exactly as written and fully legible: "Glow 
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Do not include: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 2,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
     "negative-prompts/general": 1,
-    "negative-prompts/product-only": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
     "safe-areas/tiktok-9-16": 2,
     "styles/ugc": 2,
     "typography/cta-pill": 1,
@@ -707,16 +466,21 @@ Do not include: changed product design, different label text, different logo, st
       "imageId": "img-label",
       "role": "PRODUCT_REFERENCE",
     },
+    {
+      "imageId": "avatar-portrait",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
   ],
   "scene": {
+    "poses": "holding-product",
     "styles": "ugc",
   },
-  "templateId": "product-only",
+  "templateId": "person-with-product",
   "templateVersion": "1.2.0",
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / none 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai-gpt-image-2-5-flare / none 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -729,37 +493,50 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
   "layerTrace": [
     "subject",
     "product-consistency",
+    "avatar-consistency",
     "scene",
     "art-direction",
     "safe-area",
     "content-rules",
     "negative",
-    "format:google",
+    "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
   },
-  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
-Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+Reference images: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
 
-Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
 
-Use the attached images as references: images 1–3 show the product (reproduce it exactly).
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
 
-The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Do not include: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 2,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
     "negative-prompts/general": 1,
     "negative-prompts/no-text": 1,
-    "negative-prompts/product-only": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
     "safe-areas/tiktok-9-16": 2,
     "styles/ugc": 2,
   },
@@ -776,16 +553,21 @@ Do not include: changed product design, different label text, different logo, st
       "imageId": "img-label",
       "role": "PRODUCT_REFERENCE",
     },
+    {
+      "imageId": "avatar-portrait",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
   ],
   "scene": {
+    "poses": "holding-product",
     "styles": "ugc",
   },
-  "templateId": "product-only",
+  "templateId": "person-with-product",
   "templateVersion": "1.2.0",
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > product-only / google / overlay 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > person-with-product / openai-gpt-image-2-5-flare / overlay 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -798,31 +580,38 @@ exports[`PromptEngine snapshots (template × provider × text mode) > product-on
   "layerTrace": [
     "subject",
     "product-consistency",
+    "avatar-consistency",
     "scene",
     "art-direction",
     "safe-area",
     "text",
     "content-rules",
     "negative",
-    "format:google",
+    "format:openai",
   ],
-  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "negative": "unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers",
   "overlayText": {
     "headline": "Glow in 7 days",
   },
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
   },
-  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+  "positive": "A social-media photo for a TikTok Shop listing. It shows a woman in their late twenties to early thirties of East Asian descent, with long wavy hair, wearing casual everyday clothes, posing with the Lumi Skin Vitamin C Glow Serum 30 ml. The person is strikingly attractive and photogenic, like a model in a premium social-media campaign: well-proportioned, balanced features, clear glowing skin, well-groomed and styled hair, bright, expressive eyes and a magnetic presence (the expression itself follows the scene). Keep every described trait (age, ethnicity, body type, distinctive features) — shown at their most flattering, never caricatured. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
 
-Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+Reference images: images 1–3 show the product (reproduce it exactly); image 4 shows the person's identity (same face and features).
 
-Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product. The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity. Hands look natural with five fingers, holding the product with a realistic grip.
 
-Use the attached images as references: images 1–3 show the product (reproduce it exactly).
+The person holds the product naturally in one hand at chest height, label facing the camera, fingers not covering the logo. Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
 
-The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -830,11 +619,17 @@ Leave a calm, uncluttered area in the upper third of the frame where text will b
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Do not include: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull or tired skin, unkempt hair, unattractive styling, changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, extra fingers, deformed hands, unnatural grip, distorted face, product held upside down, label hidden by fingers.",
   "presetVersions": {
+    "avatars/age-25-34": 1,
+    "avatars/ethnicity-east-asian": 1,
+    "avatars/gender-female": 2,
+    "avatars/hair-long-wavy": 1,
+    "avatars/outfit-casual": 1,
     "negative-prompts/general": 1,
     "negative-prompts/no-text": 1,
-    "negative-prompts/product-only": 1,
+    "negative-prompts/person-with-product": 1,
+    "poses/holding-product": 1,
     "safe-areas/tiktok-9-16": 2,
     "styles/ugc": 2,
   },
@@ -851,16 +646,21 @@ Do not include: changed product design, different label text, different logo, st
       "imageId": "img-label",
       "role": "PRODUCT_REFERENCE",
     },
+    {
+      "imageId": "avatar-portrait",
+      "role": "AVATAR_IDENTITY_REFERENCE",
+    },
   ],
   "scene": {
+    "poses": "holding-product",
     "styles": "ugc",
   },
-  "templateId": "product-only",
+  "templateId": "person-with-product",
   "templateVersion": "1.2.0",
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / in-model 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai-gpt-image-2 / in-model 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -940,7 +740,7 @@ Avoid: changed product design, different label text, different logo, studio back
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / none 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai-gpt-image-2 / none 1`] = `
 {
   "autoScene": [
     "lighting",
@@ -1015,7 +815,243 @@ Avoid: changed product design, different label text, different logo, studio back
 }
 `;
 
-exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai / overlay 1`] = `
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai-gpt-image-2 / overlay 1`] = `
+{
+  "autoScene": [
+    "lighting",
+    "camera",
+    "lenses",
+    "composition",
+    "environments",
+  ],
+  "engineVersion": "1.23.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "scene",
+    "art-direction",
+    "safe-area",
+    "text",
+    "content-rules",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "overlayText": {
+    "headline": "Glow in 7 days",
+  },
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Leave a calm, uncluttered area in the upper third of the frame where text will be added later. Do not render any text yourself.
+
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 2,
+    "styles/ugc": 2,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "styles": "ugc",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.2.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai-gpt-image-2-5-flare / in-model 1`] = `
+{
+  "autoScene": [
+    "lighting",
+    "camera",
+    "lenses",
+    "composition",
+    "environments",
+  ],
+  "engineVersion": "1.23.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "scene",
+    "art-direction",
+    "safe-area",
+    "text",
+    "content-rules",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Add this text to the image, spelled exactly as written and fully legible: "Glow in 7 days" as a short bold headline in a clean heavy sans-serif, high contrast against the background, placed in the upper part of the frame; "€19,99" as the price in a rounded badge with a solid colour background, clearly legible; "Shop now" as a short call to action in a pill-shaped button, placed above the bottom caption area. All text stays inside the safe area. Add no other text. Render all text and graphics crisply, like a clean vector layout placed over the photo: sharp letter edges, solid flat fills and clean outlines. Panels, badges and buttons are clean shapes (rounded rectangles, pills, circles) unless a brand graphic style asks for another shape, and then that shape is drawn clean and solid. No glow, halo, bloom or blur around text, and no smudges, stains, smears, spray or grainy paint texture on or behind it. Every letter is complete and spelled exactly as given: no dots, blobs, specks, stray strokes or objects on, through or between the letters, and nothing from the scene overlaps the text.
+
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, misspelled text, extra words, duplicated text, glowing text, text halo, blurry text edges, smudges, smeared paint, grunge or brush texture behind text, ink blots or specks on letters, stray marks through letters, misspelled words, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 2,
+    "styles/ugc": 2,
+    "typography/cta-pill": 1,
+    "typography/headline-bold-top": 1,
+    "typography/price-badge": 1,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "styles": "ugc",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.2.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai-gpt-image-2-5-flare / none 1`] = `
+{
+  "autoScene": [
+    "lighting",
+    "camera",
+    "lenses",
+    "composition",
+    "environments",
+  ],
+  "engineVersion": "1.23.0",
+  "layerTrace": [
+    "subject",
+    "product-consistency",
+    "scene",
+    "art-direction",
+    "safe-area",
+    "content-rules",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
+  },
+  "positive": "A commercial product photo for a TikTok Shop listing, showing the Lumi Skin Vitamin C Glow Serum 30 ml as the hero of the image. About the product: Amber glass dropper bottle with a gold cap and a minimal white label.
+
+Reference images: images 1–3 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Choose the camera angle and distance, lens and framing that show this product most appealingly for what it is and how it is used — for example close and detailed for small items or textures, or wider when the setting tells the story. Avoid a default straight-on, dead-centre catalogue shot unless it truly suits the product.
+
+Authentic user-generated photo, as if a real customer took it on a recent smartphone: handheld, slightly imperfect framing, natural window or room light with true-to-life white balance, the mild grain and gentle sharpening of a phone camera, with the setting looking real and lived-in, a few everyday personal items around. Real and relatable rather than polished; any people have natural skin with visible pores and small imperfections, no retouching or beauty filter. Choose a real, specific setting where this product's buyers naturally keep or use it (for example a bathroom shelf for skincare, a gym or park for sportswear, a kitchen counter for food), with a few believable everyday details. Not a studio or plain backdrop. Choose natural, believable light that fits that setting and moment (daylight, window light, golden hour or warm indoor light), flattering the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Avoid: changed product design, different label text, different logo, studio backdrop, professional lighting rig, overly perfect styling, airbrushed or plastic skin, beauty filter, glossy advertising look, HDR glow, stock-photo look, obviously AI-generated look, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, people, hands, faces, body parts.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "negative-prompts/product-only": 1,
+    "safe-areas/tiktok-9-16": 2,
+    "styles/ugc": 2,
+  },
+  "references": [
+    {
+      "imageId": "img-front",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-back",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-label",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {
+    "styles": "ugc",
+  },
+  "templateId": "product-only",
+  "templateVersion": "1.2.0",
+}
+`;
+
+exports[`PromptEngine snapshots (template × provider × text mode) > product-only / openai-gpt-image-2-5-flare / overlay 1`] = `
 {
   "autoScene": [
     "lighting",

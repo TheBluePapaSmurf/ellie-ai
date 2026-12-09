@@ -38,7 +38,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
   const cappedUser = `test-${newId()}`;
   const extensionUser = `test-${newId()}`;
   const seeds = loadSeedModels();
-  const model = seeds.find((m) => m.key === 'google-gemini-3-1-flash-image')! as ModelSpec;
+  const model = seeds.find((m) => m.key === 'openai-gpt-image-2-5-flare')! as ModelSpec;
   const textModel = seeds.find((m) => m.capabilities.includes('text'))! as ModelSpec;
   const catalog: CatalogProduct[] = Array.from({ length: 6 }, (_, i) => ({
     id: newId(),
@@ -98,7 +98,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     });
     maintenance = new DailyMaintenance({ db, jobs: generation, retention: library, access: { allowedUsers: async (ids) => new Set(ids) }, logger, now: () => now });
     const registry = new ProviderAdapterRegistry();
-    registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'google' }));
+    registry.register(Object.assign(Object.create(FakeImageAdapter.prototype), new FakeImageAdapter(), { provider: 'openai' }));
     processor = new GenerationProcessor({
       db,
       ledger,

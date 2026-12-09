@@ -113,7 +113,7 @@ put_secret() { # name value-from-stdin; only created once (rotate with: gcloud s
   exists gcloud secrets describe "$1" || gcloud secrets create "$1" --data-file=- --replication-policy=automatic
 }
 openssl rand -base64 48 | tr -d '\n' | put_secret AUTH_SECRET
-for name in OPENAI_API_KEY GOOGLE_AI_API_KEY; do
+for name in OPENAI_API_KEY; do
   value=$(env_value "$name")
   if [ -n "$value" ]; then printf '%s' "$value" | put_secret "$name"; else echo "  $name not in $ENV_FILE: skipped"; fi
 done

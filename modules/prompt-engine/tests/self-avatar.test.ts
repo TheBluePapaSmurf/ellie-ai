@@ -10,7 +10,7 @@ import { PromptEngine } from '../domain/prompt-engine';
 const presets = loadSeedPresets();
 const models = loadSeedModels();
 const model = (key: string): ModelSpec => models.find((m) => m.key === key)!;
-const GOOGLE = model('google-gemini-3-1-flash-image');
+const FLARE = model('openai-gpt-image-2-5-flare');
 const OPENAI = model('openai-gpt-image-2');
 const engine = new PromptEngine();
 const portrait = findTemplate('avatar-portrait')!;
@@ -28,7 +28,7 @@ const self = {
 
 const input = (overrides: Partial<PromptInput>): PromptInput => ({
   template: portrait,
-  model: GOOGLE,
+  model: FLARE,
   product: null,
   avatar: self,
   aspectRatio: '3:4',
@@ -41,7 +41,7 @@ describe('self avatars in prompts', () => {
   it('builds the portrait from the user’s own photos, flattering but unchanged', () => {
     const spec = engine.build(input({}), presets);
     const identity = spec.references.filter((r) => r.role === 'AVATAR_IDENTITY_REFERENCE');
-    expect(identity.length).toBe(Math.min(photos.length, GOOGLE.maxReferenceImages));
+    expect(identity.length).toBe(Math.min(photos.length, FLARE.maxReferenceImages));
     expect(identity[0]!.imageId).toBe('photo-0'); // the main photo comes first
     expect(spec.positive).toContain(SELF_FLATTERING);
     expect(spec.positive).not.toContain(PERSON_APPEAL);
@@ -70,7 +70,7 @@ describe('self avatars in prompts', () => {
     const identity = spec.references.filter((r) => r.role === 'AVATAR_IDENTITY_REFERENCE').map((r) => r.imageId);
     expect(identity).toEqual(['portrait', 'photo-0', 'photo-1']);
     expect(spec.references.some((r) => r.role === 'PRODUCT_REFERENCE')).toBe(true);
-    expect(spec.references.length).toBeLessThanOrEqual(GOOGLE.maxReferenceImages);
+    expect(spec.references.length).toBeLessThanOrEqual(FLARE.maxReferenceImages);
     expect(spec.positive).toContain(SELF_FLATTERING);
     expect(spec.positive).not.toContain(PERSON_APPEAL);
   });

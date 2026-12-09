@@ -1,6 +1,8 @@
 # Ellie.ai — Plan voor de alpha
 
 ## Context
+> **Update 2026-12-09:** Gemini is uit alle beeld- en tekstgeneratie gehaald (te duur); Ellie draait alleen nog op OpenAI. Zie CLAUDE.md → "AI providers". Gemini-passages hieronder zijn historisch.
+
 Ellie.ai is een SaaS waarmee verkopers TikTok Shop-content (productfoto's) genereren. Het draait bovenop OpenAI (gpt-image) en Google Gemini (image) en is dus geen zelf-getraind model. Wat Ellie.ai onderscheidt, is de **Prompt Engine** met **pre-prompt templates**. Inspiratie: hixfields.ai. Doel: snel een alpha live, met een architectuur die lang meegaat. De projectmap `D:\_Ellie.AI` is leeg.
 
 **Stack:** TypeScript-monorepo (pnpm + Turborepo) · Next.js (web) · NestJS (API) · BullMQ-workers (Redis) · PostgreSQL + Prisma · Better Auth · Stripe · Google Cloud Storage · Docker · Google Cloud Run · Engelse UI, i18n-klaar.

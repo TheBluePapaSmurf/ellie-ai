@@ -1,4 +1,5 @@
-import { ApiError, GoogleGenAI, type Part } from '@google/genai';
+import OpenAI, { APIError } from 'openai';
+import { toProviderError } from './openai/openai-image-adapter';
 import type { BinaryImage, ProviderId } from './provider-adapter';
 import { ProviderError } from './provider-error';
 
@@ -28,54 +29,99 @@ export interface TextModelAdapter {
   generateJson(request: TextGenerationRequest, options?: { signal?: AbortSignal }): Promise<TextGenerationResult>;
 }
 
-/** Gemini text models via the Gemini Developer API, with JSON-schema constrained output. */
-export class GeminiTextAdapter implements TextModelAdapter {
-  readonly provider = 'google' as const;
-  private readonly client: GoogleGenAI;
+export interface OpenAITextAdapterOptions {
+  apiKey: string;
+  project?: string;
+  timeoutMs?: number;
+}
 
-  constructor(private readonly options: { apiKey: string; timeoutMs?: number }) {
-    this.client = new GoogleGenAI({ apiKey: options.apiKey });
+/**
+ * OpenAI text models via the Responses API, with Structured Outputs (`json_schema`). The schema is
+ * sent non-strict: our schemas have optional fields, and every caller validates the answer with its
+ * own schema anyway (and retries once). Images go in as data URLs.
+ */
+export class OpenAITextAdapter implements TextModelAdapter {
+  readonly provider = 'openai' as const;
+  private readonly client: OpenAI;
+  /** Models that refused `temperature` once (reasoning models): asked without it from then on. */
+  private readonly noTemperature = new Set<string>();
+
+  constructor(options: OpenAITextAdapterOptions) {
+    this.client = new OpenAI({
+      apiKey: options.apiKey,
+      project: options.project,
+      timeout: options.timeoutMs ?? 60_000,
+      // Callers own the (single, quiet) retry.
+      maxRetries: 0,
+    });
   }
 
   async generateJson(request: TextGenerationRequest, options?: { signal?: AbortSignal }): Promise<TextGenerationResult> {
-    const parts: Part[] = [
-      ...(request.images ?? []).map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.data.toString('base64') } })),
-      { text: request.prompt },
+    const content = [
+      ...(request.images ?? []).map((img) => ({ type: 'input_image' as const, image_url: `data:${img.mimeType};base64,${img.data.toString('base64')}`, detail: 'auto' as const })),
+      { type: 'input_text' as const, text: request.prompt },
     ];
-    try {
-      const response = await this.client.models.generateContent({
-        model: request.providerModelId,
-        contents: [{ role: 'user', parts }],
-        config: {
-          systemInstruction: request.system,
-          responseMimeType: 'application/json',
-          responseJsonSchema: request.responseSchema,
-          temperature: request.temperature ?? 0.8,
-          abortSignal: options?.signal,
-          httpOptions: { timeout: this.options.timeoutMs ?? 60_000 },
+    const ask = (withTemperature: boolean) =>
+      this.client.responses.create(
+        {
+          model: request.providerModelId,
+          instructions: request.system,
+          input: [{ role: 'user', content }],
+          text: { format: { type: 'json_schema', name: 'answer', schema: request.responseSchema, strict: false } },
+          ...(withTemperature ? { temperature: request.temperature ?? 0.8 } : {}),
+          store: false,
         },
-      });
-      const text = response.text;
-      if (!text) throw new ProviderError('google', 'unavailable', `Gemini returned no text (${response.candidates?.[0]?.finishReason ?? 'unknown'})`);
-      return {
-        json: JSON.parse(text),
-        usage: { inputTokens: response.usageMetadata?.promptTokenCount, outputTokens: response.usageMetadata?.candidatesTokenCount },
-      };
+        { signal: options?.signal },
+      );
+    try {
+      let response;
+      const useTemperature = !this.noTemperature.has(request.providerModelId);
+      try {
+        response = await ask(useTemperature);
+      } catch (error) {
+        if (!useTemperature || !refusesTemperature(error)) throw error;
+        this.noTemperature.add(request.providerModelId);
+        response = await ask(false);
+      }
+      const json = jsonAnswer(response.output);
+      if (json === undefined) {
+        throw new ProviderError('openai', 'unavailable', `OpenAI returned no JSON answer (${response.status ?? 'unknown'}${response.incomplete_details?.reason ? `: ${response.incomplete_details.reason}` : ''})`);
+      }
+      return { json, usage: { inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens } };
     } catch (error) {
       if (error instanceof ProviderError) throw error;
-      if (error instanceof SyntaxError) throw new ProviderError('google', 'unavailable', 'Gemini returned invalid JSON', { cause: error });
-      if (error instanceof ApiError) {
-        const kind = error.status === 429 ? 'rate_limited' : error.status === 401 || error.status === 403 ? 'auth' : error.status >= 500 ? 'unavailable' : 'invalid_request';
-        throw new ProviderError('google', kind, error.message, { cause: error });
-      }
-      throw new ProviderError('google', 'unavailable', error instanceof Error ? error.message : String(error), { cause: error });
+      throw toProviderError(error, false);
     }
   }
 }
 
+/** A 400 that names `temperature`: the model doesn't take one. */
+function refusesTemperature(error: unknown): boolean {
+  return error instanceof APIError && error.status === 400 && /temperature/i.test(`${error.param ?? ''} ${error.message}`);
+}
+
+/**
+ * The first message text that parses as JSON. Some models add an extra (empty) message item next to
+ * the structured answer, so every item is looked at instead of trusting the first.
+ */
+export function jsonAnswer(output: ReadonlyArray<{ type: string; content?: ReadonlyArray<{ type: string; text?: string }> }>): unknown {
+  for (const item of output) {
+    if (item.type !== 'message') continue;
+    for (const part of item.content ?? []) {
+      if (part.type !== 'output_text' || !part.text?.trim()) continue;
+      try {
+        return JSON.parse(part.text);
+      } catch {
+        // Not this one.
+      }
+    }
+  }
+  return undefined;
+}
+
 /** Local development and tests: answers with whatever the caller's fake produces. No network, no cost. */
 export class FakeTextAdapter implements TextModelAdapter {
-  readonly provider = 'google' as const;
+  readonly provider = 'fake' as const;
   constructor(private readonly respond: (request: TextGenerationRequest) => unknown) {}
 
   async generateJson(request: TextGenerationRequest): Promise<TextGenerationResult> {
