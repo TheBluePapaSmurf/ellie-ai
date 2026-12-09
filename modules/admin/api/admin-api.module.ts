@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
 import { ValidationError } from '@ellie/core';
 import { AI_COST_STATS, type AiCostStats } from '@ellie/mod-ai-usage/contracts';
-import { CLOUD_USAGE_STATS, GIB, resourceSeconds, type CloudUsageStats } from '@ellie/mod-cloud-usage/contracts';
+import { CLOUD_COST_STATS, CLOUD_USAGE_STATS, GIB, resourceSeconds, type CloudCostStats, type CloudUsageStats } from '@ellie/mod-cloud-usage/contracts';
 import { USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '@ellie/mod-auth/contracts';
 import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
 import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
@@ -33,6 +33,7 @@ class AdminController {
     @Inject(USER_DIRECTORY) private readonly directory: UserDirectory,
     @Inject(CUSTOM_PLAN_DIRECTORY) private readonly customPlans: CustomPlanDirectory,
     @Inject(CLOUD_USAGE_STATS) private readonly cloudUsage: CloudUsageStats,
+    @Inject(CLOUD_COST_STATS) private readonly cloudCosts: CloudCostStats,
   ) {}
 
   /** Registered users with their plan (custom plan terms, credit subscription). Writes go to the owner modules. */
@@ -52,7 +53,7 @@ class AdminController {
     };
   }
 
-  /** Custom-plan customers: charged since OVERCHARGE_SINCE versus their real token cost + 5%. Read-only. */
+  /** Custom-plan customers: charged since OVERCHARGE_SINCE versus their real token cost (+ 5% on charges from before real cloud costs). Read-only. */
   @Get('users/overcharge')
   async overcharge(): Promise<OverchargeReportDto> {
     const charges = await this.customPlans.capturedSince(new Date(`${OVERCHARGE_SINCE}T00:00:00Z`));
@@ -78,18 +79,19 @@ class AdminController {
     };
   }
 
-  /** Per customer per UTC day: real AI cost + 5% against what their use brought in. Read-only. */
+  /** Per customer per UTC day: real AI + cloud cost against what their use brought in. Read-only. */
   @Get('margin')
   async margin(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<MarginReportDto> {
     const since = periodStart(query.days, new Date());
-    const [costs, credits, charges] = await Promise.all([
+    const [costs, cloud, credits, charges] = await Promise.all([
       this.aiCosts.costByUserDay(since),
+      this.cloudCosts.costByUserDay(since),
       this.credits.spentByUserDay(since),
       this.customPlans.chargedByUserDay(since),
     ]);
-    const ids = [...new Set([...costs, ...credits, ...charges].map((r) => r.userId))];
+    const ids = [...new Set([...costs, ...cloud.filter((c) => c.costMicroEur > 0), ...credits, ...charges].map((r) => r.userId))];
     const [eurPerCredit, plans, users] = await Promise.all([this.billing.netEurPerCredit(ids), this.customPlans.forUsers(ids), this.directory.findMany(ids)]);
-    const rows = buildMarginRows({ costs, credits, charges, eurPerCredit, customPlan: new Set(plans.map((p) => p.userId)) });
+    const rows = buildMarginRows({ costs, cloud, credits, charges, eurPerCredit, customPlan: new Set(plans.map((p) => p.userId)) });
     const who = new Map(users.map((u) => [u.id, u]));
     const costEur = rows.reduce((sum, r) => sum + r.costEur, 0);
     const paidEur = rows.reduce((sum, r) => sum + r.paidEur, 0);

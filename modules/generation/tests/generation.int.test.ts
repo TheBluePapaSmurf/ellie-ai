@@ -707,8 +707,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
   });
 
   describe('custom plan (pay-as-you-go at cost)', () => {
-    /** The test model at $0.09 per image × 0.9 €/$ × 1.05 cloud overhead = €0.08505 per image. */
-    const FLASH_MICROS = 85_050;
+    /** The test model at $0.09 per image × 0.9 €/$ = €0.081 per image (no surcharge: cloud costs are booked per day). */
+    const FLASH_MICROS = 81_000;
     /** What's held up front: the estimate ($0.09 history or typical call) + 20% headroom. */
     const HOLD_MICROS = Math.round(FLASH_MICROS * 1.2);
     const customUser = async (terms: { monthlyCapCents?: number | null } = {}) => {
@@ -767,7 +767,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       expect((await charges(user)).filter((c) => c.status === 'released')).toHaveLength(4);
     });
 
-    it('holds at cost + 5% (no margin), and refuses (creating nothing) above the monthly cap', async () => {
+    it('holds at cost (no margin, no surcharge), and refuses (creating nothing) above the monthly cap', async () => {
       const user = await customUser({ monthlyCapCents: 20 }); // €0.20 a month
       const { service } = setup(new FakeImageAdapter());
       await service.create(user, input());

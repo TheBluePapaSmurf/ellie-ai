@@ -4,26 +4,33 @@ import { z } from 'zod';
  * Public contract of the custom-plans module.
  *
  * A custom plan (assigned by an admin) replaces credits with pay-as-you-go at cost: every
- * generation item is recorded as a usage charge priced at the provider cost converted to euros,
- * plus 5% cloud overhead (user decision 2026-12-09: no margin per customer any more). There's no
- * balance limit, only an optional monthly cap. Billing invoices the captured charges once a month through Stripe.
+ * generation item is recorded as a usage charge priced at the provider cost converted to euros
+ * (no margin, user decision 2026-12-09), and the customer's real cloud usage is booked per day as a
+ * cloud charge (storage, downloads, compute; it replaced the 5% hosting surcharge). There's no
+ * balance limit, only an optional monthly cap over both. Billing invoices them once a month through Stripe.
  */
-
-/** Cloud cost on top of the provider cost (Cloud Run, storage, thumbnails, uncertain retries). */
-export const CLOUD_OVERHEAD = 0.05;
 
 export interface UsagePricing {
   /** Euros per US dollar (provider prices are in USD). */
   fxRate: number;
+  /**
+   * Hosting surcharge in basis points. Only for re-checking charges made before real cloud costs
+   * (they carry 500 = 5%); new charges have none.
+   */
+  overheadBps?: number;
 }
 
 /**
- * Price of one item in micro-euros (€ × 1e6), excl. VAT: the real AI cost (tokens) in euros plus 5%
- * for hosting. Single source for API, worker and Studio.
+ * Price of one item in micro-euros (€ × 1e6), excl. VAT: the real AI cost (tokens) in euros.
+ * Single source for API, worker and Studio.
  */
 export function usagePriceMicros(providerCostUsd: number, pricing: UsagePricing): number {
-  return Math.round(providerCostUsd * pricing.fxRate * (1 + CLOUD_OVERHEAD) * 1_000_000);
+  return Math.round(providerCostUsd * pricing.fxRate * (1 + (pricing.overheadBps ?? 0) / 10_000) * 1_000_000);
 }
+
+/** Cloud cost kinds booked per day for custom-plan customers. */
+export const CLOUD_COST_KINDS = ['storage', 'egress', 'compute'] as const;
+export type CloudCostKind = (typeof CLOUD_COST_KINDS)[number];
 
 export const microsToEur = (micros: number): number => micros / 1_000_000;
 
@@ -59,6 +66,8 @@ export interface CustomPlanUsageDto {
   /** Images still in progress (billed when they succeed, dropped when they fail). */
   heldEur: number;
   images: number;
+  /** Cloud costs booked this month (storage, downloads, compute; per finished day). */
+  cloudEur: number;
   byModel: UsageByModelDto[];
   /** Per image, for every image model with a known cost price. */
   prices: ModelPriceDto[];
@@ -78,7 +87,7 @@ export type AssignCustomPlanInput = z.infer<typeof AssignCustomPlanInput>;
 export interface AdminCustomPlanDto {
   userId: string;
   monthlyCapEur: number | null;
-  /** Billed + in progress this UTC month. */
+  /** Billed + in progress + cloud costs this UTC month. */
   monthSpentEur: number;
   assignedAt: string;
 }
@@ -96,6 +105,8 @@ export interface CapturedChargeRow {
   fxRate: number;
   /** The margin it carried (history: 0 since 2026-12-09). */
   marginBps: number;
+  /** The hosting surcharge it carried (500 before real cloud costs, 0 since). */
+  overheadBps: number;
 }
 
 /** Read port for the admin users list. */
@@ -103,7 +114,7 @@ export interface CustomPlanDirectory {
   forUsers(userIds: readonly string[]): Promise<AdminCustomPlanDto[]>;
   /** Every captured charge created since `since` (admin overcharge check; read-only). */
   capturedSince(since: Date): Promise<CapturedChargeRow[]>;
-  /** Captured charges per user per UTC day ("2026-12-09"), micro-euros excl. VAT, from `since` on. */
+  /** Captured image charges + booked cloud charges per user per UTC day ("2026-12-09"), micro-euros excl. VAT, from `since` on. */
   chargedByUserDay(since: Date): Promise<{ userId: string; day: string; priceMicros: number }[]>;
 }
 
@@ -130,7 +141,7 @@ export interface UsageChargeReader {
 
 export const USAGE_CHARGE_READER = Symbol('USAGE_CHARGE_READER');
 
-/** The user's price for a provider cost (cost × rate × 1.05); null = not on a custom plan. */
+/** The user's price for a provider cost (cost × rate); null = not on a custom plan. */
 export interface UsagePricer {
   priceEur(userId: string, providerCostUsd: number): Promise<number | null>;
 }
@@ -143,10 +154,14 @@ export const USAGE_PRICER = Symbol('USAGE_PRICER');
 export type UsageTx = { readonly __brand: 'UsageTx' } | object;
 
 export interface UsageLine {
+  /** Image model, or `cloud:<kind>` for a cloud line. */
   modelKey: string;
+  /** Images (0 for cloud lines). */
   images: number;
   /** Total of these images in micro-euros, excl. VAT. */
   totalMicros: number;
+  /** Set on cloud lines: what kind and over how many days. */
+  cloud?: { kind: CloudCostKind; days: number };
 }
 
 /**

@@ -878,6 +878,9 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   modules/credits:
     dependencies:
@@ -945,6 +948,9 @@ importers:
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../auth
+      '@ellie/mod-cloud-usage':
+        specifier: workspace:*
+        version: link:../cloud-usage
       '@ellie/mod-credits':
         specifier: workspace:*
         version: link:../credits

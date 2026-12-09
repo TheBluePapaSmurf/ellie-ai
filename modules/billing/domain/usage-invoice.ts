@@ -7,19 +7,32 @@ export interface UsageLineInput {
   modelKey: string;
   images: number;
   totalMicros: number;
+  /** Cloud lines (custom plans): kind and number of booked days. */
+  cloud?: { kind: 'storage' | 'egress' | 'compute'; days: number };
 }
+
+const CLOUD_LINE: Record<'storage' | 'egress' | 'compute', string> = {
+  storage: 'Cloud storage',
+  egress: 'Downloads (data transfer)',
+  compute: 'Compute time',
+};
 
 export interface UsageInvoiceLine {
   description: string;
   amountCents: number;
 }
 
-/** One line per model, rounded to cents per line (the invoice total is the sum of the lines). */
+/**
+ * One line per model and one per cloud cost kind, rounded to cents per line (the invoice total is
+ * the sum of the lines).
+ */
 export function usageInvoiceLines(lines: readonly UsageLineInput[], displayName: (modelKey: string) => string): UsageInvoiceLine[] {
   return lines
-    .filter((line) => line.images > 0)
+    .filter((line) => (line.cloud ? line.totalMicros > 0 : line.images > 0))
     .map((line) => ({
-      description: `${line.images} ${line.images === 1 ? 'image' : 'images'} · ${displayName(line.modelKey)} (at cost)`,
+      description: line.cloud
+        ? `${CLOUD_LINE[line.cloud.kind]} · ${line.cloud.days} ${line.cloud.days === 1 ? 'day' : 'days'} (at cost)`
+        : `${line.images} ${line.images === 1 ? 'image' : 'images'} · ${displayName(line.modelKey)} (at cost)`,
       amountCents: Math.round(line.totalMicros / 10_000),
     }));
 }

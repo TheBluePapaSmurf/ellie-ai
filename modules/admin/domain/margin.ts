@@ -1,9 +1,11 @@
 import type { UserDayCost } from '@ellie/mod-ai-usage/contracts';
-import { MIN_PLAN_MARGIN, PLAN_CLOUD_OVERHEAD } from '@ellie/mod-billing/contracts';
+import { MIN_PLAN_MARGIN } from '@ellie/mod-billing/contracts';
 import type { MarginBasis } from '../contracts';
 
 export interface MarginInput {
   costs: readonly UserDayCost[];
+  /** Measured cloud cost per user per day (storage, downloads, compute) at the current unit prices. */
+  cloud: readonly { userId: string; day: string; costMicroEur: number }[];
   credits: readonly { userId: string; day: string; credits: number }[];
   charges: readonly { userId: string; day: string; priceMicros: number }[];
   /** Net € one credit brought in, per user with a paid plan. */
@@ -30,10 +32,10 @@ const round = (value: number, places: number) => Math.round(value * 10 ** places
 export const marginOf = (costEur: number, paidEur: number): number | null => (paidEur > 0 ? 1 - costEur / paidEur : null);
 
 /**
- * Per customer per UTC day: real AI cost (+ 5% cloud) against what that day's use brought in.
- * Credits are valued at what a credit of the customer's paid plan nets (VAT and Stripe fees off);
- * custom plans at their captured charges. Flags days below the 30% minimum, except custom plans,
- * which pay cost + 5% by design. Pure; newest day first, then the most expensive.
+ * Per customer per UTC day: real AI cost + measured cloud cost against what that day's use brought
+ * in. Credits are valued at what a credit of the customer's paid plan nets (VAT and Stripe fees off);
+ * custom plans at their image and cloud charges. Flags days below the 30% minimum, except custom
+ * plans, which pay cost by design. Pure; newest day first, then the most expensive.
  */
 export function buildMarginRows(input: MarginInput): MarginRow[] {
   const key = (userId: string, day: string) => `${userId} ${day}`;
@@ -48,10 +50,11 @@ export function buildMarginRows(input: MarginInput): MarginRow[] {
   };
   for (const c of input.costs) {
     const r = row(c.userId, c.day);
-    r.costEur += (c.costMicroEur / 1_000_000) * PLAN_CLOUD_OVERHEAD;
+    r.costEur += c.costMicroEur / 1_000_000;
     r.calls += c.calls;
     r.estimatedCalls += c.estimatedCalls;
   }
+  for (const c of input.cloud) if (c.costMicroEur > 0) row(c.userId, c.day).costEur += c.costMicroEur / 1_000_000;
   for (const c of input.credits) row(c.userId, c.day).credits += c.credits;
   for (const c of input.charges) row(c.userId, c.day).chargedEur += c.priceMicros / 1_000_000;
 

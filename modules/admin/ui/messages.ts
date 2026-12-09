@@ -82,7 +82,7 @@ export const adminMessages = {
     },
     users: {
       intro:
-        'Give a user the custom plan: they generate without a credit limit and pay per image the real AI cost (its tokens, converted to euros) plus 5% for hosting, excl. VAT. Usage is invoiced monthly through Stripe.',
+        'Give a user the custom plan: they generate without a credit limit and pay per image the real AI cost (its tokens, converted to euros) plus their real cloud costs per day, excl. VAT. Usage is invoiced monthly through Stripe.',
       search: 'Search',
       searchPlaceholder: 'Email or name',
       empty: 'No users found.',
@@ -106,11 +106,11 @@ export const adminMessages = {
         show: 'Overcharged since {since}',
         hide: 'Hide overcharge check',
         intro:
-          'Custom-plan charges since {since} compared with the real AI cost (the tokens of each image, at the rate it was charged) plus 5%. Read-only: nothing is refunded or credited here.',
+          'Custom-plan charges since {since} compared with the real AI cost (the tokens of each image, at the rate it was charged; plus 5% for charges made before real cloud costs). Read-only: nothing is refunded or credited here.',
         customer: 'Customer',
         images: 'Images',
         charged: 'Charged',
-        fair: 'Tokens + 5%',
+        fair: 'Tokens',
         difference: 'Difference',
         estimated: '{count, plural, one {# image} other {# images}} without token counts (typical call used)',
         none: 'No custom-plan charges since {since}.',
@@ -129,7 +129,7 @@ export const adminMessages = {
     },
     margin: {
       intro:
-        'Per customer per day (UTC): what their AI calls really cost (images, text and voice, from tokens, plus 5% cloud) against what that use brought in. Credits count at what a credit of their paid plan nets after VAT and Stripe fees; custom plans at their charges. Rows below 30% are red.',
+        'Per customer per day (UTC): what their AI calls (images, text and voice, from tokens) and cloud usage (storage, downloads, compute time at the unit prices) really cost against what that use brought in. Credits count at what a credit of their paid plan nets after VAT and Stripe fees; custom plans at their charges. Rows below 30% are red.',
       period: 'Period',
       days: 'Last {days} days',
       onlyLow: 'Only below 30%',
@@ -139,12 +139,12 @@ export const adminMessages = {
       credits: '{count, plural, one {# credit} other {# credits}}',
       estimated: '{count} of {calls} calls priced at an estimate (no token counts)',
       basis: {
-        custom: 'Custom plan (at cost + 5%)',
+        custom: 'Custom plan (at cost)',
         credits: 'Plan credits',
         free: 'Free credits',
         none: 'Nothing paid',
       },
-      note: 'Read-only. A credit counts at the customer’s current plan; credits from a plan they have since left, and starter credits, count as €0. Custom plans pay cost + 5% by design and are never red.',
+      note: 'Read-only. A credit counts at the customer’s current plan; credits from a plan they have since left, and starter credits, count as €0. Custom plans pay cost by design and are never red.',
     },
     plans: {
       intro: 'A new price creates a new Stripe price; existing subscribers keep their current price.',
@@ -164,6 +164,23 @@ export const adminMessages = {
         saved: 'Saved',
         margin: '{plan}: {margin} margin',
         fx: 'Converted at {rate} EUR per USD (USD_EUR_RATE).',
+      },
+      cloudPrices: {
+        title: 'Cloud prices (custom plans)',
+        explain:
+          'Unit prices in USD that custom-plan customers’ measured cloud usage is booked at, once per finished day (converted at USD_EUR_RATE). Free users and subscribers are measured but never charged. A change applies to days not booked yet; booked days keep their prices.',
+        fields: {
+          storageUsdPerGibMonth: 'Storage, USD per GiB-month',
+          egressUsdPerGib: 'Downloads, USD per GiB',
+          apiUsdPerVcpuSecond: 'API, USD per vCPU-second',
+          apiUsdPerGibSecond: 'API, USD per GiB-second',
+          workerUsdPerVcpuSecond: 'Worker, USD per vCPU-second',
+          workerUsdPerGibSecond: 'Worker, USD per GiB-second',
+        },
+        default: 'Google list price (europe-west4): {value}',
+        save: 'Save',
+        saved: 'Saved',
+        sources: 'Sources (read 2026-12-09):',
       },
     },
   },

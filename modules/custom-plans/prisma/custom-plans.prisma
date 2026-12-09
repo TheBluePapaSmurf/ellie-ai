@@ -26,6 +26,9 @@ model UsageCharge {
   fxRate              Float     @map("fx_rate")
   /// History only: the margin of charges made before 2026-12-09 (since then always 0).
   marginBps           Int       @default(0) @map("margin_bps")
+  /// Hosting surcharge the price includes: 500 (5%) for charges made before real cloud costs
+  /// replaced it (migration 20261217100000_cloud_charges), 0 since.
+  overheadBps         Int       @default(0) @map("overhead_bps")
   /// held | captured | released
   status              String    @default("held")
   createdAt           DateTime  @default(now()) @map("created_at")
@@ -36,4 +39,31 @@ model UsageCharge {
   @@index([userId, createdAt])
   @@index([status, invoiceId])
   @@map("usage_charges")
+}
+
+/// One custom-plan customer's cloud costs for one UTC day, booked once after the day ended
+/// (never changed afterwards). Usage and prices are snapshots; money in micro-euros excl. VAT.
+model CloudCharge {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id")
+  day            DateTime  @db.Date
+  storageGibDays Float     @map("storage_gib_days")
+  egressGib      Float     @map("egress_gib")
+  computeSeconds Float     @map("compute_seconds")
+  storageMicros  Int       @map("storage_micros")
+  egressMicros   Int       @map("egress_micros")
+  computeMicros  Int       @map("compute_micros")
+  /// storage + egress + compute.
+  priceMicros    Int       @map("price_micros")
+  fxRate         Float     @map("fx_rate")
+  /// The unit prices (USD) it was booked at.
+  prices         Json
+  createdAt      DateTime  @default(now()) @map("created_at")
+  /// Billing's usage invoice that charged this (null = not invoiced yet).
+  invoiceId      String?   @map("invoice_id") @db.Uuid
+
+  @@unique([userId, day])
+  @@index([day])
+  @@index([invoiceId])
+  @@map("cloud_charges")
 }

@@ -5,7 +5,7 @@ export const customPlanMessages = {
     images: '{count, plural, one {# image} other {# images}}',
     held: '{amount} for images in progress',
     explain:
-      'You pay the real AI cost plus 5% for hosting. No credits needed: every image is billed from its own tokens, never more than the estimate shown before you start. You get one invoice per month (excl. VAT). Failed images are never billed.',
+      'You pay the real AI cost plus the real cloud costs (storage, downloads, compute time), booked per day. No credits needed: every image is billed from its own tokens, never more than the estimate shown before you start. You get one invoice per month (excl. VAT). Failed images are never billed.',
     capLabel: 'Monthly limit',
     cap: '{used} of your {cap} monthly limit',
     noCap: 'No monthly limit.',

@@ -63,7 +63,7 @@ export function AdminUsers() {
   );
 }
 
-/** Custom-plan customers: what they were charged since OVERCHARGE_SINCE versus tokens + 5%. */
+/** Custom-plan customers: what they were charged since OVERCHARGE_SINCE versus their tokens. */
 function OverchargeCheck() {
   const t = useTranslations('admin.users.overcharge');
   const format = useFormatter();

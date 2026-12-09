@@ -25,3 +25,18 @@ model CloudUsageFlush {
 
   @@map("cloud_usage_flushes")
 }
+
+/// Unit prices (USD) cloud usage is charged at (custom plans only). One row, id 'default'; no row = the defaults in contracts.
+model CloudPriceSettings {
+  id                     String   @id
+  storageUsdPerGibMonth  Float    @map("storage_usd_per_gib_month")
+  egressUsdPerGib        Float    @map("egress_usd_per_gib")
+  apiUsdPerVcpuSecond    Float    @map("api_usd_per_vcpu_second")
+  apiUsdPerGibSecond     Float    @map("api_usd_per_gib_second")
+  workerUsdPerVcpuSecond Float    @map("worker_usd_per_vcpu_second")
+  workerUsdPerGibSecond  Float    @map("worker_usd_per_gib_second")
+  updatedBy              String?  @map("updated_by")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("cloud_prices")
+}

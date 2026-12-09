@@ -1,12 +1,12 @@
-import { Global, Inject, Injectable, Module, type CallHandler, type ExecutionContext, type NestInterceptor, type OnApplicationShutdown } from '@nestjs/common';
+import { Body, Controller, Get, Global, type DynamicModule, Inject, Injectable, Module, Patch, type CallHandler, type ExecutionContext, type NestInterceptor, type OnApplicationShutdown } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import { finalize, type Observable } from 'rxjs';
 import type { DbClient } from '@ellie/db';
-import { DB, LOGGER, REDIS } from '@ellie/nest-kit';
+import { CurrentUser, DB, LOGGER, REDIS, RequireRole, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import type { Logger } from '@ellie/observability';
-import { CLOUD_METER, CLOUD_USAGE_STATS, type CloudMeter } from '../contracts';
-import { PrismaCloudUsageStats, RedisCloudMeter } from '../server';
+import { CLOUD_COST_STATS, CLOUD_METER, CLOUD_PRICES, CLOUD_USAGE_STATS, CloudPricesInput, type CloudMeter, type CloudPricesDto } from '../contracts';
+import { PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '../server';
 
 /** A request longer than this is a stream or a stuck client, not work: counted up to the cap. */
 const MAX_REQUEST_MS = 120_000;
@@ -45,19 +45,58 @@ class MeterShutdown implements OnApplicationShutdown {
   }
 }
 
-/** Global: the interceptor meters every route; CLOUD_USAGE_STATS feeds the admin console. */
+/** Admin write path (owner module): the unit prices cloud usage is charged at. */
+@RequireRole('admin')
+@Controller('admin/cloud-prices')
+class AdminCloudPricesController {
+  constructor(@Inject(CLOUD_PRICES) private readonly prices: PrismaCloudPrices) {}
+
+  @Get()
+  get(): Promise<CloudPricesDto> {
+    return this.prices.settings();
+  }
+
+  @Patch()
+  update(@CurrentUser() admin: RequestUser, @Body(new ZodPipe(CloudPricesInput)) input: CloudPricesInput): Promise<CloudPricesDto> {
+    return this.prices.update(admin.id, input);
+  }
+}
+
+export interface CloudUsageApiOptions {
+  /** Euros per US dollar (USD_EUR_RATE): cloud prices are in USD. */
+  usdEurRate: number;
+}
+
+/** Global: the interceptor meters every route; the stats ports feed the admin console. */
 @Global()
-@Module({
-  providers: [
-    {
-      provide: CLOUD_METER,
-      inject: [REDIS, LOGGER],
-      useFactory: (redis: Redis, logger: Logger) => new RedisCloudMeter(redis, logger.child({ component: 'cloud-usage' })),
-    },
-    { provide: CLOUD_USAGE_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaCloudUsageStats(db) },
-    { provide: APP_INTERCEPTOR, useClass: ComputeTimeInterceptor },
-    MeterShutdown,
-  ],
-  exports: [CLOUD_METER, CLOUD_USAGE_STATS],
-})
-export class CloudUsageApiModule {}
+@Module({})
+export class CloudUsageApiModule {
+  static forRoot(options: CloudUsageApiOptions): DynamicModule {
+    return {
+      module: CloudUsageApiModule,
+      global: true,
+      controllers: [AdminCloudPricesController],
+      providers: [
+        {
+          provide: CLOUD_PRICES,
+          inject: [DB],
+          useFactory: (db: DbClient) => new PrismaCloudPrices(db),
+        },
+        {
+          provide: CLOUD_METER,
+          inject: [REDIS, LOGGER],
+          useFactory: (redis: Redis, logger: Logger) => new RedisCloudMeter(redis, logger.child({ component: 'cloud-usage' })),
+        },
+        {
+          provide: CLOUD_USAGE_STATS,
+          inject: [DB, CLOUD_PRICES],
+          useFactory: (db: DbClient, prices: PrismaCloudPrices) => new PrismaCloudUsageStats(db, { prices, fxRate: options.usdEurRate }),
+        },
+        { provide: CLOUD_COST_STATS, useExisting: CLOUD_USAGE_STATS },
+        { provide: APP_INTERCEPTOR, useClass: ComputeTimeInterceptor },
+        MeterShutdown,
+      ],
+      exports: [CLOUD_METER, CLOUD_USAGE_STATS, CLOUD_PRICES, CLOUD_COST_STATS],
+    };
+  }
+}

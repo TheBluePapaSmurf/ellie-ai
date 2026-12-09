@@ -110,4 +110,21 @@ describe.runIf(RUN)('cloud usage collector (PostgreSQL + Redis)', () => {
       expect.arrayContaining([{ userId: a, day: today, storageBytes: null, egressBytes: 5_000, apiMs: 0, workerMs: 0 }]),
     );
   });
+
+  it('forDay: a day without a storage count takes the latest earlier one; users without any row are left out', async () => {
+    await db.cloudUsageDay.create({
+      data: { userId: a, day: new Date('2026-12-07'), storageBytes: 700n },
+    });
+    await db.cloudUsageDay.create({
+      data: { userId: a, day: new Date(today), apiMs: 1_500n, egressBytes: 9n },
+    });
+    await db.cloudUsageDay.create({
+      data: { userId: b, day: new Date('2026-12-10'), storageBytes: 5n },
+    }); // later: not used
+    const stats = new PrismaCloudUsageStats(db);
+    expect(await stats.forDay(today, [a, b, 'nobody'])).toEqual([
+      { userId: a, day: today, storageBytes: 700, egressBytes: 9, apiMs: 1_500, workerMs: 0 },
+    ]);
+    expect(await stats.forDay(today, [])).toEqual([]);
+  });
 });

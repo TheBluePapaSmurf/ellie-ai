@@ -7,7 +7,7 @@ import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/s
 import { PrismaUserDirectory } from '@ellie/mod-auth/server';
 import { StripeGateway, UsageInvoicer } from '@ellie/mod-billing/server';
 import { PrismaCreditLedger, PrismaCreditPricer } from '@ellie/mod-credits/server';
-import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
+import { CloudCostBooker, CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
 import { EditorPurgeListener, EditorService, renderChatScreen } from '@ellie/mod-editor/server';
@@ -34,7 +34,7 @@ import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostP
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
 import { createLogger, measureWork } from '@ellie/observability';
-import { CloudUsageCollector, RedisCloudMeter } from '@ellie/mod-cloud-usage/server';
+import { CloudUsageCollector, PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '@ellie/mod-cloud-usage/server';
 import type { Job } from 'bullmq';
 import {
   GracefulShutdown,
@@ -306,6 +306,14 @@ async function main() {
       : null,
     logger: logger.child({ component: 'cloud-usage' }),
   });
+  // Custom plans: each finished day's cloud costs are booked once (after the collector ran).
+  const cloudCosts = new CloudCostBooker({
+    db,
+    usage: new PrismaCloudUsageStats(db),
+    prices: new PrismaCloudPrices(db),
+    fxRate: env.USD_EUR_RATE,
+    logger: logger.child({ component: 'cloud-costs' }),
+  });
   // The shared product library's hourly sync was removed: clear its scheduler from Redis.
   await maintenanceQueue.removeJobScheduler('library-sync');
   const users = new PrismaUserDirectory(db);
@@ -327,6 +335,7 @@ async function main() {
       }
       if (job.name === 'cloud-usage') {
         await cloudUsage.run();
+        await cloudCosts.bookDue();
         return;
       }
       if (job.name === 'library-sync') return; // removed feature: a job queued before the deploy

@@ -16,7 +16,8 @@ const flare = {
 } as unknown as ModelSpec;
 const models = new Map([['flare', flare], ['mystery', { params: {} } as unknown as ModelSpec]]);
 
-const charge = (itemId: string, userId: string, priceMicros: number, modelKey = 'flare'): CapturedChargeRow => ({ itemId, userId, modelKey, priceMicros, fxRate: 0.9, marginBps: 1000 });
+// Charges from before real cloud costs carry the 5% hosting surcharge (overheadBps 500).
+const charge = (itemId: string, userId: string, priceMicros: number, modelKey = 'flare', overheadBps = 500): CapturedChargeRow => ({ itemId, userId, modelKey, priceMicros, fxRate: 0.9, marginBps: 1000, overheadBps });
 const tokens = (itemId: string, inputTokens: number | null, outputTokens: number | null, delivery: 'direct' | 'batch' = 'direct'): ItemTokensRow => ({ itemId, modelKey: 'flare', delivery, inputTokens, outputTokens });
 
 describe('overcharge check (custom plans: charged vs tokens + 5%)', () => {
@@ -24,6 +25,11 @@ describe('overcharge check (custom plans: charged vs tokens + 5%)', () => {
     // 400 in + 200 out = $0.022 → €0.0198 → +5% = €0.02079. Charged €0.0567 (old estimate + 10% margin).
     const [a] = tallyOvercharge([charge('i1', 'u1', 56_700)], [tokens('i1', 400, 200)], models);
     expect(a).toEqual({ userId: 'u1', images: 1, chargedMicros: 56_700, fairMicros: 20_790, estimatedImages: 0 });
+  });
+
+  it('charges made since real cloud costs are checked against their tokens alone (no 5%)', () => {
+    const [a] = tallyOvercharge([charge('i1', 'u1', 19_800, 'flare', 0)], [tokens('i1', 400, 200)], models);
+    expect(a).toMatchObject({ chargedMicros: 19_800, fairMicros: 19_800 }); // $0.022 × 0.9
   });
 
   it('uses batch rates for batch images', () => {

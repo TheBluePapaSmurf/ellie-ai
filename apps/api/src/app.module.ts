@@ -69,7 +69,7 @@ export class AppModule {
         MediaApiModule,
         EditorApiModule,
         AiUsageApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
-        CloudUsageApiModule,
+        CloudUsageApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         AiModule.forRoot(env),
         GenerationApiModule,
         AvatarsApiModule,

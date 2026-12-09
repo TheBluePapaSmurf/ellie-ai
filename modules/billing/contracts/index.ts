@@ -107,7 +107,10 @@ export const PLAN_VAT_RATE = 0.21;
 /** Stripe card fee (1.5%) + Stripe Billing (0.7%) on the gross price, plus €0.25 per payment. */
 export const STRIPE_FEE_RATE = 0.022;
 export const STRIPE_FEE_FIXED_EUR = 0.25;
-/** Cloud costs on top of the AI cost (the same 5% custom plans pay). */
+/**
+ * Estimated cloud costs on top of the AI cost for subscription plans (they don't pay cloud costs
+ * apart; custom plans pay their measured cloud costs instead). Only used for the plan margin.
+ */
 export const PLAN_CLOUD_OVERHEAD = 1.05;
 /** Lowest margin a plan should keep (user decision 2026-12-09). */
 export const MIN_PLAN_MARGIN = 0.3;
