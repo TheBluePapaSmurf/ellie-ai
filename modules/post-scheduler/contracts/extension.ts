@@ -6,8 +6,11 @@
 
 export const POST_SCHEDULER_API = '/api/post-scheduler';
 
-/** Posts are scheduled between these local hours (end inclusive). */
-export const SCHEDULE_WINDOW = { startHour: 7, endHour: 23 } as const;
+/**
+ * Posts are scheduled between these local times, in minutes after midnight (end inclusive):
+ * 05:00–23:55 (TikTok's time picker has 5-minute steps, so 23:55 is the last time of a day).
+ */
+export const SCHEDULE_WINDOW = { startMinute: 5 * 60, endMinute: 23 * 60 + 55 } as const;
 /** Minimum time between two posts of a drop. */
 export const MIN_GAP_MINUTES = 20;
 /** TikTok Studio's time picker has 5-minute steps. */
@@ -16,23 +19,47 @@ export const SLOT_STEP_MINUTES = 5;
 export const MIN_LEAD_MINUTES = 20;
 /** TikTok Studio schedules at most 10 days ahead. */
 export const MAX_DAYS_AHEAD = 10;
-/** A drop is planned on the NEXT local day (07:00–23:00), never on the day it was made. */
+/** A drop is planned on the NEXT local day (05:00–23:55), never on the day it was made. */
 export const SCHEDULE_DAY_OFFSET = 1;
-/** A claimed task returns to the queue when the extension doesn't report back within this time. */
-export const LEASE_MINUTES = 15;
+/**
+ * A claimed task returns to the queue when the extension doesn't report back within this time.
+ * Longer than the extension's own task timeout (12 min) plus its upload waits, so a slow post is
+ * never handed out twice.
+ */
+export const LEASE_MINUTES = 30;
 export const MAX_ATTEMPTS = 3;
 /** TikTok Studio's description limit (caption + hashtags). */
 export const MAX_DESCRIPTION = 4000;
 
-/** `draft`: filled in and saved as a TikTok draft (no product link found); the seller schedules it. */
-export type ScheduledPostStatus = 'waiting' | 'claimed' | 'scheduled' | 'draft' | 'failed' | 'skipped' | 'expired';
+/**
+ * `draft`: filled in and saved as a TikTok draft (no product link found); the seller schedules it.
+ * `unconfirmed`: the extension lost contact right after the final click; it may be in TikTok, so it
+ * is never handed out again (the seller checks TikTok Studio).
+ */
+export type ScheduledPostStatus = 'waiting' | 'claimed' | 'scheduled' | 'draft' | 'unconfirmed' | 'failed' | 'skipped' | 'expired';
 
-/** The post text for TikTok's description: the caption, a blank line, then the hashtags. */
-export function postDescription(caption: string, hashtags: readonly string[]): string {
+/** Hashtags per post in TikTok (also for posts written before the copywriter was limited to 3). */
+export const MAX_POST_HASHTAGS = 3;
+
+/** The post's hashtags as they go into TikTok: "#word", valid characters only, unique, at most MAX_POST_HASHTAGS. */
+export function postHashtags(hashtags: readonly string[]): string[] {
   const tags = hashtags
     .map((tag) => tag.trim().replace(/^#*/, ''))
     .filter((tag) => /^[\p{L}\p{N}_]+$/u.test(tag))
     .map((tag) => `#${tag}`);
+  return [...new Set(tags)].slice(0, MAX_POST_HASHTAGS);
+}
+
+/** The caption part of the description, leaving room for the hashtags within TikTok's limit. */
+export function postCaption(caption: string): string {
+  const room = MAX_DESCRIPTION - 2 - MAX_POST_HASHTAGS * 101;
+  const text = caption.trim();
+  return text.length > room ? text.slice(0, room) : text;
+}
+
+/** The post text for TikTok's description: the caption, a blank line, then the hashtags. */
+export function postDescription(caption: string, hashtags: readonly string[]): string {
+  const tags = postHashtags(hashtags);
   const text = tags.length > 0 ? `${caption.trim()}\n\n${tags.join(' ')}` : caption.trim();
   return text.length > MAX_DESCRIPTION ? text.slice(0, MAX_DESCRIPTION) : text;
 }
@@ -65,7 +92,15 @@ export interface PostTaskDto {
  * idle: no drop today, or it is still being made; done: every post of the drop is handled;
  * task: here is the next post.
  */
-export type ClaimResultDto = { state: 'idle' | 'done'; task: null } | { state: 'task'; task: PostTaskDto };
+/**
+ * `idle`: nothing to do right now (no finished drop yet, or one of its posts is still being made).
+ * `done`: every post of the drop has an outcome; `needsCheck` of them failed or are unconfirmed
+ * (look in Ellie / TikTok Studio), so "fully planned" is only true when it is 0.
+ */
+export type ClaimResultDto =
+  | { state: 'idle'; task: null }
+  | { state: 'done'; task: null; needsCheck: number }
+  | { state: 'task'; task: PostTaskDto };
 
 
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_RULES_TEXT } from './content-rules';
 import { ValidationError } from '@ellie/core';
 import {
   CART_CTA,
@@ -24,7 +25,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * product, which everyday frustration it removes, and builds a three-slide story around it.
  */
 export class CarouselPlannerV1 implements CarouselPlanner {
-  readonly version = 'carousel-planner-1.0.0';
+  readonly version = 'carousel-planner-1.1.0';
 
   request(input: CarouselPlanInput): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -39,6 +40,7 @@ export class CarouselPlannerV1 implements CarouselPlanner {
       'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the target audience — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
       `Write all on-image copy (headlines, captions, lines, title, benefits, claim) in ${language}. Write the persona and scenes in English.`,
+      CONTENT_RULES_TEXT,
     ].join('\n');
 
     const prompt = [productLines(input), 'The attached photo (if any) shows the product. Plan the carousel.'].join('\n');
@@ -77,7 +79,7 @@ const RESPONSE_SCHEMA_V2 = z.toJSONSchema(PlanOutputV2, { target: 'draft-7', unr
  * answered) and reasoned through a hidden strategy first. `review` feeds one rewrite.
  */
 export class CarouselPlannerV2 implements CarouselPlanner {
-  readonly version = 'carousel-planner-2.2.0';
+  readonly version = 'carousel-planner-2.3.0';
 
   request(input: CarouselPlanInput, feedback?: readonly string[]): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -95,6 +97,7 @@ export class CarouselPlannerV2 implements CarouselPlanner {
       'The persona is ONE specific, strikingly attractive and photogenic person (age range, look, hair, typical clothing) who fits the buyer — someone viewers stop scrolling for; describe them so they can be drawn identically on all three slides.',
       'Scenes describe what the camera sees: setting, action, expression, light and mood, in English, in one or two sentences each, with no text in them.',
       `Write all on-image copy (headlines, captions, lines, title, benefits, claim) in ${language}. Write the strategy, persona and scenes in English.`,
+      CONTENT_RULES_TEXT,
     ].join('\n\n');
 
     const prompt = [productLines(input, 'v2'), feedbackBlock(feedback), 'The attached photo (if any) shows the product. Plan the carousel.'].filter(Boolean).join('\n');

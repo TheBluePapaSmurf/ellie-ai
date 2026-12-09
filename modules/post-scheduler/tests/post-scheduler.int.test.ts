@@ -74,7 +74,12 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
 
     const third = await scheduler.claim(user);
     expect(third.state).toBe('task');
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    // Still being made (leases running): not "fully planned" yet.
+    expect(await scheduler.claim(user)).toEqual({ state: 'idle', task: null });
+    for (const claim of [...claims, third]) {
+      if (claim.state === 'task') await scheduler.report(user, claim.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+    }
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 0 });
   });
 
   it('records results: scheduled, blocked (claim given back) and failed attempts', async () => {
@@ -99,7 +104,18 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     }
     const status = await scheduler.status(user);
     expect(status.posts.find((p) => p.id === second.task.id)).toMatchObject({ status: 'failed', step: 'upload' });
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 1 });
+  });
+
+  it('never hands out an unconfirmed post again (the last click may have saved it)', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor(dropFor(1));
+    const task = await scheduler.claim(user);
+    if (task.state !== 'task') throw new Error('expected a task');
+    const result = await scheduler.report(user, task.task.id, { outcome: 'failed', step: 'unconfirmed', error: 'Contact lost after the last click' });
+    expect(result).toMatchObject({ status: 'unconfirmed', step: 'unconfirmed' });
+    now = new Date('2026-12-07T07:30:00Z'); // also after the lease would have run out
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 1 });
   });
 
   it('keeps why a post was scheduled without its product link', async () => {
@@ -118,7 +134,7 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     if (task.state !== 'task') throw new Error('expected a task');
     const result = await scheduler.report(user, task.task.id, { outcome: 'scheduled', productLinked: false, linkProblem: 'Not found', savedAs: 'draft' });
     expect(result).toMatchObject({ status: 'draft', productLinked: false, error: 'Not found' });
-    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null });
+    expect(await scheduler.claim(user)).toEqual({ state: 'done', task: null, needsCheck: 0 });
   });
 
   it('keeps the sound the extension added, or why it has none', async () => {
@@ -234,6 +250,21 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(20 * 60_000);
     const dates = rows.filter((r) => r.status !== 'skipped').map((r) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(r.scheduledAt));
     expect(new Set(dates)).toEqual(new Set(['2026-12-08']));
+    // The later posts filled the gaps the plan left for them (the first two were spread over the
+    // day), so the drop starts early in the morning instead of piling up after the first posts.
+    const hour = (t: number) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(t));
+    expect(hour(times[0]!)).toBeLessThan(9);
+    expect(hour(times.at(-1)!)).toBeGreaterThanOrEqual(17);
+  });
+
+  it('spreads a whole drop of 25 evenly over the next day', async () => {
+    now = new Date('2026-12-07T05:30:00Z');
+    const { user, scheduler } = serviceFor({ ...dropFor(25), unusable: [] });
+    await scheduler.claim(user);
+    const rows = await db.scheduledPost.findMany({ where: { userId: user }, orderBy: { scheduledAt: 'asc' } });
+    const gaps = rows.slice(1).map((r, i) => (r.scheduledAt.getTime() - rows[i]!.scheduledAt.getTime()) / 60_000);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(20);
+    expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(40);
   });
 
   it('shows unscheduled posts as expired once the drop’s images are gone', async () => {

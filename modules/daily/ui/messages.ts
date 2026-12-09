@@ -38,7 +38,7 @@ export const dailyMessages = {
       enabled: 'Make a drop every day',
       enabledHint: 'Uses your credits. When you don’t have enough credits, that day is skipped.',
       productCount: 'Products per day',
-      productCountHint: 'Favourites and extra products are always in, on top of the rotation (up to 50).',
+      productCountHint: 'Exactly this many products per drop. Extra products go first, then favourites, then the rest; favourites take turns too when there are more than fit.',
       runHour: 'Ready from',
       startBy: 'Start',
       startByOptions: { hour: 'At the time below', extension: 'By the Chrome extension' },
@@ -58,7 +58,7 @@ export const dailyMessages = {
     },
     pins: {
       title: 'Extra in the next drop',
-      intro: 'Add products you want in the next drop, for example because they’re on sale. Starred products are in every drop.',
+      intro: 'Add products you want in the next drop, for example because they’re on sale. They go first; any that don’t fit in the products per day stay for the drop after. Starred products come next, taking turns when there are more than fit.',
       product: 'Product',
       add: 'Add to next drop',
       remove: 'Remove',

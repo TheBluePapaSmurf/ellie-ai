@@ -24,14 +24,14 @@ export function ScheduledPostStatus({ entryId }: { entryId: string }) {
   const post: ScheduledPostDto | undefined = status.data?.posts.find((p) => p.entryId === entryId);
   if (!post) return null;
   const time = format.dateTime(new Date(post.scheduledAt), { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const tone = post.status === 'scheduled' ? 'bg-cyc/15 text-cyc-strong' : post.status === 'draft' ? 'bg-backdrop text-ink' : post.status === 'failed' || post.status === 'expired' ? 'bg-danger/10 text-danger' : 'bg-backdrop text-ink-muted';
+  const tone = post.status === 'scheduled' ? 'bg-cyc/15 text-cyc-strong' : post.status === 'draft' ? 'bg-backdrop text-ink' : post.status === 'unconfirmed' ? 'bg-danger-soft text-ink' : post.status === 'failed' || post.status === 'expired' ? 'bg-danger/10 text-danger' : 'bg-backdrop text-ink-muted';
   return (
     <div className="flex flex-col gap-1">
       <span className={cn('self-start rounded-full px-2.5 py-0.5 text-xs font-medium', tone)}>
         {t(post.status, { time })}
         {post.status === 'scheduled' && post.productLinked === false ? ` · ${t('noProductLink')}` : ''}
       </span>
-      {(post.status === 'failed' || post.status === 'skipped' || post.status === 'waiting' || post.status === 'draft') && post.error ? (
+      {(post.status === 'failed' || post.status === 'skipped' || post.status === 'waiting' || post.status === 'draft' || post.status === 'unconfirmed') && post.error ? (
         <span className="text-xs text-ink-muted">{post.error}</span>
       ) : null}
       {(post.status === 'scheduled' || post.status === 'draft') && post.music ? <span className="text-xs text-ink-muted">♪ {post.music}</span> : null}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_RULES_TEXT } from './content-rules';
 import { ValidationError } from '@ellie/core';
 import { CHAT_LIMITS, ChatScript, type CarouselLanguage, type ChatScriptInput, type ChatWriter, type OfferText, type PlannerRequest } from '../contracts';
 import { reviewChatScript } from './copy-check';
@@ -25,7 +26,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Output, { target: 'draft-7', unrepresenta
  * did for the other, the deal shared as a product card, disbelief, and a pointer to the cart.
  */
 export class ChatWriterV1 implements ChatWriter {
-  readonly version = 'chat-writer-1.0.0';
+  readonly version = 'chat-writer-1.1.0';
 
   request(input: ChatScriptInput, feedback?: readonly string[]): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -42,6 +43,7 @@ export class ChatWriterV1 implements ChatWriter {
       'Never invent urgency or scarcity: no deadlines, "only today", "while stocks last" or "almost sold out", unless the seller’s direction states a deadline.',
       'The card scene describes a real, appealing product photo for the card (setting, light, mood, how the product stands), in English, in one or two sentences, with no text in it.',
       `"contactName" is the friend’s first name, common for the language. Write all messages, the card title and line in ${language}. Write the strategy and the scene in English.`,
+      CONTENT_RULES_TEXT,
     ].join('\n\n');
 
     const prompt = [productLines(input), feedbackBlock(feedback), 'The attached photo (if any) shows the product. Write the chat.'].filter(Boolean).join('\n');

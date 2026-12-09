@@ -2,15 +2,16 @@
 
 exports[`self avatars in prompts > builds the portrait from the user’s own photos, flattering but unchanged 1`] = `
 {
-  "engineVersion": "1.22.0",
+  "engineVersion": "1.23.0",
   "layerTrace": [
     "subject",
     "composition",
     "scene",
+    "content-rules",
     "negative",
     "format:google",
   ],
-  "negative": "different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
+  "negative": "different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head",
   "params": {
     "aspectRatio": "3:4",
     "quality": "standard",
@@ -25,7 +26,9 @@ Use the attached images as references: images 1–6 show the person's identity (
 
 The identity reference photos (6) all show this one real person. Recreate exactly them: the same face, facial features and proportions, eyes, nose, mouth, skin tone, hair and body shape. Do not blend in anyone else or change their identity.
 
-Do not include: different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, added captions or lettering or overlaid text (text printed on the product itself is fine), blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head.",
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Do not include: different person, altered facial features, changed face shape, slimmed or reshaped body, unflattering angle, harsh shadows on the face, plastic or waxy skin, airbrushed faces, over-smoothed surfaces, HDR glow, over-sharpened details, CGI or obviously AI-generated look, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours, products, props, any text or logos, sunglasses, hats, hands covering the face, hair covering the eyes, beauty filters, multiple people, cropped head.",
   "presetVersions": {
     "avatars/age-35-44": 1,
     "avatars/gender-female": 2,

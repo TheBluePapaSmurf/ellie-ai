@@ -221,7 +221,7 @@ async function main() {
   shutdown.register('daily-queue', () => dailyQueue.close());
   const dailyWorker = createWorker<DailyJob>(
     QueueName.Daily,
-    async ({ data }) => dailyRunner.run(data.userId, data.runDate),
+    async ({ data }) => dailyRunner.run(data.userId, data.runDate, { manual: data.manual === true }),
     // Planning + captions take a while (text models): a few drops at a time, with a longer lock.
     { connection, concurrency: 2, lockDuration: 5 * 60_000 },
   );

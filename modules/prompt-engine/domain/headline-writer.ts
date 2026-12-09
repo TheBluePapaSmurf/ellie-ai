@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_RULES_TEXT } from './content-rules';
 import { ValidationError } from '@ellie/core';
 import { TEXT_LIMITS, type CarouselLanguage, type HeadlineInput, type HeadlineWriter, type PlannerRequest } from '../contracts';
 import { reviewHeadlines } from './copy-check';
@@ -15,7 +16,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Output, { target: 'draft-7' }) as Record<
  * the buyer's problem as a question ("Want whiter teeth in 20 minutes?"), so the image answers it.
  */
 export class HeadlineWriterV1 implements HeadlineWriter {
-  readonly version = 'headline-writer-1.0.0';
+  readonly version = 'headline-writer-1.1.0';
 
   request(input: HeadlineInput): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -26,6 +27,7 @@ export class HeadlineWriterV1 implements HeadlineWriter {
       `Write ${COUNT} different headlines, each from a different angle (the result, the frustration, the moment of use). Each at most ${TEXT_LIMITS.headline} characters including spaces, ending with a question mark.`,
       'Rules: every claim must follow from the product name and description; never invent numbers, times, medical, health or legal claims, prices or discounts. No emojis, hashtags or quotation marks. Do not use the brand name.',
       `Write the headlines in ${language}, in natural, casual wording a TikTok creator would use.`,
+      CONTENT_RULES_TEXT,
     ].join('\n');
     const prompt = [
       `Product: ${input.product.name}`,
@@ -53,7 +55,7 @@ export class HeadlineWriterV1 implements HeadlineWriter {
  * feeds one rewrite.
  */
 export class HeadlineWriterV2 implements HeadlineWriter {
-  readonly version = 'headline-writer-2.1.0';
+  readonly version = 'headline-writer-2.2.0';
 
   request(input: HeadlineInput, feedback?: readonly string[]): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
@@ -64,6 +66,7 @@ export class HeadlineWriterV2 implements HeadlineWriter {
       `Write ${COUNT} different headlines, each from a different angle: the concrete moment the problem happens, the result the buyer wants, and the doubt that holds them back. Each at most ${TEXT_LIMITS.headline} characters including spaces and about ten words, ending with a question mark.`,
       'Use a concrete detail from the product information when there is one. Rules: every claim must follow from the product name and description; never invent numbers, times, medical, health or legal claims, prices or discounts (only use numbers that appear in the product information). No emojis, hashtags or quotation marks. Do not use the brand name.',
       `Write the headlines in ${language}, in natural, casual wording a TikTok creator would use.`,
+      CONTENT_RULES_TEXT,
     ].join('\n\n');
     const prompt = [
       `Product: ${input.product.name}`,

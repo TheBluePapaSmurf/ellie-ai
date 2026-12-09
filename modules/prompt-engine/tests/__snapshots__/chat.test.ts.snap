@@ -2,14 +2,15 @@
 
 exports[`whatsapp chat > prompt / google 1`] = `
 {
-  "engineVersion": "1.22.0",
+  "engineVersion": "1.23.0",
   "layerTrace": [
     "chat-screen",
     "product-consistency",
+    "content-rules",
     "negative",
     "format:google",
   ],
-  "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -31,7 +32,9 @@ The conversation, top to bottom. First a small centred date chip reading "Vandaa
 6. Left, white bubble (21:19): "Wacht wat?! Alle 3 voor €18,97?? 😳"
 7. Right, light-green bubble (21:20): "Yes. Tik op het winkelmandje hieronder" These are the ONLY messages, in exactly this order, each shown once. Every word, emoji and punctuation mark is spelled exactly as written (keep the accents), fully legible on a phone. Add no other messages, captions, stickers, logos or watermarks, and no app name.
 
-Do not include: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Do not include: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "negative-prompts/general": 1,
   },
@@ -49,14 +52,15 @@ Do not include: phone bezel, hands holding a phone, tilted or angled screen, per
 
 exports[`whatsapp chat > prompt / openai 1`] = `
 {
-  "engineVersion": "1.22.0",
+  "engineVersion": "1.23.0",
   "layerTrace": [
     "chat-screen",
     "product-consistency",
+    "content-rules",
     "negative",
     "format:openai",
   ],
-  "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "negative": "phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
   "params": {
     "aspectRatio": "9:16",
     "quality": "standard",
@@ -84,7 +88,9 @@ The conversation, top to bottom. First a small centred date chip reading "Vandaa
 6. Left, white bubble (21:19): "Wacht wat?! Alle 3 voor €18,97?? 😳"
 7. Right, light-green bubble (21:20): "Yes. Tik op het winkelmandje hieronder" These are the ONLY messages, in exactly this order, each shown once. Every word, emoji and punctuation mark is spelled exactly as written (keep the accents), fully legible on a phone. Add no other messages, captions, stickers, logos or watermarks, and no app name.
 
-Avoid: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Avoid: phone bezel, hands holding a phone, tilted or angled screen, perspective, screen glare, WhatsApp logo, app logo, misspelled text, extra messages, duplicated messages, garbled letters, cut-off bubbles, changed product design, different label text, different logo, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "presetVersions": {
     "negative-prompts/general": 1,
   },

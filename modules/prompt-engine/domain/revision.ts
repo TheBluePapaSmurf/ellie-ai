@@ -1,6 +1,7 @@
 import { ValidationError } from '@ellie/core';
 import { supportsReferenceRole, type ModelSpec } from '@ellie/mod-models/contracts';
 import { ENGINE_VERSION, MAX_REVISION_INSTRUCTION, type PromptReference, type PromptSpec, type RevisionInput } from '../contracts';
+import { CONTENT_RULES_IMAGE, CONTENT_RULES_NEGATIVE } from './content-rules';
 
 /**
  * "Adjust" / "Regenerate" a finished image. Pure: derives a new PromptSpec from the spec that
@@ -31,7 +32,8 @@ export function revisePromptSpec(
   return {
     ...source,
     positive: adjustPrompt(instruction, keep),
-    negative: source.negative,
+    // Images made before the rules existed get them too.
+    negative: source.negative.includes(CONTENT_RULES_NEGATIVE) ? source.negative : [source.negative, CONTENT_RULES_NEGATIVE].filter(Boolean).join(', '),
     references,
     engineVersion: ENGINE_VERSION,
     layerTrace: [...source.layerTrace, 'revision:adjust'],
@@ -51,6 +53,7 @@ function adjustPrompt(instruction: string, references: readonly PromptReference[
     'Keep everything else exactly as it is: the composition, framing, camera angle, lighting, colours, background, the person and the product, and every word of text on the image (same wording, spelling, font and position), unless the change asks for it.',
     extra.length > 0 ? `The other images are ${extra.join('; ')}. Do not copy their backgrounds or framing.` : null,
     'Do not add new text, captions, logos or watermarks. Return one image with the same aspect ratio as the first image.',
+    CONTENT_RULES_IMAGE,
   ]
     .filter(Boolean)
     .join('\n');

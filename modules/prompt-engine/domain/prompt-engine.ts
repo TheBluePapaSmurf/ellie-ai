@@ -12,7 +12,7 @@ import { SafeAreaLayer } from './layers/safe-area.layer';
 import { ArtDirectionLayer, CompositionLayer, SceneLayer } from './layers/scene.layers';
 import { SubjectLayer } from './layers/subject.layer';
 import { TextLayer } from './layers/text.layer';
-import { NegativePromptLayer, VariationLayer } from './layers/variation-negative.layers';
+import { ContentRulesLayer, NegativePromptLayer, VariationLayer } from './layers/variation-negative.layers';
 import { PresetIndex } from './preset-index';
 import { PromptDraft, type LayerContext, type PromptLayer } from './prompt-draft';
 import { revisePromptSpec } from './revision';
@@ -33,6 +33,7 @@ export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SafeAreaLayer(),
   new TextLayer(),
   new VariationLayer(),
+  new ContentRulesLayer(),
   new NegativePromptLayer(),
 ];
 

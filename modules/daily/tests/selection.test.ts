@@ -8,19 +8,19 @@ const TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-chat', 'prod
 
 describe('selectProducts', () => {
   it('always includes pins and favourites, pins first', () => {
-    const picked = selectProducts({ catalog, pinnedIds: ['p5'], lastDropAt: new Map(), count: 3, max: 50, rng: seededRng('a') });
+    const picked = selectProducts({ catalog, pinnedIds: ['p5'], lastDropAt: new Map(), count: 3, rng: seededRng('a') });
     expect(picked[0]).toBe('p5');
     expect(picked).toContain('p11');
     expect(picked).toHaveLength(3);
   });
 
   it('ignores pins for products that are no longer in the catalogue', () => {
-    const picked = selectProducts({ catalog, pinnedIds: ['gone'], lastDropAt: new Map(), count: 2, max: 50, rng: seededRng('a') });
+    const picked = selectProducts({ catalog, pinnedIds: ['gone'], lastDropAt: new Map(), count: 2, rng: seededRng('a') });
     expect(picked).not.toContain('gone');
   });
 
   it('is deterministic per seed', () => {
-    const run = (seed: string) => selectProducts({ catalog, pinnedIds: [], lastDropAt: new Map(), count: 5, max: 50, rng: seededRng(seed) });
+    const run = (seed: string) => selectProducts({ catalog, pinnedIds: [], lastDropAt: new Map(), count: 5, rng: seededRng(seed) });
     expect(run('u:2026-12-06')).toEqual(run('u:2026-12-06'));
   });
 
@@ -28,7 +28,7 @@ describe('selectProducts', () => {
     const lastDropAt = new Map<string, Date>();
     const seen = new Set<string>();
     for (let day = 0; day < 4; day++) {
-      const picked = selectProducts({ catalog, pinnedIds: [], lastDropAt, count: 4, max: 50, rng: seededRng(`u:${day}`) });
+      const picked = selectProducts({ catalog, pinnedIds: [], lastDropAt, count: 4, rng: seededRng(`u:${day}`) });
       for (const id of picked) {
         seen.add(id);
         lastDropAt.set(id, new Date(2026, 11, day + 1));
@@ -37,9 +37,31 @@ describe('selectProducts', () => {
     expect(seen.size).toBe(catalog.length);
   });
 
-  it('never goes over max, even with many favourites', () => {
-    const many = Array.from({ length: 80 }, (_, i) => ({ id: `f${i}`, favorite: true }));
-    expect(selectProducts({ catalog: many, pinnedIds: [], lastDropAt: new Map(), count: 10, max: 50, rng: seededRng('x') })).toHaveLength(50);
+  it('never goes over the count, whatever the pins and favourites', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, favorite: true }));
+    const picked = selectProducts({ catalog: [...catalog, ...many], pinnedIds: ['p1', 'p2', 'p3'], lastDropAt: new Map(), count: 25, rng: seededRng('x') });
+    expect(picked).toHaveLength(25);
+    expect(picked.slice(0, 3)).toEqual(['p1', 'p2', 'p3']);
+    expect(picked.slice(3).every((id) => id.startsWith('f') || id === 'p11')).toBe(true); // favourites only
+  });
+
+  it('takes only as many pins as fit, in pin order', () => {
+    expect(selectProducts({ catalog, pinnedIds: ['p4', 'p5', 'p6'], lastDropAt: new Map(), count: 2, rng: seededRng('x') })).toEqual(['p4', 'p5']);
+  });
+
+  it('rotates favourites too: least recently in a drop first', () => {
+    const favourites = Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, favorite: true }));
+    const lastDropAt = new Map<string, Date>();
+    const seen = new Set<string>();
+    for (let day = 0; day < 3; day++) {
+      const picked = selectProducts({ catalog: favourites, pinnedIds: [], lastDropAt, count: 2, rng: seededRng(`u:${day}`) });
+      expect(picked).toHaveLength(2);
+      for (const id of picked) {
+        seen.add(id);
+        lastDropAt.set(id, new Date(2026, 11, day + 1));
+      }
+    }
+    expect(seen.size).toBe(6);
   });
 });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_RULES_TEXT } from './content-rules';
 import { ValidationError } from '@ellie/core';
 import {
   CART_CLICK,
@@ -57,7 +58,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.4.0';
+  readonly version = 'post-planner-1.6.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -106,10 +107,11 @@ export class PostPlannerV1 implements PostPlanner {
       ].join('\n'),
       [
         'UITVOER',
-        'Geef alleen JSON terug volgens het schema: "template", "hook", "slides" (elk met "nummer", "rol", "tekst", optioneel "iconen" en "oproep", "beeldprompt", "toont_product") en "caption" (korte caption met 2 tot 5 hashtags).',
+        'Geef alleen JSON terug volgens het schema: "template", "hook", "slides" (elk met "nummer", "rol", "tekst", optioneel "iconen" en "oproep", "beeldprompt", "toont_product") en "caption" (korte caption met precies 3 brede, populaire hashtags, de breedste eerst; geen merknamen en geen lange samenstellingen).',
       ].join('\n'),
       ['TEMPLATE', input.templatePrompt.trim()].join('\n'),
       slidesBlock(choice, language),
+      CONTENT_RULES_TEXT,
     ].join('\n\n');
 
     const prompt = [productBlock(input), settingsBlock(input), feedbackBlock(feedback)].filter(Boolean).join('\n\n');
