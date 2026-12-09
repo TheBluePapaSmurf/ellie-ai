@@ -23,10 +23,10 @@ export const MAX_DAYS_AHEAD = 10;
 export const SCHEDULE_DAY_OFFSET = 1;
 /**
  * A claimed task returns to the queue when the extension doesn't report back within this time.
- * Longer than the extension's own task timeout (12 min) plus its upload waits, so a slow post is
- * never handed out twice.
+ * Longer than the extension's own task timeout (25 min, incl. up to 3 upload attempts), so a slow
+ * post is never handed out twice.
  */
-export const LEASE_MINUTES = 30;
+export const LEASE_MINUTES = 40;
 export const MAX_ATTEMPTS = 3;
 /** TikTok Studio's description limit (caption + hashtags). */
 export const MAX_DESCRIPTION = 4000;
@@ -126,6 +126,34 @@ export interface SchedulerStatusDto {
   posts: ScheduledPostDto[];
 }
 
+/**
+ * The newest drop as the extension's confirmation screen shows it ("25 posts for Wed 10 Dec,
+ * 05:10–23:40"). Times are the plan (or the tasks' times once they exist), in ISO.
+ */
+export interface DropOverviewDto {
+  runId: string | null;
+  /** Local date the drop was made, and the local date its posts are planned on (the next day). */
+  runDate: string | null;
+  planDate: string | null;
+  timezone: string | null;
+  /** Posts of the drop (finished + still being made; unusable ones not counted). */
+  total: number;
+  /** Finished and not yet handled: what "Inplannen" would do now. */
+  toPlan: number;
+  /** Still being made: planned as soon as they are ready. */
+  inProgress: number;
+  scheduled: number;
+  drafts: number;
+  /** Failed: "Mislukte opnieuw proberen" gives them a fresh round. */
+  failed: number;
+  /** May be in TikTok already: check TikTok Studio, never tried again. */
+  unconfirmed: number;
+  /** Posts that can't be posted (a missing image or caption). */
+  unusable: number;
+  firstAt: string | null;
+  lastAt: string | null;
+}
+
 // ---- Connecting the extension (window messages on APP_URL/extension/connect) ----
 
 /** The extension's content script announces itself on the connect page. */
@@ -162,3 +190,37 @@ export type TaskResult =
       musicProblem?: string | null;
     }
   | { outcome: 'failed' | 'blocked'; step: string; error: string };
+
+// ---- The TikTok account this Ellie account schedules for ----
+
+/** GET: who is connected (Ellie + the linked TikTok account); PUT: link/replace; DELETE: unlink. */
+export const SCHEDULER_ACCOUNT_API = `${POST_SCHEDULER_API}/account`;
+
+export interface TikTokAccountDto {
+  /** Without "@", lower case. */
+  handle: string;
+  displayName: string | null;
+  confirmedAt: string;
+}
+
+export interface SchedulerAccountDto {
+  ellie: { name: string; email: string };
+  /** Null = not confirmed yet: the extension asks once before the first post. */
+  tiktok: TikTokAccountDto | null;
+}
+
+/** A TikTok handle as stored and compared: no "@", no spaces, lower case (TikTok handles ignore case). */
+export function normalizeHandle(handle: string): string {
+  return handle.trim().replace(/^@+/, '').trim().toLowerCase();
+}
+
+export function sameTikTokAccount(a: string, b: string): boolean {
+  return normalizeHandle(a) !== '' && normalizeHandle(a) === normalizeHandle(b);
+}
+
+/** What the extension says when Studio is logged in to another TikTok account than the linked one. */
+export function accountMismatchText(loggedIn: string, linked: string): string {
+  const seen = `@${normalizeHandle(loggedIn)}`;
+  const own = `@${normalizeHandle(linked)}`;
+  return `Je bent op TikTok ingelogd als ${seen}, maar dit Ellie-account plant in voor ${own}. Log in als ${own} of koppel een ander Ellie-account.`;
+}

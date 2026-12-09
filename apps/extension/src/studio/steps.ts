@@ -1,10 +1,10 @@
 import { postCaption, postHashtags, type PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
-import type { FinalClick, ScheduleRequest, StepResult, TaskImage } from '../messages';
+import type { FinalClick, ProgressPhase, ScheduleRequest, StepResult, TaskImage } from '../messages';
 import { descriptionComplete, missingFromDescription } from './description';
 import { hashtagList, suggestionToChoose } from './hashtag-list';
 import { cleanLinkName } from './link-name';
 import { nameScreen } from './name-screen';
-import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, sleep, topModal, visible, waitFor } from './dom';
+import { StepError, byText, click, editorText, fileFromBase64, pasteAtEnd, pasteText, pause, pressKey, setInputValue, pacedSleep, setPace, sleep, topModal, visible, waitFor } from './dom';
 import { dateLabelMatches, dayCellIndex, localSlot, monthSteps, parseCalendarTitle, type LocalSlot } from './schedule-time';
 import { LIBRARY_PLAYLISTS_URL, LIBRARY_PLAYLIST_URL, RECOMMEND_PATH, parsePlaylist, parsePlaylists, parseRecommended, playlistRequest, searchQuery, shuffled, trackLabel, type Track, type TrackList } from './music-source';
 import { STUDIO } from './selectors';
@@ -16,6 +16,12 @@ export const HASHTAG_LIST_WAIT_MS = 4_000;
 export const UPLOAD_WAIT_PER_IMAGE_MS = 30_000;
 /** After that, at most this long for TikTok's "photo stored" marker (a background tab may never show it). */
 export const UPLOAD_MARKER_MAX_MS = 60_000;
+/** Upload attempts in all: the first, then at most 2 fresh uploads (one photo at a time). */
+export const UPLOAD_ATTEMPTS = 3;
+/** Pause after each stored photo when uploading one at a time. */
+export const ONE_BY_ONE_PAUSE_MS = 3_000;
+/** The last check before the final click waits this long for photos TikTok is still storing. */
+const FINAL_PHOTO_CHECK_MS = 30_000;
 /** Times the description is written again when TikTok lost (part of) it. */
 const DESCRIPTION_ATTEMPTS = 3;
 
@@ -26,43 +32,76 @@ export type AnnounceFinalClick = (click: FinalClick) => Promise<void>;
  * Fills in one photo post in TikTok Studio and schedules it. Every step waits for its element and
  * fails with its own name, so a changed page says exactly where it broke. Never clicks "Post".
  */
-export async function schedulePost(
-  task: PostTaskDto,
-  images: TaskImage[],
-  testMode: boolean,
-  asDraft: boolean,
-  music: MusicChoice = 'off',
-  announce: AnnounceFinalClick = async () => undefined,
-): Promise<StepResult> {
+export interface PostOptions {
+  testMode: boolean;
+  asDraft: boolean;
+  music?: MusicChoice;
+  /** "Rustig uploaden": photos one at a time, and calmer pauses throughout. */
+  slowUpload?: boolean;
+  announce?: AnnounceFinalClick;
+  /** Where the post is (for the popup); never fails the post. */
+  onProgress?: (phase: ProgressPhase, uploadAttempt?: number) => void;
+}
+
+/** Pauses are this much longer with "Rustig uploaden". */
+export const SLOW_PACE = 1.8;
+
+export async function schedulePost(task: PostTaskDto, images: TaskImage[], options: PostOptions): Promise<StepResult> {
+  const { testMode, asDraft, music = 'off', slowUpload = false, announce = async () => undefined } = options;
+  const progress = (phase: ProgressPhase, uploadAttempt?: number) => {
+    try {
+      options.onProgress?.(phase, uploadAttempt);
+    } catch {
+      // Progress is only shown; it never stops a post.
+    }
+  };
   const caption = postCaption(task.caption);
   const hashtags = postHashtags(task.hashtags);
+  setPace(slowUpload ? SLOW_PACE : 1);
+  let uploadAttempts = 0;
   try {
     await ensureLoggedIn();
-    await upload(images);
+    await upload(images, {
+      slow: slowUpload,
+      onAttempt: (attempt) => {
+        uploadAttempts = attempt;
+        progress('upload', attempt);
+      },
+    });
+    progress('description');
     await step(() => ensureDescription(caption, hashtags));
     await step(markAiGenerated);
+    if (music !== 'off') progress('music');
     const sound: MusicOutcome = music === 'off' ? { track: null, problem: null } : await step(() => chooseMusic(music));
+    progress('product');
     const link: LinkOutcome = task.tiktokProductId
       ? await step(() => linkProduct(task.tiktokProductId!, task.productName))
       : { linked: false, problem: 'This product has no TikTok product id in Ellie (product page → TikTok Shop link)' };
+    progress('time');
     await step(() => setSchedule(localSlot(task.scheduledAt)));
     // Draft mode saves every post as a draft (planned time already set) for the seller to check.
     // Without its product link a post is always a draft (the seller adds the link and schedules it).
     const savedAs = asDraft || !link.linked ? 'draft' : 'scheduled';
     const musicResult = { music: sound.track ? trackLabel(sound.track) : null, musicProblem: sound.problem };
+    // Right before the click: the photos (exactly Ellie's number, all stored by TikTok) and the
+    // description are checked once more (TikTok may have redrawn the form and lost something),
+    // then the service worker hears that the post is about to be saved.
+    const prepare = async () => {
+      progress('saving');
+      await ensurePhotos(images.length);
+      await ensureDescription(caption, hashtags);
+    };
     if (testMode) {
-      await step(() => ensureDescription(caption, hashtags));
-      return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
+      await step(prepare);
+      return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts };
     }
-    // Right before the click: the description is checked once more (TikTok may have redrawn the
-    // form and lost it), then the service worker hears that the post is about to be saved.
-    const finalClick: FinalClick = { productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
-    const final: FinalStep = { prepare: () => ensureDescription(caption, hashtags), announce: () => announce(finalClick) };
+    const finalClick: FinalClick = { productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts };
+    const final: FinalStep = { prepare, announce: () => announce(finalClick) };
     await step(() => (savedAs === 'scheduled' ? confirmSchedule(final) : saveDraft(final)));
-    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult };
+    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts };
   } catch (error) {
-    if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message };
-    return { outcome: 'failed', step: 'unexpected', error: String(error instanceof Error ? error.message : error) };
+    if (error instanceof StepError) return { outcome: error.blocked ? 'blocked' : 'failed', step: error.step, error: error.message, uploadAttempts };
+    return { outcome: 'failed', step: 'unexpected', error: String(error instanceof Error ? error.message : error), uploadAttempts };
   }
 }
 
@@ -96,46 +135,193 @@ async function ensureLoggedIn(): Promise<void> {
   });
 }
 
-async function upload(images: TaskImage[]): Promise<void> {
-  if (!document.querySelector(STUDIO.fileInput)) {
+export interface UploadOptions {
+  /** "Rustig uploaden": every attempt one photo at a time (otherwise only the retries). */
+  slow: boolean;
+  /** Called when an attempt starts (1-based), for the popup's progress line. */
+  onAttempt?: (attempt: number) => void;
+}
+
+/**
+ * Puts the post's photos in the form and makes sure TikTok STORED every one of them; a post is
+ * never saved with fewer photos than Ellie has (a half carousel). The first attempt sends all
+ * photos at once (unless `slow`); when a photo isn't stored in time, every photo is removed and
+ * uploaded again one at a time, at most UPLOAD_ATTEMPTS attempts in all. Returns the attempts used;
+ * after the last one the post fails with the reason. A crashed Studio stays its own error.
+ */
+async function upload(images: TaskImage[], options: UploadOptions): Promise<number> {
+  let problem = '';
+  for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
+    options.onAttempt?.(attempt);
+    if (attempt > 1) await removePhotos();
+    const outcome = options.slow || attempt > 1 ? await uploadOneByOne(images) : await uploadAll(images);
+    if (!outcome) {
+      await pause(500, 900);
+      return attempt;
+    }
+    problem = outcome;
+  }
+  throw new StepError('upload', `${problem} (after ${UPLOAD_ATTEMPTS} upload attempts)`);
+}
+
+/** The photos in the form, how many TikTok stored, and the first one it didn't (1-based, 0 = none). */
+export function photoState(root: ParentNode = document): { count: number; stored: number; firstMissing: number; failedShown: boolean } {
+  const items = Array.from(root.querySelectorAll(STUDIO.photoItem));
+  const isStored = (item: Element) => (item.getAttribute('data-id') ?? '').includes(STUDIO.uploadedMarker);
+  const missing = items.findIndex((item) => !isStored(item));
+  return {
+    count: items.length,
+    stored: items.filter(isStored).length,
+    firstMissing: missing + 1,
+    failedShown: items.some((item) => !isStored(item) && item.querySelector(STUDIO.photoFailed) !== null),
+  };
+}
+
+/** Exactly `expected` photos, all stored by TikTok. */
+export function allPhotosStored(expected: number, root: ParentNode = document): boolean {
+  const state = photoState(root);
+  return state.count === expected && state.stored === expected;
+}
+
+/** Why the photos aren't complete, in one line (for the log and Ellie). */
+function photoProblem(expected: number): string {
+  const state = photoState();
+  if (state.count < expected) return `TikTok shows ${state.count} of the ${expected} photos`;
+  if (state.count > expected) return `TikTok shows ${state.count} photos, Ellie has ${expected}`;
+  const which = state.firstMissing > 0 ? `photo ${state.firstMissing} of ${expected}` : 'a photo';
+  return `TikTok didn’t store ${which}${state.failedShown ? ' (TikTok shows an upload error)' : ''}`;
+}
+
+function crashCheck(): void {
+  if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
+}
+
+/** The upload field: the empty upload page's, or the form's own (adds a photo). Never clicks a file dialog open. */
+async function photoInput(): Promise<HTMLInputElement | null> {
+  if (!document.querySelector(STUDIO.fileInput) && !document.querySelector(STUDIO.form)) {
     const tab = byText(document, STUDIO.photosTab, STUDIO.photosTabTexts);
     if (tab) click(tab);
     await pause();
   }
-  const input = await waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.fileInput), 'upload', 'The photo upload field wasn’t found');
+  return waitFor(() => document.querySelector<HTMLInputElement>(STUDIO.fileInput), 'upload', '', 20_000).catch(() => null);
+}
+
+function putFiles(input: HTMLInputElement, images: readonly TaskImage[]): void {
   const files = new DataTransfer();
   for (const image of images) files.items.add(fileFromBase64(image.name, image.type, image.base64));
   input.files = files.files;
   input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** All photos at once (the normal, fast way). Null = done; otherwise why not. */
+async function uploadAll(images: TaskImage[]): Promise<string | null> {
+  const input = await photoInput();
+  if (!input) return 'The photo upload field wasn’t found';
+  putFiles(input, images);
   // The form appears once TikTok has the photos, one item per photo.
-  await waitFor(
-    () => document.querySelector(STUDIO.form) && document.querySelectorAll(STUDIO.photoItem).length >= images.length,
-    'upload',
-    'TikTok didn’t accept the photos',
-    90_000,
-  );
-  // TikTok stores the photos after the form appears; filling in too early loses work (TikTok redraws
-  // the form). A fixed wait per photo, then a while longer for the "stored" marker, which in a
-  // background tab often shows late or not at all, so after that we go on. The Schedule button
-  // stays disabled until TikTok has the photos, and confirmSchedule waits for that too.
-  const settled = Date.now() + UPLOAD_WAIT_PER_IMAGE_MS * images.length;
-  while (Date.now() < settled) {
-    if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
-    await sleep(1000);
-  }
-  await waitFor(
+  const shown = await waitFor(
     () => {
-      if (studioCrashed()) throw new StepError('studio-crashed', 'TikTok Studio showed “Something went wrong” while uploading');
-      const items = Array.from(document.querySelectorAll(STUDIO.photoItem));
-      return items.length >= images.length && items.every((item) => (item.getAttribute('data-id') ?? '').includes(STUDIO.uploadedMarker));
+      crashCheck();
+      return document.querySelector(STUDIO.form) && photoState().count >= images.length;
     },
     'upload',
-    'The photos are still uploading',
-    UPLOAD_MARKER_MAX_MS,
+    '',
+    90_000,
   ).catch((error: unknown) => {
     if (error instanceof StepError && error.step === 'studio-crashed') throw error;
+    return false;
   });
-  await pause(500, 900);
+  if (!shown) return `TikTok didn’t accept the photos (${photoProblem(images.length)})`;
+  // TikTok stores the photos after the form appears; filling in too early loses work (TikTok redraws
+  // the form). A fixed wait per photo, then a while longer for the "stored" marker.
+  const settled = Date.now() + UPLOAD_WAIT_PER_IMAGE_MS * images.length;
+  while (Date.now() < settled) {
+    crashCheck();
+    if (allPhotosStored(images.length)) break;
+    await sleep(1000);
+  }
+  return (await storedWithin(images.length, UPLOAD_MARKER_MAX_MS)) ? null : photoProblem(images.length);
+}
+
+/**
+ * One photo at a time: each one stored before the next goes in, with a calm pause in between
+ * (slower computers, and every retry). Null = done; otherwise why not.
+ */
+async function uploadOneByOne(images: TaskImage[]): Promise<string | null> {
+  for (const [i, image] of images.entries()) {
+    const input = await photoInput();
+    if (!input) return `The upload field for photo ${i + 1} wasn’t found`;
+    putFiles(input, [image]);
+    const added = await waitFor(
+      () => {
+        crashCheck();
+        return document.querySelector(STUDIO.form) && photoState().count >= i + 1;
+      },
+      'upload',
+      '',
+      90_000,
+    ).catch((error: unknown) => {
+      if (error instanceof StepError && error.step === 'studio-crashed') throw error;
+      return false;
+    });
+    if (!added) return `TikTok didn’t accept photo ${i + 1} of ${images.length}`;
+    // The field must ADD a photo: one that replaced the previous ones would leave a half carousel.
+    if (photoState().count !== i + 1) return `TikTok shows ${photoState().count} photos after adding photo ${i + 1} of ${images.length}`;
+    if (!(await storedWithin(i + 1, UPLOAD_MARKER_MAX_MS + UPLOAD_WAIT_PER_IMAGE_MS))) {
+      return `TikTok didn’t store photo ${i + 1} of ${images.length}${photoState().failedShown ? ' (TikTok shows an upload error)' : ''}`;
+    }
+    await pacedSleep(ONE_BY_ONE_PAUSE_MS);
+    await pause();
+  }
+  return allPhotosStored(images.length) ? null : photoProblem(images.length);
+}
+
+/** Waits until exactly `count` photos are in the form and all stored. */
+async function storedWithin(count: number, timeoutMs: number): Promise<boolean> {
+  return waitFor(
+    () => {
+      crashCheck();
+      return allPhotosStored(count);
+    },
+    'upload',
+    '',
+    timeoutMs,
+  ).then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof StepError && error.step === 'studio-crashed') throw error;
+      return false;
+    },
+  );
+}
+
+/** Removes every photo from the form (last first), so the next attempt starts clean and in order. */
+async function removePhotos(): Promise<void> {
+  for (let guard = 0; guard < 20; guard++) {
+    crashCheck();
+    const items = Array.from(document.querySelectorAll(STUDIO.photoItem));
+    const last = items.at(-1);
+    if (!last) return;
+    const remove = last.querySelector(STUDIO.photoDelete);
+    if (!remove) throw new StepError('upload', 'A photo that TikTok didn’t store couldn’t be removed (no delete button)');
+    click(remove);
+    await pause(300, 600);
+    // TikTok may ask to confirm removing a photo; its primary button removes it (never posts).
+    const confirm = topModal(STUDIO.modal)?.querySelector(STUDIO.modalPrimary);
+    if (confirm) click(confirm);
+    const gone = await waitFor(() => photoState().count < items.length, 'upload', '', 10_000).catch(() => false);
+    if (!gone) throw new StepError('upload', 'A photo that TikTok didn’t store couldn’t be removed');
+  }
+  throw new StepError('upload', 'The photos couldn’t be removed for a new upload');
+}
+
+/**
+ * Right before the final click: exactly Ellie's number of photos, all stored. Waits a little for a
+ * late marker; otherwise the post fails here (before the click is announced, so it may be tried again).
+ */
+async function ensurePhotos(expected: number): Promise<void> {
+  if (await storedWithin(expected, FINAL_PHOTO_CHECK_MS)) return;
+  throw new StepError('photos', `Not saved: ${photoProblem(expected)}`);
 }
 
 function descriptionEditor(): Promise<HTMLElement> {

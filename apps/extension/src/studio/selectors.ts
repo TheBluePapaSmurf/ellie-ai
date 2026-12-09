@@ -13,11 +13,26 @@ export const STUDIO = {
   /** Shown on TikTok's login page instead of Studio. */
   loginHints: ['/login', 'passport'],
 
+  /**
+   * VERIFY (not captured yet): where Studio shows the logged-in account's @handle and name. Only
+   * used when the page data and TikTok's account endpoint give nothing (studio/account.ts).
+   */
+  accountHandle: '[data-e2e="profile-unique-id"], [data-e2e="user-unique-id"], [class*="uniqueId"], [class*="UniqueId"], [data-unique-id]',
+  accountName: '[data-e2e="profile-nickname"], [data-e2e="user-nickname"], [class*="nickname"], [class*="Nickname"]',
+
   /** The post form (after the photos are uploaded). */
   form: '[data-e2e="caption_container"]',
   /** One per photo; `data-id` holds TikTok's stored image ("…tos-…") once the upload is done. */
   photoItem: '[class*="photoItem-"]',
   uploadedMarker: 'tos-',
+  /** The photo's trash button (fixture: `deleteButton-…`, aria-label "Delete photo"). */
+  photoDelete: '[class*="deleteButton-"]',
+  /**
+   * VERIFY: how TikTok shows a photo it couldn't store (not captured yet). Guessed from TikTok's
+   * class naming, so it is ONLY used to word the reason: a photo counts as failed when it lacks the
+   * stored marker after the wait, never because of this selector.
+   */
+  photoFailed: '[class*="error-"], [class*="Error-"], [class*="fail"], [class*="Fail"], [class*="retry"], [class*="Retry"]',
   description: '[data-e2e="caption_container"] .public-DraftEditor-content[contenteditable="true"]',
 
   aiContentSwitch: '[data-e2e="aigc_container"] input[role="switch"]',

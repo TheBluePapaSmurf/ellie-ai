@@ -39,7 +39,7 @@ export const dailyMessages = {
       enabledHint: 'Uses your credits. When you don’t have enough credits, that day is skipped.',
       productCount: 'Products per day',
       productCountHint: 'Exactly this many products per drop. Extra products go first, then favourites, then the rest; favourites take turns too when there are more than fit.',
-      runHour: 'Ready from',
+      runHour: 'Starts at',
       startBy: 'Start',
       startByOptions: { hour: 'At the time below', extension: 'By the Chrome extension' },
       startByHint: {

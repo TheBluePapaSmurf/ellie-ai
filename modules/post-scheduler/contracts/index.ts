@@ -27,3 +27,14 @@ export type TaskResultInput = z.infer<typeof TaskResultInput>;
  */
 export const ClaimInput = z.object({ now: z.boolean().optional(), retry: z.boolean().optional() }).default({});
 export type ClaimInput = z.infer<typeof ClaimInput>;
+
+/** Confirms (or replaces) the TikTok account this Ellie account schedules for. */
+export const LinkTikTokAccountInput = z.object({
+  handle: z
+    .string()
+    .trim()
+    .transform((handle) => handle.replace(/^@+/, '').toLowerCase())
+    .pipe(z.string().regex(/^[a-z0-9._]{2,30}$/, 'Not a TikTok handle')),
+  displayName: z.string().trim().max(100).nullish(),
+});
+export type LinkTikTokAccountInput = z.infer<typeof LinkTikTokAccountInput>;

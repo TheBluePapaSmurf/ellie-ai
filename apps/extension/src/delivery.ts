@@ -27,12 +27,13 @@ export function leftForm(url: string | undefined, page: StudioPage | null): bool
 export function outcomeAfterLostContact(finalClick: FinalClick | null, left: boolean, reason: string): StepResult {
   if (!finalClick) return { outcome: 'blocked', step: 'tab', error: reason };
   if (left) {
-    const { productLinked, linkProblem, savedAs, music, musicProblem } = finalClick;
-    return { outcome: 'scheduled', productLinked, linkProblem, savedAs, music, musicProblem };
+    const { productLinked, linkProblem, savedAs, music, musicProblem, uploadAttempts } = finalClick;
+    return { outcome: 'scheduled', productLinked, linkProblem, savedAs, music, musicProblem, uploadAttempts };
   }
   return {
     outcome: 'failed',
     step: 'unconfirmed',
+    uploadAttempts: finalClick.uploadAttempts,
     error: `Contact with TikTok Studio was lost right after “${finalClick.savedAs === 'draft' ? 'Save draft' : 'Schedule'}”. Check TikTok Studio: Ellie won’t try this post again.`,
   };
 }

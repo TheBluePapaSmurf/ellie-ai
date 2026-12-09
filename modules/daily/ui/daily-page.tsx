@@ -44,13 +44,15 @@ export interface DailyPageProps {
   renderAvatarPicker: (value: string | null, onChange: (avatarId: string | null, isSelf?: boolean) => void) => ReactNode;
   /** Optional: the post's TikTok scheduling status (plugged in by the page). */
   renderEntryStatus?: (entryId: string) => ReactNode;
+  /** Optional: one line on the drop's TikTok scheduling (plugged in by the page). */
+  renderDropStatus?: (run: DailyRunDto) => ReactNode;
 }
 
 const LANGUAGES = ['nl', 'en', 'de', 'fr'] as const;
 const panel = 'flex flex-col gap-5 rounded-[var(--radius-panel)] bg-surface p-6 ring-1 ring-line';
 const selectClass = 'h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] text-ink ring-1 ring-line ring-inset';
 
-export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealEditor, renderEntryStatus }: DailyPageProps) {
+export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealEditor, renderEntryStatus, renderDropStatus }: DailyPageProps) {
   const t = useTranslations('daily');
   return (
     <div className="flex flex-col gap-10">
@@ -67,7 +69,7 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealE
         <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
         <Pins renderProductPicker={renderProductPicker} renderDealEditor={renderDealEditor} />
       </div>
-      <TodayFeed renderEntryStatus={renderEntryStatus} />
+      <TodayFeed renderEntryStatus={renderEntryStatus} renderDropStatus={renderDropStatus} />
     </div>
   );
 }
@@ -370,7 +372,7 @@ function describeDeal(pin: DailyPinDto, priceCents: number | null, language: Car
 
 // ---------- feed ----------
 
-function TodayFeed({ renderEntryStatus }: Pick<DailyPageProps, 'renderEntryStatus'>) {
+function TodayFeed({ renderEntryStatus, renderDropStatus }: Pick<DailyPageProps, 'renderEntryStatus' | 'renderDropStatus'>) {
   const t = useTranslations('daily.feed');
   const today = useDailyToday();
   const schedule = useDailySchedule();
@@ -386,6 +388,7 @@ function TodayFeed({ renderEntryStatus }: Pick<DailyPageProps, 'renderEntryStatu
       </div>
       {today.isPending ? <p className="text-ink-muted">…</p> : null}
       {today.isSuccess && !run ? <p className="text-ink-muted">{t('none')}</p> : null}
+      {run && renderDropStatus ? renderDropStatus(run) : null}
       {run ? <RunView run={run} renderEntryStatus={renderEntryStatus} /> : null}
     </section>
   );
