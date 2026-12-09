@@ -10,7 +10,8 @@ import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
-import { AdminUsersQuery, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto } from '../contracts';
+import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type OverchargeReportDto } from '../contracts';
+import { tallyOvercharge } from '../domain/overcharge';
 import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
 
 /** Admin console API. Reads other modules only through their stats/admin ports. */
@@ -45,6 +46,32 @@ class AdminController {
         return { ...u, customPlan: planBy.get(u.id) ?? null, subscription: sub ? { planKey: sub.planKey, status: sub.status } : null };
       }),
       nextCursor: page.nextCursor,
+    };
+  }
+
+  /** Custom-plan customers: charged since OVERCHARGE_SINCE versus their real token cost + 5%. Read-only. */
+  @Get('users/overcharge')
+  async overcharge(): Promise<OverchargeReportDto> {
+    const charges = await this.customPlans.capturedSince(new Date(`${OVERCHARGE_SINCE}T00:00:00Z`));
+    const [tokens, models] = await Promise.all([
+      this.generation.itemTokens(charges.map((c) => c.itemId)),
+      this.models.list({ includeDisabled: true }),
+    ]);
+    const tallies = tallyOvercharge(charges, tokens, new Map(models.map((m) => [m.key, m])));
+    const users = new Map((await this.directory.findMany(tallies.map((t) => t.userId))).map((u) => [u.id, u]));
+    const eur = (micros: number) => Math.round(micros / 10_000) / 100;
+    return {
+      since: OVERCHARGE_SINCE,
+      rows: tallies.map((t) => ({
+        userId: t.userId,
+        name: users.get(t.userId)?.name ?? null,
+        email: users.get(t.userId)?.email ?? null,
+        images: t.images,
+        chargedEur: eur(t.chargedMicros),
+        fairEur: eur(t.fairMicros),
+        differenceEur: eur(t.chargedMicros - t.fairMicros),
+        estimatedImages: t.estimatedImages,
+      })),
     };
   }
 

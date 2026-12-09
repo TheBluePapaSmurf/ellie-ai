@@ -54,3 +54,30 @@ export interface AdminUsersPageDto {
 }
 
 export const ADMIN_USERS_API = '/api/admin/users';
+
+// ---- Custom plans: overcharged since the margin was dropped (read-only check) ----
+
+/** Charges from this day on are compared (user decision 2026-12-09). */
+export const OVERCHARGE_SINCE = '2026-12-08';
+
+export interface OverchargeRowDto {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  images: number;
+  /** What was charged, € excl. VAT. */
+  chargedEur: number;
+  /** Real token cost × the charge's rate × 1.05, € excl. VAT. */
+  fairEur: number;
+  /** charged − fair (negative = charged less than tokens + 5%). */
+  differenceEur: number;
+  /** Images without token counts, priced at the model's typical call. */
+  estimatedImages: number;
+}
+
+export interface OverchargeReportDto {
+  since: string;
+  rows: OverchargeRowDto[];
+}
+
+export const ADMIN_OVERCHARGE_API = '/api/admin/users/overcharge';

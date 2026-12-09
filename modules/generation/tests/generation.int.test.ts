@@ -25,6 +25,7 @@ import { GenerationService } from '../api/generation.service';
 import type { AvatarSource, CreateCarouselInput, CreateGenerationInput } from '../contracts';
 import { GenerationProcessor } from '../server/generation-processor';
 import { JobViews } from '../server/job-views';
+import { PrismaGenerationStats } from '../server/generation-stats';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 
@@ -710,9 +711,9 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const FLASH_MICROS = 85_050;
     /** What's held up front: the estimate ($0.09 history or typical call) + 20% headroom. */
     const HOLD_MICROS = Math.round(FLASH_MICROS * 1.2);
-    const customUser = async (terms: { marginBps?: number; monthlyCapCents?: number | null } = {}) => {
+    const customUser = async (terms: { monthlyCapCents?: number | null } = {}) => {
       const user = newUser();
-      await db.customPlan.create({ data: { userId: user, marginBps: terms.marginBps ?? 0, monthlyCapCents: terms.monthlyCapCents ?? null, assignedBy: 'test-admin' } });
+      await db.customPlan.create({ data: { userId: user, monthlyCapCents: terms.monthlyCapCents ?? null, assignedBy: 'test-admin' } });
       return user;
     };
     const charges = (user: string) => db.usageCharge.findMany({ where: { userId: user }, orderBy: { createdAt: 'asc' } });
@@ -766,11 +767,11 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       expect((await charges(user)).filter((c) => c.status === 'released')).toHaveLength(4);
     });
 
-    it('applies the margin, and refuses (creating nothing) above the monthly cap', async () => {
-      const user = await customUser({ marginBps: 1000, monthlyCapCents: 20 }); // +10%, €0.20 a month
+    it('holds at cost + 5% (no margin), and refuses (creating nothing) above the monthly cap', async () => {
+      const user = await customUser({ monthlyCapCents: 20 }); // €0.20 a month
       const { service } = setup(new FakeImageAdapter());
       await service.create(user, input());
-      expect((await charges(user))[0]!.priceMicros).toBe(Math.round(HOLD_MICROS * 1.1));
+      expect((await charges(user))[0]).toMatchObject({ priceMicros: HOLD_MICROS, marginBps: 0 });
       const error = await service.create(user, input(2)).catch((e: unknown) => e);
       expect((error as AppError).code).toBe('PAYMENT_REQUIRED');
       expect((error as AppError).details).toMatchObject({ reason: 'monthly_cap' });
@@ -813,6 +814,13 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
         ['captured', FLASH_MICROS],
         ['captured', FLASH_MICROS],
       ]);
+
+      // The admin's overcharge check reads the tokens of each billed item's succeeded attempt.
+      const billed = (await charges(user)).map((c) => c.id);
+      const tokens = await new PrismaGenerationStats(db).itemTokens(billed);
+      expect(tokens).toHaveLength(2);
+      for (const row of tokens) expect(row).toMatchObject({ modelKey: model.key, delivery: 'direct', inputTokens: expect.any(Number), outputTokens: expect.any(Number) });
+      expect(await new PrismaGenerationStats(db).itemTokens([])).toEqual([]);
     });
 
     it('a model without a cost price can’t be used on a custom plan', async () => {

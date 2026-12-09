@@ -5,8 +5,8 @@ import { z } from 'zod';
  *
  * A custom plan (assigned by an admin) replaces credits with pay-as-you-go at cost: every
  * generation item is recorded as a usage charge priced at the provider cost converted to euros,
- * plus 5% cloud overhead, plus an optional margin per customer. There's no balance limit, only an
- * optional monthly cap. Billing invoices the captured charges once a month through Stripe.
+ * plus 5% cloud overhead (user decision 2026-12-09: no margin per customer any more). There's no
+ * balance limit, only an optional monthly cap. Billing invoices the captured charges once a month through Stripe.
  */
 
 /** Cloud cost on top of the provider cost (Cloud Run, storage, thumbnails, uncertain retries). */
@@ -15,13 +15,14 @@ export const CLOUD_OVERHEAD = 0.05;
 export interface UsagePricing {
   /** Euros per US dollar (provider prices are in USD). */
   fxRate: number;
-  /** Margin on top of cost in basis points (0 = at cost). */
-  marginBps: number;
 }
 
-/** Price of one item in micro-euros (€ × 1e6), excl. VAT. Single source for API, worker and Studio. */
+/**
+ * Price of one item in micro-euros (€ × 1e6), excl. VAT: the real AI cost (tokens) in euros plus 5%
+ * for hosting. Single source for API, worker and Studio.
+ */
 export function usagePriceMicros(providerCostUsd: number, pricing: UsagePricing): number {
-  return Math.round(providerCostUsd * pricing.fxRate * (1 + CLOUD_OVERHEAD) * (1 + pricing.marginBps / 10_000) * 1_000_000);
+  return Math.round(providerCostUsd * pricing.fxRate * (1 + CLOUD_OVERHEAD) * 1_000_000);
 }
 
 export const microsToEur = (micros: number): number => micros / 1_000_000;
@@ -50,7 +51,6 @@ export interface ModelPriceDto {
 
 export interface CustomPlanUsageDto {
   active: boolean;
-  marginPct: number;
   monthlyCapEur: number | null;
   /** UTC month this summary covers, e.g. "2026-12". */
   month: string;
@@ -70,7 +70,6 @@ export const CUSTOM_PLAN_QUERY_KEY = ['custom-plan', 'usage'] as const;
 // ---- Admin ----
 
 export const AssignCustomPlanInput = z.object({
-  marginPct: z.number().min(0).max(100),
   /** Null = no monthly cap. */
   monthlyCapEur: z.number().positive().max(1_000_000).nullable(),
 });
@@ -78,7 +77,6 @@ export type AssignCustomPlanInput = z.infer<typeof AssignCustomPlanInput>;
 
 export interface AdminCustomPlanDto {
   userId: string;
-  marginPct: number;
   monthlyCapEur: number | null;
   /** Billed + in progress this UTC month. */
   monthSpentEur: number;
@@ -87,9 +85,24 @@ export interface AdminCustomPlanDto {
 
 export const adminCustomPlanPath = (userId: string): string => `/api/admin/users/${encodeURIComponent(userId)}/custom-plan`;
 
+/** A captured (billed or to be billed) charge, as the admin's overcharge check reads it. */
+export interface CapturedChargeRow {
+  itemId: string;
+  userId: string;
+  modelKey: string;
+  /** What the customer was charged, micro-euros excl. VAT. */
+  priceMicros: number;
+  /** The rate the charge was priced at. */
+  fxRate: number;
+  /** The margin it carried (history: 0 since 2026-12-09). */
+  marginBps: number;
+}
+
 /** Read port for the admin users list. */
 export interface CustomPlanDirectory {
   forUsers(userIds: readonly string[]): Promise<AdminCustomPlanDto[]>;
+  /** Every captured charge created since `since` (admin overcharge check; read-only). */
+  capturedSince(since: Date): Promise<CapturedChargeRow[]>;
 }
 
 export const CUSTOM_PLAN_DIRECTORY = Symbol('CUSTOM_PLAN_DIRECTORY');
@@ -115,7 +128,7 @@ export interface UsageChargeReader {
 
 export const USAGE_CHARGE_READER = Symbol('USAGE_CHARGE_READER');
 
-/** The user's price for a provider cost (cost × rate × 1.05 × margin); null = not on a custom plan. */
+/** The user's price for a provider cost (cost × rate × 1.05); null = not on a custom plan. */
 export interface UsagePricer {
   priceEur(userId: string, providerCostUsd: number): Promise<number | null>;
 }

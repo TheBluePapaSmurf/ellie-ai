@@ -8,8 +8,6 @@ export function withinCap(capCents: number | null, usedMicros: number, addMicros
   return usedMicros + addMicros <= capCents * CENT_MICROS;
 }
 
-export const bpsToPct = (bps: number): number => bps / 100;
-export const pctToBps = (pct: number): number => Math.round(pct * 100);
 export const eurToCents = (eur: number): number => Math.round(eur * 100);
 
 /** What a captured charge costs: the real price, never more than the hold (the estimate shown up front). */

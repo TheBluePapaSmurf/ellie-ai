@@ -1,11 +1,11 @@
 'use client';
 
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { adminCustomPlanPath, type AdminCustomPlanDto, type AssignCustomPlanInput } from '@ellie/mod-custom-plans/contracts';
 import { ApiError, Button, FormError, apiFetch, cn } from '@ellie/ui';
-import { ADMIN_USERS_API, type AdminUserDto, type AdminUsersPageDto } from '../contracts';
+import { ADMIN_OVERCHARGE_API, ADMIN_USERS_API, OVERCHARGE_SINCE, type AdminUserDto, type AdminUsersPageDto, type OverchargeReportDto } from '../contracts';
 
 const USERS_KEY = ['admin', 'users'] as const;
 
@@ -36,6 +36,7 @@ export function AdminUsers() {
   return (
     <div className="flex flex-col gap-6">
       <p className="max-w-3xl text-ink-muted">{t('intro')}</p>
+      <OverchargeCheck />
       <label className="flex max-w-md flex-col gap-1 text-sm">
         <span className="text-ink-muted">{t('search')}</span>
         <input
@@ -59,6 +60,76 @@ export function AdminUsers() {
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/** Custom-plan customers: what they were charged since OVERCHARGE_SINCE versus tokens + 5%. */
+function OverchargeCheck() {
+  const t = useTranslations('admin.users.overcharge');
+  const format = useFormatter();
+  const [open, setOpen] = useState(false);
+  const report = useQuery({
+    queryKey: ['admin', 'overcharge'],
+    queryFn: () => apiFetch<OverchargeReportDto>(ADMIN_OVERCHARGE_API),
+    enabled: open,
+  });
+  const since = format.dateTime(new Date(`${OVERCHARGE_SINCE}T00:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const eur = (value: number) => format.number(value, { style: 'currency', currency: 'EUR' });
+  const rows = report.data?.rows ?? [];
+  const sum = (pick: (r: (typeof rows)[number]) => number) => Math.round(rows.reduce((s, r) => s + pick(r), 0) * 100) / 100;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <Button size="sm" variant="secondary" className="self-start" onClick={() => setOpen(!open)}>
+        {open ? t('hide') : t('show', { since })}
+      </Button>
+      {open ? (
+        <div className="flex flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-4 ring-1 ring-line">
+          <p className="max-w-3xl text-sm text-ink-muted">{t('intro', { since })}</p>
+          {report.isError ? <FormError message={report.error instanceof ApiError ? report.error.message : String(report.error)} /> : null}
+          {report.isSuccess && rows.length === 0 ? <p className="text-sm text-ink-muted">{t('none', { since })}</p> : null}
+          {rows.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm tabular-nums">
+                <thead className="text-left text-ink-muted">
+                  <tr>
+                    <th className="py-2 pr-4 font-medium">{t('customer')}</th>
+                    <th className="py-2 pr-4 text-right font-medium">{t('images')}</th>
+                    <th className="py-2 pr-4 text-right font-medium">{t('charged')}</th>
+                    <th className="py-2 pr-4 text-right font-medium">{t('fair')}</th>
+                    <th className="py-2 text-right font-medium">{t('difference')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.userId} className="border-t border-line align-top">
+                      <td className="py-2 pr-4">
+                        <span className="block font-medium">{row.name ?? row.userId}</span>
+                        {row.email ? <span className="block text-ink-muted">{row.email}</span> : null}
+                        {row.estimatedImages > 0 ? <span className="block text-xs text-ink-muted">{t('estimated', { count: row.estimatedImages })}</span> : null}
+                      </td>
+                      <td className="py-2 pr-4 text-right">{row.images}</td>
+                      <td className="py-2 pr-4 text-right">{eur(row.chargedEur)}</td>
+                      <td className="py-2 pr-4 text-right">{eur(row.fairEur)}</td>
+                      <td className={cn('py-2 text-right font-medium', row.differenceEur > 0 && 'text-danger')}>{eur(row.differenceEur)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-line font-medium">
+                    <td className="py-2 pr-4">{t('total')}</td>
+                    <td className="py-2 pr-4 text-right">{rows.reduce((s, r) => s + r.images, 0)}</td>
+                    <td className="py-2 pr-4 text-right">{eur(sum((r) => r.chargedEur))}</td>
+                    <td className="py-2 pr-4 text-right">{eur(sum((r) => r.fairEur))}</td>
+                    <td className="py-2 text-right">{eur(sum((r) => r.differenceEur))}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -87,7 +158,6 @@ function UserRow({ user }: { user: AdminUserDto }) {
             {t('terms', {
               spent: format.number(plan.monthSpentEur, { style: 'currency', currency: 'EUR' }),
               cap: plan.monthlyCapEur === null ? t('noCap') : format.number(plan.monthlyCapEur, { style: 'currency', currency: 'EUR' }),
-              margin: plan.marginPct,
             })}
           </span>
         ) : null}
@@ -103,7 +173,6 @@ function UserRow({ user }: { user: AdminUserDto }) {
 function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | null; warnSubscription: boolean; onDone: () => void }) {
   const t = useTranslations('admin.users');
   const queryClient = useQueryClient();
-  const [margin, setMargin] = useState(String(props.plan?.marginPct ?? 0));
   const [cap, setCap] = useState(props.plan?.monthlyCapEur == null ? '' : String(props.plan.monthlyCapEur));
   const [error, setError] = useState<string | null>(null);
   const done = () => {
@@ -124,11 +193,9 @@ function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | nu
 
   const submit = () => {
     setError(null);
-    const marginPct = Number(margin.replace(',', '.'));
     const capEur = cap.trim() === '' ? null : Number(cap.replace(',', '.'));
-    if (!Number.isFinite(marginPct) || marginPct < 0 || marginPct > 100) return setError(t('invalidMargin'));
     if (capEur !== null && (!Number.isFinite(capEur) || capEur <= 0)) return setError(t('invalidCap'));
-    save.mutate({ marginPct, monthlyCapEur: capEur });
+    save.mutate({ monthlyCapEur: capEur });
   };
   const busy = save.isPending || remove.isPending;
 
@@ -136,10 +203,6 @@ function CustomPlanEditor(props: { userId: string; plan: AdminCustomPlanDto | nu
     <div className="flex flex-col gap-3 border-t border-line pt-3">
       <p className="text-sm text-ink-muted">{t('explain')}</p>
       <div className="flex flex-wrap gap-4">
-        <label className="flex w-40 flex-col gap-1 text-sm">
-          <span className="text-ink-muted">{t('margin')}</span>
-          <input inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} className="h-10 rounded-[var(--radius-control)] px-3 ring-1 ring-line ring-inset tabular-nums" />
-        </label>
         <label className="flex w-48 flex-col gap-1 text-sm">
           <span className="text-ink-muted">{t('cap')}</span>
           <input inputMode="decimal" value={cap} placeholder={t('noCap')} onChange={(e) => setCap(e.target.value)} className="h-10 rounded-[var(--radius-control)] px-3 ring-1 ring-line ring-inset tabular-nums" />

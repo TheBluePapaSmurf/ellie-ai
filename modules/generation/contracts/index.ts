@@ -564,6 +564,17 @@ export interface GenerationStats {
   dailyVolume(since: Date): Promise<DailyVolumeRow[]>;
   durations(since: Date): Promise<{ avgMs: number | null; p95Ms: number | null }>;
   errorCodes(since: Date): Promise<{ code: string; count: number }[]>;
+  /** The tokens of each item's succeeded attempt (what the provider billed for the image the user got). */
+  itemTokens(itemIds: readonly string[]): Promise<ItemTokensRow[]>;
+}
+
+export interface ItemTokensRow {
+  itemId: string;
+  modelKey: string;
+  delivery: Delivery;
+  /** Null when the provider reported no token counts for that attempt. */
+  inputTokens: number | null;
+  outputTokens: number | null;
 }
 
 export const GENERATION_STATS = Symbol('GENERATION_STATS');
