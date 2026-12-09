@@ -488,10 +488,10 @@ export interface DailyPostResult {
 /** Post-template slides are portrait 9:16 (TikTok photo mode). */
 export const POST_ASPECT_RATIO = '9:16';
 
-/** A chat is a phone screenshot: 9:16 when the model offers it. */
-export const DAILY_CHAT_ASPECT_RATIO = '9:16';
+/** Daily Drop chats are 3:4 too (user decision 2026-12-09: every Daily Drop image is 3:4). */
+export const DAILY_CHAT_ASPECT_RATIO = '3:4';
 
-/** Daily Drop images (and carousel slides) are portrait 3:4 when the model offers it. */
+/** Daily Drop images, posts (all slides) and carousel slides are portrait 3:4 when the model offers it. */
 export const DAILY_ASPECT_RATIO = '3:4';
 
 /** At most this many products in one Daily Drop job (Studio bulk allows fewer). */

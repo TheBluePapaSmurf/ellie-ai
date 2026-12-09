@@ -153,4 +153,13 @@ describe('postLayers', () => {
     const { layers } = postLayers({ layout: 'collage-labels', texts: TEXTS['collage-labels'], swipeArrow: false }, '9:16');
     expect(layers.map((l) => Math.floor(l.y * 3))).toEqual([0, 1, 2]);
   });
+
+  it('3:4 (Daily Drops): the copy and button may go lower, the bottom tenth stays free', () => {
+    const content: PostSlideContent = { layout: 'caption-bottom', texts: TEXTS['caption-bottom'], cta: 'Haal hem nu', swipeArrow: false };
+    const tall = postLayers(content, '9:16').layers.find((l) => l.role === 'cta')!;
+    const daily = postLayers(content, '3:4').layers.find((l) => l.role === 'cta')!;
+    expect(tall.y).toBeLessThan(0.8);
+    expect(daily.y).toBeGreaterThan(tall.y + 0.05);
+    expect(daily.y).toBeLessThan(0.9);
+  });
 });

@@ -141,6 +141,41 @@
   },
   {
     "category": "safe-areas",
+    "key": "tiktok-3-4",
+    "version": 2,
+    "label": "TikTok 3:4",
+    "promptFragment": "Keep the product, any face and all important details away from the bottom tenth of the image and the right-hand edge, where the app shows its caption and buttons. The photo itself fills the entire frame from edge to edge.",
+    "data": {
+      "platform": "tiktok",
+      "aspectRatio": "3:4",
+      "describe": "the bottom tenth and the right-hand edge",
+      "safeArea": {
+        "x": 0.05,
+        "y": 0.03,
+        "w": 0.8,
+        "h": 0.87
+      },
+      "unsafeZones": [
+        {
+          "name": "right-rail",
+          "x": 0.86,
+          "y": 0.2,
+          "w": 0.14,
+          "h": 0.7
+        },
+        {
+          "name": "caption",
+          "x": 0,
+          "y": 0.9,
+          "w": 1,
+          "h": 0.1
+        }
+      ]
+    },
+    "sortOrder": 2
+  },
+  {
+    "category": "safe-areas",
     "key": "instagram-story-9-16",
     "version": 1,
     "label": "Instagram Story 9:16",
