@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AdminApiModule } from '@ellie/mod-admin/api';
+import { AiUsageApiModule } from '@ellie/mod-ai-usage/api';
 import { AuthApiModule } from '@ellie/mod-auth/api';
 import { AvatarsApiModule } from '@ellie/mod-avatars/api';
 import { BillingApiModule } from '@ellie/mod-billing/api';
@@ -66,6 +67,7 @@ export class AppModule {
         CustomPlansApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         MediaApiModule,
         EditorApiModule,
+        AiUsageApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         AiModule.forRoot(env),
         GenerationApiModule,
         AvatarsApiModule,

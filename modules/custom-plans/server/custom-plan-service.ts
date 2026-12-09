@@ -1,7 +1,7 @@
 import { NotFoundError } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
 import type { UserDirectory } from '@ellie/mod-auth/contracts';
-import { costPerImageUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { estimatedImageCostUsd, type ModelSource } from '@ellie/mod-models/contracts';
 import {
   microsToEur,
   monthStartUtc,
@@ -132,14 +132,16 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         eur: round2(microsToEur(line.totalMicros)),
       })),
       prices: models.flatMap((m) => {
-        const cost = costPerImageUsd(m);
-        if (cost === null) return [];
+        // A typical image: what's actually billed comes from each image's own tokens.
+        const direct = estimatedImageCostUsd(m, 'direct');
+        const batch = estimatedImageCostUsd(m, 'batch');
+        if (direct === null || batch === null) return [];
         return [
           {
             modelKey: m.key,
             displayName: m.displayName,
-            directEur: round4(microsToEur(usagePriceMicros(cost, pricing))),
-            batchEur: round4(microsToEur(usagePriceMicros(cost / 2, pricing))),
+            directEur: round4(microsToEur(usagePriceMicros(direct, pricing))),
+            batchEur: round4(microsToEur(usagePriceMicros(batch, pricing))),
           },
         ];
       }),

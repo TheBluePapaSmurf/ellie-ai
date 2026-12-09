@@ -68,6 +68,7 @@ export class BrandStyleService implements BrandStyleProvider {
       request: this.analyst.request({ product, measuredColors: combinePalettes(palettes) }),
       images: photos.map((data) => ({ mimeType: 'image/webp', data })),
       temperature: 0.3,
+      meta: { userId: product.userId, kind: 'brand-style' },
       parse: (json) => this.analyst.parse(json),
       notSetUp: 'House style detection isn’t set up yet. Ask an admin to enable a text model.',
       unavailable: 'The house style couldn’t be detected right now. Try again in a moment.',

@@ -1,0 +1,24 @@
+{
+  "name": "@ellie/mod-ai-usage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI usage: every AI call the provider bills (images, text, voice) with its tokens and cost, priced from the model's token rates.",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./api": "./api/index.ts",
+    "./server": "./server/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ellie/ai-providers": "workspace:*",
+    "@ellie/core": "workspace:*",
+    "@ellie/db": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
+    "@ellie/nest-kit": "workspace:*",
+    "@ellie/observability": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "zod": "^4.6.7"
+  }
+}

@@ -12,16 +12,16 @@ export type OverviewQuery = z.infer<typeof OverviewQuery>;
 export interface ModelOverviewRow extends ModelUsageRow {
   displayName: string;
   successRate: number | null;
-  costPerImageUsd: number | null;
-  /** Succeeded + uncertain attempts × cost per image (uncertain ones may have been billed). */
-  estimatedCostUsd: number | null;
+  /** What this model's calls cost at the provider (from tokens; uncertain ones estimated). */
+  costUsd: number | null;
 }
 
 export interface AdminOverviewDto {
   days: number;
   users: { total: number; new: number };
   images: { succeeded: number; failed: number; successRate: number | null; avgMs: number | null; p95Ms: number | null };
-  estimatedProviderCostUsd: number | null;
+  /** Every AI call in the period (images, text, voice), from tokens. */
+  providerCostUsd: number;
   uncertainAttempts: number;
   credits: { granted: number; captured: number; expired: number };
   subscriptions: SubscriptionCount[];

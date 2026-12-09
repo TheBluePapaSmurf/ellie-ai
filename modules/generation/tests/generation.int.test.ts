@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeImageAdapter, ProviderAdapterRegistry, type ProviderErrorKind } from '@ellie/ai-providers';
 import { AppError, InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
+import { PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
@@ -41,13 +42,21 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     source: 'edited' as const,
   };
   const imageId = newId();
-  // GPT Image 2.5 Flare, pinned to 1 credit and $0.09 per image so the ledger and at-cost arithmetic
-  // don't follow price changes.
+  // GPT Image 2.5 Flare, pinned to 1 credit and to token prices that make both a typical call and the
+  // fake adapter's tokens (1,100 in / 250 out) cost $0.09 ($0.045 batch), so the ledger and at-cost
+  // arithmetic don't follow price changes.
   const seedModel = loadSeedModels().find((m) => m.key === 'openai-gpt-image-2-5-flare')!;
   const model = {
     ...seedModel,
     qualityOptions: seedModel.qualityOptions.map((q) => ({ ...q, creditCost: 1 })),
-    params: { ...seedModel.params, costPerImageUsd: 0.09 },
+    params: {
+      ...seedModel.params,
+      costs: {
+        direct: { textInput: 50, imageInput: 50, audioInput: 0, output: 140 },
+        batch: { textInput: 25, imageInput: 25, audioInput: 0, output: 70 },
+        typical: { inputTokens: 1_100, outputTokens: 250 },
+      },
+    },
   };
 
   const modelsSource: ModelSource = {
@@ -101,6 +110,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const processor = new GenerationProcessor({
       db,
       ledger,
+      aiCalls: new PrismaAiCallLog({ db, models, fxRate: 0.9, logger: createLogger({ service: 'test', level: 'silent' }) }),
       media: mediaWriter,
       overlay,
       // Measured focus (fake): the head in the upper middle, the product below it.
@@ -710,8 +720,18 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
         await processor.process(it.id);
         await processor.process(it.id); // duplicate delivery: still billed once
       }
-      expect((await charges(user)).map((c) => c.status)).toEqual(['captured', 'captured']);
+      expect((await charges(user)).map((c) => [c.status, c.priceMicros])).toEqual([
+        ['captured', FLASH_MICROS],
+        ['captured', FLASH_MICROS],
+      ]);
       expect(await ledger.balance(user)).toMatchObject({ balance: 0, reserved: 0, funding: 'custom' });
+      // Each attempt's cost is recorded once, from the provider's tokens (duplicate delivery included).
+      const calls = await db.aiCall.findMany({ where: { userId: user } });
+      expect(calls.map((c) => [c.kind, c.costMicroUsd, c.costMicroEur, c.estimated, c.inputTokens, c.outputTokens])).toEqual([
+        ['image', 90_000, 81_000, false, 1_100, 250],
+        ['image', 90_000, 81_000, false, 1_100, 250],
+      ]);
+      expect(new Set(calls.map((c) => c.itemId))).toEqual(new Set(job.items.map((i) => i.id)));
       expect(await db.creditReservation.count({ where: { userId: user } })).toBe(0);
     });
 
@@ -778,7 +798,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
 
     it('a model without a cost price can’t be used on a custom plan', async () => {
       const user = await customUser();
-      const unpriced = { ...model, params: { ...model.params, costPerImageUsd: undefined } } as ModelSpec;
+      const unpriced = { ...model, params: { ...model.params, costs: undefined } } as ModelSpec;
       const { service } = setup(new FakeImageAdapter(), undefined, { models: { get: async () => unpriced, list: async () => [unpriced] } });
       await expect(service.create(user, input())).rejects.toThrow(/no cost price/);
       expect(await db.generationJob.count({ where: { userId: user } })).toBe(0);

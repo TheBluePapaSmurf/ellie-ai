@@ -1,6 +1,6 @@
 import OpenAI, { APIError } from 'openai';
 import { toProviderError } from './openai/openai-image-adapter';
-import type { BinaryImage, ProviderId } from './provider-adapter';
+import type { BinaryImage, CallMeta, ProviderId, ProviderUsage } from './provider-adapter';
 import { ProviderError } from './provider-error';
 
 export interface TextGenerationRequest {
@@ -20,13 +20,19 @@ export interface TextGenerationRequest {
 export interface TextGenerationResult {
   /** Parsed JSON answer; callers validate it against their own schema. */
   readonly json: unknown;
-  readonly usage?: { inputTokens?: number; outputTokens?: number };
+  readonly usage?: ProviderUsage;
+}
+
+/** Per call: an abort signal and who the call is for (`meta` prices it; required so no call goes unrecorded). */
+export interface TextCallOptions {
+  readonly signal?: AbortSignal;
+  readonly meta: CallMeta;
 }
 
 /** Text models that answer with structured JSON (planning, copywriting). */
 export interface TextModelAdapter {
   readonly provider: ProviderId;
-  generateJson(request: TextGenerationRequest, options?: { signal?: AbortSignal }): Promise<TextGenerationResult>;
+  generateJson(request: TextGenerationRequest, options: TextCallOptions): Promise<TextGenerationResult>;
 }
 
 export interface OpenAITextAdapterOptions {
@@ -56,7 +62,7 @@ export class OpenAITextAdapter implements TextModelAdapter {
     });
   }
 
-  async generateJson(request: TextGenerationRequest, options?: { signal?: AbortSignal }): Promise<TextGenerationResult> {
+  async generateJson(request: TextGenerationRequest, options: TextCallOptions): Promise<TextGenerationResult> {
     const content = [
       ...(request.images ?? []).map((img) => ({ type: 'input_image' as const, image_url: `data:${img.mimeType};base64,${img.data.toString('base64')}`, detail: 'auto' as const })),
       { type: 'input_text' as const, text: request.prompt },
@@ -71,7 +77,7 @@ export class OpenAITextAdapter implements TextModelAdapter {
           ...(withTemperature ? { temperature: request.temperature ?? 0.8 } : {}),
           store: false,
         },
-        { signal: options?.signal },
+        { signal: options.signal },
       );
     try {
       let response;
@@ -84,13 +90,16 @@ export class OpenAITextAdapter implements TextModelAdapter {
         response = await ask(false);
       }
       const json = jsonAnswer(response.output);
+      const usage = { inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens };
       if (json === undefined) {
-        throw new ProviderError('openai', 'unavailable', `OpenAI returned no JSON answer (${response.status ?? 'unknown'}${response.incomplete_details?.reason ? `: ${response.incomplete_details.reason}` : ''})`);
+        // Billed all the same: the tokens go with the error.
+        throw new ProviderError('openai', 'unavailable', `OpenAI returned no JSON answer (${response.status ?? 'unknown'}${response.incomplete_details?.reason ? `: ${response.incomplete_details.reason}` : ''})`, { usage });
       }
-      return { json, usage: { inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens } };
+      return { json, usage };
     } catch (error) {
       if (error instanceof ProviderError) throw error;
-      throw toProviderError(error, false);
+      // A lost connection after sending may still be billed: 'uncertain' (retryable, like 'unavailable').
+      throw toProviderError(error, true);
     }
   }
 }
@@ -125,7 +134,8 @@ export class FakeTextAdapter implements TextModelAdapter {
   constructor(private readonly respond: (request: TextGenerationRequest) => unknown) {}
 
   async generateJson(request: TextGenerationRequest): Promise<TextGenerationResult> {
-    return { json: this.respond(request) };
+    // Plausible counts, so cost bookkeeping works offline.
+    return { json: this.respond(request), usage: { inputTokens: 2_000, outputTokens: 600 } };
   }
 }
 

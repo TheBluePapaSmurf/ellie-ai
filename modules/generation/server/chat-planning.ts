@@ -6,6 +6,7 @@ import type { ProductReader } from '@ellie/mod-products/contracts';
 import type { StoragePort } from '@ellie/storage';
 import type { PlanChatInput } from '../contracts';
 import { draftWithReview } from './text-draft';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 
 /**
  * Step 1 of a WhatsApp chat: a text model studies the product (name, brand, description and
@@ -43,7 +44,7 @@ export class ChatPlanning {
     return draftWithReview({
       ask: async (feedback) => {
         const request = this.writer.request(writerInput, feedback);
-        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs) });
+        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, userId, 'chat-plan') });
         return answer.json;
       },
       parse: (json) => this.writer.parse(json, input.language),

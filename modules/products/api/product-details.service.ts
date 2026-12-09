@@ -88,6 +88,7 @@ export class ProductDetailsService {
         }),
         images: [...screenshots, ...listingImages],
         temperature: 0.2,
+        meta: { userId, kind: 'product-details' },
         parse: (json) => this.reader.parse(json),
         notSetUp: 'Reading product pages isn’t set up yet. Ask an admin to enable a text model.',
         unavailable: 'The product details couldn’t be read right now. Try again in a moment, or fill them in yourself.',

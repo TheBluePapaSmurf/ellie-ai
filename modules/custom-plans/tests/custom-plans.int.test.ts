@@ -24,7 +24,18 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     find: async (id) => (known.has(id) ? { id, name: 'Seller', email: 'seller@example.test', role: 'user', createdAt: new Date().toISOString() } : null),
     findMany: async () => [],
   };
-  const flare = { key: 'flare', displayName: 'GPT Image 2.5 Flare', params: { costPerImageUsd: 0.05 } } as unknown as ModelSpec;
+  // A typical Flare call costs $0.05 here (1,000 input tokens × $50 per 1M), $0.025 at batch prices.
+  const flare = {
+    key: 'flare',
+    displayName: 'GPT Image 2.5 Flare',
+    params: {
+      costs: {
+        direct: { textInput: 50, imageInput: 50, audioInput: 0, output: 0 },
+        batch: { textInput: 25, imageInput: 25, audioInput: 0, output: 0 },
+        typical: { inputTokens: 1_000, outputTokens: 0 },
+      },
+    },
+  } as unknown as ModelSpec;
   const unpriced = { key: 'mystery', displayName: 'Mystery', params: {} } as unknown as ModelSpec;
   const models: ModelSource = { get: async () => flare, list: async () => [flare, unpriced] };
 
@@ -82,6 +93,13 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     expect(await db.$transaction((tx) => ledger.capture(tx, a.referenceId))).toBe(true);
     expect(await ledger.balance(creditUser)).toMatchObject({ balance: 80, reserved: 0 });
     expect(await db.usageCharge.findUniqueOrThrow({ where: { id: b.referenceId } })).toMatchObject({ status: 'captured', priceMicros: 47_250 });
+
+    // Captured with the real provider cost (from tokens): billed at that cost, same rate and margin.
+    const d = hold();
+    await db.$transaction((tx) => ledger.reserve(tx, customUser, [d]));
+    expect(await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).toBe(true);
+    expect(await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).toBe(false);
+    expect(await db.usageCharge.findUniqueOrThrow({ where: { id: d.referenceId } })).toMatchObject({ status: 'captured', providerCostMicroUsd: 20_000, priceMicros: 18_900 });
 
     // Removing the plan doesn't strand a running image: it settles as usage.
     const c = hold();

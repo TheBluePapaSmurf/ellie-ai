@@ -19,6 +19,7 @@ import type { CatalogProduct, ProductCatalog, ProductReader } from '@ellie/mod-p
 import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
 import { CarouselPlannerV1, ChatWriterV1, PostCopywriterV1, PostPlannerV1, PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
+import { PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
@@ -102,6 +103,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     processor = new GenerationProcessor({
       db,
       ledger,
+      aiCalls: new PrismaAiCallLog({ db, models, fxRate: 0.9, logger: logger }),
       media: new PrismaMediaAssetWriter(db, storage, urls),
       models,
       providers: registry,

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { Redis } from 'ioredis';
 import { FakeTextAdapter, OpenAITextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
+import { MeteredTextModels, PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
 import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/server';
 import { PrismaUserDirectory } from '@ellie/mod-auth/server';
@@ -71,18 +72,23 @@ async function main() {
     openaiApiKey: env.OPENAI_API_KEY,
     openaiProject: env.OPENAI_PROJECT_ID,
   });
+  // Cached reference data; admin edits on any instance invalidate it here too.
+  const models = new ModelRegistry(db);
+  // Every billed AI call is recorded with its cost (tokens × the model's rates).
+  const aiCalls = new PrismaAiCallLog({ db, models, fxRate: env.USD_EUR_RATE, logger: logger.child({ component: 'ai-usage' }) });
   // Text models: carousel photo focus (vision) and Daily Drops (planning, captions).
-  const textModels =
+  const textModels = new MeteredTextModels(
     env.AI_FAKE_PROVIDERS || !env.OPENAI_API_KEY
       ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
-      : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY, project: env.OPENAI_PROJECT_ID })]);
+      : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY, project: env.OPENAI_PROJECT_ID })]),
+    aiCalls,
+    logger.child({ component: 'ai-usage' }),
+  );
   logger.info({ fakeProviders: env.AI_FAKE_PROVIDERS }, 'AI providers configured');
 
   // --- module services ---
   const mediaWriter = new PrismaMediaAssetWriter(db, storage, urls);
   const mediaReader = new PrismaMediaAssetReader(db);
-  // Cached reference data; admin edits on any instance invalidate it here too.
-  const models = new ModelRegistry(db);
   const presets = new PromptLibrary(db);
   const bus = new RedisInvalidationBus(redis, redis.duplicate());
   await bus.subscribe(InvalidationTopic.Models, () => models.invalidate());
@@ -100,6 +106,7 @@ async function main() {
   const processor = new GenerationProcessor({
     db,
     ledger,
+    aiCalls,
     media: mediaWriter,
     overlay: editor,
     postOverlay: postSlides,

@@ -1,6 +1,6 @@
 import { AppError, ValidationError } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
-import type { CreditHold, MeteredFunding, TransactionHandle } from '@ellie/mod-credits/contracts';
+import type { CaptureActual, CreditHold, MeteredFunding, TransactionHandle } from '@ellie/mod-credits/contracts';
 import { microsToEur, monthStartUtc, usagePriceMicros } from '../contracts';
 import { withinCap } from '../domain/cap';
 
@@ -21,7 +21,7 @@ interface PlanRow {
 
 /**
  * Funds the generations of custom-plan users: every hold becomes a usage charge at cost (price
- * snapshot at request time), checked against the monthly cap under a row lock on the plan, so
+ * snapshot at request time; re-priced at capture from the real provider cost when known), checked against the monthly cap under a row lock on the plan, so
  * parallel requests can't pass the cap together. Settlement uses `status = 'held'` as the guard,
  * like the credit ledger, so a charge is captured or released exactly once.
  */
@@ -62,8 +62,22 @@ export class PrismaMeteredFunding implements MeteredFunding {
     return true;
   }
 
-  async settle(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released'): Promise<'settled' | 'already' | 'none'> {
+  async settle(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released', actual?: CaptureActual): Promise<'settled' | 'already' | 'none'> {
     const tx = handle as TxClient;
+    const cost = actual?.providerCostUsd;
+    if (to === 'captured' && cost !== undefined && Number.isFinite(cost) && cost >= 0) {
+      // Billed at what the provider really charged (tokens), at the rate and margin of the hold.
+      const [held] = await tx.$queryRaw<{ fx_rate: number; margin_bps: number }[]>`
+        SELECT fx_rate, margin_bps FROM usage_charges WHERE id = ${referenceId}::uuid AND status = 'held' FOR UPDATE`;
+      if (held) {
+        const priceMicros = usagePriceMicros(cost, { fxRate: held.fx_rate, marginBps: held.margin_bps });
+        await tx.$executeRaw`
+          UPDATE usage_charges SET status = 'captured', settled_at = now(),
+            provider_cost_micro_usd = ${Math.round(cost * 1_000_000)}, price_micros = ${priceMicros}
+          WHERE id = ${referenceId}::uuid AND status = 'held'`;
+        return 'settled';
+      }
+    }
     // One round trip: the CTE updates, the outer select still sees whether the row exists.
     const [row] = await tx.$queryRaw<{ settled: number; present: number }[]>`
       WITH updated AS (

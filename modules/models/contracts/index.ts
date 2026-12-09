@@ -7,7 +7,7 @@ export const ModelProvider = z.enum(['openai', 'google']);
 export type ModelProvider = z.infer<typeof ModelProvider>;
 
 /** `text` = structured-text models used for planning (carousel copy); they never make images. */
-export const ModelCapability = z.enum(['image', 'editing', 'video', 'text']);
+export const ModelCapability = z.enum(['image', 'editing', 'video', 'text', 'transcription']);
 export type ModelCapability = z.infer<typeof ModelCapability>;
 
 /**
@@ -152,12 +152,75 @@ export function supportsReferenceRole(model: Pick<ModelSpec, 'referenceRoles' | 
   return role === 'PRODUCT_REFERENCE' || model.referenceRoles.includes(role);
 }
 
+// ---- Token costs (what a call costs us at the provider) ----
+
+/** Official provider prices in USD per 1M tokens. */
+export const TokenRates = z.object({
+  textInput: z.number().min(0).max(10_000),
+  imageInput: z.number().min(0).max(10_000),
+  /** Speech input (transcription models); 0 for others. */
+  audioInput: z.number().min(0).max(10_000).default(0),
+  output: z.number().min(0).max(10_000),
+});
+export type TokenRates = z.infer<typeof TokenRates>;
+
+/**
+ * A model's cost settings, stored as `params.costs` on its registry row and edited in the admin.
+ * Every AI call is priced from the tokens the provider reports; `typical` is only the estimate
+ * for a call without token counts and without recent history.
+ */
+export const ModelCosts = z.object({
+  direct: TokenRates,
+  /** The provider's batch API prices; null = no batch prices (direct rates apply). */
+  batch: TokenRates.nullable(),
+  /** Tokens of a typical call (input incl. reference images, output). */
+  typical: z.object({ inputTokens: z.number().int().min(0).max(1_000_000), outputTokens: z.number().int().min(0).max(1_000_000) }),
+});
+export type ModelCosts = z.infer<typeof ModelCosts>;
+
+/** Tokens one provider call used. Without the text/image/audio split, all input is priced at the highest input rate. */
+export interface TokenUsage {
+  inputTokens?: number;
+  inputTextTokens?: number;
+  inputImageTokens?: number;
+  inputAudioTokens?: number;
+  outputTokens?: number;
+}
+
+export function modelCosts(spec: Pick<ModelSpec, 'params'>): ModelCosts | null {
+  const parsed = ModelCosts.safeParse(spec.params.costs);
+  return parsed.success ? parsed.data : null;
+}
+
+export function ratesFor(costs: ModelCosts, delivery: Delivery): TokenRates {
+  return delivery === 'batch' && costs.batch ? costs.batch : costs.direct;
+}
+
+const highestInputRate = (r: TokenRates): number => Math.max(r.textInput, r.imageInput, r.audioInput);
+
+/** USD for one call from the tokens the provider reported; null when the usage is incomplete. */
+export function tokenCostUsd(usage: TokenUsage | undefined, rates: TokenRates): number | null {
+  if (!usage || usage.inputTokens === undefined || usage.outputTokens === undefined) return null;
+  const parts = [usage.inputTextTokens, usage.inputImageTokens, usage.inputAudioTokens];
+  const split = parts.some((p) => p !== undefined) && parts.reduce<number>((sum, p) => sum + (p ?? 0), 0) === usage.inputTokens;
+  const input = split
+    ? (usage.inputTextTokens ?? 0) * rates.textInput + (usage.inputImageTokens ?? 0) * rates.imageInput + (usage.inputAudioTokens ?? 0) * rates.audioInput
+    : usage.inputTokens * highestInputRate(rates);
+  return (input + usage.outputTokens * rates.output) / 1_000_000;
+}
+
+/** USD of a typical call: the estimate when a call has no token counts and the model no recent history. */
+export function typicalCostUsd(costs: ModelCosts, delivery: Delivery): number {
+  const rates = ratesFor(costs, delivery);
+  return (costs.typical.inputTokens * highestInputRate(rates) + costs.typical.outputTokens * rates.output) / 1_000_000;
+}
+
 // ---- Admin ----
 
 /** Full model incl. operational fields, for the admin console only. */
 export interface AdminModelDto extends ModelSpec {
-  /** Our estimate of what the provider charges per image (USD), for cost reporting. */
-  costPerImageUsd: number | null;
+  /** Token rates and typical call (null = not set: the model's calls can't be priced). */
+  costs: ModelCosts | null;
 }
 
 export const UpdateModelInput = z
@@ -171,7 +234,7 @@ export const UpdateModelInput = z
     rateLimitRpm: z.number().int().min(1).max(10_000),
     maxConcurrency: z.number().int().min(1).max(500),
     timeoutMs: z.number().int().min(5_000).max(600_000),
-    costPerImageUsd: z.number().min(0).max(10).nullable(),
+    costs: ModelCosts.nullable(),
     badge: ModelBadge.nullable(),
   })
   .partial();
@@ -180,14 +243,15 @@ export type UpdateModelInput = z.infer<typeof UpdateModelInput>;
 export const ADMIN_MODELS_API = '/api/admin/models';
 
 /** Params that are bookkeeping for Ellie, never sent to a provider. */
-const INTERNAL_PARAMS = new Set(['costPerImageUsd']);
+const INTERNAL_PARAMS = new Set(['costs']);
 
 /** The model params a provider call may use (internal bookkeeping such as cost removed). */
 export function providerParams(params: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(params).filter(([key]) => !INTERNAL_PARAMS.has(key)));
 }
 
-export function costPerImageUsd(spec: ModelSpec): number | null {
-  const value = spec.params.costPerImageUsd;
-  return typeof value === 'number' ? value : null;
+/** Up-front estimate of one image (USD) until estimates come from recent history; null = the model has no costs set. */
+export function estimatedImageCostUsd(spec: Pick<ModelSpec, 'params'>, delivery: Delivery = 'direct'): number | null {
+  const costs = modelCosts(spec);
+  return costs ? typicalCostUsd(costs, delivery) : null;
 }

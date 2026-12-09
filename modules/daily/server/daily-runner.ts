@@ -2,7 +2,7 @@ import { AppError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
 import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
-import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
+import { creditCostFor, estimatedImageCostUsd, type ModelSource } from '@ellie/mod-models/contracts';
 import type { CatalogProduct, ProductCatalog, ProductLooks, ProductNames } from '@ellie/mod-products/contracts';
 import {
   CART_CTA,
@@ -150,7 +150,7 @@ export class DailyRunner {
     const credits = perImage === null ? null : perImage * images;
     // What the drop will hold, image by image (direct price: the conservative estimate).
     const holds: CreditHold[] = model
-      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: costPerImageUsd(model), modelKey: model.key }))
+      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: estimatedImageCostUsd(model), modelKey: model.key }))
       : [];
     // Only the pins that made it into this drop are used up; the others wait for the next one.
     const inDrop = new Set(productIds);
@@ -341,7 +341,7 @@ export class DailyRunner {
         },
       ];
     });
-    const copy = await this.deps.copy.write(language, posts);
+    const copy = await this.deps.copy.write(userId, language, posts);
     // Few rows (≤ 50); each gets its own text, so one update per entry.
     await db.$transaction(
       [...copy].map(([id, post]) =>

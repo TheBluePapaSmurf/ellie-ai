@@ -12,7 +12,7 @@ pnpm quality:compare --a=baseline --b=candidate
 ```
 
 - `--dry-run` prints every prompt and the estimated cost and calls nothing. Run it first.
-- A full run costs 8 products × 3 scenarios × 2 models = 48 images (about $3–5, see `costPerImageUsd` in the Model Registry). Use `--only=serum,person` or `--models=…` for a quick check.
+- A full run costs 8 products × 3 scenarios × 2 models = 48 images (about $3–5, see the model's `params.costs` in the Model Registry). Use `--only=serum,person` or `--models=…` for a quick check.
 - Runs resume: generating again with the same label skips finished images (`--force` regenerates them).
 - Testing an engine **code** change? Make the baseline from the previous commit (for example in a git worktree), with the same label rules.
 - Product photos are optional. Put them in `products/<id>/` (cover first, sorted by file name) and they become product references, just like in the app. `products/` and `runs/` are git-ignored.

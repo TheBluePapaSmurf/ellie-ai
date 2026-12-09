@@ -1,16 +1,17 @@
 import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
 import { ValidationError } from '@ellie/core';
+import { AI_COST_STATS, type AiCostStats } from '@ellie/mod-ai-usage/contracts';
 import { USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '@ellie/mod-auth/contracts';
 import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
 import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
 import { CUSTOM_PLAN_DIRECTORY, type CustomPlanDirectory } from '@ellie/mod-custom-plans/contracts';
 import { GENERATION_STATS, type GenerationStats } from '@ellie/mod-generation/contracts';
-import { MODEL_SOURCE, costPerImageUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
 import { AdminUsersQuery, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto } from '../contracts';
-import { fillDays, periodStart, presetsUsedByTemplates, sumCost, toModelOverview } from '../domain/overview';
+import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
 
 /** Admin console API. Reads other modules only through their stats/admin ports. */
 @RequireRole('admin')
@@ -20,6 +21,7 @@ class AdminController {
 
   constructor(
     @Inject(GENERATION_STATS) private readonly generation: GenerationStats,
+    @Inject(AI_COST_STATS) private readonly aiCosts: AiCostStats,
     @Inject(CREDIT_STATS) private readonly credits: CreditStats,
     @Inject(BILLING_STATS) private readonly billing: BillingStats,
     @Inject(USER_STATS) private readonly users: UserStats,
@@ -49,7 +51,7 @@ class AdminController {
   @Get('overview')
   async overview(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<AdminOverviewDto> {
     const since = periodStart(query.days, new Date());
-    const [usage, daily, durations, errors, credits, subscriptions, mrr, users, models] = await Promise.all([
+    const [usage, daily, durations, errors, credits, subscriptions, mrr, users, models, costs] = await Promise.all([
       this.generation.modelUsage(since),
       this.generation.dailyVolume(since),
       this.generation.durations(since),
@@ -59,15 +61,16 @@ class AdminController {
       this.billing.mrr(),
       this.users.counts(since),
       this.models.list({ includeDisabled: true }),
+      this.aiCosts.costByModel(since),
     ]);
-    const rows = toModelOverview(usage, new Map(models.map((m) => [m.key, { displayName: m.displayName, costPerImageUsd: costPerImageUsd(m) }])));
+    const rows = toModelOverview(usage, new Map(models.map((m) => [m.key, m.displayName])), new Map(costs.map((c) => [c.modelKey, c.costUsd])));
     const succeeded = daily.reduce((s, d) => s + d.succeeded, 0);
     const failed = daily.reduce((s, d) => s + d.failed, 0);
     return {
       days: query.days,
       users,
       images: { succeeded, failed, successRate: succeeded + failed > 0 ? succeeded / (succeeded + failed) : null, ...durations },
-      estimatedProviderCostUsd: sumCost(rows),
+      providerCostUsd: Math.round(costs.reduce((sum, c) => sum + c.costUsd, 0) * 100) / 100,
       uncertainAttempts: usage.reduce((s, r) => s + r.uncertain, 0),
       credits,
       subscriptions,

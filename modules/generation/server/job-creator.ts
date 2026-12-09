@@ -2,7 +2,7 @@ import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { MediaAssetReader } from '@ellie/mod-media/contracts';
-import { assertModelSupports, costPerImageUsd, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import { assertModelSupports, creditCostFor, estimatedImageCostUsd, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import {
   formatOffer,
   postSlideShapes,
@@ -57,10 +57,9 @@ import { staggerOffsetsMs } from '../domain/schedule';
 import type { StoredReference } from './generation-processor';
 import { refreshJobStatus, type JobViews } from './job-views';
 
-/** What one image costs us at the provider (batch = half); null when the model has no cost set. */
+/** Up-front estimate of one image at the provider (batch prices for batch); null when the model has no costs set. */
 function providerCostFor(model: ModelSpec, delivery: Delivery): number | null {
-  const cost = costPerImageUsd(model);
-  return cost === null ? null : delivery === 'batch' ? cost / 2 : cost;
+  return estimatedImageCostUsd(model, delivery);
 }
 
 /** Upper bound on queued + running items per user (protects the queue from runaway batches). */

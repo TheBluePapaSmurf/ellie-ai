@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@ellie/ai-providers": "workspace:*",
+    "@ellie/mod-ai-usage": "workspace:*",
     "@ellie/mod-products": "workspace:*",
     "@ellie/mod-prompt-engine": "workspace:*",
     "@ellie/observability": "workspace:*",

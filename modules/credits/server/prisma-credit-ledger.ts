@@ -2,6 +2,7 @@ import { AppError, ValidationError, newId } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
 import {
   ALPHA_STARTER_CREDITS,
+  type CaptureActual,
   type CreditBalanceDto,
   type CreditHold,
   type CreditLedger,
@@ -66,8 +67,8 @@ export class PrismaCreditLedger implements CreditLedger {
     });
   }
 
-  capture(handle: TransactionHandle, referenceId: string): Promise<boolean> {
-    return this.settleAny(handle, referenceId, 'captured');
+  capture(handle: TransactionHandle, referenceId: string, actual?: CaptureActual): Promise<boolean> {
+    return this.settleAny(handle, referenceId, 'captured', actual);
   }
 
   release(handle: TransactionHandle, referenceId: string): Promise<boolean> {
@@ -173,9 +174,9 @@ export class PrismaCreditLedger implements CreditLedger {
     };
   }
 
-  private async settleAny(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released'): Promise<boolean> {
+  private async settleAny(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released', actual?: CaptureActual): Promise<boolean> {
     if (this.metered) {
-      const outcome = await this.metered.settle(handle, referenceId, to);
+      const outcome = await this.metered.settle(handle, referenceId, to, actual);
       if (outcome !== 'none') return outcome === 'settled';
     }
     return this.settle(handle as TxClient, referenceId, to);

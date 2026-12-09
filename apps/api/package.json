@@ -13,6 +13,7 @@
     "@ellie/config": "workspace:*",
     "@ellie/db": "workspace:*",
     "@ellie/mod-admin": "workspace:*",
+    "@ellie/mod-ai-usage": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-avatars": "workspace:*",
     "@ellie/mod-billing": "workspace:*",

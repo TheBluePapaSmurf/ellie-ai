@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ValidationError } from '@ellie/core';
-import { providerParams, type ModelSpec } from '../contracts';
+import { estimatedImageCostUsd, modelCosts, providerParams, ratesFor, tokenCostUsd, typicalCostUsd, type ModelSpec } from '../contracts';
 import { assertModelSupports, batchCreditCost, creditCostFor, supportsReferenceRole } from '../domain/model-rules';
 import { ModelRegistry } from '../server/model-registry';
 import { SeedModels } from '../server/seed-models';
@@ -77,6 +77,45 @@ describe('ModelRegistry', () => {
   });
 
   it('never sends internal bookkeeping params to a provider', () => {
-    expect(providerParams({ sizes: { '1:1': '1024x1024' }, costPerImageUsd: 0.08 })).toEqual({ sizes: { '1:1': '1024x1024' } });
+    expect(providerParams({ sizes: { '1:1': '1024x1024' }, costs: { direct: {} } })).toEqual({ sizes: { '1:1': '1024x1024' } });
+  });
+});
+
+describe('token cost', () => {
+  const direct = { textInput: 5, imageInput: 8, audioInput: 3, output: 30 };
+  const costs = { direct, batch: { textInput: 2.5, imageInput: 4, audioInput: 0, output: 15 }, typical: { inputTokens: 1_000, outputTokens: 250 } };
+
+  it('prices text, image and audio input and output separately', () => {
+    // 400 × $5 + 600 × $8 + 250 × $30 per 1M
+    expect(tokenCostUsd({ inputTokens: 1_000, inputTextTokens: 400, inputImageTokens: 600, outputTokens: 250 }, direct)).toBeCloseTo(0.0143, 6);
+    expect(tokenCostUsd({ inputTokens: 500, inputAudioTokens: 500, outputTokens: 0 }, direct)).toBeCloseTo(0.0015, 6);
+  });
+
+  it('uses the batch price list for batch calls (direct when the model has none)', () => {
+    const usage = { inputTokens: 1_000, inputTextTokens: 400, inputImageTokens: 600, outputTokens: 250 };
+    expect(tokenCostUsd(usage, ratesFor(costs, 'batch'))).toBeCloseTo(0.00715, 6);
+    expect(ratesFor({ ...costs, batch: null }, 'batch')).toBe(direct);
+  });
+
+  it('prices unsplit input at the highest input rate, and is unknown without token counts', () => {
+    expect(tokenCostUsd({ inputTokens: 1_000, outputTokens: 0 }, direct)).toBeCloseTo(0.008, 6);
+    // A split that doesn't add up is not trusted either.
+    expect(tokenCostUsd({ inputTokens: 1_000, inputTextTokens: 10, outputTokens: 0 }, direct)).toBeCloseTo(0.008, 6);
+    expect(tokenCostUsd({ outputTokens: 250 }, direct)).toBeNull();
+    expect(tokenCostUsd(undefined, direct)).toBeNull();
+  });
+
+  it('estimates a typical call from the model settings', () => {
+    expect(typicalCostUsd(costs, 'direct')).toBeCloseTo((1_000 * 8 + 250 * 30) / 1e6, 6);
+    expect(typicalCostUsd(costs, 'batch')).toBeCloseTo((1_000 * 4 + 250 * 15) / 1e6, 6);
+  });
+
+  it('reads costs from the model params; every seeded model has them, nothing has a fixed price per image', () => {
+    for (const m of models) {
+      expect(modelCosts(m), m.key).not.toBeNull();
+      expect(m.params.costPerImageUsd, m.key).toBeUndefined();
+    }
+    expect(estimatedImageCostUsd(flare)).toBeGreaterThan(0);
+    expect(modelCosts({ params: { costs: { direct: { output: 30 } } } })).toBeNull();
   });
 });

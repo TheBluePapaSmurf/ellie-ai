@@ -41,14 +41,15 @@ describe.runIf(RUN)('admin edits (PostgreSQL)', () => {
       const admin = new ModelAdmin(db, registry, onChanged);
       await registry.get(modelKey); // warm the cache: the update must invalidate it
 
-      const updated = await admin.update(modelKey, { displayName: 'Renamed', costPerImageUsd: 0.05, enabled: false });
-      expect(updated).toMatchObject({ displayName: 'Renamed', costPerImageUsd: 0.05, enabled: false });
+      const costs = { direct: { textInput: 5, imageInput: 8, audioInput: 0, output: 30 }, batch: null, typical: { inputTokens: 1_100, outputTokens: 250 } };
+      const updated = await admin.update(modelKey, { displayName: 'Renamed', costs, enabled: false });
+      expect(updated).toMatchObject({ displayName: 'Renamed', costs, enabled: false });
       expect((await registry.get(modelKey)).displayName).toBe('Renamed');
       expect((await registry.list()).some((m) => m.key === modelKey)).toBe(false);
       expect(onChanged).toHaveBeenCalledOnce();
 
-      const cleared = await admin.update(modelKey, { costPerImageUsd: null });
-      expect(cleared.costPerImageUsd).toBeNull();
+      const cleared = await admin.update(modelKey, { costs: null });
+      expect(cleared.costs).toBeNull();
     });
 
     it('rejects duplicate quality keys without saving', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
-import { fillDays, periodStart, presetsUsedByTemplates, sumCost, toModelOverview } from '../domain/overview';
+import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
 
 const row = (modelKey: string, succeeded: number, failed: number, uncertain: number) => ({
   modelKey,
@@ -16,21 +16,16 @@ const row = (modelKey: string, succeeded: number, failed: number, uncertain: num
 });
 
 describe('admin overview', () => {
-  it('estimates provider cost from succeeded and possibly billed attempts', () => {
-    const models = new Map([
-      ['a', { displayName: 'Model A', costPerImageUsd: 0.04 }],
-      ['b', { displayName: 'Model B', costPerImageUsd: null }],
-    ]);
-    const [a, b] = toModelOverview([row('a', 10, 2, 1), row('b', 3, 0, 0)], models);
-    expect(a).toMatchObject({ displayName: 'Model A', estimatedCostUsd: 0.44, successRate: 10 / 13 });
-    expect(b).toMatchObject({ displayName: 'Model B', estimatedCostUsd: null });
-    expect(sumCost([a!, b!])).toBe(0.44);
-    expect(sumCost([b!])).toBeNull();
+  it('adds names, success rate and the recorded provider cost per model', () => {
+    const names = new Map([['a', 'Model A'], ['b', 'Model B']]);
+    const [a, b] = toModelOverview([row('a', 10, 2, 1), row('b', 3, 0, 0)], names, new Map([['a', 0.4449]]));
+    expect(a).toMatchObject({ displayName: 'Model A', costUsd: 0.44, successRate: 10 / 13 });
+    expect(b).toMatchObject({ displayName: 'Model B', costUsd: null });
   });
 
   it('falls back to the key and reports no success rate without finished items', () => {
-    const [unknown] = toModelOverview([row('gone', 0, 0, 0)], new Map());
-    expect(unknown).toMatchObject({ displayName: 'gone', successRate: null, estimatedCostUsd: null });
+    const [unknown] = toModelOverview([row('gone', 0, 0, 0)], new Map(), new Map());
+    expect(unknown).toMatchObject({ displayName: 'gone', successRate: null, costUsd: null });
   });
 
   it('lists which templates depend on each preset', () => {

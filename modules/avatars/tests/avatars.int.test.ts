@@ -16,6 +16,7 @@ import { loadSeedModels } from '@ellie/mod-models/server';
 import { PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import type { ProductReader } from '@ellie/mod-products/contracts';
+import { PrismaAiCallLog } from '@ellie/mod-ai-usage/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
@@ -64,6 +65,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     processor = new GenerationProcessor({
       db,
       ledger,
+      aiCalls: new PrismaAiCallLog({ db, models, fxRate: 0.9, logger: createLogger({ service: 'test', level: 'silent' }) }),
       media: new PrismaMediaAssetWriter(db, storage, urls),
       models,
       providers: registry,

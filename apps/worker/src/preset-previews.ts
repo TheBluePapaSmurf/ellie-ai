@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createProviderRegistry } from '@ellie/ai-providers';
 import { aiEnv, baseEnv, loadEnv } from '@ellie/config';
 import { createThumbnail } from '@ellie/imaging';
+import { estimatedImageCostUsd } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { AvatarOptionData, type AvatarGroup, type PresetCategory, type PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import { PREVIEWS_DIR, loadSeedPresets } from '@ellie/mod-prompt-library/server';
@@ -125,7 +126,7 @@ async function main() {
       .map((p) => ({ id: `${p.category}/${p.key}`, prompt: promptFor(p), dir: join(PREVIEWS_DIR, p.category), file: `${p.key}.webp` })),
     ...templateTodo().map((id) => ({ id: `templates/${id}`, prompt: `${TEMPLATE_PROMPTS[id]} Square image. No watermarks or extra logos.`, dir: TEMPLATE_PREVIEWS_DIR, file: `${id}.webp` })),
   ];
-  const perImage = (model.params.costPerImageUsd as number | undefined) ?? 0.08;
+  const perImage = estimatedImageCostUsd(model) ?? 0.08;
   console.warn(`[previews] ${todo.length} to generate with ${model.displayName} (≈ $${(todo.length * perImage).toFixed(2)})`);
   if (dryRun || todo.length === 0) {
     for (const job of todo) console.warn(`  ${job.id}`);

@@ -21,6 +21,8 @@ Official per-token prices (Dec 2026) × tokens measured per image in our own run
 | GPT Image 2.5 Flare | text $5, image $8 / $30 (batch $2.50, $4 / $15) | ≈ 3,000 / 556 (3:4, ≈ 2K) | $0.038 | €0.036 |
 | GPT Image 2 | same as Flare | not measured yet | $0.070 (estimate) | €0.066 |
 
+Since migration `20261215090000_model_token_costs` (user decision 2026-12-09) there is no fixed price per image: every AI call is priced from its real tokens × the model's `params.costs` (text $5 / image $8 / output $30 per 1M for the OpenAI image models, batch half) and recorded in `ai_calls`. The per-image figures above are history. Measured 2026-12-09 (1K sizes + product looks, 88 images): ≈ 1,015 input + 245 output tokens ≈ $0.015 per image; the model's typical call is set to 1,100 / 250.
+
 Sources: [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing), [OpenAI API pricing](https://developers.openai.com/api/docs/pricing).
 Notes: Google's per-image figures assume 1,120 output tokens at 1K; we measure ~1,450–1,500, so we use the measured count.
 Google's page shows no Batch column for these two image models; the adapter uses the Gemini Batch API at half price —

@@ -42,11 +42,21 @@ export interface CreditHold {
   modelKey: string;
 }
 
+/** What an item really cost, known once it is done. */
+export interface CaptureActual {
+  /** USD, batch discount already applied. Undefined = unknown (the hold's estimate stays). */
+  providerCostUsd?: number;
+}
+
 export interface CreditLedger {
   /** Holds credits for all items at once, or throws PAYMENT_REQUIRED and holds nothing. */
   reserve(tx: TransactionHandle, userId: string, holds: CreditHold[]): Promise<void>;
-  /** Spends a held amount. Returns false if the hold was already settled (idempotent). */
-  capture(tx: TransactionHandle, referenceId: string): Promise<boolean>;
+  /**
+   * Spends a held amount. Returns false if the hold was already settled (idempotent).
+   * `actual.providerCostUsd`: what the provider really billed (from tokens); custom plans charge
+   * that instead of the hold's estimate. Credits are never changed by it.
+   */
+  capture(tx: TransactionHandle, referenceId: string, actual?: CaptureActual): Promise<boolean>;
   /** Returns a held amount. Returns false if the hold was already settled (idempotent). */
   release(tx: TransactionHandle, referenceId: string): Promise<boolean>;
   /** Releases many holds in one go (bulk cancel). Returns how many were still held. */
@@ -75,8 +85,11 @@ export interface MeteredFunding {
   isMetered(userId: string): Promise<boolean>;
   /** Takes the holds for a metered user (or throws PAYMENT_REQUIRED and takes nothing). False = not metered. */
   reserve(tx: TransactionHandle, userId: string, holds: CreditHold[]): Promise<boolean>;
-  /** Settles a metered hold. Returns 'none' when there is no metered hold with this id. */
-  settle(tx: TransactionHandle, referenceId: string, to: 'captured' | 'released'): Promise<'settled' | 'already' | 'none'>;
+  /**
+   * Settles a metered hold. Returns 'none' when there is no metered hold with this id. A capture
+   * with `actual.providerCostUsd` re-prices the charge at that cost (same rate and margin).
+   */
+  settle(tx: TransactionHandle, referenceId: string, to: 'captured' | 'released', actual?: CaptureActual): Promise<'settled' | 'already' | 'none'>;
   /** Releases the metered holds among these ids; returns every id it owns (settled now or before). */
   releaseMany(tx: TransactionHandle, referenceIds: readonly string[]): Promise<{ owned: string[]; released: number }>;
   /** Null = not metered (credits decide). */

@@ -169,7 +169,7 @@ async function main() {
         calls += 1;
         if (feedback.length) firstNotes = [...feedback];
         const request = c.kind === 'carousel' ? planner.request(input, feedback) : headlines.request(input, feedback);
-        return (await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs) })).json;
+        return (await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs), meta: { modelKey: model.key, userId: null, kind: 'eval' } })).json;
       };
       try {
         let output: unknown;

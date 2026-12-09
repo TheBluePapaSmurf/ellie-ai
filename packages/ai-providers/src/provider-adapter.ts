@@ -29,9 +29,24 @@ export interface ImageGenerationRequest {
 
 export interface ProviderUsage {
   readonly inputTokens?: number;
+  /** Of the input: text and image tokens (priced differently), when the provider reports them. */
+  readonly inputTextTokens?: number;
+  readonly inputImageTokens?: number;
+  readonly inputAudioTokens?: number;
   readonly outputTokens?: number;
-  /** Our best estimate of what the provider bills us, in USD. */
-  readonly estimatedCostUsd?: number;
+}
+
+/**
+ * Who a call is for, so its cost can be recorded (ai-usage wraps the adapters). Plain data: this
+ * package knows nothing about the modules that read it.
+ */
+export interface CallMeta {
+  /** Model Registry key (its token rates price the call). */
+  readonly modelKey: string;
+  /** Null for calls no user caused (evaluations, maintenance). */
+  readonly userId: string | null;
+  /** What the call is for (ai-usage AiCallKind, e.g. 'headline'). */
+  readonly kind: string;
 }
 
 export interface ImageGenerationResult {

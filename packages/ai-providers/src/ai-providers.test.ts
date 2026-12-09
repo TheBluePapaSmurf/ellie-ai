@@ -53,9 +53,9 @@ describe('batch requests', () => {
   });
 
   it('reads OpenAI batch output lines into a result or a classified failure', () => {
-    const ok = parseBatchLine(JSON.stringify({ response: { status_code: 200, body: { data: [{ b64_json: Buffer.from('png').toString('base64') }], usage: { input_tokens: 10, output_tokens: 20 } } } }));
+    const ok = parseBatchLine(JSON.stringify({ response: { status_code: 200, body: { data: [{ b64_json: Buffer.from('png').toString('base64') }], usage: { input_tokens: 10, output_tokens: 20, input_tokens_details: { text_tokens: 4, image_tokens: 6 } } } } }));
     expect(ok.state).toBe('succeeded');
-    if (ok.state === 'succeeded') expect(ok.result.usage).toEqual({ inputTokens: 10, outputTokens: 20 });
+    if (ok.state === 'succeeded') expect(ok.result.usage).toEqual({ inputTokens: 10, inputTextTokens: 4, inputImageTokens: 6, outputTokens: 20 });
     const blocked = parseBatchLine(JSON.stringify({ response: { status_code: 400, body: { error: { code: 'moderation_blocked', message: 'blocked' } } } }));
     expect(blocked.state === 'failed' && blocked.error.kind).toBe('content_policy');
     const busy = parseBatchLine(JSON.stringify({ response: { status_code: 500, body: { error: { message: 'oops' } } } }));

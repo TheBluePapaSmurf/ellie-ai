@@ -1,7 +1,7 @@
 import { AppError, NotFoundError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
-import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
+import { creditCostFor, estimatedImageCostUsd, type ModelSource } from '@ellie/mod-models/contracts';
 import { MAX_PAID_POST_SLIDES } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
 import { writeOutbox } from '@ellie/queue';
@@ -35,11 +35,11 @@ export class PostBatches {
     // Up front with the most a post can cost (3 paid slides); the real holds happen per post.
     const delivery = input.delivery;
     const amount = creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard', delivery);
-    const cost = costPerImageUsd(model);
+    const cost = estimatedImageCostUsd(model, delivery);
     const holds = Array.from({ length: total * MAX_PAID_POST_SLIDES }, (_, i) => ({
       referenceId: `post-batch-check-${i}`,
       amount,
-      providerCostUsd: cost === null ? null : delivery === 'batch' ? cost / 2 : cost,
+      providerCostUsd: cost,
       modelKey: model.key,
     }));
     if (!(await this.ledger.canCover(userId, holds))) throw new AppError('PAYMENT_REQUIRED', 'Not enough credits for this batch');

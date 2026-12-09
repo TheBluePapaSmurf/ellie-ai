@@ -1,6 +1,6 @@
 import { NotFoundError, ValidationError } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
-import { ModelSpec, costPerImageUsd, type AdminModelDto, type UpdateModelInput } from '../contracts';
+import { ModelSpec, modelCosts, type AdminModelDto, type UpdateModelInput } from '../contracts';
 import type { ModelRegistry } from './model-registry';
 
 /** Admin edits of the registry. Every change is validated as a complete ModelSpec before saving. */
@@ -14,17 +14,17 @@ export class ModelAdmin {
 
   async list(): Promise<AdminModelDto[]> {
     const models = await this.registry.list({ includeDisabled: true });
-    return models.map((m) => ({ ...m, costPerImageUsd: costPerImageUsd(m) }));
+    return models.map((m) => ({ ...m, costs: modelCosts(m) }));
   }
 
   async update(key: string, input: UpdateModelInput): Promise<AdminModelDto> {
     const current = await this.db.aiModel.findUnique({ where: { key } });
     if (!current) throw new NotFoundError('Model', key);
-    const { costPerImageUsd: cost, ...fields } = input;
+    const { costs, ...fields } = input;
     const params = { ...(current.params as Record<string, unknown>) };
-    if (cost !== undefined) {
-      if (cost === null) delete params.costPerImageUsd;
-      else params.costPerImageUsd = cost;
+    if (costs !== undefined) {
+      if (costs === null) delete params.costs;
+      else params.costs = costs;
     }
     const next = ModelSpec.safeParse({ ...current, ...fields, params });
     if (!next.success) throw new ValidationError(next.error.issues[0]?.message ?? 'Invalid model settings');
@@ -50,6 +50,6 @@ export class ModelAdmin {
     this.registry.invalidate();
     await this.onChanged();
     const updated = await this.registry.get(key);
-    return { ...updated, costPerImageUsd: costPerImageUsd(updated) };
+    return { ...updated, costs: modelCosts(updated) };
   }
 }

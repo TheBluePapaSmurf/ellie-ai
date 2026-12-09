@@ -36,13 +36,13 @@ export class PrismaProductNames implements ProductNames {
         await db.$transaction(plain.map((r) => db.product.update({ where: { id: r.id }, data: { shortName: r.name } })));
       }
       // Every row still asks the model: for its short name (shop titles) and/or its audience.
-      for (let i = 0; i < rows.length; i += BATCH) await this.nameBatch(rows.slice(i, i + BATCH));
+      for (let i = 0; i < rows.length; i += BATCH) await this.nameBatch(userId, rows.slice(i, i + BATCH));
     } catch (error) {
       logger.warn({ err: error, userId }, 'product short names not made');
     }
   }
 
-  private async nameBatch(rows: { id: string; name: string; brand: string; tiktokProductId: string | null; shortName: string | null }[]): Promise<void> {
+  private async nameBatch(userId: string, rows: { id: string; name: string; brand: string; tiktokProductId: string | null; shortName: string | null }[]): Promise<void> {
     const { db, models, textModels, namer, logger } = this.deps;
     const refs = rows.map((r) => r.id);
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -50,6 +50,7 @@ export class PrismaProductNames implements ProductNames {
       const names = await askTextModel(models, textModels, {
         request: namer.request({ products: rows.map((r) => ({ ref: r.id, title: r.name, brand: r.brand })) }),
         temperature: 0.2,
+        meta: { userId, kind: 'product-name' },
         parse: (json) => namer.parse(json, refs),
         notSetUp: 'No text model is set up.',
         unavailable: 'Product names couldn’t be shortened right now.',
