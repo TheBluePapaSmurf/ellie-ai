@@ -45,7 +45,6 @@ export const adminMessages = {
       enabled: 'Enabled',
       bestResults: '“Best results” label',
       name: 'Name',
-      credits: 'Credits ({quality})',
       rpm: 'Requests / min',
       concurrency: 'Parallel',
       timeout: 'Timeout (s)',
@@ -115,6 +114,16 @@ export const adminMessages = {
       notSynced: 'Not synced',
       save: 'Save',
       saved: 'Saved',
+      creditValue: {
+        title: 'Credit value',
+        explain:
+          'What one credit is worth in euros of AI cost. Every image costs its real token cost divided by this value, in tenths of a credit (held up front as the estimate + 20%, then settled to the real cost). Changing it affects new generations only; balances and plans stay as they are.',
+        label: 'EUR per credit',
+        save: 'Save',
+        saved: 'Saved',
+        margin: '{plan}: {margin} margin',
+        fx: 'Converted at {rate} EUR per USD (USD_EUR_RATE).',
+      },
     },
   },
 } as const;

@@ -11,6 +11,7 @@ export class PrismaCreditStats implements CreditStats {
         COALESCE(SUM(amount) FILTER (WHERE type = 'CAPTURE'), 0)::int AS captured,
         COALESCE(SUM(amount) FILTER (WHERE type = 'EXPIRE'), 0)::int AS expired
       FROM credit_transactions WHERE created_at >= ${since}`;
-    return row ?? { granted: 0, captured: 0, expired: 0 };
+    // Stored in tenths of a credit.
+    return row ? { granted: row.granted / 10, captured: row.captured / 10, expired: row.expired / 10 } : { granted: 0, captured: 0, expired: 0 };
   }
 }

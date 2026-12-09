@@ -1,9 +1,9 @@
 import { NotFoundError, RateLimitedError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
-import type { CreditLedger } from '@ellie/mod-credits/contracts';
+import { roundCredits, type CreditLedger, type CreditPricer } from '@ellie/mod-credits/contracts';
 import type { MediaAssetReader } from '@ellie/mod-media/contracts';
 import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
-import { assertModelSupports, creditCostFor, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
+import { assertModelSupports, supportsReferenceRole, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import {
   formatOffer,
   postSlideShapes,
@@ -105,8 +105,10 @@ export interface JobCreatorDeps {
   prompts: PromptBuilder;
   views: JobViews;
   assets: MediaAssetReader;
-  /** Up-front cost of an image (recent average + headroom): what a hold reserves on a custom plan. */
+  /** Up-front cost of an image (recent average + headroom): what a hold reserves. */
   costs: AiCostEstimator;
+  /** Converts that cost into credits (the admin's credit value). */
+  pricer: CreditPricer;
   avatars?: AvatarSource;
   /** Needed for Daily Drop carousels (planned by the text model). */
   carouselPlanner?: CarouselPlanning;
@@ -131,6 +133,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   protected readonly views: JobViews;
   protected readonly assets: MediaAssetReader;
   protected readonly costs: AiCostEstimator;
+  protected readonly pricer: CreditPricer;
   protected readonly avatars?: AvatarSource;
   protected readonly carouselPlanner?: CarouselPlanning;
   protected readonly chatPlanner?: ChatPlanning;
@@ -146,6 +149,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     this.views = deps.views;
     this.assets = deps.assets;
     this.costs = deps.costs;
+    this.pricer = deps.pricer;
     this.avatars = deps.avatars;
     this.carouselPlanner = deps.carouselPlanner;
     this.chatPlanner = deps.chatPlanner;
@@ -458,7 +462,6 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       throw new ValidationError(`${model.displayName} can’t keep your face. Choose a model that supports your own avatar.`);
     }
     const delivery: Delivery = job.delivery ?? 'direct';
-    const costPerImage = creditCostFor(model, settings.quality, delivery);
     const total = lines.reduce((sum, line) => sum + line.count, 0);
 
     const [products, presets, active] = await Promise.all([
@@ -492,20 +495,26 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     // Batch requests only take a moment to submit; the provider spreads the work itself.
     const offsets = delivery === 'batch' ? items.map(() => 0) : staggerOffsetsMs(items.length, model.rateLimitRpm, model.maxConcurrency);
     const now = Date.now();
-    // Slides Ellie draws herself (post chat screens) cost nothing.
-    const costOf = (item: { spec: PromptSpec }) => (item.spec.rendered ? 0 : costPerImage);
-    const creditCost = items.reduce((sum, item) => sum + costOf(item), 0);
     // What each image will probably cost at the provider: its reference photos weigh in.
     const estimate = (referenceCount: number) =>
       this.costs.estimateImage({ modelKey: model.key, delivery, aspectRatio: settings.aspectRatio, quality: settings.quality, referenceCount });
-    const counts = [...new Set(items.map((item) => item.references.length))];
+    const paid = items.filter((item) => !item.spec.rendered);
+    const counts = [...new Set(paid.map((item) => item.references.length))];
     const estimates = new Map(await Promise.all(counts.map(async (n) => [n, (await estimate(n)).usd] as const)));
+    if ([...estimates.values()].some((usd) => usd === null)) {
+      throw new ValidationError(`${model.displayName} has no cost price yet, so it can’t be used. Choose another model.`);
+    }
+    const credits = new Map(await Promise.all([...estimates].map(async ([n, usd]) => [n, (await this.pricer.creditsFor(usd))!] as const)));
+    // Slides Ellie draws herself (post chat screens) cost nothing.
+    const costUsdOf = (item: { spec: PromptSpec; references: unknown[] }) => (item.spec.rendered ? 0 : estimates.get(item.references.length)!);
+    const costOf = (item: { spec: PromptSpec; references: unknown[] }) => (item.spec.rendered ? 0 : credits.get(item.references.length)!);
+    const creditCost = roundCredits(items.reduce((sum, item) => sum + costOf(item), 0));
 
     await this.db.$transaction(async (tx) => {
       await this.ledger.reserve(
         tx,
         userId,
-        items.map((item) => ({ referenceId: item.id, amount: costOf(item), providerCostUsd: item.spec.rendered ? 0 : (estimates.get(item.references.length) ?? null), modelKey: model.key })),
+        items.map((item) => ({ referenceId: item.id, amount: costOf(item), providerCostUsd: costUsdOf(item), modelKey: model.key })),
       );
       await tx.generationJob.create({
         data: {
@@ -533,7 +542,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
             ...(job.post ? { post: { choice: job.post.planned.choice, language: job.post.planned.language, offer: job.post.planned.offer } } : {}),
           } as object,
           itemCount: items.length,
-          creditCost,
+          creditTenths: Math.round(creditCost * 10),
         },
       });
       if (job.post) {
@@ -572,7 +581,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
           status: item.blocked ? 'blocked' : 'queued',
           promptSpec: item.spec as object,
           references: item.references as object,
-          creditCost: costOf(item),
+          creditTenths: Math.round(costOf(item) * 10),
           delivery,
         })),
       });
@@ -755,7 +764,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
           status: 'queued',
           promptSpec: spec as object,
           references: references as object,
-          creditCost: 0,
+          creditTenths: 0,
           delivery: 'direct',
           revisionOfItemId: source.id,
           revisionRootId: rootId,

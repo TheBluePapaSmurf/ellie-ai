@@ -49,7 +49,7 @@ export function BulkPostsStudio({
 
   const posts = lines.reduce((sum, line) => sum + line.count, 0);
   const images = posts * MAX_PAID_POST_SLIDES;
-  const cost = settings.costPerImage * images;
+  const cost = settings.costOf(images);
 
   const validate = () => {
     if (lines.length === 0) return t('chooseProducts');

@@ -6,7 +6,7 @@ import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/server';
 import { PrismaUserDirectory } from '@ellie/mod-auth/server';
 import { StripeGateway, UsageInvoicer } from '@ellie/mod-billing/server';
-import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { PrismaCreditLedger, PrismaCreditPricer } from '@ellie/mod-credits/server';
 import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
@@ -101,7 +101,14 @@ async function main() {
   const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
   const purge = new MediaPurgeProcessor(db, storage, urls, [new EditorPurgeListener(db)], logger.child({ component: 'media-purge' }));
   // Custom-plan users are funded at cost (usage charges) instead of credits.
-  const ledger = new PrismaCreditLedger(db, undefined, new PrismaMeteredFunding(db, env.USD_EUR_RATE, undefined, logger.child({ component: 'custom-plans' })));
+  const creditPricer = new PrismaCreditPricer(db, env.USD_EUR_RATE);
+  const ledger = new PrismaCreditLedger(
+    db,
+    undefined,
+    new PrismaMeteredFunding(db, env.USD_EUR_RATE, undefined, logger.child({ component: 'custom-plans' })),
+    creditPricer,
+    logger.child({ component: 'credits' }),
+  );
   // Progress events carry the job's real cost (custom plans: what each image was billed).
   const views = new JobViews(db, mediaReader, urls, new CustomPlanService({ db, models, users: new PrismaUserDirectory(db), fxRate: env.USD_EUR_RATE }));
   // Post slides: the editor sets the copy and draws chat screens (no image model).
@@ -141,6 +148,7 @@ async function main() {
     views,
     assets: mediaReader,
     costs: aiCostEstimator,
+    pricer: creditPricer,
     avatars: avatarSource,
     carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
     chatPlanner: new ChatPlanning(productPorts.reader, models, new ChatWriterV1(), textModels, storage),
@@ -158,6 +166,7 @@ async function main() {
     ledger,
     models,
     costs: aiCostEstimator,
+    pricer: creditPricer,
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
     names: productNames,
     looks: productLooks,

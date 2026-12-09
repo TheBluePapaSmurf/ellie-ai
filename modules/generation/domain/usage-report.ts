@@ -16,8 +16,8 @@ export interface UsageItem {
   purpose: string;
   isRevision: boolean;
   modelKey: string;
-  /** Credits held for the item (what a credit user pays when it succeeds). */
-  creditCost: number;
+  /** Tenths of a credit: the hold, or what a credit user really paid once it succeeded. */
+  creditTenths: number;
   inputTokens: number;
   outputTokens: number;
 }
@@ -54,7 +54,7 @@ function add(tally: Tally, item: UsageItem, chargeMicros: number | undefined): v
     tally.images += 1;
     // A custom-plan item has a usage charge (billed in euros); every other item was paid in credits.
     if (chargeMicros !== undefined) tally.eurMicros += chargeMicros;
-    else tally.credits += item.creditCost;
+    else tally.credits = Math.round(tally.credits * 10 + item.creditTenths) / 10;
   } else if (item.status === 'failed') {
     tally.failed += 1;
   } else if (item.status !== 'cancelled') {

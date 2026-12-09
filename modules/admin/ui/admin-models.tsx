@@ -71,11 +71,6 @@ function ModelCard({ model }: { model: AdminModelDto }) {
           <span className="text-ink-muted">{t('name')}</span>
           <input value={draft.displayName} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} className="h-10 rounded-[var(--radius-control)] px-3 ring-1 ring-line ring-inset" />
         </label>
-        {draft.qualityOptions.map((q, i) =>
-          num(t('credits', { quality: q.label }), q.creditCost, (v) =>
-            setDraft({ ...draft, qualityOptions: draft.qualityOptions.map((o, j) => (j === i ? { ...o, creditCost: v } : o)) }),
-          ),
-        )}
         {num(t('rpm'), draft.rateLimitRpm, (v) => setDraft({ ...draft, rateLimitRpm: v }))}
         {num(t('concurrency'), draft.maxConcurrency, (v) => setDraft({ ...draft, maxConcurrency: v }))}
         {num(t('timeout'), Math.round(draft.timeoutMs / 1000), (v) => setDraft({ ...draft, timeoutMs: v * 1000 }))}

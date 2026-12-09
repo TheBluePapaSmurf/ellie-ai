@@ -63,7 +63,7 @@ export class AppModule {
         PromptLibraryApiModule,
         TemplatesApiModule,
         PromptEngineApiModule,
-        CreditsApiModule,
+        CreditsApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         CustomPlansApiModule.forRoot({ usdEurRate: env.USD_EUR_RATE }),
         MediaApiModule,
         EditorApiModule,

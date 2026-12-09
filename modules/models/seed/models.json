@@ -23,13 +23,11 @@
     "qualityOptions": [
       {
         "key": "standard",
-        "label": "Standard",
-        "creditCost": 20
+        "label": "Standard"
       },
       {
         "key": "high",
-        "label": "High",
-        "creditCost": 100
+        "label": "High"
       }
     ],
     "rateLimitRpm": 30,
@@ -86,13 +84,11 @@
     "qualityOptions": [
       {
         "key": "standard",
-        "label": "Standard",
-        "creditCost": 30
+        "label": "Standard"
       },
       {
         "key": "high",
-        "label": "High",
-        "creditCost": 100
+        "label": "High"
       }
     ],
     "rateLimitRpm": 30,

@@ -74,7 +74,7 @@ export function ChatStudio({ renderProductPicker }: ChatStudioProps) {
     writing.mutate();
   };
 
-  const cost = settings.costPerImage * count;
+  const cost = settings.costOf(count);
   const validate = () => {
     if (!productId) return ts('chooseProduct');
     if (offerProblem) return offerProblem;

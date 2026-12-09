@@ -237,7 +237,7 @@ export class DailyService {
         runDate: true,
         status: true,
         skipReason: true,
-        creditCost: true,
+        creditTenths: true,
         createdAt: true,
         expiresAt: true,
         entries: {
@@ -257,7 +257,7 @@ export class DailyService {
         runDate: run.runDate,
         status: run.status as DailyRunStatus,
         skipReason: run.skipReason,
-        creditCost: run.creditCost,
+        creditCost: run.creditTenths / 10,
         createdAt: run.createdAt.toISOString(),
         expiresAt: run.expiresAt.toISOString(),
         entries: run.entries.map((entry): DailyEntryDto => {

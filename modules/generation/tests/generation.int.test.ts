@@ -7,6 +7,7 @@ import { FakeImageAdapter, ProviderAdapterRegistry, type ProviderErrorKind } fro
 import { AppError, InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { PrismaAiCallLog, PrismaCostEstimator } from '@ellie/mod-ai-usage/server';
+import { creditsForCost, type CreditPricer, type CreditRates } from '@ellie/mod-credits/contracts';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { PrismaMediaAssetReader, PrismaMediaAssetWriter } from '@ellie/mod-media/server';
@@ -42,13 +43,18 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     source: 'edited' as const,
   };
   const imageId = newId();
-  // GPT Image 2.5 Flare, pinned to 1 credit and to token prices that make both a typical call and the
-  // fake adapter's tokens (1,100 in / 250 out) cost $0.09 ($0.045 batch), so the ledger and at-cost
-  // arithmetic don't follow price changes.
+  // GPT Image 2.5 Flare, pinned to token prices that make both a typical call and the fake
+  // adapter's tokens (1,100 in / 250 out) cost $0.09 ($0.045 batch), and a credit value of €0.081:
+  // a real image costs exactly 1 credit (0.5 batch) and its hold (estimate + 20%) is 1.2 (0.6 batch),
+  // so the ledger and at-cost arithmetic don't follow price changes.
+  const RATES: CreditRates = { fxRate: 0.9, creditValueEur: 0.081 };
+  const pricer: CreditPricer = { rates: async () => RATES, creditsFor: async (usd) => (usd === null ? null : creditsForCost(usd, RATES)) };
   const seedModel = loadSeedModels().find((m) => m.key === 'openai-gpt-image-2-5-flare')!;
   const model = {
     ...seedModel,
-    qualityOptions: seedModel.qualityOptions.map((q) => ({ ...q, creditCost: 1 })),
+    // Own key per run: estimates come from recent images of the model, and other tests' images
+    // (seed prices) must not move this test's holds.
+    key: `test-flare-${newId()}`,
     params: {
       ...seedModel.params,
       costs: {
@@ -81,7 +87,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
 
   function setup(fake: FakeImageAdapter, limiter = new InMemoryLimiter(), sources: { models?: ModelSource } = {}) {
     // Custom-plan users (custom_plans row) are funded at cost; everyone else by credits.
-    const ledger = new PrismaCreditLedger(db, 50, new PrismaMeteredFunding(db, 0.9));
+    const ledger = new PrismaCreditLedger(db, 50, new PrismaMeteredFunding(db, 0.9), pricer);
     const models = sources.models ?? modelsSource;
     const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
     const presets = loadSeedPresets();
@@ -95,6 +101,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       views,
       new PrismaMediaAssetReader(db),
       new PrismaCostEstimator(db, models),
+      pricer,
     );
     const registry = new ProviderAdapterRegistry();
     registry.register(Object.assign(Object.create(Object.getPrototypeOf(fake)), fake, { provider: 'openai' }));
@@ -169,7 +176,8 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const user = newUser();
     const { service, processor, ledger } = setup(new FakeImageAdapter());
     const job = await service.create(user, input());
-    expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 1, available: 49 });
+    // Held: the estimate + 20% (1.2 credits); spent: the real cost (1 credit).
+    expect(await ledger.balance(user)).toMatchObject({ balance: 50, reserved: 1.2, available: 48.8 });
 
     const outbox = await db.outboxEvent.findUnique({ where: { dedupeKey: job.items[0]!.id } });
     expect(outbox).not.toBeNull();
@@ -213,7 +221,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect((await item(id)).status).toBe('queued');
     const retry = await db.outboxEvent.findUnique({ where: { dedupeKey: `${id}-a2` } });
     expect(retry!.availableAt.getTime()).toBeGreaterThan(Date.now());
-    expect(await ledger.balance(user)).toMatchObject({ reserved: 1 });
+    expect(await ledger.balance(user)).toMatchObject({ reserved: 1.2 });
 
     await processor.process(id);
     expect((await item(id)).status).toBe('succeeded');
@@ -442,7 +450,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     expect(job.items).toHaveLength(12);
     expect(job.productId).toBeNull();
     expect(job.items.filter((i) => i.productId === otherProduct)).toHaveLength(3);
-    expect(await ledger.balance(user)).toMatchObject({ reserved: 12 });
+    expect(await ledger.balance(user)).toMatchObject({ reserved: 14.4 });
 
     // Staggered: the burst (model.maxConcurrency) is due now, later items in the future.
     const outbox = await db.outboxEvent.findMany({ where: { dedupeKey: { in: job.items.map((i) => i.id) } } });
@@ -485,7 +493,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
     const user = newUser();
     const { service, ledger } = setup(new FakeImageAdapter());
     await ledger.balance(user); // opens the account with 50 credits
-    await db.creditAccount.update({ where: { userId: user }, data: { reserved: 49 } });
+    await db.creditAccount.update({ where: { userId: user }, data: { reserved: 490 } }); // tenths: 49 credits, 1 left
     const error = await service.create(user, input(2)).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).code).toBe('PAYMENT_REQUIRED');
@@ -578,7 +586,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       expect(version).toMatchObject({ mode: 'adjust', note: 'make the background lighter', status: 'queued' });
       expect(running.items[0]!.revisionsLeft).toBe(2);
       const row = await item(version.id);
-      expect(row.creditCost).toBe(0);
+      expect(row.creditTenths).toBe(0);
       expect((row.references as { role: string; storageKey: string }[])[0]).toMatchObject({ role: 'EDIT_SOURCE', storageKey: asset.storageKey });
       expect((row.promptSpec as { positive: string }).positive).toContain('make the background lighter');
 
@@ -633,7 +641,7 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const job = await service.createCarousel(user, carousel());
       expect(job.type).toBe('carousel');
       expect((await items(job.id)).map((i) => i.status)).toEqual(['queued', 'blocked', 'blocked']);
-      expect(await ledger.balance(user)).toMatchObject({ reserved: 3 });
+      expect(await ledger.balance(user)).toMatchObject({ reserved: 3.6 });
       const [one, two, three] = await items(job.id);
       expect(await db.outboxEvent.count({ where: { dedupeKey: { in: [two!.id, three!.id] } } })).toBe(0);
       expect((one!.references as unknown[]).length).toBe(0); // the problem slide never shows the product
@@ -683,10 +691,10 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
         getForGeneration: async (_u, id) => ({ id, kind: 'fictional', name: 'Mia', notes: null, photos: [], attributes: { gender: 'gender-female' }, portrait }),
       };
       const { processor } = setup(new FakeImageAdapter());
-      const ledger = new PrismaCreditLedger(db, 50);
+      const ledger = new PrismaCreditLedger(db, 50, null, pricer);
       const views = new JobViews(db, new PrismaMediaAssetReader(db), new CachedUrlSigner(storage, new InMemoryCache()));
       const presets = loadSeedPresets();
-      const service = new GenerationService(db, ledger, modelsSource, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), new PrismaCostEstimator(db, modelsSource), avatars);
+      const service = new GenerationService(db, ledger, modelsSource, products, { all: async () => presets }, new PromptEngine(), views, new PrismaMediaAssetReader(db), new PrismaCostEstimator(db, modelsSource), pricer, avatars);
       const job = await service.createCarousel(user, { ...carousel(), avatarId: newId() });
       const all = await items(job.id);
       expect(all.map((i) => i.status)).toEqual(['queued', 'queued', 'queued']);

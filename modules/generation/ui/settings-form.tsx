@@ -3,9 +3,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { CREDITS_API, CREDITS_QUERY_KEY, type CreditBalanceDto } from '@ellie/mod-credits/contracts';
+import { CREDIT_PRICES_API, CREDIT_PRICES_QUERY_KEY, CREDITS_API, CREDITS_QUERY_KEY, roundCredits, type CreditBalanceDto, type CreditPriceDto } from '@ellie/mod-credits/contracts';
 import { CUSTOM_PLAN_API, CUSTOM_PLAN_QUERY_KEY, type CustomPlanUsageDto } from '@ellie/mod-custom-plans/contracts';
-import { batchCreditCost, type AiModelDto, type Delivery } from '@ellie/mod-models/contracts';
+import type { AiModelDto, Delivery } from '@ellie/mod-models/contracts';
 import { TEXT_LIMITS } from '@ellie/mod-prompt-engine/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
@@ -53,13 +53,19 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
   }, [model, aspectRatio]);
   useEffect(() => setOverrides({}), [templateId]);
 
-  /** Price per image of a model at the chosen speed (same rule as the API's creditCostFor). */
-  const costFor = (m: AiModelDto | undefined) => {
-    const direct = m?.qualityOptions[0]?.creditCost ?? 0;
-    return delivery === 'batch' ? batchCreditCost(direct) : direct;
+  const spending = useSpending();
+  /**
+   * Estimated credits per image of a model at the chosen speed and format: the same estimate the
+   * API holds (recent token costs + headroom); the real cost is charged afterwards, never more.
+   */
+  const costFor = (m: AiModelDto | undefined): number => {
+    const price = m ? spending.creditPrices.get(m.key) : undefined;
+    if (!price) return 0;
+    return (price.byAspectRatio[aspectRatio]?.[delivery] ?? price[delivery]) ?? 0;
   };
   const costPerImage = costFor(model);
-  const spending = useSpending();
+  /** Estimated credits for a number of images (rounded to tenths). */
+  const costOf = (images: number) => roundCredits(costPerImage * images);
   /** Custom plan: price per image in euros at the chosen speed (null = no cost price, can't be used). */
   const eurFor = (m: AiModelDto | undefined): number | null => {
     const price = m ? spending.prices.get(m.key) : undefined;
@@ -110,6 +116,7 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     setPrompt,
     costPerImage,
     costFor,
+    costOf,
     /** True on a custom plan: pay per use at cost, no credit limit. */
     custom: spending.custom,
     eurFor,
@@ -267,9 +274,20 @@ export function useAvailableCredits(): number {
 }
 
 /** How the user pays: credits, or a custom plan with euro prices per model. */
-export function useSpending(): { custom: boolean; prices: Map<string, { directEur: number; batchEur: number }> } {
+export function useSpending(): {
+  custom: boolean;
+  prices: Map<string, { directEur: number; batchEur: number }>;
+  creditPrices: Map<string, CreditPriceDto>;
+} {
   const credits = useQuery({ queryKey: CREDITS_QUERY_KEY, queryFn: () => apiFetch<CreditBalanceDto>(CREDITS_API) });
   const custom = credits.data?.funding === 'custom';
+  const creditList = useQuery({
+    queryKey: CREDIT_PRICES_QUERY_KEY,
+    queryFn: () => apiFetch<CreditPriceDto[]>(CREDIT_PRICES_API),
+    enabled: credits.data !== undefined && !custom,
+    staleTime: 60_000,
+  });
+  const creditPrices = useMemo(() => new Map((creditList.data ?? []).map((p) => [p.modelKey, p])), [creditList.data]);
   const plan = useQuery({
     queryKey: CUSTOM_PLAN_QUERY_KEY,
     queryFn: () => apiFetch<CustomPlanUsageDto>(CUSTOM_PLAN_API),
@@ -277,7 +295,7 @@ export function useSpending(): { custom: boolean; prices: Map<string, { directEu
     staleTime: 60_000,
   });
   const prices = useMemo(() => new Map((plan.data?.prices ?? []).map((p) => [p.modelKey, p])), [plan.data]);
-  return { custom, prices };
+  return { custom, prices, creditPrices };
 }
 
 /** Maps API errors to the Studio's own wording. */

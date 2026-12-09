@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ValidationError } from '@ellie/core';
 import { estimatedImageCostUsd, modelCosts, providerParams, ratesFor, tokenCostUsd, typicalCostUsd, type ModelSpec } from '../contracts';
-import { assertModelSupports, batchCreditCost, creditCostFor, supportsReferenceRole } from '../domain/model-rules';
+import { assertModelSupports, supportsReferenceRole } from '../domain/model-rules';
 import { ModelRegistry } from '../server/model-registry';
 import { SeedModels } from '../server/seed-models';
 import seed from '../seed/models.json';
@@ -26,21 +26,14 @@ describe('seed data', () => {
 });
 
 describe('model rules', () => {
-  it('charges half (rounded up) for batch delivery', () => {
-    expect(creditCostFor(flare, 'standard', 'batch')).toBe(10);
-    expect(creditCostFor(flare, 'standard', 'direct')).toBe(20);
-    expect(batchCreditCost(75)).toBe(38);
-    expect(batchCreditCost(20)).toBe(10);
-  });
-
   it('allows adjusting (EDIT_SOURCE) only for models with the editing capability', () => {
     expect(supportsReferenceRole(flare, 'EDIT_SOURCE')).toBe(true);
     expect(supportsReferenceRole({ ...flare, capabilities: ['image'] }, 'EDIT_SOURCE')).toBe(false);
   });
 
-  it('prices per quality and rejects unknown qualities', () => {
-    expect(creditCostFor(flare, 'standard')).toBe(20);
-    expect(() => creditCostFor(flare, 'ultra')).toThrow(ValidationError);
+  it('rejects unknown qualities', () => {
+    expect(() => assertModelSupports(flare, { aspectRatio: '9:16', quality: 'standard' })).not.toThrow();
+    expect(() => assertModelSupports(flare, { aspectRatio: '9:16', quality: 'ultra' })).toThrow(ValidationError);
   });
 
   it('rejects unsupported aspect ratios and disabled models', () => {

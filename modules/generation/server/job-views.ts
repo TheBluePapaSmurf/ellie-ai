@@ -16,7 +16,7 @@ const ITEM_SELECT = {
   revisionRootId: true,
   revisionMode: true,
   revisionNote: true,
-  creditCost: true,
+  creditTenths: true,
 } as const;
 
 type ItemRow = {
@@ -30,13 +30,14 @@ type ItemRow = {
   revisionRootId: string | null;
   revisionMode: string | null;
   revisionNote: string | null;
-  creditCost: number;
+  /** Tenths of a credit: the hold, or what was really spent once succeeded. */
+  creditTenths: number;
 };
 
 /** What the job really cost so far: credits of the finished images, euros billed on a custom plan. */
 function spentOf(items: readonly ItemRow[], billed: ReadonlyMap<string, number>): GenerationJobDto['spent'] {
   // An image billed in euros (custom plan) spent no credits.
-  const credits = items.filter((i) => i.status === 'succeeded' && !billed.has(i.id)).reduce((sum, i) => sum + i.creditCost, 0);
+  const credits = items.filter((i) => i.status === 'succeeded' && !billed.has(i.id)).reduce((sum, i) => sum + i.creditTenths, 0) / 10;
   const micros = items.reduce((sum, i) => sum + (billed.get(i.id) ?? 0), 0);
   return { credits, eur: billed.size || micros ? micros / 1_000_000 : null };
 }
@@ -86,7 +87,7 @@ export class JobViews {
         modelKey: true,
         productId: true,
         aspectRatio: true,
-        creditCost: true,
+        creditTenths: true,
         createdAt: true,
         items: { select: ITEM_SELECT, orderBy: { index: 'asc' } },
       },
@@ -112,7 +113,7 @@ export class JobViews {
       modelKey: job.modelKey,
       productId: job.productId,
       aspectRatio: job.aspectRatio,
-      creditCost: job.creditCost,
+      creditCost: job.creditTenths / 10,
       spent: spentOf(job.items, billed),
       createdAt: job.createdAt.toISOString(),
       // Revisions are shown inside their original item, not as items of their own.

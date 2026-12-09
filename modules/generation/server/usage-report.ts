@@ -57,13 +57,13 @@ export class UsageReport {
         purpose: string;
         isRevision: boolean;
         modelKey: string;
-        creditCost: number;
+        creditTenths: number;
         inputTokens: number;
         outputTokens: number;
       }[]
     >`
       SELECT i.id::text AS id, i.created_at AS "createdAt", i.status, j.type AS "jobType", j.purpose,
-        (i.revision_of_item_id IS NOT NULL) AS "isRevision", j.model_key AS "modelKey", i.credit_cost AS "creditCost",
+        (i.revision_of_item_id IS NOT NULL) AS "isRevision", j.model_key AS "modelKey", i.credit_tenths AS "creditTenths",
         COALESCE(a.input_tokens, 0)::int AS "inputTokens", COALESCE(a.output_tokens, 0)::int AS "outputTokens"
       FROM generation_items i
       JOIN generation_jobs j ON j.id = i.job_id

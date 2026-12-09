@@ -15,7 +15,10 @@
   "dependencies": {
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-ai-usage": "workspace:*",
+    "@ellie/mod-models": "workspace:*",
     "@ellie/nest-kit": "workspace:*",
+    "@ellie/observability": "workspace:*",
     "@ellie/ui": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",

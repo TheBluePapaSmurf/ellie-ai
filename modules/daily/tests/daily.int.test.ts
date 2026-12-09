@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeImageAdapter, FakeTextAdapter, ProviderAdapterRegistry, TextModelRegistry, solidPng } from '@ellie/ai-providers';
 import { InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
+import { DEFAULT_CREDIT_VALUE_EUR, creditsForCost, type CreditPricer } from '@ellie/mod-credits/contracts';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { CarouselPlanningService, ChatPlanningService, GenerationService, PostPlanningService } from '@ellie/mod-generation/api';
@@ -26,6 +27,9 @@ import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
 import { DailyService } from '../api/daily.service';
 import { DAILY_LIFETIME_MS } from '../contracts';
 import { DailyCopy, DailyMaintenance, DailyRunner } from '../server';
+
+const RATES = { fxRate: 0.9, creditValueEur: DEFAULT_CREDIT_VALUE_EUR };
+const pricer: CreditPricer = { rates: async () => RATES, creditsFor: async (usd) => (usd === null ? null : creditsForCost(usd, RATES)) };
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 
@@ -66,7 +70,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const presets = loadSeedPresets();
     const urls = new CachedUrlSigner(storage, new InMemoryCache());
     const reader = new PrismaMediaAssetReader(db);
-    const ledger = new PrismaCreditLedger(db, 500, new PrismaMeteredFunding(db, 0.9));
+    const ledger = new PrismaCreditLedger(db, 500, new PrismaMeteredFunding(db, 0.9), pricer);
     const models: ModelSource = {
       get: async (key) => (key === model.key ? model : textModel),
       list: async (o) => (o?.capability === 'text' ? [textModel] : [model]),
@@ -84,11 +88,12 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     const chats = new ChatPlanningService(products, models, new ChatWriterV1(), textModels, storage);
     const posts = new PostPlanningService(db, products, models, new PostPlannerV1(), textModels, storage, { all: async () => presets });
     const costs = new PrismaCostEstimator(db, models);
-    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, costs, undefined, planner, chats, posts);
+    const generation = new GenerationService(db, ledger, models, products, { all: async () => presets }, new PromptEngine(), views, reader, costs, pricer, undefined, planner, chats, posts);
     const logger = createLogger({ service: 'test', level: 'silent' });
     library = new MediaLibrary(db, storage, urls);
     runner = new DailyRunner({
       costs,
+      pricer,
       db,
       catalog: productCatalog,
       requester: generation,
@@ -276,7 +281,7 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
       expect(TEMPLATES).toContain(entry.templateId);
       expect(await db.generationItem.count({ where: { jobId: entry.jobId!, revisionOfItemId: null } })).toBe(post.slideCount);
     }
-    expect(run.creditCost).toBeGreaterThan(0);
+    expect(run.creditTenths).toBeGreaterThan(0);
 
     for (const item of await db.generationItem.findMany({ where: { userId: user, status: 'queued' }, select: { id: true } })) await processor.process(item.id);
     const assets = await db.mediaAsset.findMany({ where: { userId: user }, select: { kind: true } });

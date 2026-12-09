@@ -10,7 +10,7 @@ const item = (over: Partial<UsageItem>): UsageItem => ({
   purpose: 'content',
   isRevision: false,
   modelKey: 'flare',
-  creditCost: 8,
+  creditTenths: 80,
   inputTokens: 1000,
   outputTokens: 4000,
   ...over,
@@ -32,7 +32,7 @@ describe('usage report', () => {
 
   it('adds up per day: only finished images cost money, credits or euros per item', () => {
     const paid = item({ createdAt: new Date('2026-12-03T23:59:00Z') });
-    const metered = item({ jobType: 'carousel', creditCost: 8 });
+    const metered = item({ jobType: 'carousel', creditTenths: 80 });
     const failed = item({ status: 'failed', inputTokens: 500, outputTokens: 0 });
     const running = item({ status: 'storing', createdAt: new Date('2026-12-09T08:00:00Z') });
     const cancelled = item({ status: 'cancelled', inputTokens: 0, outputTokens: 0 });

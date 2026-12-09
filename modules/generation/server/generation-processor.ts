@@ -308,7 +308,11 @@ export class GenerationProcessor {
         where: { id: itemId, status: 'storing' },
         data: { status: 'succeeded', mediaAssetId: asset.id, finishedAt: new Date(), errorCode: null, errorMessage: null },
       });
-      if (done.count > 0) await this.deps.ledger.capture(tx, itemId, { providerCostUsd: cost?.costUsd });
+      if (done.count > 0) {
+        const captured = await this.deps.ledger.capture(tx, itemId, { providerCostUsd: cost?.costUsd });
+        // Credit users pay the real cost (≤ the hold): the item shows what was really spent.
+        if (captured.settled) await tx.generationItem.update({ where: { id: itemId }, data: { creditTenths: Math.round(captured.credits * 10) } });
+      }
       // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
       if (done.count > 0 && (item.job.type === 'carousel' || item.job.type === 'post') && item.index === 0 && !item.revisionRootId) {
         await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });

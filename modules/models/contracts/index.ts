@@ -36,7 +36,6 @@ export type AspectRatio = z.infer<typeof AspectRatio>;
 export const QualityOption = z.object({
   key: z.string().min(1),
   label: z.string().min(1),
-  creditCost: z.number().int().positive(),
 });
 export type QualityOption = z.infer<typeof QualityOption>;
 
@@ -119,21 +118,6 @@ export interface GenerationRequestShape {
   referenceRoles?: readonly ReferenceRole[];
 }
 
-/**
- * Credit cost of one image at the given quality. Single source for pricing checks (API and Studio).
- * Batch delivery costs the provider half, and the user pays half too (rounded up).
- */
-export function creditCostFor(model: Pick<ModelSpec, 'displayName' | 'qualityOptions'>, quality: string, delivery: Delivery = 'direct'): number {
-  const option = model.qualityOptions.find((q) => q.key === quality);
-  if (!option) throw new ValidationError(`${model.displayName} has no '${quality}' quality`);
-  return delivery === 'batch' ? batchCreditCost(option.creditCost) : option.creditCost;
-}
-
-/** Half of the direct price, rounded up (20 → 10, 75 → 38). */
-export function batchCreditCost(directCost: number): number {
-  return Math.ceil(directCost / 2);
-}
-
 /** Rejects requests a model cannot fulfil, before any credits are reserved or calls are made. */
 export function assertModelSupports(model: ModelSpec, request: GenerationRequestShape): void {
   if (!model.enabled) throw new ValidationError(`${model.displayName} is not available right now`);
@@ -143,7 +127,9 @@ export function assertModelSupports(model: ModelSpec, request: GenerationRequest
   if (!model.aspectRatios.includes(request.aspectRatio as ModelSpec['aspectRatios'][number])) {
     throw new ValidationError(`${model.displayName} doesn't support ${request.aspectRatio}`);
   }
-  creditCostFor(model, request.quality);
+  if (!model.qualityOptions.some((q) => q.key === request.quality)) {
+    throw new ValidationError(`${model.displayName} has no '${request.quality}' quality`);
+  }
 }
 
 /** PRODUCT_REFERENCE is universal; EDIT_SOURCE follows the `editing` capability; other roles only when validated for the model. */

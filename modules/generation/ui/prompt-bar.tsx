@@ -4,6 +4,7 @@ import { Loader2, Mic, Sparkles, Square } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, FormError, cn } from '@ellie/ui';
+import { roundCredits } from '@ellie/mod-credits/contracts';
 import { MAX_PROMPT_LENGTH } from '../contracts';
 import type { GenerationSettingsState } from './settings-form';
 import { useVoiceInput } from './use-voice-input';
@@ -76,7 +77,7 @@ export function PromptBar({ settings: s, extraControl, imageCount, cost, availab
     if (!message) setConfirming(true);
   };
 
-  const remaining = available - cost;
+  const remaining = roundCredits(available - cost);
   const format = useFormatter();
   const eur = (value: number) => format.number(value, { style: 'currency', currency: 'EUR', maximumFractionDigits: value < 1 ? 3 : 2 });
   const perImageEur = s.eurFor(s.model);

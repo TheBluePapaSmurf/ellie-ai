@@ -39,7 +39,8 @@ model DailyRun {
   status     String
   /// Why a run was skipped (e.g. insufficient_credits, no_products).
   skipReason String?      @map("skip_reason")
-  creditCost Int          @default(0) @map("credit_cost")
+  /// Credits held for the drop, in TENTHS.
+  creditTenths Int        @default(0) @map("credit_tenths")
   /// The images are deleted at this moment (24 hours after the run started).
   expiresAt  DateTime     @map("expires_at")
   createdAt  DateTime     @default(now()) @map("created_at")

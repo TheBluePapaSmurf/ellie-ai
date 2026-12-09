@@ -88,17 +88,17 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
     expect(await ledger.balance(creditUser)).toMatchObject({ reserved: 20, funding: 'credits' });
     expect(await ledger.balance(customUser)).toMatchObject({ balance: 100, reserved: 0, funding: 'custom' });
 
-    expect(await db.$transaction((tx) => ledger.capture(tx, b.referenceId))).toBe(true);
-    expect(await db.$transaction((tx) => ledger.capture(tx, b.referenceId))).toBe(false); // exactly once
-    expect(await db.$transaction((tx) => ledger.capture(tx, a.referenceId))).toBe(true);
+    expect((await db.$transaction((tx) => ledger.capture(tx, b.referenceId))).settled).toBe(true);
+    expect((await db.$transaction((tx) => ledger.capture(tx, b.referenceId))).settled).toBe(false); // exactly once
+    expect((await db.$transaction((tx) => ledger.capture(tx, a.referenceId))).settled).toBe(true);
     expect(await ledger.balance(creditUser)).toMatchObject({ balance: 80, reserved: 0 });
     expect(await db.usageCharge.findUniqueOrThrow({ where: { id: b.referenceId } })).toMatchObject({ status: 'captured', priceMicros: 47_250 });
 
     // Captured with the real provider cost (from tokens): billed at that cost, same rate and margin.
     const d = hold();
     await db.$transaction((tx) => ledger.reserve(tx, customUser, [d]));
-    expect(await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).toBe(true);
-    expect(await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).toBe(false);
+    expect((await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).settled).toBe(true);
+    expect((await db.$transaction((tx) => ledger.capture(tx, d.referenceId, { providerCostUsd: 0.02 }))).settled).toBe(false);
     expect(await db.usageCharge.findUniqueOrThrow({ where: { id: d.referenceId } })).toMatchObject({ status: 'captured', providerCostMicroUsd: 20_000, priceMicros: 18_900 });
 
     // Equal to the hold: the hold's price. Higher than the hold: never more than the hold (logged).
