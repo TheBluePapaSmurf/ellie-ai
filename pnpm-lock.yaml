@@ -254,6 +254,9 @@ importers:
       '@ellie/mod-billing':
         specifier: workspace:*
         version: link:../../modules/billing
+      '@ellie/mod-cloud-usage':
+        specifier: workspace:*
+        version: link:../../modules/cloud-usage
       '@ellie/mod-credits':
         specifier: workspace:*
         version: link:../../modules/credits
@@ -463,6 +466,9 @@ importers:
       '@ellie/mod-billing':
         specifier: workspace:*
         version: link:../../modules/billing
+      '@ellie/mod-cloud-usage':
+        specifier: workspace:*
+        version: link:../../modules/cloud-usage
       '@ellie/mod-credits':
         specifier: workspace:*
         version: link:../../modules/credits
@@ -538,6 +544,9 @@ importers:
       '@ellie/mod-billing':
         specifier: workspace:*
         version: link:../billing
+      '@ellie/mod-cloud-usage':
+        specifier: workspace:*
+        version: link:../cloud-usage
       '@ellie/mod-credits':
         specifier: workspace:*
         version: link:../credits
@@ -839,6 +848,36 @@ importers:
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+
+  modules/cloud-usage:
+    dependencies:
+      '@ellie/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ellie/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@ellie/nest-kit':
+        specifier: workspace:*
+        version: link:../../packages/nest-kit
+      '@ellie/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@ellie/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      ioredis:
+        specifier: ^6.1.0
+        version: 6.1.0(supports-color@7.2.0)
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
 
   modules/credits:
     dependencies:

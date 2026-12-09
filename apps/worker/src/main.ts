@@ -33,7 +33,9 @@ import { PrismaProductLooks, PrismaProductNames, PrismaProductRepository, ShopIm
 import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostPlannerV1, ProductLookWriterV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
-import { createLogger } from '@ellie/observability';
+import { createLogger, measureWork } from '@ellie/observability';
+import { CloudUsageCollector, RedisCloudMeter } from '@ellie/mod-cloud-usage/server';
+import type { Job } from 'bullmq';
 import {
   GracefulShutdown,
   OutboxRelay,
@@ -217,9 +219,20 @@ async function main() {
   const generationQueue = createQueue(QueueName.Generation, connection);
   shutdown.register('generation-queue', () => generationQueue.close());
 
+  // Compute time per user (cloud-usage): every job's wall time goes to the user it worked for.
+  const cloudMeter = new RedisCloudMeter(redis, logger.child({ component: 'cloud-usage' }));
+  shutdown.register('cloud-meter', () => cloudMeter.close());
+  const metered = <T>(handler: (job: Job<T>) => Promise<unknown>, userOf?: (data: T) => string | undefined) => async (job: Job<T>) => {
+    await measureWork(
+      () => handler(job),
+      (userId, ms) => userId && cloudMeter.addCompute('worker', userId, ms),
+      userOf?.(job.data) ?? null,
+    );
+  };
+
   const generationWorker = createWorker<{ itemId: string }>(
     QueueName.Generation,
-    async (job) => processor.process(job.data.itemId),
+    metered((job) => processor.process(job.data.itemId)),
     { connection, concurrency: env.GENERATION_CONCURRENCY },
   );
   generationWorker.on('failed', (job, error) => logger.error({ jobId: job?.id, err: error }, 'generation job crashed'));
@@ -228,12 +241,14 @@ async function main() {
   shutdown.register('media-queue', () => mediaQueue.close());
   const mediaWorker = createWorker<MediaJob>(
     QueueName.Media,
-    async ({ data }) =>
+    metered(({ data }) =>
       data.type === 'purge'
         ? purge.process(data.userId, data.assetIds)
         : data.type === 'purge-objects'
           ? purge.purgeObjects(data.userId, data.keys, data.avatarAssetIds)
           : exports.process(data.exportId),
+      (data) => ('userId' in data ? data.userId : undefined),
+    ),
     { connection, concurrency: 2 },
   );
 
@@ -241,7 +256,7 @@ async function main() {
   shutdown.register('daily-queue', () => dailyQueue.close());
   const dailyWorker = createWorker<DailyJob>(
     QueueName.Daily,
-    async ({ data }) => dailyRunner.run(data.userId, data.runDate, { manual: data.manual === true }),
+    metered(({ data }) => dailyRunner.run(data.userId, data.runDate, { manual: data.manual === true }), (data) => data.userId),
     // Planning + captions take a while (text models): a few drops at a time, with a longer lock.
     { connection, concurrency: 2, lockDuration: 5 * 60_000 },
   );
@@ -251,7 +266,7 @@ async function main() {
   shutdown.register('posts-queue', () => postsQueue.close());
   const postsWorker = createWorker<PostBatchJob>(
     QueueName.Posts,
-    async ({ data }) => postBatches.run(data.batchId),
+    metered(({ data }) => postBatches.run(data.batchId)),
     // Posts are planned one after the other (10–40 s each): a long lock, two batches at a time.
     { connection, concurrency: 2, lockDuration: 10 * 60_000 },
   );
@@ -261,11 +276,11 @@ async function main() {
   shutdown.register('products-queue', () => productsQueue.close());
   const productsWorker = createWorker<ProductsJob>(
     QueueName.Products,
-    async ({ data }) => {
+    metered(async ({ data }) => {
       // The shared product library was removed (2026-12-07): leftover `library-sync` messages are dropped.
       if (data.type !== 'shop-import') return;
       await shopImports.run(data.importId);
-    },
+    }),
     // A large shop takes minutes (photos per product): one job at a time per worker, long lock.
     { connection, concurrency: 1, lockDuration: 5 * 60_000 },
   );
@@ -277,6 +292,20 @@ async function main() {
   await maintenanceQueue.upsertJobScheduler('daily-tick', { every: 15 * 60_000 }, { name: 'daily-tick' });
   // Every 6 hours: invoice custom-plan usage of finished months (idempotent; retries pending invoices).
   await maintenanceQueue.upsertJobScheduler('usage-invoice', { every: 6 * 60 * 60_000 }, { name: 'usage-invoice' });
+  // Hourly: cloud usage per user (compute time from Redis, storage snapshot, signed-URL egress from the usage logs).
+  await maintenanceQueue.upsertJobScheduler('cloud-usage', { every: 60 * 60_000 }, { name: 'cloud-usage' });
+  const cloudUsage = new CloudUsageCollector({
+    db,
+    redis,
+    storage,
+    usageLogs: env.GCS_USAGE_LOG_BUCKET
+      ? {
+          storage: new GcsStorage({ bucket: env.GCS_USAGE_LOG_BUCKET, projectId: env.GCS_PROJECT_ID, emulatorHost: env.GCS_EMULATOR_HOST }),
+          prefix: env.GCS_USAGE_LOG_PREFIX ?? env.GCS_BUCKET,
+        }
+      : null,
+    logger: logger.child({ component: 'cloud-usage' }),
+  });
   // The shared product library's hourly sync was removed: clear its scheduler from Redis.
   await maintenanceQueue.removeJobScheduler('library-sync');
   const users = new PrismaUserDirectory(db);
@@ -294,6 +323,10 @@ async function main() {
     async (job) => {
       if (job.name === 'usage-invoice') {
         await usageInvoicer.run();
+        return;
+      }
+      if (job.name === 'cloud-usage') {
+        await cloudUsage.run();
         return;
       }
       if (job.name === 'library-sync') return; // removed feature: a job queued before the deploy

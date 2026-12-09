@@ -56,6 +56,11 @@ the previous release.
 `infra/gcp/setup.sh` is idempotent: edit it and run it again with the same variables
 (`PROJECT_ID`, `BILLING_ACCOUNT`, `GITHUB_REPO`).
 
+## Cloud usage per user (storage, downloads, compute time)
+- `infra/gcp/setup.sh` creates `<project>-media-logs` and turns on usage logging of the media bucket into it (prefix = the media bucket's name, logs deleted after 14 days; Google's `cloud-storage-analytics@google.com` group may create objects there, the runtime account may read them). `deploy.sh` passes `GCS_USAGE_LOG_BUCKET`.
+- The worker's hourly `cloud-usage` maintenance job reads them (signed-URL downloads per user), counts storage per user every 6 hours and moves API/worker compute time from Redis into `cloud_usage_days`. Admin → Cloud usage shows it.
+- Existing environment: run `setup.sh` once more (idempotent) before deploying this. Logs start from that moment; earlier downloads aren't known.
+
 ## Payments (Stripe)
 
 Billing stays off (plans visible, checkout/portal answer 503) until both Stripe secrets exist. To go live:

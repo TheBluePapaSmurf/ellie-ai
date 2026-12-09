@@ -1,7 +1,7 @@
 export const adminMessages = {
   admin: {
     title: 'Admin',
-    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users', margin: 'Margin', extension: 'Extension' },
+    tabs: { overview: 'Overview', models: 'Models', prompts: 'Prompt library', plans: 'Plans', users: 'Users', margin: 'Margin', cloud: 'Cloud usage', extension: 'Extension' },
     overview: {
       period: 'Period',
       days: 'Last {days} days',
@@ -116,6 +116,16 @@ export const adminMessages = {
         none: 'No custom-plan charges since {since}.',
         total: 'Total',
       },
+    },
+    cloud: {
+      intro:
+        'Cloud usage per user per day (UTC), measured for everyone: storage held, images downloaded through signed links (browser and Chrome extension) and the time the API and the worker spent on their requests and jobs. No amounts yet: only custom-plan customers will pay this.',
+      period: 'Period',
+      days: 'Last {days} days',
+      empty: 'No cloud usage recorded in this period.',
+      noEgress: 'Downloads aren’t measured here: the bucket’s usage logs aren’t set up (GCS_USAGE_LOG_BUCKET), or haven’t been read yet. Locally this is expected.',
+      columns: { day: 'Day', user: 'User', storage: 'Storage', egress: 'Downloads', api: 'API time', worker: 'Worker time', vcpu: 'vCPU-s', gib: 'GiB-s' },
+      note: 'Storage is a snapshot of everything under the user’s folders (originals, thumbnails, edits, uploads, zip exports), counted every 6 hours; downloads come from the hourly usage logs; compute time is the wall time of each request and job, times the service’s vCPUs and memory (API 1 vCPU / 1 GiB, worker 1 vCPU / 2 GiB). Shared files (previews, the extension) belong to nobody.',
     },
     margin: {
       intro:

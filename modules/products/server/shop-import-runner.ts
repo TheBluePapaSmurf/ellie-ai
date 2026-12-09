@@ -1,4 +1,4 @@
-import type { Logger } from '@ellie/observability';
+import { attributeWorkTo, type Logger } from '@ellie/observability';
 import type { ShopCatalog } from '@ellie/mod-shop-connections/contracts';
 import type { ImportSource } from '../contracts';
 import { readConflicts, sourceOf, withConflict, type ShopImportStore } from './shop-imports';
@@ -28,7 +28,9 @@ export class ShopImportRunner {
   async run(importId: string): Promise<void> {
     const { store, logger } = this.deps;
     const row = await store.find(importId);
-    if (!row || !(await store.claim(importId))) return;
+    if (!row) return;
+    attributeWorkTo(row.userId);
+    if (!(await store.claim(importId))) return;
     const { sync, catalog } = this.deps.sources[sourceOf(row)];
     const log = logger.child({ importId });
     let conflicts = readConflicts(row.conflicts);

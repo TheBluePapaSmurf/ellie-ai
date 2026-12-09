@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
 import { ValidationError } from '@ellie/core';
 import { AI_COST_STATS, type AiCostStats } from '@ellie/mod-ai-usage/contracts';
+import { CLOUD_USAGE_STATS, GIB, resourceSeconds, type CloudUsageStats } from '@ellie/mod-cloud-usage/contracts';
 import { USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '@ellie/mod-auth/contracts';
 import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
 import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
@@ -10,7 +11,7 @@ import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
-import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type MarginReportDto, type OverchargeReportDto } from '../contracts';
+import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type CloudUsageReportDto, type MarginReportDto, type OverchargeReportDto } from '../contracts';
 import { buildMarginRows, marginOf } from '../domain/margin';
 import { tallyOvercharge } from '../domain/overcharge';
 import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
@@ -31,6 +32,7 @@ class AdminController {
     @Inject(PRESET_ADMIN) private readonly presets: PresetAdmin,
     @Inject(USER_DIRECTORY) private readonly directory: UserDirectory,
     @Inject(CUSTOM_PLAN_DIRECTORY) private readonly customPlans: CustomPlanDirectory,
+    @Inject(CLOUD_USAGE_STATS) private readonly cloudUsage: CloudUsageStats,
   ) {}
 
   /** Registered users with their plan (custom plan terms, credit subscription). Writes go to the owner modules. */
@@ -95,6 +97,34 @@ class AdminController {
       days: query.days,
       rows: rows.map((r) => ({ ...r, name: who.get(r.userId)?.name ?? null, email: who.get(r.userId)?.email ?? null })),
       totals: { costEur: Math.round(costEur * 100) / 100, paidEur: Math.round(paidEur * 100) / 100, margin: marginOf(costEur, paidEur) },
+    };
+  }
+
+  /** Cloud usage per user per UTC day (storage, signed-URL egress, compute time). Read-only. */
+  @Get('cloud-usage')
+  async cloudUsageReport(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<CloudUsageReportDto> {
+    const rows = await this.cloudUsage.byUserDay(periodStart(query.days, new Date()));
+    const who = new Map((await this.directory.findMany([...new Set(rows.map((r) => r.userId))])).map((u) => [u.id, u]));
+    const gb = (bytes: number | null) => (bytes === null ? null : Math.round((bytes / GIB) * 10_000) / 10_000);
+    const round1 = (v: number) => Math.round(v * 10) / 10;
+    return {
+      days: query.days,
+      egressMeasured: rows.some((r) => r.egressBytes !== null),
+      rows: rows.map((r) => {
+        const { vcpuSeconds, gibSeconds } = resourceSeconds(r.apiMs, r.workerMs);
+        return {
+        userId: r.userId,
+        name: who.get(r.userId)?.name ?? null,
+        email: who.get(r.userId)?.email ?? null,
+        day: r.day,
+        storageGb: gb(r.storageBytes),
+        egressGb: gb(r.egressBytes),
+        apiSeconds: round1(r.apiMs / 1000),
+        workerSeconds: round1(r.workerMs / 1000),
+        vcpuSeconds: round1(vcpuSeconds),
+        gibSeconds: round1(gibSeconds),
+        };
+      }),
     };
   }
 

@@ -19,6 +19,12 @@ export interface PutObjectOptions {
   metadata?: Record<string, string>;
 }
 
+/** An object's key and size in bytes. */
+export interface StoredObjectInfo {
+  key: string;
+  sizeBytes: number;
+}
+
 export interface StoragePort {
   putObject(key: string, body: Buffer, options: PutObjectOptions): Promise<void>;
   /** Streaming upload for large objects (e.g. zip exports) without buffering them in memory. */
@@ -26,6 +32,11 @@ export interface StoragePort {
   getObject(key: string): Promise<Buffer>;
   exists(key: string): Promise<boolean>;
   deleteObject(key: string): Promise<void>;
+  /**
+   * Every object under `prefix` with its size, page by page (metadata only, never the bytes).
+   * Used for the nightly storage count per user.
+   */
+  listObjects(prefix: string): AsyncIterable<StoredObjectInfo[]>;
   createUploadUrl(key: string, contentType: string, expiresInSeconds?: number): Promise<SignedUrl>;
   createDownloadUrl(
     key: string,

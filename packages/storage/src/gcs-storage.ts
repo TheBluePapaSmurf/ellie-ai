@@ -11,6 +11,7 @@ import {
   type PutObjectOptions,
   type SignedUrl,
   type StoragePort,
+  type StoredObjectInfo,
 } from './storage-port';
 
 export interface GcsStorageOptions {
@@ -69,6 +70,15 @@ export class GcsStorage implements StoragePort {
 
   async deleteObject(key: string): Promise<void> {
     await this.bucket.file(key).delete({ ignoreNotFound: true });
+  }
+
+  async *listObjects(prefix: string): AsyncIterable<StoredObjectInfo[]> {
+    let pageToken: string | undefined;
+    do {
+      const [files, next] = await this.bucket.getFiles({ prefix, autoPaginate: false, maxResults: 1000, pageToken, fields: 'items(name,size),nextPageToken' });
+      yield files.map((f) => ({ key: f.name, sizeBytes: Number(f.metadata.size ?? 0) }));
+      pageToken = (next as { pageToken?: string } | null)?.pageToken;
+    } while (pageToken);
   }
 
   async createUploadUrl(

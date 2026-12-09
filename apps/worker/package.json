@@ -25,6 +25,7 @@
     "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-avatars": "workspace:*",
     "@ellie/mod-billing": "workspace:*",
+    "@ellie/mod-cloud-usage": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-custom-plans": "workspace:*",
     "@ellie/mod-daily": "workspace:*",

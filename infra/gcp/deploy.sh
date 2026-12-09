@@ -35,7 +35,7 @@ fi
 
 # Shared by API, worker and release job. Secrets come from Secret Manager, never from the image.
 ENV_VARS="NODE_ENV=production,LOG_LEVEL=info,APP_URL=${APP_URL},REDIS_URL=redis://${REDIS_HOST}:6379"
-ENV_VARS+=",GCS_BUCKET=${PROJECT_ID}-media,GCS_PROJECT_ID=${PROJECT_ID},AI_FAKE_PROVIDERS=false"
+ENV_VARS+=",GCS_BUCKET=${PROJECT_ID}-media,GCS_USAGE_LOG_BUCKET=${PROJECT_ID}-media-logs,GCS_PROJECT_ID=${PROJECT_ID},AI_FAKE_PROVIDERS=false"
 [ -n "${OPENAI_PROJECT_ID:-}" ] && ENV_VARS+=",OPENAI_PROJECT_ID=${OPENAI_PROJECT_ID}"
 SECRETS="DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest"
 # Payments switch on once both Stripe secrets exist (docs/DEPLOY.md → "Payments (Stripe)").

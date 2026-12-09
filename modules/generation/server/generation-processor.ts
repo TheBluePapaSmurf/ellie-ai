@@ -16,7 +16,7 @@ import type { MediaAssetWriter } from '@ellie/mod-media/contracts';
 import type { AiCallCost, AiCallLog } from '@ellie/mod-ai-usage/contracts';
 import { providerParams, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
-import type { Logger } from '@ellie/observability';
+import { attributeWorkTo, type Logger } from '@ellie/observability';
 import { writeOutbox, type Limiter } from '@ellie/queue';
 import type { StoragePort } from '@ellie/storage';
 import { GENERATION_TOPIC, type GenerationCompletionListener, type GenerationItemFinished, type ItemStatus, type PostOverlayApplier, type PostSlideRenderer } from '../contracts';
@@ -121,7 +121,8 @@ export class GenerationProcessor {
 
   async process(itemId: string): Promise<void> {
     // A submitted batch request: this message is a poll, not a new attempt (no capacity needed).
-    const state = await this.deps.db.generationItem.findUnique({ where: { id: itemId }, select: { status: true, delivery: true } });
+    const state = await this.deps.db.generationItem.findUnique({ where: { id: itemId }, select: { status: true, delivery: true, userId: true } });
+    if (state) attributeWorkTo(state.userId); // compute time metering (cloud-usage)
     if (state?.status === 'provider_pending' && state.delivery === 'batch') return this.pollBatch(itemId);
     const leases = await this.acquireCapacity(itemId);
     if (!leases) return; // deferred or not processable

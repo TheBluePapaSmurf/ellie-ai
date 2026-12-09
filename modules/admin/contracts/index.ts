@@ -118,3 +118,30 @@ export interface MarginReportDto {
 }
 
 export const ADMIN_MARGIN_API = '/api/admin/margin';
+
+// ---- Cloud usage per user per day (measured for everyone; read-only) ----
+
+export interface CloudUsageRowDto {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  /** UTC date, "2026-12-09". */
+  day: string;
+  /** GB held that day (= GB-days); null = not counted yet. */
+  storageGb: number | null;
+  /** GB downloaded through signed URLs; null = not measured (no usage logs). */
+  egressGb: number | null;
+  apiSeconds: number;
+  workerSeconds: number;
+  vcpuSeconds: number;
+  gibSeconds: number;
+}
+
+export interface CloudUsageReportDto {
+  days: number;
+  rows: CloudUsageRowDto[];
+  /** False when no day in the period has egress: usage logs aren't set up (or not read yet). */
+  egressMeasured: boolean;
+}
+
+export const ADMIN_CLOUD_USAGE_API = '/api/admin/cloud-usage';

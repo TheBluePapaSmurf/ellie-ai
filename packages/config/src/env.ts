@@ -27,6 +27,13 @@ export const storageEnv = z.object({
   GCS_PROJECT_ID: z.string().optional(),
   /** Set only for the local emulator (fake-gcs-server). Unset in production. */
   GCS_EMULATOR_HOST: z.url().optional(),
+  /**
+   * Bucket that receives the media bucket's usage logs (bucket access logging, infra/gcp/setup.sh).
+   * Unset = egress per user isn't measured (local development).
+   */
+  GCS_USAGE_LOG_BUCKET: z.string().optional(),
+  /** Object prefix of those logs (`--log-object-prefix`); default = the media bucket's name. */
+  GCS_USAGE_LOG_PREFIX: z.string().optional(),
 });
 
 export const aiEnv = z.object({

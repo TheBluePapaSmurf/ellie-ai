@@ -1,0 +1,27 @@
+// Owned by modules/cloud-usage.
+
+/// One user's cloud usage on one UTC day. Numbers only, never content.
+model CloudUsageDay {
+  userId       String   @map("user_id")
+  day          DateTime @db.Date
+  /// Bytes held at the day's storage snapshot (= byte-days); null = not counted yet.
+  storageBytes BigInt?  @map("storage_bytes")
+  /// Bytes sent through signed URLs (usage logs); null = not measured.
+  egressBytes  BigInt?  @map("egress_bytes")
+  apiMs        BigInt   @default(0) @map("api_ms")
+  workerMs     BigInt   @default(0) @map("worker_ms")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("cloud_usage_days")
+}
+
+/// Buffered compute batches already added to cloud_usage_days (a crash between adding and
+/// clearing the Redis batch must not count it twice).
+model CloudUsageFlush {
+  id        String   @id
+  appliedAt DateTime @default(now()) @map("applied_at")
+
+  @@map("cloud_usage_flushes")
+}
