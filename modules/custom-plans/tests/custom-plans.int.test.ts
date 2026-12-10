@@ -524,5 +524,25 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
       // No export configured at all.
       expect((await admin(billOf([], false))).suggestion).toMatchObject({ exportConfigured: false, fixedEur: null, perUserEur: null });
     });
+
+    it('the month view: cloud days, platform fee, cap and held images; null for credit users', async () => {
+      const user = newUser();
+      await plans.assign('admin-1', user, { monthlyCapEur: 40 });
+      await db.cloudCharge.create({
+        data: { userId: user, day: new Date('2031-03-09'), storageGibDays: 0.4, egressGib: 1.2, computeSeconds: 2100, storageMicros: 7_400, egressMicros: 140_000, computeMicros: 50_000, priceMicros: 197_400, fxRate: 0.9, prices: {} },
+      });
+      await db.cloudCharge.create({
+        data: { userId: user, day: new Date('2031-04-01'), storageGibDays: 9, egressGib: 0, computeSeconds: 0, storageMicros: 1, egressMicros: 0, computeMicros: 0, priceMicros: 1, fxRate: 0.9, prices: {} },
+      });
+      await db.platformFee.create({ data: { userId: user, month: '2031-03', rateCents: 1250, days: 31, daysInMonth: 31, priceMicros: 12_500_000 } });
+
+      expect(await plans.monthCosts(user, '2031-03')).toEqual({
+        cloud: [{ day: '2031-03-09', storageGibDays: 0.4, egressGib: 1.2, computeSeconds: 2100, storageMicros: 7_400, egressMicros: 140_000, computeMicros: 50_000 }],
+        platform: { priceMicros: 12_500_000, days: 31, daysInMonth: 31 },
+        monthlyCapEur: 40,
+        heldMicros: 0,
+      });
+      expect(await plans.monthCosts(newUser(), '2031-03')).toBeNull();
+    });
   });
 });

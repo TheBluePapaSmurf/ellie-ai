@@ -14,6 +14,7 @@ import {
   type CustomPlanDirectory,
   type CustomPlanMembers,
   type CustomPlanUsageDto,
+  type MonthCostsRow,
   type UsageChargeReader,
   type UsageLine,
   type UsagePricer,
@@ -250,6 +251,28 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
       select: { id: true, priceMicros: true },
     });
     return new Map(rows.map((r) => [r.id, r.priceMicros]));
+  }
+
+  async monthCosts(userId: string, month: string): Promise<MonthCostsRow | null> {
+    const from = new Date(`${month}-01T00:00:00Z`);
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+    const [plan, cloud, platform, held] = await Promise.all([
+      this.db.customPlan.findUnique({ where: { userId }, select: { monthlyCapCents: true } }),
+      this.db.cloudCharge.findMany({
+        where: { userId, day: { gte: from, lt: to } },
+        select: { day: true, storageGibDays: true, egressGib: true, computeSeconds: true, storageMicros: true, egressMicros: true, computeMicros: true },
+        orderBy: { day: 'asc' },
+      }),
+      this.db.platformFee.findUnique({ where: { userId_month: { userId, month } }, select: { priceMicros: true, days: true, daysInMonth: true } }),
+      this.db.usageCharge.aggregate({ where: { userId, status: 'held', createdAt: { gte: from, lt: to } }, _sum: { priceMicros: true } }),
+    ]);
+    if (!plan && cloud.length === 0 && !platform) return null;
+    return {
+      cloud: cloud.map(({ day, ...row }) => ({ day: day.toISOString().slice(0, 10), ...row })),
+      platform,
+      monthlyCapEur: plan?.monthlyCapCents == null ? null : plan.monthlyCapCents / 100,
+      heldMicros: held._sum.priceMicros ?? 0,
+    };
   }
 
   // ---- UsageStatements (billing) ----

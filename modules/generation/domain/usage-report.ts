@@ -1,9 +1,28 @@
-import type { UsageDayDto, UsageFigures, UsageKind, UsageKindRow, UsageModelRow, UsageReportDto } from '../contracts';
+import type { UsageCloudDayDto, UsageCostsDto, UsageDayDto, UsageFigures, UsageKind, UsageKindRow, UsageModelRow, UsageReportDto } from '../contracts';
 import { USAGE_KINDS } from '../contracts';
 
 export interface UsageModelInfo {
   name: string;
   order: number;
+}
+
+/** A booked cloud day (custom plans), micro-euros. */
+export interface CloudDayCost {
+  day: string;
+  storageGibDays: number;
+  egressGib: number;
+  computeSeconds: number;
+  storageMicros: number;
+  egressMicros: number;
+  computeMicros: number;
+}
+
+/** What custom-plans booked for the month besides images. */
+export interface MonthCosts {
+  cloud: readonly CloudDayCost[];
+  platform: { priceMicros: number; days: number; daysInMonth: number } | null;
+  monthlyCapEur: number | null;
+  heldMicros: number;
 }
 
 /** One generation item as the usage report sees it. */
@@ -119,6 +138,44 @@ export interface UsageReportInput {
   /** The user pays per use right now (shows the euro column even in an empty month). */
   customPlan: boolean;
   firstMonth: string | null;
+  /** Custom plans: cloud days, platform fee and cap (null/absent = credits only). */
+  costs?: MonthCosts | null;
+}
+
+const round = (value: number, digits: number): number => Math.round(value * 10 ** digits) / 10 ** digits;
+
+function cloudDay(row: CloudDayCost): UsageCloudDayDto {
+  return {
+    storageGib: round(row.storageGibDays, 3),
+    storageEur: cents(row.storageMicros),
+    egressGib: round(row.egressGib, 3),
+    egressEur: cents(row.egressMicros),
+    computeMinutes: round(row.computeSeconds / 60, 1),
+    computeEur: cents(row.computeMicros),
+  };
+}
+
+/** Month totals per kind; summed in micro-euros, rounded once. */
+function monthCosts(costs: MonthCosts, aiMicros: number, current: boolean): UsageCostsDto {
+  const sum = (pick: (row: CloudDayCost) => number) => costs.cloud.reduce((total, row) => total + pick(row), 0);
+  const storage = sum((r) => r.storageMicros);
+  const egress = sum((r) => r.egressMicros);
+  const compute = sum((r) => r.computeMicros);
+  const platform = costs.platform?.priceMicros ?? 0;
+  const total = aiMicros + storage + egress + compute + platform;
+  const cap = costs.monthlyCapEur;
+  return {
+    aiEur: cents(aiMicros),
+    storageEur: cents(storage),
+    egressEur: cents(egress),
+    computeEur: cents(compute),
+    cloudEur: cents(storage + egress + compute),
+    platform: costs.platform ? { eur: cents(platform), days: costs.platform.days, daysInMonth: costs.platform.daysInMonth } : null,
+    totalEur: cents(total),
+    heldEur: cents(costs.heldMicros),
+    monthlyCapEur: cap,
+    remainingEur: current && cap !== null ? Math.max(0, cents(cap * 1_000_000 - total - costs.heldMicros)) : null,
+  };
 }
 
 /**
@@ -140,15 +197,16 @@ export function buildUsageReport(input: UsageReportInput): UsageReportDto {
   }
 
   const last = input.now < to ? input.now : new Date(to.getTime() - 1);
+  const cloudDays = new Map((input.costs?.cloud ?? []).map((row) => [row.day, row]));
   const dayRows: UsageDayDto[] = [];
   for (let at = from; at <= last; at = new Date(at.getTime() + 86_400_000)) {
     const key = dayOf(at);
     const breakdown = days.get(key);
-    dayRows.push(
-      breakdown
-        ? { day: key, ...figures(breakdown.total), byKind: breakdown.byKind(), byModel: breakdown.byModel(input.models) }
-        : { day: key, ...emptyFigures(), byKind: [], byModel: [] },
-    );
+    const row: UsageDayDto = breakdown
+      ? { day: key, ...figures(breakdown.total), byKind: breakdown.byKind(), byModel: breakdown.byModel(input.models) }
+      : { day: key, ...emptyFigures(), byKind: [], byModel: [] };
+    const cloud = cloudDays.get(key);
+    dayRows.push(cloud ? { ...row, cloud: cloudDay(cloud) } : row);
   }
 
   const totals = figures(month.total);
@@ -164,5 +222,6 @@ export function buildUsageReport(input: UsageReportInput): UsageReportDto {
     byModel: month.byModel(input.models),
     currencies,
     firstMonth: input.firstMonth,
+    ...(input.costs ? { costs: monthCosts(input.costs, month.total.eurMicros, input.now >= from && input.now < to) } : {}),
   };
 }

@@ -1,0 +1,146 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`account page: custom plan vs subscriber > a custom plan sees AI generation, cloud costs, the platform fee and the total against the cap 1`] = `
+{
+  "aiEur": 0.15,
+  "cloudEur": 0.2,
+  "computeEur": 0.05,
+  "egressEur": 0.14,
+  "heldEur": 0.09,
+  "monthlyCapEur": 50,
+  "platform": {
+    "days": 31,
+    "daysInMonth": 31,
+    "eur": 12.5,
+  },
+  "remainingEur": 37.06,
+  "storageEur": 0.01,
+  "totalEur": 12.85,
+}
+`;
+
+exports[`account page: custom plan vs subscriber > a custom plan sees AI generation, cloud costs, the platform fee and the total against the cap 2`] = `
+[
+  {
+    "eur": 0.15,
+    "heldEur": 0.09,
+    "key": "ai",
+  },
+  {
+    "eur": 0.2,
+    "key": "cloud",
+    "parts": [
+      {
+        "eur": 0.01,
+        "kind": "storage",
+      },
+      {
+        "eur": 0.14,
+        "kind": "egress",
+      },
+      {
+        "eur": 0.05,
+        "kind": "compute",
+      },
+    ],
+  },
+  {
+    "days": 31,
+    "daysInMonth": 31,
+    "eur": 12.5,
+    "key": "platform",
+  },
+  {
+    "capEur": 50,
+    "eur": 12.85,
+    "key": "total",
+    "remainingEur": 37.06,
+    "share": 0.2588,
+  },
+]
+`;
+
+exports[`account page: custom plan vs subscriber > a subscriber sees the credit overview, without costs or cloud usage 1`] = `
+{
+  "day9": {
+    "byKind": [
+      {
+        "credits": 6,
+        "estimated": 0,
+        "eur": 0,
+        "failed": 1,
+        "images": 2,
+        "inProgress": 0,
+        "inputTokens": 3300,
+        "kind": "single",
+        "outputTokens": 477,
+      },
+    ],
+    "byModel": [
+      {
+        "credits": 6,
+        "displayName": "GPT Image 2.5 Flare",
+        "estimated": 0,
+        "eur": 0,
+        "failed": 1,
+        "images": 2,
+        "inProgress": 0,
+        "inputTokens": 3300,
+        "modelKey": "flare",
+        "order": 0,
+        "outputTokens": 477,
+      },
+    ],
+    "credits": 6,
+    "day": "2026-12-09",
+    "estimated": 0,
+    "eur": 0,
+    "failed": 1,
+    "images": 2,
+    "inProgress": 0,
+    "inputTokens": 3300,
+    "outputTokens": 477,
+  },
+  "totals": {
+    "credits": 9,
+    "estimated": 0,
+    "eur": 0,
+    "failed": 1,
+    "images": 3,
+    "inProgress": 0,
+    "inputTokens": 4400,
+    "outputTokens": 636,
+  },
+}
+`;
+
+exports[`account page: custom plan vs subscriber > each day: usage and amount per kind, then the day total 1`] = `
+{
+  "lines": [
+    {
+      "estimated": 0,
+      "eur": 0.1,
+      "images": 2,
+      "inputTokens": 3300,
+      "kind": "ai",
+      "outputTokens": 477,
+    },
+    {
+      "eur": 0.01,
+      "gib": 0.4,
+      "kind": "storage",
+    },
+    {
+      "eur": 0.14,
+      "gib": 1.2,
+      "kind": "egress",
+    },
+    {
+      "eur": 0.05,
+      "kind": "compute",
+      "minutes": 35,
+    },
+  ],
+  "totalEur": 0.3,
+}
+`;

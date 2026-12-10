@@ -14,6 +14,9 @@ import {
   type UsageModelRow,
   type UsageReportDto,
 } from '../contracts';
+import { COST_KINDS } from '../contracts';
+import { COST_COLORS, costBars as costKindBars, dayTotalEur } from './usage-costs';
+import { CostCards, DayCosts } from './usage-costs-view';
 
 /** Chart colours validated for colour-vision deficiency (dataviz validator, white surface; same as the admin chart). */
 const OUTCOME = { succeeded: '#0D9488', failed: '#B42318' } as const;
@@ -52,6 +55,7 @@ export function UsageTable() {
 
   const current = data.month;
   const thisMonth = new Date().toISOString().slice(0, 7);
+  const costs = data.costs;
   const showCredits = data.currencies.includes('credits');
   const showEur = data.currencies.includes('eur');
   const label = format.dateTime(new Date(`${current}-01T00:00:00Z`), { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -87,12 +91,16 @@ export function UsageTable() {
       label: longDate(day.day),
       values: Object.fromEntries(day.byModel.map((row) => [row.modelKey, pick(row)])),
     }));
-  const money = (f: UsageFigures) => (
-    <>
-      {showCredits ? <td className="px-3 py-2 text-right">{f.credits > 0 ? <Estimated count={f.estimated}>{num(f.credits)}</Estimated> : <Muted />}</td> : null}
-      {showEur ? <td className="px-3 py-2 text-right">{f.eur > 0 ? <Estimated count={f.estimated}>{eur(f.eur)}</Estimated> : <Muted />}</td> : null}
-    </>
-  );
+  /** Euros of a row: with a custom plan's costs, the day's total over every kind (`eurOverride`). */
+  const money = (f: UsageFigures, eurOverride?: number) => {
+    const amount = eurOverride ?? f.eur;
+    return (
+      <>
+        {showCredits ? <td className="px-3 py-2 text-right">{f.credits > 0 ? <Estimated count={f.estimated}>{num(f.credits)}</Estimated> : <Muted />}</td> : null}
+        {showEur ? <td className="px-3 py-2 text-right">{amount > 0 ? <Estimated count={f.estimated}>{eur(amount)}</Estimated> : <Muted />}</td> : null}
+      </>
+    );
+  };
   const tokenCells = (f: UsageFigures) => (
     <>
       <td className="px-3 py-2 text-right">{f.inputTokens > 0 ? num(f.inputTokens) : <Muted />}</td>
@@ -125,6 +133,8 @@ export function UsageTable() {
         </div>
       </div>
 
+      {costs ? <CostCards costs={costs} month={label} /> : null}
+
       {data.byKind.length > 0 ? (
         <ul className="flex flex-wrap gap-2 text-sm">
           {data.byKind.map((row) => (
@@ -146,7 +156,23 @@ export function UsageTable() {
         format={num}
         bars={data.days.map((day) => ({ key: day.day, label: longDate(day.day), values: { succeeded: day.images, failed: day.failed } }))}
       />
-      {showEur ? (
+      {costs ? (
+        <>
+          <StackedBarChart
+            {...chartProps}
+            title={t('costs.chart')}
+            emptyText={t('chart.noCost')}
+            series={COST_KINDS.map((kind) => ({ key: kind, label: t(`costs.kinds.${kind}`), color: COST_COLORS[kind] }))}
+            format={eur}
+            bars={costKindBars(data.days).map((bar) => ({ ...bar, label: longDate(bar.key) }))}
+          />
+          <p className="-mt-2 text-sm text-ink-muted">
+            {costs.platform
+              ? t('costs.platformLine', { month: label, amount: eur(costs.platform.eur) })
+              : t('costs.platformNone', { month: label })}
+          </p>
+        </>
+      ) : showEur ? (
         <StackedBarChart {...chartProps} title={t('chart.eur')} emptyText={t('chart.noCost')} series={modelSeries} format={eur} bars={costBars((row) => row.eur)} />
       ) : null}
       {showCredits ? (
@@ -175,7 +201,7 @@ export function UsageTable() {
           </thead>
           <tbody className="divide-y divide-line">
             {[...data.days].reverse().map((day) => {
-              const active = day.images + day.failed + day.inProgress > 0;
+              const active = day.images + day.failed + day.inProgress > 0 || Boolean(costs && day.cloud);
               const expanded = open === day.day;
               const date = longDate(day.day);
               return (
@@ -201,12 +227,17 @@ export function UsageTable() {
                       {day.inProgress > 0 ? <span className="ml-1 text-xs text-ink-muted">{t('inProgress', { count: day.inProgress })}</span> : null}
                     </td>
                     <td className="px-3 py-2 text-right">{day.failed > 0 ? num(day.failed) : <Muted />}</td>
-                    {money(day)}
+                    {money(day, costs ? dayTotalEur(day) : undefined)}
                     {tokenCells(day)}
                   </tr>
                   {expanded ? (
                     <tr className="bg-backdrop">
                       <td colSpan={columns} className="px-3 pb-4">
+                        {costs ? (
+                          <div className="pb-3 pl-5.5">
+                            <DayCosts day={day} />
+                          </div>
+                        ) : null}
                         <div className="grid gap-4 pl-5.5 md:grid-cols-2">
                           <Breakdown title={t('byKind')} rows={day.byKind.map((r) => ({ key: r.kind, name: t(`kinds.${r.kind}`), ...r }))} showCredits={showCredits} showEur={showEur} />
                           <Breakdown title={t('byModel')} rows={day.byModel.map((r) => ({ key: r.modelKey, name: r.displayName, ...r }))} showCredits={showCredits} showEur={showEur} />
@@ -219,11 +250,20 @@ export function UsageTable() {
             })}
           </tbody>
           <tfoot className="border-t-2 border-line font-semibold">
+            {costs?.platform ? (
+              <tr className="font-normal">
+                <th scope="row" className="px-3 py-2 text-left font-normal">{t('costs.kinds.platform')}</th>
+                <td className="px-3 py-2" colSpan={2} />
+                {showCredits ? <td className="px-3 py-2" /> : null}
+                <td className="px-3 py-2 text-right">{eur(costs.platform.eur)}</td>
+                <td className="px-3 py-2" colSpan={2} />
+              </tr>
+            ) : null}
             <tr>
               <th scope="row" className="px-3 py-2 text-left">{t('total', { month: label })}</th>
               <td className="px-3 py-2 text-right">{num(data.totals.images)}</td>
               <td className="px-3 py-2 text-right">{num(data.totals.failed)}</td>
-              {money(data.totals)}
+              {money(data.totals, costs?.totalEur)}
               {tokenCells(data.totals)}
             </tr>
           </tfoot>

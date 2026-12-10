@@ -188,6 +188,30 @@ export interface UsageChargeReader {
   capturedBetween(userId: string, from: Date, to: Date): Promise<Map<string, number>>;
   /** Item id → billed price in micro-euros, for these items' captured charges. */
   capturedFor(userId: string, itemIds: readonly string[]): Promise<Map<string, number>>;
+  /** Cloud charges per day, the platform fee and the cap of a UTC month ("2026-12"); null = no plan and nothing booked. */
+  monthCosts(userId: string, month: string): Promise<MonthCostsRow | null>;
+}
+
+/** One booked cloud day: usage and micro-euros per kind. */
+export interface CloudDayCostRow {
+  /** "2026-12-09". */
+  day: string;
+  storageGibDays: number;
+  egressGib: number;
+  computeSeconds: number;
+  storageMicros: number;
+  egressMicros: number;
+  computeMicros: number;
+}
+
+export interface MonthCostsRow {
+  cloud: CloudDayCostRow[];
+  /** The month's platform fee as booked; null = none (yet). */
+  platform: { priceMicros: number; days: number; daysInMonth: number } | null;
+  /** The plan's cap now; null = no cap or no plan. */
+  monthlyCapEur: number | null;
+  /** Image charges still held (in progress) this month: they count toward the cap. */
+  heldMicros: number;
 }
 
 export const USAGE_CHARGE_READER = Symbol('USAGE_CHARGE_READER');
