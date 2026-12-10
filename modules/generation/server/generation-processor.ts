@@ -13,6 +13,7 @@ import {
 import type { CreditLedger } from '@ellie/mod-credits/contracts';
 import type { OverlayApplier } from '@ellie/mod-editor/contracts';
 import type { MediaAssetWriter } from '@ellie/mod-media/contracts';
+import type { AiCallCost, AiCallLog } from '@ellie/mod-ai-usage/contracts';
 import { providerParams, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import type { PromptSpec } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
@@ -84,6 +85,8 @@ export interface StoredReference {
 export interface GenerationProcessorDeps {
   db: DbClient;
   ledger: CreditLedger;
+  /** Records what every provider call cost (tokens × the model's rates). */
+  aiCalls: AiCallLog;
   media: MediaAssetWriter;
   models: ModelSource;
   providers: ProviderAdapterRegistry;
@@ -247,6 +250,9 @@ export class GenerationProcessor {
       const kind: FailureKind = isProviderError(error) ? error.kind : 'internal';
       const retryAfterMs = isProviderError(error) ? error.retryAfterMs : undefined;
       const message = error instanceof Error ? error.message : String(error);
+      // Only what the provider (may have) billed: a call it ran without a usable image, or an uncertain one.
+      if (isProviderError(error) && error.usage) await this.recordCall(item, model, spec, attemptId, 'succeeded', error.usage);
+      else if (kind === 'uncertain') await this.recordCall(item, model, spec, attemptId, 'uncertain', undefined);
       await this.finishAttempt(attemptId, kind, message, startedAt);
       await this.handleFailure(item, kind, message, retryAfterMs);
     } finally {
@@ -262,6 +268,8 @@ export class GenerationProcessor {
     const { db, logger } = this.deps;
     const itemId = item.id;
     let image = result.images[0]!;
+    // What the provider billed, from the tokens (an estimate when it reported none).
+    const cost = await this.recordCall(item, model, spec, attemptId, 'succeeded', result.usage);
     if (attemptId) {
       await db.generationAttempt.update({
         where: { id: attemptId },
@@ -271,7 +279,7 @@ export class GenerationProcessor {
           durationMs: Date.now() - startedAt,
           inputTokens: result.usage?.inputTokens,
           outputTokens: result.usage?.outputTokens,
-          estimatedCostUsd: result.usage?.estimatedCostUsd,
+          estimatedCostUsd: cost?.costUsd,
           finishedAt: new Date(),
         },
       });
@@ -300,7 +308,11 @@ export class GenerationProcessor {
         where: { id: itemId, status: 'storing' },
         data: { status: 'succeeded', mediaAssetId: asset.id, finishedAt: new Date(), errorCode: null, errorMessage: null },
       });
-      if (done.count > 0) await this.deps.ledger.capture(tx, itemId);
+      if (done.count > 0) {
+        const captured = await this.deps.ledger.capture(tx, itemId, { providerCostUsd: cost?.costUsd });
+        // Credit users pay the real cost (≤ the hold): the item shows what was really spent.
+        if (captured.settled) await tx.generationItem.update({ where: { id: itemId }, data: { creditTenths: Math.round(captured.credits * 10) } });
+      }
       // Carousel slide 1 done: release the slides waiting for its person, in this same transaction.
       if (done.count > 0 && (item.job.type === 'carousel' || item.job.type === 'post') && item.index === 0 && !item.revisionRootId) {
         await releaseBlockedSlides(tx, item.jobId, { storageKey: asset.storageKey, contentType: asset.contentType });
@@ -375,6 +387,35 @@ export class GenerationProcessor {
     }
     await this.handleFailure(item, kind, message);
     await this.notify(item.userId, item.id, item.jobId);
+  }
+
+  /** Records the attempt's provider cost; never fails the item (a broken log is a warning). */
+  private async recordCall(
+    item: RunItem,
+    model: ModelSpec,
+    spec: PromptSpec,
+    attemptId: string | null,
+    outcome: 'succeeded' | 'uncertain',
+    usage: ImageGenerationResult['usage'],
+  ): Promise<AiCallCost | null> {
+    try {
+      return await this.deps.aiCalls.record({
+        userId: item.userId,
+        kind: 'image',
+        modelKey: model.key,
+        outcome,
+        usage,
+        delivery: item.delivery === 'batch' ? 'batch' : 'direct',
+        itemId: item.id,
+        attemptId: attemptId ?? undefined,
+        aspectRatio: spec.params.aspectRatio,
+        quality: spec.params.quality,
+        referenceCount: (item.references as unknown as StoredReference[]).length,
+      });
+    } catch (error) {
+      this.deps.logger.warn({ err: error, itemId: item.id }, 'could not record the image cost');
+      return null;
+    }
   }
 
   private async finishAttempt(attemptId: string, kind: FailureKind, message: string, startedAt: number): Promise<void> {
@@ -547,7 +588,7 @@ export class GenerationProcessor {
   private async applyPostOverlay(userId: string, assetId: string, aspectRatio: string, spec: Pick<PromptSpec, 'brandPalette' | 'postOverlay'>, image: BinaryImage): Promise<void> {
     if (!this.deps.postOverlay || !spec.postOverlay) return;
     try {
-      const focus = await this.deps.focus?.locate(image);
+      const focus = await this.deps.focus?.locate(image, userId);
       await this.deps.postOverlay.applyPostOverlay({
         userId,
         assetId,
@@ -573,7 +614,7 @@ export class GenerationProcessor {
     const palette = spec.brandPalette;
     try {
       // Text goes around the measured focus (head, product, inset); unknown = the editor's fixed zones.
-      const focus = await this.deps.focus?.locate(image);
+      const focus = await this.deps.focus?.locate(image, userId);
       const content = { ...spec.slideOverlay, ...(focus?.length ? { focus } : {}) };
       await this.deps.overlay.applySlideOverlay({ userId, assetId, aspectRatio, content, ...(palette ? { palette } : {}) });
     } catch (error) {

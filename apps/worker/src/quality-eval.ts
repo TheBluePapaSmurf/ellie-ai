@@ -3,7 +3,7 @@ import { extname, join } from 'node:path';
 import { FakeTextAdapter, OpenAITextAdapter, TextModelRegistry, createProviderRegistry, type BinaryImage, type ProviderId } from '@ellie/ai-providers';
 import { createThumbnail } from '@ellie/imaging';
 import { aiEnv, baseEnv, loadEnv } from '@ellie/config';
-import { costPerImageUsd, providerParams, type ModelSpec } from '@ellie/mod-models/contracts';
+import { estimatedImageCostUsd, providerParams, type ModelSpec } from '@ellie/mod-models/contracts';
 import { loadSeedModels } from '@ellie/mod-models/server';
 import { ENGINE_VERSION, PRODUCT_LOOK_PHOTOS, type PromptInput } from '@ellie/mod-prompt-engine/contracts';
 import { ProductLookWriterV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
@@ -202,7 +202,7 @@ async function main() {
   }
 
   const todo = cases.filter((c) => force || !c.result.file || !existsSync(join(runDir, c.result.file)));
-  const cost = todo.reduce((sum, c) => sum + (costPerImageUsd(c.model) ?? 0.08), 0);
+  const cost = todo.reduce((sum, c) => sum + (estimatedImageCostUsd(c.model) ?? 0.08), 0);
   console.warn(`[eval] ${label}: ${todo.length} of ${cases.length} cases to generate (≈ $${cost.toFixed(2)})${pins.size ? `, pins ${[...pins].map(([k, v]) => `${k}@${v}`).join(', ')}` : ''}`);
   if (dryRun) {
     for (const c of todo) console.warn(`\n— ${c.result.id} (${c.result.references} refs)\n${c.result.positive}\nNEGATIVE: ${c.result.negative}`);
@@ -288,7 +288,7 @@ async function productLooks(
     const request = writer.request({ name: product.name, brand: product.brand, description: product.description, photoCount: images.length });
     const answer = await registry
       .get(model.provider as ProviderId)
-      .generateJson({ providerModelId: model.providerModelId, ...request, images, temperature: 0.2 }, { signal: AbortSignal.timeout(model.timeoutMs) });
+      .generateJson({ providerModelId: model.providerModelId, ...request, images, temperature: 0.2 }, { signal: AbortSignal.timeout(model.timeoutMs), meta: { modelKey: model.key, userId: null, kind: 'eval' } });
     looks[product.id] = writer.parse(answer.json);
     console.warn(`  look ${product.id}: ${looks[product.id]}`);
   }

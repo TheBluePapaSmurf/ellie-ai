@@ -49,13 +49,13 @@ export class PrismaProductLooks implements ProductLooks {
         },
       });
       const todo = rows.filter((row) => currentLook(row) === null).slice(0, MAX_PER_RUN);
-      for (let i = 0; i < todo.length; i += PARALLEL) await Promise.all(todo.slice(i, i + PARALLEL).map((row) => this.write(row)));
+      for (let i = 0; i < todo.length; i += PARALLEL) await Promise.all(todo.slice(i, i + PARALLEL).map((row) => this.write(userId, row)));
     } catch (error) {
       logger.warn({ err: error, userId }, 'product looks not written');
     }
   }
 
-  private async write(row: {
+  private async write(userId: string, row: {
     id: string;
     name: string;
     brand: string;
@@ -72,6 +72,7 @@ export class PrismaProductLooks implements ProductLooks {
         request: writer.request({ name: spoken.name, brand: spoken.brand, description: spoken.description, photoCount: photos.length }),
         images: photos,
         temperature: 0.2,
+        meta: { userId, kind: 'product-look' },
         parse: (json) => writer.parse(json),
         notSetUp: 'No text model is set up.',
         unavailable: 'The product look couldn’t be written right now.',

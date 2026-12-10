@@ -242,6 +242,9 @@ importers:
       '@ellie/mod-admin':
         specifier: workspace:*
         version: link:../../modules/admin
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../../modules/ai-usage
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../../modules/auth
@@ -448,6 +451,9 @@ importers:
       '@ellie/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../../modules/ai-usage
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../../modules/auth
@@ -523,6 +529,9 @@ importers:
       '@ellie/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../auth
@@ -587,6 +596,33 @@ importers:
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+
+  modules/ai-usage:
+    dependencies:
+      '@ellie/ai-providers':
+        specifier: workspace:*
+        version: link:../../packages/ai-providers
+      '@ellie/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ellie/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@ellie/mod-models':
+        specifier: workspace:*
+        version: link:../models
+      '@ellie/nest-kit':
+        specifier: workspace:*
+        version: link:../../packages/nest-kit
+      '@ellie/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   modules/auth:
     dependencies:
@@ -718,6 +754,9 @@ importers:
       '@ellie/ai-providers':
         specifier: workspace:*
         version: link:../../packages/ai-providers
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-products':
         specifier: workspace:*
         version: link:../products
@@ -809,9 +848,18 @@ importers:
       '@ellie/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
+      '@ellie/mod-models':
+        specifier: workspace:*
+        version: link:../models
       '@ellie/nest-kit':
         specifier: workspace:*
         version: link:../../packages/nest-kit
+      '@ellie/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ellie/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -852,6 +900,9 @@ importers:
       '@ellie/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../auth
@@ -864,6 +915,9 @@ importers:
       '@ellie/nest-kit':
         specifier: workspace:*
         version: link:../../packages/nest-kit
+      '@ellie/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ellie/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -904,6 +958,9 @@ importers:
       '@ellie/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-auth':
         specifier: workspace:*
         version: link:../auth
@@ -1096,6 +1153,9 @@ importers:
       '@ellie/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-credits':
         specifier: workspace:*
         version: link:../credits
@@ -1363,6 +1423,9 @@ importers:
       '@ellie/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
+      '@ellie/mod-ai-usage':
+        specifier: workspace:*
+        version: link:../ai-usage
       '@ellie/mod-models':
         specifier: workspace:*
         version: link:../models

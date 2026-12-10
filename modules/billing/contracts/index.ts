@@ -90,6 +90,39 @@ export interface BillingStats {
   mrr(): Promise<{ currency: string; cents: number }[]>;
   /** Current subscription (plan + status) of these users; users without one are left out. */
   subscriptionsOf(userIds: readonly string[]): Promise<{ userId: string; planKey: string | null; status: SubscriptionStatus }[]>;
+  /**
+   * What one credit brings in for these users: net € per credit of their current paid plan
+   * (`planNetEur(price) / monthly credits`, active / trialing / past due). Users without one are
+   * left out: their credits (starter, expired plan) brought in nothing.
+   */
+  netEurPerCredit(userIds: readonly string[]): Promise<Map<string, number>>;
 }
 
 export const BILLING_STATS = Symbol('BILLING_STATS');
+
+// ---- Margin of a plan at a credit value (Admin → Plans; docs/research/credit-pricing.md) ----
+
+/** Plan prices include Dutch VAT. */
+export const PLAN_VAT_RATE = 0.21;
+/** Stripe card fee (1.5%) + Stripe Billing (0.7%) on the gross price, plus €0.25 per payment. */
+export const STRIPE_FEE_RATE = 0.022;
+export const STRIPE_FEE_FIXED_EUR = 0.25;
+/** Cloud costs on top of the AI cost (the same 5% custom plans pay). */
+export const PLAN_CLOUD_OVERHEAD = 1.05;
+/** Lowest margin a plan should keep (user decision 2026-12-09). */
+export const MIN_PLAN_MARGIN = 0.3;
+
+/** What we keep of a monthly payment after VAT and Stripe, in euros. */
+export function planNetEur(priceCents: number): number {
+  const gross = priceCents / 100;
+  return gross / (1 + PLAN_VAT_RATE) - (gross * STRIPE_FEE_RATE + STRIPE_FEE_FIXED_EUR);
+}
+
+/**
+ * Gross margin of a plan when every credit is spent: 1 − (credit value × cloud overhead) / net
+ * revenue per credit. Credits = AI cost / credit value, so this holds for every image.
+ */
+export function planMargin(priceCents: number, monthlyCredits: number, creditValueEur: number): number {
+  const netPerCredit = planNetEur(priceCents) / monthlyCredits;
+  return 1 - (creditValueEur * PLAN_CLOUD_OVERHEAD) / netPerCredit;
+}

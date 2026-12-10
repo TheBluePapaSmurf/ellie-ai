@@ -39,7 +39,7 @@ export function AdminOverview() {
             <Tile label={t('tiles.failed')} value={format.number(data.images.failed)} />
             <Tile label={t('tiles.successRate')} value={pct(data.images.successRate)} note={data.uncertainAttempts > 0 ? t('tiles.uncertain', { count: data.uncertainAttempts }) : undefined} />
             <Tile label={t('tiles.p95')} value={secs(data.images.p95Ms)} />
-            <Tile label={t('tiles.cost')} value={usd(data.estimatedProviderCostUsd)} note={data.estimatedProviderCostUsd === null ? t('tiles.costHint') : undefined} />
+            <Tile label={t('tiles.cost')} value={usd(data.providerCostUsd)} />
             <Tile label={t('tiles.credits')} value={format.number(data.credits.captured)} />
             <Tile
               label={t('tiles.mrr')}
@@ -54,7 +54,7 @@ export function AdminOverview() {
             <h2 className="font-display text-lg font-semibold">{t('models')}</h2>
             <Table
               head={[t('columns.model'), t('columns.attempts'), t('columns.success'), t('columns.uncertain'), t('columns.avg'), t('columns.p95'), t('columns.cost')]}
-              rows={data.models.map((m) => [m.displayName, format.number(m.attempts), pct(m.successRate), format.number(m.uncertain), secs(m.avgDurationMs), secs(m.p95DurationMs), usd(m.estimatedCostUsd)])}
+              rows={data.models.map((m) => [m.displayName, format.number(m.attempts), pct(m.successRate), format.number(m.uncertain), secs(m.avgDurationMs), secs(m.p95DurationMs), usd(m.costUsd)])}
               empty={t('noData')}
             />
           </section>

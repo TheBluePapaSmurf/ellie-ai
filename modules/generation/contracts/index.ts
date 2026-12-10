@@ -355,7 +355,10 @@ export interface GenerationJobDto {
   modelKey: string;
   productId: string | null;
   aspectRatio: string;
+  /** Held up front (estimate). */
   creditCost: number;
+  /** What it really cost so far: credits of finished images; euros billed on a custom plan (null = not billed in euros). */
+  spent: { credits: number; eur: number | null };
   createdAt: string;
   items: GenerationItemDto[];
   /** Post templates: which template, how many slides, the hook and the caption (item index = slide). */
@@ -561,6 +564,17 @@ export interface GenerationStats {
   dailyVolume(since: Date): Promise<DailyVolumeRow[]>;
   durations(since: Date): Promise<{ avgMs: number | null; p95Ms: number | null }>;
   errorCodes(since: Date): Promise<{ code: string; count: number }[]>;
+  /** The tokens of each item's succeeded attempt (what the provider billed for the image the user got). */
+  itemTokens(itemIds: readonly string[]): Promise<ItemTokensRow[]>;
+}
+
+export interface ItemTokensRow {
+  itemId: string;
+  modelKey: string;
+  delivery: Delivery;
+  /** Null when the provider reported no token counts for that attempt. */
+  inputTokens: number | null;
+  outputTokens: number | null;
 }
 
 export const GENERATION_STATS = Symbol('GENERATION_STATS');
@@ -595,6 +609,8 @@ export interface UsageFigures {
   /** Tokens the image model used (input incl. reference photos, output), all attempts. */
   inputTokens: number;
   outputTokens: number;
+  /** Finished images whose cost was estimated (the provider reported no token counts). */
+  estimated: number;
 }
 
 export interface UsageKindRow extends UsageFigures {

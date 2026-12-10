@@ -1,8 +1,9 @@
 import { Global, Module } from '@nestjs/common';
+import { AI_COST_ESTIMATOR, type AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
 import type { TextModelRegistry } from '@ellie/ai-providers';
 import type { DbClient } from '@ellie/db';
 import { EXTENSION_ACCESS_POLICY, USER_DIRECTORY, type UserDirectory } from '@ellie/mod-auth/contracts';
-import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
+import { CREDIT_LEDGER, CREDIT_PRICER, type CreditLedger, type CreditPricer } from '@ellie/mod-credits/contracts';
 import { CUSTOM_PLAN_MEMBERS, type CustomPlanMembers } from '@ellie/mod-custom-plans/contracts';
 import { GENERATION_JOBS, GENERATION_REQUESTER, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
@@ -41,7 +42,7 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
     { provide: DAILY_POSTS, useClass: DailyPostsReader },
     {
       provide: DAILY_RUNNER,
-      inject: [DB, PRODUCT_CATALOG, GENERATION_REQUESTER, GENERATION_JOBS, CREDIT_LEDGER, MODEL_SOURCE, TEXT_MODELS, POST_COPYWRITER, LOGGER],
+      inject: [DB, PRODUCT_CATALOG, GENERATION_REQUESTER, GENERATION_JOBS, CREDIT_LEDGER, MODEL_SOURCE, AI_COST_ESTIMATOR, CREDIT_PRICER, TEXT_MODELS, POST_COPYWRITER, LOGGER],
       useFactory: (
         db: DbClient,
         catalog: ProductCatalog,
@@ -49,12 +50,14 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
         jobs: GenerationJobs,
         ledger: CreditLedger,
         models: ModelSource,
+        costs: AiCostEstimator,
+        pricer: CreditPricer,
         textModels: TextModelRegistry,
         writer: PostCopywriter,
         logger: Logger,
       ) => {
         const log = logger.child({ component: 'daily' });
-        return new DailyRunner({ db, catalog, requester, jobs, ledger, models, copy: new DailyCopy({ models, textModels, writer, logger: log }), logger: log });
+        return new DailyRunner({ db, catalog, requester, jobs, ledger, models, costs, pricer, copy: new DailyCopy({ models, textModels, writer, logger: log }), logger: log });
       },
     },
   ],

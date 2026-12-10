@@ -1,5 +1,6 @@
 import { isProviderError, type BinaryImage, type ProviderId, type TextModelRegistry } from '@ellie/ai-providers';
 import { AppError, ValidationError } from '@ellie/core';
+import { aiCallMeta, type AiCallKind } from '@ellie/mod-ai-usage/contracts';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { PlannerRequest } from '@ellie/mod-prompt-engine/contracts';
 
@@ -9,6 +10,8 @@ export interface TextModelCall<T> {
   temperature: number;
   /** Validates the answer; a ValidationError counts as a bad answer worth one quiet retry. */
   parse: (json: unknown) => T;
+  /** Who the call is for and what it does (its cost is recorded). */
+  meta: { userId: string; kind: AiCallKind };
   /** Shown when no text model is configured. */
   notSetUp: string;
   /** Shown when the model can't give a usable answer right now. */
@@ -29,7 +32,7 @@ export async function askTextModel<T>(models: ModelSource, textModels: TextModel
     try {
       const answer = await adapter.generateJson(
         { providerModelId: model.providerModelId, ...call.request, images: call.images, temperature: call.temperature },
-        { signal: AbortSignal.timeout(model.timeoutMs) },
+        { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, call.meta.userId, call.meta.kind) },
       );
       return call.parse(answer.json);
     } catch (error) {

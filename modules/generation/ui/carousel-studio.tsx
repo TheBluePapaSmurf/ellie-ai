@@ -87,7 +87,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
       return t('fixPlan');
     }
     setErrors({});
-    if (settings.costPerImage * SLIDES > available) return ts('notEnoughCredits');
+    if (settings.costOf(SLIDES) > available) return ts('notEnoughCredits');
     return null;
   };
 
@@ -209,7 +209,7 @@ export function CarouselStudio({ renderProductPicker, renderAvatarPicker }: Caro
         <PromptBar
           settings={settings}
           imageCount={SLIDES}
-          cost={settings.costPerImage * SLIDES}
+          cost={settings.costOf(SLIDES)}
           available={available}
           pending={create.isPending}
           error={error}

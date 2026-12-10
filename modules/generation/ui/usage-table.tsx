@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Button, StackedBarChart, apiFetch, cn, type ChartSeries } from '@ellie/ui';
 import {
   USAGE_REPORT_API,
@@ -57,12 +57,11 @@ export function UsageTable() {
   const label = format.dateTime(new Date(`${current}-01T00:00:00Z`), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const eur = (value: number) => format.number(value, { style: 'currency', currency: 'EUR' });
   const num = (value: number) => format.number(value);
-  const tokens = (f: UsageFigures) => f.inputTokens + f.outputTokens;
   const go = (by: number) => {
     setOpen(null);
     setMonth(shiftMonth(current, by));
   };
-  const columns = 4 + (showCredits ? 1 : 0) + (showEur ? 1 : 0);
+  const columns = 5 + (showCredits ? 1 : 0) + (showEur ? 1 : 0);
   const shortDate = (day: string) => format.dateTime(new Date(`${day}T00:00:00Z`), { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const longDate = (day: string) => format.dateTime(new Date(`${day}T00:00:00Z`), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   // Clicking a bar opens that day in the table below.
@@ -90,8 +89,14 @@ export function UsageTable() {
     }));
   const money = (f: UsageFigures) => (
     <>
-      {showCredits ? <td className="px-3 py-2 text-right">{f.credits > 0 ? num(f.credits) : <Muted />}</td> : null}
-      {showEur ? <td className="px-3 py-2 text-right">{f.eur > 0 ? eur(f.eur) : <Muted />}</td> : null}
+      {showCredits ? <td className="px-3 py-2 text-right">{f.credits > 0 ? <Estimated count={f.estimated}>{num(f.credits)}</Estimated> : <Muted />}</td> : null}
+      {showEur ? <td className="px-3 py-2 text-right">{f.eur > 0 ? <Estimated count={f.estimated}>{eur(f.eur)}</Estimated> : <Muted />}</td> : null}
+    </>
+  );
+  const tokenCells = (f: UsageFigures) => (
+    <>
+      <td className="px-3 py-2 text-right">{f.inputTokens > 0 ? num(f.inputTokens) : <Muted />}</td>
+      <td className="px-3 py-2 text-right">{f.outputTokens > 0 ? num(f.outputTokens) : <Muted />}</td>
     </>
   );
 
@@ -164,7 +169,8 @@ export function UsageTable() {
               <th scope="col" className="px-3 py-2 text-right font-medium">{t('columns.failed')}</th>
               {showCredits ? <th scope="col" className="px-3 py-2 text-right font-medium">{t('columns.credits')}</th> : null}
               {showEur ? <th scope="col" className="px-3 py-2 text-right font-medium">{t('columns.eur')}</th> : null}
-              <th scope="col" className="px-3 py-2 text-right font-medium">{t('columns.tokens')}</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">{t('columns.tokensIn')}</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">{t('columns.tokensOut')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -196,7 +202,7 @@ export function UsageTable() {
                     </td>
                     <td className="px-3 py-2 text-right">{day.failed > 0 ? num(day.failed) : <Muted />}</td>
                     {money(day)}
-                    <td className="px-3 py-2 text-right">{tokens(day) > 0 ? num(tokens(day)) : <Muted />}</td>
+                    {tokenCells(day)}
                   </tr>
                   {expanded ? (
                     <tr className="bg-backdrop">
@@ -218,13 +224,27 @@ export function UsageTable() {
               <td className="px-3 py-2 text-right">{num(data.totals.images)}</td>
               <td className="px-3 py-2 text-right">{num(data.totals.failed)}</td>
               {money(data.totals)}
-              <td className="px-3 py-2 text-right">{num(tokens(data.totals))}</td>
+              {tokenCells(data.totals)}
             </tr>
           </tfoot>
         </table>
       </div>
       <p className="text-xs text-ink-muted">{t('note')}</p>
     </section>
+  );
+}
+
+/** "≈" before an amount when some of its images were priced at an estimate (no token counts). */
+function Estimated(props: { count: number; children: ReactNode }) {
+  const t = useTranslations('generation.usage');
+  if (props.count === 0) return <>{props.children}</>;
+  const label = t('estimated', { count: props.count });
+  return (
+    <span title={label}>
+      <span aria-hidden className="mr-0.5 text-ink-muted">≈</span>
+      <span className="sr-only">{label}: </span>
+      {props.children}
+    </span>
   );
 }
 
@@ -248,8 +268,8 @@ function Breakdown(props: { title: string; rows: BreakdownRow[]; showCredits: bo
               {row.failed > 0 ? <span className="text-ink-muted"> · {t('failed', { count: row.failed })}</span> : null}
             </span>
             <span className="flex gap-3">
-              {props.showCredits && row.credits > 0 ? <span>{t('credits', { count: row.credits })}</span> : null}
-              {props.showEur && row.eur > 0 ? <span>{format.number(row.eur, { style: 'currency', currency: 'EUR' })}</span> : null}
+              {props.showCredits && row.credits > 0 ? <Estimated count={row.estimated}>{t('credits', { count: row.credits })}</Estimated> : null}
+              {props.showEur && row.eur > 0 ? <Estimated count={row.estimated}>{format.number(row.eur, { style: 'currency', currency: 'EUR' })}</Estimated> : null}
               {row.inputTokens + row.outputTokens > 0 ? (
                 <span className="text-ink-muted">{t('tokens', { input: format.number(row.inputTokens), output: format.number(row.outputTokens) })}</span>
               ) : null}

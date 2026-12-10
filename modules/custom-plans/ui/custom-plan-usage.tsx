@@ -37,7 +37,7 @@ export function CustomPlanUsage() {
           {t('images', { count: data.images })}
           {data.heldEur > 0 ? ` · ${t('held', { amount: eur(data.heldEur) })}` : ''}
         </p>
-        <p className="max-w-2xl text-sm text-ink-muted">{t('explain', { margin: data.marginPct })}</p>
+        <p className="max-w-2xl text-sm text-ink-muted">{t('explain')}</p>
       </div>
 
       {data.monthlyCapEur !== null && share !== null ? (

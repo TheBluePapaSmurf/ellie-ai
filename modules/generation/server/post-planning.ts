@@ -27,6 +27,7 @@ import type { ProductNames, ProductReader } from '@ellie/mod-products/contracts'
 import type { StoragePort } from '@ellie/storage';
 import type { AvatarSource, PostTemplateDto } from '../contracts';
 import { draftWithReview } from './text-draft';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 
 /** Product photos the planner sees (it only needs to know the product; the image model gets them all). */
 const PLANNER_PHOTOS = 2;
@@ -141,7 +142,7 @@ export class PostPlanning {
     const plan = await draftWithReview({
       ask: async (feedback) => {
         const req = this.planner.request(input, feedback);
-        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...req, images: photos }, { signal: AbortSignal.timeout(model.timeoutMs) });
+        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...req, images: photos }, { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, userId, 'post-plan') });
         return answer.json;
       },
       parse: (json) => this.planner.parse(json, input),

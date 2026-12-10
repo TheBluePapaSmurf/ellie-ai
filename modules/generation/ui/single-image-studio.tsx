@@ -33,7 +33,7 @@ export function SingleImageStudio({ renderProductPicker, renderAvatarPicker }: S
   const [count, setCount] = useState(1);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const cost = settings.costPerImage * count;
+  const cost = settings.costOf(count);
   const price: PriceContext = { mode: 'single', productId, standardPriceCents: useStandardPrice(productId) };
   const offerProblem = useOfferProblem(settings.offer, price);
 

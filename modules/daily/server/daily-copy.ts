@@ -2,6 +2,7 @@ import { isProviderError, type ProviderId, type TextModelRegistry } from '@ellie
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { CarouselLanguage, PostCopy, PostCopyInput, PostCopywriter } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 
 const BATCH = 10;
 
@@ -14,7 +15,7 @@ export class DailyCopy {
     private readonly deps: { models: ModelSource; textModels: TextModelRegistry; writer: PostCopywriter; logger: Logger },
   ) {}
 
-  async write(language: CarouselLanguage, posts: PostCopyInput['posts']): Promise<Map<string, PostCopy>> {
+  async write(userId: string, language: CarouselLanguage, posts: PostCopyInput['posts']): Promise<Map<string, PostCopy>> {
     const copy = new Map<string, PostCopy>();
     if (posts.length === 0) return copy;
     const [model] = await this.deps.models.list({ capability: 'text' });
@@ -30,7 +31,7 @@ export class DailyCopy {
         try {
           const answer = await adapter.generateJson(
             { providerModelId: model.providerModelId, ...request },
-            { signal: AbortSignal.timeout(model.timeoutMs) },
+            { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, userId, 'post-copy') },
           );
           for (const [ref, post] of this.deps.writer.parse(answer.json, batch.map((p) => p.ref), language)) copy.set(ref, post);
           break;

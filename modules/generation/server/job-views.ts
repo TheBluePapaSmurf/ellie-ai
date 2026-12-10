@@ -1,4 +1,5 @@
 import type { DbClient, TxClient } from '@ellie/db';
+import type { UsageChargeReader } from '@ellie/mod-custom-plans/contracts';
 import type { MediaAssetReader, StoredMediaAsset } from '@ellie/mod-media/contracts';
 import type { CachedUrlSigner } from '@ellie/storage';
 import type { Delivery, GeneratedImageDto, GenerationItemDto, GenerationJobDto, GenerationVersionDto, ItemStatus, JobStatus, RevisionMode } from '../contracts';
@@ -15,6 +16,7 @@ const ITEM_SELECT = {
   revisionRootId: true,
   revisionMode: true,
   revisionNote: true,
+  creditTenths: true,
 } as const;
 
 type ItemRow = {
@@ -28,7 +30,17 @@ type ItemRow = {
   revisionRootId: string | null;
   revisionMode: string | null;
   revisionNote: string | null;
+  /** Tenths of a credit: the hold, or what was really spent once succeeded. */
+  creditTenths: number;
 };
+
+/** What the job really cost so far: credits of the finished images, euros billed on a custom plan. */
+function spentOf(items: readonly ItemRow[], billed: ReadonlyMap<string, number>): GenerationJobDto['spent'] {
+  // An image billed in euros (custom plan) spent no credits.
+  const credits = items.filter((i) => i.status === 'succeeded' && !billed.has(i.id)).reduce((sum, i) => sum + i.creditTenths, 0) / 10;
+  const micros = items.reduce((sum, i) => sum + (billed.get(i.id) ?? 0), 0);
+  return { credits, eur: billed.size || micros ? micros / 1_000_000 : null };
+}
 
 /**
  * Builds API views of jobs and items. Shared by the API (GET, SSE snapshot) and the worker
@@ -40,6 +52,8 @@ export class JobViews {
     private readonly db: DbClient,
     private readonly assets: MediaAssetReader,
     private readonly urls: CachedUrlSigner,
+    /** Custom plans: what each finished image was billed (the job's real cost in euros). */
+    private readonly charges?: Pick<UsageChargeReader, 'capturedFor'>,
   ) {}
 
   async job(userId: string, jobId: string): Promise<GenerationJobDto | null> {
@@ -73,17 +87,19 @@ export class JobViews {
         modelKey: true,
         productId: true,
         aspectRatio: true,
-        creditCost: true,
+        creditTenths: true,
         createdAt: true,
         items: { select: ITEM_SELECT, orderBy: { index: 'asc' } },
       },
     });
     const postJobs = jobs.filter((j) => j.type === 'post').map((j) => j.id);
-    const [items, posts] = await Promise.all([
+    const allItemIds = jobs.flatMap((j) => j.items.map((i) => i.id));
+    const [items, posts, billed] = await Promise.all([
       this.items(userId, jobs.flatMap((j) => j.items)),
       postJobs.length
         ? this.db.post.findMany({ where: { jobId: { in: postJobs } }, select: { jobId: true, templateId: true, slideCount: true, hook: true, caption: true, hashtags: true } })
         : Promise.resolve([]),
+      this.charges && allItemIds.length ? this.charges.capturedFor(userId, allItemIds) : Promise.resolve(new Map<string, number>()),
     ]);
     const byId = new Map(items.map((i) => [i.id, i]));
     const postOf = new Map(posts.map(({ jobId, ...post }) => [jobId, post]));
@@ -97,7 +113,8 @@ export class JobViews {
       modelKey: job.modelKey,
       productId: job.productId,
       aspectRatio: job.aspectRatio,
-      creditCost: job.creditCost,
+      creditCost: job.creditTenths / 10,
+      spent: spentOf(job.items, billed),
       createdAt: job.createdAt.toISOString(),
       // Revisions are shown inside their original item, not as items of their own.
       items: job.items.filter((i) => !i.revisionRootId).map((i) => byId.get(i.id)!),

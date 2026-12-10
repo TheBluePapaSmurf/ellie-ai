@@ -1,16 +1,19 @@
 import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
 import { ValidationError } from '@ellie/core';
+import { AI_COST_STATS, type AiCostStats } from '@ellie/mod-ai-usage/contracts';
 import { USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '@ellie/mod-auth/contracts';
 import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
 import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
 import { CUSTOM_PLAN_DIRECTORY, type CustomPlanDirectory } from '@ellie/mod-custom-plans/contracts';
 import { GENERATION_STATS, type GenerationStats } from '@ellie/mod-generation/contracts';
-import { MODEL_SOURCE, costPerImageUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
-import { AdminUsersQuery, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto } from '../contracts';
-import { fillDays, periodStart, presetsUsedByTemplates, sumCost, toModelOverview } from '../domain/overview';
+import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type MarginReportDto, type OverchargeReportDto } from '../contracts';
+import { buildMarginRows, marginOf } from '../domain/margin';
+import { tallyOvercharge } from '../domain/overcharge';
+import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
 
 /** Admin console API. Reads other modules only through their stats/admin ports. */
 @RequireRole('admin')
@@ -20,6 +23,7 @@ class AdminController {
 
   constructor(
     @Inject(GENERATION_STATS) private readonly generation: GenerationStats,
+    @Inject(AI_COST_STATS) private readonly aiCosts: AiCostStats,
     @Inject(CREDIT_STATS) private readonly credits: CreditStats,
     @Inject(BILLING_STATS) private readonly billing: BillingStats,
     @Inject(USER_STATS) private readonly users: UserStats,
@@ -46,10 +50,58 @@ class AdminController {
     };
   }
 
+  /** Custom-plan customers: charged since OVERCHARGE_SINCE versus their real token cost + 5%. Read-only. */
+  @Get('users/overcharge')
+  async overcharge(): Promise<OverchargeReportDto> {
+    const charges = await this.customPlans.capturedSince(new Date(`${OVERCHARGE_SINCE}T00:00:00Z`));
+    const [tokens, models] = await Promise.all([
+      this.generation.itemTokens(charges.map((c) => c.itemId)),
+      this.models.list({ includeDisabled: true }),
+    ]);
+    const tallies = tallyOvercharge(charges, tokens, new Map(models.map((m) => [m.key, m])));
+    const users = new Map((await this.directory.findMany(tallies.map((t) => t.userId))).map((u) => [u.id, u]));
+    const eur = (micros: number) => Math.round(micros / 10_000) / 100;
+    return {
+      since: OVERCHARGE_SINCE,
+      rows: tallies.map((t) => ({
+        userId: t.userId,
+        name: users.get(t.userId)?.name ?? null,
+        email: users.get(t.userId)?.email ?? null,
+        images: t.images,
+        chargedEur: eur(t.chargedMicros),
+        fairEur: eur(t.fairMicros),
+        differenceEur: eur(t.chargedMicros - t.fairMicros),
+        estimatedImages: t.estimatedImages,
+      })),
+    };
+  }
+
+  /** Per customer per UTC day: real AI cost + 5% against what their use brought in. Read-only. */
+  @Get('margin')
+  async margin(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<MarginReportDto> {
+    const since = periodStart(query.days, new Date());
+    const [costs, credits, charges] = await Promise.all([
+      this.aiCosts.costByUserDay(since),
+      this.credits.spentByUserDay(since),
+      this.customPlans.chargedByUserDay(since),
+    ]);
+    const ids = [...new Set([...costs, ...credits, ...charges].map((r) => r.userId))];
+    const [eurPerCredit, plans, users] = await Promise.all([this.billing.netEurPerCredit(ids), this.customPlans.forUsers(ids), this.directory.findMany(ids)]);
+    const rows = buildMarginRows({ costs, credits, charges, eurPerCredit, customPlan: new Set(plans.map((p) => p.userId)) });
+    const who = new Map(users.map((u) => [u.id, u]));
+    const costEur = rows.reduce((sum, r) => sum + r.costEur, 0);
+    const paidEur = rows.reduce((sum, r) => sum + r.paidEur, 0);
+    return {
+      days: query.days,
+      rows: rows.map((r) => ({ ...r, name: who.get(r.userId)?.name ?? null, email: who.get(r.userId)?.email ?? null })),
+      totals: { costEur: Math.round(costEur * 100) / 100, paidEur: Math.round(paidEur * 100) / 100, margin: marginOf(costEur, paidEur) },
+    };
+  }
+
   @Get('overview')
   async overview(@Query(new ZodPipe(OverviewQuery)) query: OverviewQuery): Promise<AdminOverviewDto> {
     const since = periodStart(query.days, new Date());
-    const [usage, daily, durations, errors, credits, subscriptions, mrr, users, models] = await Promise.all([
+    const [usage, daily, durations, errors, credits, subscriptions, mrr, users, models, costs] = await Promise.all([
       this.generation.modelUsage(since),
       this.generation.dailyVolume(since),
       this.generation.durations(since),
@@ -59,15 +111,16 @@ class AdminController {
       this.billing.mrr(),
       this.users.counts(since),
       this.models.list({ includeDisabled: true }),
+      this.aiCosts.costByModel(since),
     ]);
-    const rows = toModelOverview(usage, new Map(models.map((m) => [m.key, { displayName: m.displayName, costPerImageUsd: costPerImageUsd(m) }])));
+    const rows = toModelOverview(usage, new Map(models.map((m) => [m.key, m.displayName])), new Map(costs.map((c) => [c.modelKey, c.costUsd])));
     const succeeded = daily.reduce((s, d) => s + d.succeeded, 0);
     const failed = daily.reduce((s, d) => s + d.failed, 0);
     return {
       days: query.days,
       users,
       images: { succeeded, failed, successRate: succeeded + failed > 0 ? succeeded / (succeeded + failed) : null, ...durations },
-      estimatedProviderCostUsd: sumCost(rows),
+      providerCostUsd: Math.round(costs.reduce((sum, c) => sum + c.costUsd, 0) * 100) / 100,
       uncertainAttempts: usage.reduce((s, r) => s + r.uncertain, 0),
       credits,
       subscriptions,

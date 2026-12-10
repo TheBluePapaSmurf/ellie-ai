@@ -3,6 +3,8 @@ import { SUPPORTED_AUDIO_TYPES, baseAudioType, isProviderError, type Transcriber
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError, NotFoundError, ValidationError } from '@ellie/core';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
+import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { CurrentUser, RateLimit, TRANSCRIBER, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import { CreateBulkGenerationInput, CreateCarouselInput, CreateChatInput, CreateGenerationInput, CreateRevisionInput, MAX_VOICE_BYTES, type GenerationEvent, type GenerationJobDto, type TranscriptionDto } from '../contracts';
 import type { GenerationEventHub } from '../server/events';
@@ -21,6 +23,7 @@ export class GenerationController {
     @Inject(JOB_VIEWS) private readonly views: JobViews,
     @Inject(EVENT_HUB) private readonly hub: GenerationEventHub,
     @Inject(TRANSCRIBER) private readonly transcriber: Transcriber,
+    @Inject(MODEL_SOURCE) private readonly models: ModelSource,
   ) {}
 
   /**
@@ -30,14 +33,21 @@ export class GenerationController {
   @Post('transcriptions')
   @HttpCode(200)
   @RateLimit({ name: 'generation:transcribe', limit: 30, windowSeconds: 60 })
-  async transcribe(@Req() req: Request): Promise<TranscriptionDto> {
+  async transcribe(@CurrentUser() user: RequestUser, @Req() req: Request): Promise<TranscriptionDto> {
     const type = baseAudioType(req.headers['content-type'] ?? '');
     const data = req.body as unknown;
     if (!SUPPORTED_AUDIO_TYPES.includes(type) || !Buffer.isBuffer(data)) throw new ValidationError('Send the recording as audio (webm, ogg, mp4, mp3 or wav).');
     if (data.length === 0) throw new ValidationError('The recording is empty. Try again.');
     if (data.length > MAX_VOICE_BYTES) throw new ValidationError('The recording is too long. Keep it under two minutes.');
+    // The registry's transcription row says which model runs (and its token rates price the call).
+    const [model] = await this.models.list({ capability: 'transcription' });
+    if (!model) throw new AppError('UNAVAILABLE', 'Speech recognition isn’t set up. Type your prompt instead.');
     try {
-      return { text: await this.transcriber.transcribe({ data, mimeType: type }) };
+      const result = await this.transcriber.transcribe(
+        { data, mimeType: type },
+        { providerModelId: model.providerModelId, meta: aiCallMeta(model, user.id, 'transcription') },
+      );
+      return { text: result.text };
     } catch (error) {
       if (isProviderError(error)) throw new AppError('UNAVAILABLE', 'Speech recognition isn’t available right now. Type your prompt or try again.');
       throw error;

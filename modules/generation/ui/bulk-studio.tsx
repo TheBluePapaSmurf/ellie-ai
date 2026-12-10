@@ -67,7 +67,7 @@ function BulkImagesStudio({ renderProductPicker, renderAvatarPicker, modeSwitch 
   const [error, setError] = useState<string | null>(null);
 
   const total = lines.reduce((sum, line) => sum + line.count, 0);
-  const cost = settings.costPerImage * total;
+  const cost = settings.costOf(total);
   const price: PriceContext = { mode: 'bulk' };
   const offerProblem = useOfferProblem(settings.offer, price);
 

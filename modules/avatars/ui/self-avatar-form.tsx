@@ -30,6 +30,7 @@ import {
 } from '../contracts';
 import { AvatarGroupField, type AvatarOptions } from './avatar-attributes-form';
 import { requestAvatarUpload, useCreateSelfAvatar, useUpdateSelfAvatar } from './use-avatars';
+import { usePortraitCost } from './use-portrait-cost';
 
 const PHOTO_UPLOADS: PhotoUploadConfig = {
   max: MAX_SELF_PHOTOS,
@@ -81,6 +82,7 @@ export function SelfAvatarForm({
 
   const model = models.find((m) => m.key === modelKey) ?? models[0];
   const quality = model?.qualityOptions[0];
+  const cost = usePortraitCost(model?.key, available !== Number.POSITIVE_INFINITY);
   const count = photos.slots.length;
 
   const warning = (slot: PhotoSlot): string | null => {
@@ -115,7 +117,7 @@ export function SelfAvatarForm({
       return setErrors(next);
     }
     setErrors({});
-    if (quality.creditCost > available) return setFormError(t('notEnoughCredits'));
+    if (cost > available) return setFormError(t('notEnoughCredits'));
     try {
       if (existing) await update.mutateAsync({ id: existing.id, ...parsed.data });
       else await create.mutateAsync(parsed.data);
@@ -209,7 +211,7 @@ export function SelfAvatarForm({
         ) : null}
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-ink-muted tabular-nums">
-            {available === Number.POSITIVE_INFINITY ? t('costCustom') : t('cost', { cost: quality?.creditCost ?? 0, available })}
+            {available === Number.POSITIVE_INFINITY ? t('costCustom') : t('cost', { cost, available })}
           </p>
           <Button size="lg" disabled={saving || !model || !consent || photos.isUploading} onClick={() => void submit()}>
             {saving ? t('saving') : existing ? t('update') : t('create')}

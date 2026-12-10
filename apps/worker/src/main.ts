@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { Redis } from 'ioredis';
 import { FakeTextAdapter, OpenAITextAdapter, TextModelRegistry, createProviderRegistry } from '@ellie/ai-providers';
+import { MeteredTextModels, PrismaAiCallLog, PrismaCostEstimator } from '@ellie/mod-ai-usage/server';
 import { createPrismaClient } from '@ellie/db';
 import { AvatarPortraitListener, PrismaAvatarSource } from '@ellie/mod-avatars/server';
 import { PrismaUserDirectory } from '@ellie/mod-auth/server';
 import { StripeGateway, UsageInvoicer } from '@ellie/mod-billing/server';
-import { PrismaCreditLedger } from '@ellie/mod-credits/server';
+import { PrismaCreditLedger, PrismaCreditPricer } from '@ellie/mod-credits/server';
 import { CustomPlanService, PrismaMeteredFunding } from '@ellie/mod-custom-plans/server';
 import { DAILY_TOPIC, type DailyJob } from '@ellie/mod-daily/contracts';
 import { DailyAccess, DailyCopy, DailyMaintenance, DailyRunner } from '@ellie/mod-daily/server';
@@ -71,18 +72,25 @@ async function main() {
     openaiApiKey: env.OPENAI_API_KEY,
     openaiProject: env.OPENAI_PROJECT_ID,
   });
+  // Cached reference data; admin edits on any instance invalidate it here too.
+  const models = new ModelRegistry(db);
+  // Every billed AI call is recorded with its cost (tokens × the model's rates).
+  const aiCalls = new PrismaAiCallLog({ db, models, fxRate: env.USD_EUR_RATE, logger: logger.child({ component: 'ai-usage' }) });
+  // Up-front cost of an image (recent average + headroom) for holds and cover checks.
+  const aiCostEstimator = new PrismaCostEstimator(db, models);
   // Text models: carousel photo focus (vision) and Daily Drops (planning, captions).
-  const textModels =
+  const textModels = new MeteredTextModels(
     env.AI_FAKE_PROVIDERS || !env.OPENAI_API_KEY
       ? new TextModelRegistry([], new FakeTextAdapter(fakeTextModelAnswer))
-      : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY, project: env.OPENAI_PROJECT_ID })]);
+      : new TextModelRegistry([new OpenAITextAdapter({ apiKey: env.OPENAI_API_KEY, project: env.OPENAI_PROJECT_ID })]),
+    aiCalls,
+    logger.child({ component: 'ai-usage' }),
+  );
   logger.info({ fakeProviders: env.AI_FAKE_PROVIDERS }, 'AI providers configured');
 
   // --- module services ---
   const mediaWriter = new PrismaMediaAssetWriter(db, storage, urls);
   const mediaReader = new PrismaMediaAssetReader(db);
-  // Cached reference data; admin edits on any instance invalidate it here too.
-  const models = new ModelRegistry(db);
   const presets = new PromptLibrary(db);
   const bus = new RedisInvalidationBus(redis, redis.duplicate());
   await bus.subscribe(InvalidationTopic.Models, () => models.invalidate());
@@ -93,13 +101,22 @@ async function main() {
   const exports = new MediaExportProcessor(db, storage, logger.child({ component: 'media-export' }));
   const purge = new MediaPurgeProcessor(db, storage, urls, [new EditorPurgeListener(db)], logger.child({ component: 'media-purge' }));
   // Custom-plan users are funded at cost (usage charges) instead of credits.
-  const ledger = new PrismaCreditLedger(db, undefined, new PrismaMeteredFunding(db, env.USD_EUR_RATE));
-  const views = new JobViews(db, mediaReader, urls);
+  const creditPricer = new PrismaCreditPricer(db, env.USD_EUR_RATE);
+  const ledger = new PrismaCreditLedger(
+    db,
+    undefined,
+    new PrismaMeteredFunding(db, env.USD_EUR_RATE, undefined, logger.child({ component: 'custom-plans' })),
+    creditPricer,
+    logger.child({ component: 'credits' }),
+  );
+  // Progress events carry the job's real cost (custom plans: what each image was billed).
+  const views = new JobViews(db, mediaReader, urls, new CustomPlanService({ db, models, users: new PrismaUserDirectory(db), fxRate: env.USD_EUR_RATE }));
   // Post slides: the editor sets the copy and draws chat screens (no image model).
   const postSlides = new EditorPostSlides(editor, renderChatScreen);
   const processor = new GenerationProcessor({
     db,
     ledger,
+    aiCalls,
     media: mediaWriter,
     overlay: editor,
     postOverlay: postSlides,
@@ -130,6 +147,8 @@ async function main() {
     prompts: new PromptEngine(),
     views,
     assets: mediaReader,
+    costs: aiCostEstimator,
+    pricer: creditPricer,
     avatars: avatarSource,
     carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
     chatPlanner: new ChatPlanning(productPorts.reader, models, new ChatWriterV1(), textModels, storage),
@@ -146,6 +165,8 @@ async function main() {
     jobs: jobCreator,
     ledger,
     models,
+    costs: aiCostEstimator,
+    pricer: creditPricer,
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
     names: productNames,
     looks: productLooks,

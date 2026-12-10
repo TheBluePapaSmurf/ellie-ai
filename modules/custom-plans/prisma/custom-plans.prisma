@@ -4,8 +4,6 @@
 /// Money is stored in integer minor units: cents for the cap, micro-euros (€ × 1e6) for charges.
 model CustomPlan {
   userId          String   @id @map("user_id")
-  /// Margin on top of cost in basis points (0 = at cost, 500 = 5%).
-  marginBps       Int      @default(0) @map("margin_bps")
   /// Spending cap per UTC calendar month in euro cents; null = no cap.
   monthlyCapCents Int?     @map("monthly_cap_cents")
   assignedBy      String   @map("assigned_by")
@@ -26,7 +24,8 @@ model UsageCharge {
   /// What the user pays, excl. VAT, in micro-euros.
   priceMicros         Int       @map("price_micros")
   fxRate              Float     @map("fx_rate")
-  marginBps           Int       @map("margin_bps")
+  /// History only: the margin of charges made before 2026-12-09 (since then always 0).
+  marginBps           Int       @default(0) @map("margin_bps")
   /// held | captured | released
   status              String    @default("held")
   createdAt           DateTime  @default(now()) @map("created_at")

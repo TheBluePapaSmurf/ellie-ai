@@ -1,8 +1,9 @@
 import { AppError, ValidationError } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
-import type { CreditHold, MeteredFunding, TransactionHandle } from '@ellie/mod-credits/contracts';
+import type { CaptureActual, CreditHold, MeteredFunding, TransactionHandle } from '@ellie/mod-credits/contracts';
 import { microsToEur, monthStartUtc, usagePriceMicros } from '../contracts';
-import { withinCap } from '../domain/cap';
+import { settledPriceMicros, withinCap } from '../domain/cap';
+import type { Logger } from '@ellie/observability';
 
 export class MonthlyCapReachedError extends AppError {
   constructor(capEur: number, usedEur: number) {
@@ -15,13 +16,12 @@ export class MonthlyCapReachedError extends AppError {
 }
 
 interface PlanRow {
-  margin_bps: number;
   monthly_cap_cents: number | null;
 }
 
 /**
  * Funds the generations of custom-plan users: every hold becomes a usage charge at cost (price
- * snapshot at request time), checked against the monthly cap under a row lock on the plan, so
+ * snapshot at request time; re-priced at capture from the real provider cost when known), checked against the monthly cap under a row lock on the plan, so
  * parallel requests can't pass the cap together. Settlement uses `status = 'held'` as the guard,
  * like the credit ledger, so a charge is captured or released exactly once.
  */
@@ -30,6 +30,7 @@ export class PrismaMeteredFunding implements MeteredFunding {
     private readonly db: DbClient,
     private readonly fxRate: number,
     private readonly now: () => Date = () => new Date(),
+    private readonly logger?: Pick<Logger, 'warn'>,
   ) {}
 
   async isMetered(userId: string): Promise<boolean> {
@@ -39,10 +40,10 @@ export class PrismaMeteredFunding implements MeteredFunding {
   async reserve(handle: TransactionHandle, userId: string, holds: CreditHold[]): Promise<boolean> {
     const tx = handle as TxClient;
     const [plan] = await tx.$queryRaw<PlanRow[]>`
-      SELECT margin_bps, monthly_cap_cents FROM custom_plans WHERE user_id = ${userId} FOR UPDATE`;
+      SELECT monthly_cap_cents FROM custom_plans WHERE user_id = ${userId} FOR UPDATE`;
     if (!plan) return false;
 
-    const priced = this.price(plan, holds);
+    const priced = this.price(holds);
     const added = priced.reduce((sum, c) => sum + c.priceMicros, 0);
     const used = await this.usedThisMonth(tx, userId);
     if (!withinCap(plan.monthly_cap_cents, used, added)) {
@@ -56,14 +57,35 @@ export class PrismaMeteredFunding implements MeteredFunding {
         providerCostMicroUsd: c.providerCostMicroUsd,
         priceMicros: c.priceMicros,
         fxRate: this.fxRate,
-        marginBps: plan.margin_bps,
       })),
     });
     return true;
   }
 
-  async settle(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released'): Promise<'settled' | 'already' | 'none'> {
+  async settle(handle: TransactionHandle, referenceId: string, to: 'captured' | 'released', actual?: CaptureActual): Promise<'settled' | 'already' | 'none'> {
     const tx = handle as TxClient;
+    const cost = actual?.providerCostUsd;
+    if (to === 'captured' && cost !== undefined && Number.isFinite(cost) && cost >= 0) {
+      // Billed at what the provider really charged (tokens) + 5%, at the rate of the hold, and
+      // never more than was held: the customer never pays more than the estimate shown up front.
+      const [held] = await tx.$queryRaw<{ fx_rate: number; price_micros: number; user_id: string }[]>`
+        SELECT fx_rate, price_micros, user_id FROM usage_charges WHERE id = ${referenceId}::uuid AND status = 'held' FOR UPDATE`;
+      if (held) {
+        const actualMicros = usagePriceMicros(cost, { fxRate: held.fx_rate });
+        const priceMicros = settledPriceMicros(held.price_micros, actualMicros);
+        if (actualMicros > held.price_micros) {
+          this.logger?.warn(
+            { referenceId, userId: held.user_id, heldMicros: held.price_micros, actualMicros, overMicros: actualMicros - held.price_micros },
+            'usage charge capped at the hold (real cost was higher than the estimate)',
+          );
+        }
+        await tx.$executeRaw`
+          UPDATE usage_charges SET status = 'captured', settled_at = now(),
+            provider_cost_micro_usd = ${Math.round(cost * 1_000_000)}, price_micros = ${priceMicros}
+          WHERE id = ${referenceId}::uuid AND status = 'held'`;
+        return 'settled';
+      }
+    }
     // One round trip: the CTE updates, the outer select still sees whether the row exists.
     const [row] = await tx.$queryRaw<{ settled: number; present: number }[]>`
       WITH updated AS (
@@ -90,15 +112,14 @@ export class PrismaMeteredFunding implements MeteredFunding {
   }
 
   async canCover(userId: string, holds: CreditHold[]): Promise<boolean | null> {
-    const plan = await this.db.customPlan.findUnique({ where: { userId }, select: { marginBps: true, monthlyCapCents: true } });
+    const plan = await this.db.customPlan.findUnique({ where: { userId }, select: { monthlyCapCents: true } });
     if (!plan) return null;
     if (holds.some((h) => h.providerCostUsd === null)) return false;
-    const row = { margin_bps: plan.marginBps, monthly_cap_cents: plan.monthlyCapCents };
-    const added = this.price(row, holds).reduce((sum, c) => sum + c.priceMicros, 0);
+    const added = this.price(holds).reduce((sum, c) => sum + c.priceMicros, 0);
     return withinCap(plan.monthlyCapCents, await this.usedThisMonth(this.db, userId), added);
   }
 
-  private price(plan: PlanRow, holds: CreditHold[]) {
+  private price(holds: CreditHold[]) {
     return holds.map((h) => {
       if (h.providerCostUsd === null) {
         throw new ValidationError('This model has no cost price yet, so it can’t be used on your custom plan. Choose another model.');
@@ -107,7 +128,7 @@ export class PrismaMeteredFunding implements MeteredFunding {
         referenceId: h.referenceId,
         modelKey: h.modelKey,
         providerCostMicroUsd: Math.round(h.providerCostUsd * 1_000_000),
-        priceMicros: usagePriceMicros(h.providerCostUsd, { fxRate: this.fxRate, marginBps: plan.margin_bps }),
+        priceMicros: usagePriceMicros(h.providerCostUsd, { fxRate: this.fxRate }),
       };
     });
   }

@@ -113,6 +113,8 @@ export interface DailyPreviewDto {
   products: number;
   images: number;
   credits: number;
+  /** Custom plan: about what the drop costs in euros (estimate per image); null on credits. */
+  eur: number | null;
   available: number;
   /** Whether the drop can be paid now (credits, or the custom plan's monthly cap). */
   affordable: boolean;

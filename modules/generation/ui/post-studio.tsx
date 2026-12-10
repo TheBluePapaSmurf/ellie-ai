@@ -69,7 +69,7 @@ export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTem
   useEffect(() => setAspectRatio('9:16'), [setAspectRatio]);
 
   const slides = post ? paidPostSlides(post.choice.templateId, post.choice.slideCount, post.plan) : MAX_PAID_POST_SLIDES;
-  const cost = settings.costPerImage * slides;
+  const cost = settings.costOf(slides);
 
   const planning = useMutation({
     mutationFn: () =>

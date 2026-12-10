@@ -7,6 +7,7 @@ import { PRODUCT_READER, type ProductReader } from '@ellie/mod-products/contract
 import { TEXT_MODELS } from '@ellie/nest-kit';
 import type { HeadlineSuggestionsDto, SuggestHeadlinesInput } from '../contracts';
 import { draftWithReview } from '../server/text-draft';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 
 /**
  * The Studio's "write a headline for me" button: a text model reads the product name and
@@ -33,7 +34,7 @@ export class HeadlineService {
     const headlines = await draftWithReview({
       ask: async (feedback) => {
         const request = this.writer.request(writerInput, feedback);
-        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request }, { signal: AbortSignal.timeout(model.timeoutMs) });
+        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request }, { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, userId, 'headline') });
         return answer.json;
       },
       parse: (json) => this.writer.parse(json),

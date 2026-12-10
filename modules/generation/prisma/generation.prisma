@@ -27,7 +27,8 @@ model GenerationJob {
   /// The validated request, for display and "generate again".
   settings        Json
   itemCount       Int              @map("item_count")
-  creditCost      Int              @map("credit_cost")
+  /// Credits in TENTHS (46 = 4.6): the holds at creation; succeeded items then carry what was really spent.
+  creditTenths    Int              @map("credit_tenths")
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
   completedAt     DateTime?        @map("completed_at")
@@ -50,7 +51,8 @@ model GenerationItem {
   promptSpec        Json                @map("prompt_spec")
   /// Ordered references: [{ role, imageId, storageKey, contentType }]
   references        Json
-  creditCost        Int                 @map("credit_cost")
+  /// Credits in TENTHS: the hold at creation, the credits really spent once succeeded.
+  creditTenths      Int                 @map("credit_tenths")
   /// direct | batch. Batch items wait in provider_pending until a poll finds their result.
   delivery          String              @default("direct")
   /// When the provider batch was submitted (batch items; bounds how long we keep polling).

@@ -5,6 +5,7 @@ import type {
   ImageGenerationRequest,
   ImageGenerationResult,
   ProviderAdapter,
+  ProviderUsage,
 } from '../provider-adapter';
 import { ProviderError, type ProviderErrorKind } from '../provider-error';
 
@@ -80,13 +81,10 @@ export class OpenAIImageAdapter implements ProviderAdapter {
       const images = (response.data ?? []).flatMap((item) =>
         item.b64_json ? [{ mimeType: 'image/png', data: Buffer.from(item.b64_json, 'base64') }] : [],
       );
-      if (images.length === 0) throw new ProviderError('openai', 'unavailable', 'OpenAI returned no image');
+      if (images.length === 0) throw new ProviderError('openai', 'unavailable', 'OpenAI returned no image', { usage: toUsage(response.usage) });
       return {
         images,
-        usage: {
-          inputTokens: response.usage?.input_tokens,
-          outputTokens: response.usage?.output_tokens,
-        },
+        usage: toUsage(response.usage),
       };
     } catch (error) {
       throw toProviderError(error, dispatched);
@@ -163,12 +161,28 @@ function commonParams(request: ImageGenerationRequest) {
   return { model: request.providerModelId, prompt: request.prompt, size, quality, n: 1 } as const;
 }
 
+interface OpenAIUsage {
+  input_tokens?: number;
+  output_tokens?: number;
+  input_tokens_details?: { text_tokens?: number; image_tokens?: number } | null;
+}
+
+/** Tokens as OpenAI reports them; text and image input are priced differently, so keep the split. */
+export function toUsage(usage: OpenAIUsage | null | undefined): ProviderUsage {
+  return {
+    inputTokens: usage?.input_tokens,
+    inputTextTokens: usage?.input_tokens_details?.text_tokens,
+    inputImageTokens: usage?.input_tokens_details?.image_tokens,
+    outputTokens: usage?.output_tokens,
+  };
+}
+
 function failed(kind: ProviderErrorKind, message: string): BatchPoll {
   return { state: 'failed', error: new ProviderError('openai', kind, message) };
 }
 
 interface BatchLine {
-  response?: { status_code?: number; body?: { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { code?: string; message?: string } } };
+  response?: { status_code?: number; body?: { data?: { b64_json?: string }[]; usage?: OpenAIUsage; error?: { code?: string; message?: string } } };
   error?: { code?: string; message?: string } | null;
 }
 
@@ -184,7 +198,7 @@ export function parseBatchLine(text: string): BatchPoll {
       state: 'succeeded',
       result: {
         images: body.data.flatMap((d) => (d.b64_json ? [{ mimeType: 'image/png', data: Buffer.from(d.b64_json, 'base64') }] : [])),
-        usage: { inputTokens: body.usage?.input_tokens, outputTokens: body.usage?.output_tokens },
+        usage: toUsage(body.usage),
       },
     };
   }

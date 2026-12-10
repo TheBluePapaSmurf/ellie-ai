@@ -1,5 +1,5 @@
 import type { DbClient } from '@ellie/db';
-import type { DailyVolumeRow, GenerationStats, ModelUsageRow } from '../contracts';
+import type { DailyVolumeRow, GenerationStats, ItemTokensRow, ModelUsageRow } from '../contracts';
 
 /** Aggregations in SQL (one query each), never row-by-row in application code. */
 export class PrismaGenerationStats implements GenerationStats {
@@ -46,5 +46,16 @@ export class PrismaGenerationStats implements GenerationStats {
       FROM generation_items
       WHERE status = 'failed' AND finished_at >= ${since} AND error_code IS NOT NULL
       GROUP BY error_code ORDER BY count DESC`;
+  }
+
+  async itemTokens(itemIds: readonly string[]): Promise<ItemTokensRow[]> {
+    if (itemIds.length === 0) return [];
+    // The newest succeeded attempt per item (an item succeeds once; a redelivered job never adds a second).
+    return this.db.$queryRaw<ItemTokensRow[]>`
+      SELECT DISTINCT ON (a.item_id) a.item_id::text AS "itemId", a.model_key AS "modelKey", i.delivery,
+        a.input_tokens AS "inputTokens", a.output_tokens AS "outputTokens"
+      FROM generation_attempts a JOIN generation_items i ON i.id = a.item_id
+      WHERE a.item_id = ANY(${[...itemIds]}::uuid[]) AND a.outcome = 'succeeded'
+      ORDER BY a.item_id, a.started_at DESC`;
   }
 }

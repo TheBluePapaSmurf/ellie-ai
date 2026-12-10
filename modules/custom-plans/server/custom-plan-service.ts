@@ -1,22 +1,25 @@
 import { NotFoundError } from '@ellie/core';
 import type { DbClient, TxClient } from '@ellie/db';
 import type { UserDirectory } from '@ellie/mod-auth/contracts';
-import { costPerImageUsd, type ModelSource } from '@ellie/mod-models/contracts';
+import { ESTIMATE_HEADROOM, type AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
+import { estimatedImageCostUsd, type Delivery, type ModelSource, type ModelSpec } from '@ellie/mod-models/contracts';
 import {
   microsToEur,
   monthStartUtc,
   usagePriceMicros,
   type AdminCustomPlanDto,
+  type CapturedChargeRow,
   type AssignCustomPlanInput,
   type CustomPlanDirectory,
   type CustomPlanMembers,
   type CustomPlanUsageDto,
   type UsageChargeReader,
   type UsageLine,
+  type UsagePricer,
   type UsageStatements,
   type UsageTx,
 } from '../contracts';
-import { bpsToPct, eurToCents, pctToBps } from '../domain/cap';
+import { eurToCents } from '../domain/cap';
 import { mergeLines } from '../domain/usage';
 
 export interface CustomPlanServiceDeps {
@@ -24,6 +27,8 @@ export interface CustomPlanServiceDeps {
   models: ModelSource;
   users: UserDirectory;
   fxRate: number;
+  /** Up-front cost of an image (recent average + headroom); without it the model's typical call + headroom. */
+  costs?: AiCostEstimator;
   now?: () => Date;
 }
 
@@ -35,7 +40,7 @@ const round4 = (eur: number): number => Math.round(eur * 10_000) / 10_000;
  * Custom plans: the admin write path (assign/remove), the user's usage summary, the admin
  * directory read port and the statements billing invoices from.
  */
-export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements, UsageChargeReader {
+export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers, UsageStatements, UsageChargeReader, UsagePricer {
   constructor(private readonly deps: CustomPlanServiceDeps) {}
 
   private get db(): DbClient {
@@ -51,7 +56,6 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
   async assign(adminId: string, userId: string, input: AssignCustomPlanInput): Promise<AdminCustomPlanDto> {
     if (!(await this.deps.users.find(userId))) throw new NotFoundError('User', userId);
     const terms = {
-      marginBps: pctToBps(input.marginPct),
       monthlyCapCents: input.monthlyCapEur === null ? null : eurToCents(input.monthlyCapEur),
     };
     await this.db.customPlan.upsert({
@@ -80,7 +84,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     if (userIds.length === 0) return [];
     const ids = [...userIds];
     const [plans, spent] = await Promise.all([
-      this.db.customPlan.findMany({ where: { userId: { in: ids } }, select: { userId: true, marginBps: true, monthlyCapCents: true, createdAt: true } }),
+      this.db.customPlan.findMany({ where: { userId: { in: ids } }, select: { userId: true, monthlyCapCents: true, createdAt: true } }),
       this.db.usageCharge.groupBy({
         by: ['userId'],
         where: { userId: { in: ids }, status: { in: ['held', 'captured'] }, createdAt: { gte: monthStartUtc(this.now()) } },
@@ -90,11 +94,26 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     const spentBy = new Map(spent.map((s) => [s.userId, s._sum.priceMicros ?? 0]));
     return plans.map((p) => ({
       userId: p.userId,
-      marginPct: bpsToPct(p.marginBps),
       monthlyCapEur: p.monthlyCapCents === null ? null : p.monthlyCapCents / 100,
       monthSpentEur: round2(microsToEur(spentBy.get(p.userId) ?? 0)),
       assignedAt: p.createdAt.toISOString(),
     }));
+  }
+
+  async capturedSince(since: Date): Promise<CapturedChargeRow[]> {
+    const rows = await this.db.usageCharge.findMany({
+      where: { status: 'captured', createdAt: { gte: since } },
+      select: { id: true, userId: true, modelKey: true, priceMicros: true, fxRate: true, marginBps: true },
+    });
+    return rows.map(({ id, ...row }) => ({ itemId: id, ...row }));
+  }
+
+  async chargedByUserDay(since: Date): Promise<{ userId: string; day: string; priceMicros: number }[]> {
+    const rows = await this.db.$queryRaw<{ user_id: string; day: string; price_micros: bigint | number }[]>`
+      SELECT user_id, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, COALESCE(SUM(price_micros), 0)::bigint AS price_micros
+      FROM usage_charges WHERE status = 'captured' AND created_at >= ${since}
+      GROUP BY 1, 2 ORDER BY 2, 1`;
+    return rows.map((r) => ({ userId: r.user_id, day: r.day, priceMicros: Number(r.price_micros) }));
   }
 
   // ---- The user's own view ----
@@ -103,7 +122,7 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     const now = this.now();
     const since = monthStartUtc(now);
     const [plan, rows, models] = await Promise.all([
-      this.db.customPlan.findUnique({ where: { userId }, select: { marginBps: true, monthlyCapCents: true } }),
+      this.db.customPlan.findUnique({ where: { userId }, select: { monthlyCapCents: true } }),
       this.db.usageCharge.groupBy({
         by: ['modelKey', 'status'],
         where: { userId, status: { in: ['held', 'captured'] }, createdAt: { gte: since } },
@@ -114,12 +133,10 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     ]);
     const names = new Map(models.map((m) => [m.key, m.displayName]));
     const captured = rows.filter((r) => r.status === 'captured');
-    const marginBps = plan?.marginBps ?? 0;
-    const pricing = { fxRate: this.deps.fxRate, marginBps };
+    const pricing = { fxRate: this.deps.fxRate };
 
     return {
       active: Boolean(plan),
-      marginPct: bpsToPct(marginBps),
       monthlyCapEur: plan?.monthlyCapCents == null ? null : plan.monthlyCapCents / 100,
       month: `${since.getUTCFullYear()}-${String(since.getUTCMonth() + 1).padStart(2, '0')}`,
       spentEur: round2(microsToEur(captured.reduce((sum, r) => sum + (r._sum.priceMicros ?? 0), 0))),
@@ -131,22 +148,45 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
         images: line.images,
         eur: round2(microsToEur(line.totalMicros)),
       })),
-      prices: models.flatMap((m) => {
-        const cost = costPerImageUsd(m);
-        if (cost === null) return [];
+      prices: (await Promise.all(models.map(async (m) => [m, await this.estimate(m, 'direct'), await this.estimate(m, 'batch')] as const))).flatMap(([m, direct, batch]) => {
+        // About what an image costs (recent average + headroom); what's billed comes from each image's own tokens.
+        if (direct === null || batch === null) return [];
         return [
           {
             modelKey: m.key,
             displayName: m.displayName,
-            directEur: round4(microsToEur(usagePriceMicros(cost, pricing))),
-            batchEur: round4(microsToEur(usagePriceMicros(cost / 2, pricing))),
+            directEur: round4(microsToEur(usagePriceMicros(direct, pricing))),
+            batchEur: round4(microsToEur(usagePriceMicros(batch, pricing))),
           },
         ];
       }),
     };
   }
 
-  // ---- UsageChargeReader (generation's usage report) ----
+  /** USD per image as the Studio would hold it, for the price list. */
+  private async estimate(model: ModelSpec, delivery: Delivery): Promise<number | null> {
+    if (this.deps.costs) return (await this.deps.costs.estimateImage({ modelKey: model.key, delivery })).usd;
+    const typical = estimatedImageCostUsd(model, delivery);
+    return typical === null ? null : typical * ESTIMATE_HEADROOM;
+  }
+
+  // ---- UsagePricer (the Studio's "± € per image") ----
+
+  async priceEur(userId: string, providerCostUsd: number): Promise<number | null> {
+    const plan = await this.db.customPlan.findUnique({ where: { userId }, select: { userId: true } });
+    if (!plan) return null;
+    return microsToEur(usagePriceMicros(providerCostUsd, { fxRate: this.deps.fxRate }));
+  }
+
+  // ---- UsageChargeReader (generation's usage report, a job's real cost) ----
+
+  async capturedFor(userId: string, itemIds: readonly string[]): Promise<Map<string, number>> {
+    const rows = await this.db.usageCharge.findMany({
+      where: { userId, status: 'captured', id: { in: [...itemIds] } },
+      select: { id: true, priceMicros: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.priceMicros]));
+  }
 
   async capturedBetween(userId: string, from: Date, to: Date): Promise<Map<string, number>> {
     const rows = await this.db.usageCharge.findMany({

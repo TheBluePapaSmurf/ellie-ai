@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeImageAdapter, ProviderAdapterRegistry, solidPng } from '@ellie/ai-providers';
 import { InMemoryCache, newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
+import { DEFAULT_CREDIT_VALUE_EUR, creditsForCost, type CreditPricer } from '@ellie/mod-credits/contracts';
 import { PrismaCreditLedger } from '@ellie/mod-credits/server';
 import { GenerationService } from '@ellie/mod-generation/api';
 import { GenerationProcessor, JobViews } from '@ellie/mod-generation/server';
@@ -16,11 +17,15 @@ import { loadSeedModels } from '@ellie/mod-models/server';
 import { PromptEngine } from '@ellie/mod-prompt-engine/server';
 import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import type { ProductReader } from '@ellie/mod-products/contracts';
+import { PrismaAiCallLog, PrismaCostEstimator } from '@ellie/mod-ai-usage/server';
 import { createLogger } from '@ellie/observability';
 import { InMemoryLimiter } from '@ellie/queue';
 import { CachedUrlSigner, InMemoryStorage } from '@ellie/storage';
 import { AvatarPortraitListener, PrismaAvatarSource } from '../server/avatar-store';
 import { AvatarsService } from '../server/avatars-service';
+
+const RATES = { fxRate: 0.9, creditValueEur: DEFAULT_CREDIT_VALUE_EUR };
+const pricer: CreditPricer = { rates: async () => RATES, creditsFor: async (usd) => (usd === null ? null : creditsForCost(usd, RATES)) };
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
 
@@ -42,7 +47,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     const presets = loadSeedPresets();
     const urls = new CachedUrlSigner(storage, new InMemoryCache());
     const reader = new PrismaMediaAssetReader(db);
-    const ledger = new PrismaCreditLedger(db, 500);
+    const ledger = new PrismaCreditLedger(db, 500, null, pricer);
     const models: ModelSource = { get: async () => model, list: async () => [model] };
     const products: ProductReader = {
       getForGeneration: async (_u, id) => ({ id, name: 'Serum', brand: 'Lumi', description: null, priceCents: null, brandStyle: null, look: null, images: [{ id: 'img-1', storageKey: 'refs/p.png', contentType: 'image/png' }] }),
@@ -56,6 +61,8 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
       new PromptEngine(),
       new JobViews(db, reader, urls),
       reader,
+      new PrismaCostEstimator(db, models),
+      pricer,
       new PrismaAvatarSource(db, reader),
     );
     avatars = new AvatarsService({ db, generation, presets: { all: async () => presets }, assets: reader, urls, storage, models });
@@ -64,6 +71,7 @@ describe.runIf(RUN)('avatars (PostgreSQL)', () => {
     processor = new GenerationProcessor({
       db,
       ledger,
+      aiCalls: new PrismaAiCallLog({ db, models, fxRate: 0.9, logger: createLogger({ service: 'test', level: 'silent' }) }),
       media: new PrismaMediaAssetWriter(db, storage, urls),
       models,
       providers: registry,

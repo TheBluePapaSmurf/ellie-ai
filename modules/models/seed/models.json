@@ -23,13 +23,11 @@
     "qualityOptions": [
       {
         "key": "standard",
-        "label": "Standard",
-        "creditCost": 20
+        "label": "Standard"
       },
       {
         "key": "high",
-        "label": "High",
-        "creditCost": 100
+        "label": "High"
       }
     ],
     "rateLimitRpm": 30,
@@ -42,7 +40,24 @@
         "1:1": "1024x1024",
         "16:9": "1280x720"
       },
-      "costPerImageUsd": 0.038
+      "costs": {
+        "direct": {
+          "textInput": 5,
+          "imageInput": 8,
+          "audioInput": 0,
+          "output": 30
+        },
+        "batch": {
+          "textInput": 2.5,
+          "imageInput": 4,
+          "audioInput": 0,
+          "output": 15
+        },
+        "typical": {
+          "inputTokens": 1100,
+          "outputTokens": 250
+        }
+      }
     },
     "enabled": true,
     "sortOrder": 5,
@@ -69,13 +84,11 @@
     "qualityOptions": [
       {
         "key": "standard",
-        "label": "Standard",
-        "creditCost": 30
+        "label": "Standard"
       },
       {
         "key": "high",
-        "label": "High",
-        "creditCost": 100
+        "label": "High"
       }
     ],
     "rateLimitRpm": 30,
@@ -88,7 +101,24 @@
         "1:1": "1024x1024",
         "16:9": "1280x720"
       },
-      "costPerImageUsd": 0.07
+      "costs": {
+        "direct": {
+          "textInput": 5,
+          "imageInput": 8,
+          "audioInput": 0,
+          "output": 30
+        },
+        "batch": {
+          "textInput": 2.5,
+          "imageInput": 4,
+          "audioInput": 0,
+          "output": 15
+        },
+        "typical": {
+          "inputTokens": 1100,
+          "outputTokens": 250
+        }
+      }
     },
     "enabled": true,
     "sortOrder": 30
@@ -111,8 +141,57 @@
     "rateLimitRpm": 60,
     "maxConcurrency": 8,
     "timeoutMs": 60000,
-    "params": {},
+    "params": {
+      "costs": {
+        "direct": {
+          "textInput": 0.1,
+          "imageInput": 0.1,
+          "audioInput": 0,
+          "output": 0.5
+        },
+        "batch": null,
+        "typical": {
+          "inputTokens": 3000,
+          "outputTokens": 800
+        }
+      }
+    },
     "enabled": true,
     "sortOrder": 100
+  },
+  {
+    "key": "openai-transcribe-mini",
+    "provider": "openai",
+    "providerModelId": "gpt-4o-mini-transcribe",
+    "displayName": "GPT-4o mini Transcribe (voice)",
+    "description": "Turns voice prompts into text.",
+    "capabilities": [
+      "transcription"
+    ],
+    "aspectRatios": [],
+    "maxReferenceImages": 0,
+    "referenceRoles": [],
+    "qualityOptions": [],
+    "rateLimitRpm": 60,
+    "maxConcurrency": 8,
+    "timeoutMs": 60000,
+    "params": {
+      "costs": {
+        "direct": {
+          "textInput": 1.25,
+          "imageInput": 0,
+          "audioInput": 3,
+          "output": 5
+        },
+        "batch": null,
+        "typical": {
+          "inputTokens": 600,
+          "outputTokens": 120
+        }
+      }
+    },
+    "enabled": true,
+    "sortOrder": 110,
+    "badge": null
   }
 ]

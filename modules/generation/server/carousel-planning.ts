@@ -7,6 +7,7 @@ import type { BrandStyleProvider, ProductReader } from '@ellie/mod-products/cont
 import type { StoragePort } from '@ellie/storage';
 import type { AvatarSource, PlanCarouselInput } from '../contracts';
 import { draftWithReview } from './text-draft';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 
 /**
  * Step 1 of a carousel: a text model studies the product (name, brand, description and cover
@@ -48,7 +49,7 @@ export class CarouselPlanning {
     return draftWithReview({
       ask: async (feedback) => {
         const request = this.planner.request(planInput, feedback);
-        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs) });
+        const answer = await adapter.generateJson({ providerModelId: model.providerModelId, ...request, images }, { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, userId, 'carousel-plan') });
         return answer.json;
       },
       parse: (json) => this.planner.parse(json, input.language),

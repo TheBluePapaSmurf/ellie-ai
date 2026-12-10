@@ -17,6 +17,7 @@
     "@ellie/ai-providers": "workspace:*",
     "@ellie/core": "workspace:*",
     "@ellie/db": "workspace:*",
+    "@ellie/mod-ai-usage": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-custom-plans": "workspace:*",

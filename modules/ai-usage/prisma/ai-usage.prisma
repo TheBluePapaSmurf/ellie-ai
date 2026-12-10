@@ -1,0 +1,38 @@
+// Owned by modules/ai-usage.
+
+/// One row per AI call the provider billed (or may have billed): image attempts, text and voice calls.
+/// Cost is priced from the model's token rates at the time of the call; money in micro-units (× 1e6).
+model AiCall {
+  id               String   @id @db.Uuid
+  /// Null for calls no user caused (evaluations, maintenance).
+  userId           String?  @map("user_id")
+  /// image | headline | carousel-plan | … (AiCallKind)
+  kind             String
+  modelKey         String   @map("model_key")
+  /// succeeded | uncertain
+  outcome          String
+  /// direct | batch (which price list applied)
+  delivery         String   @default("direct")
+  itemId           String?  @map("item_id") @db.Uuid
+  /// A generation attempt is recorded at most once.
+  attemptId        String?  @unique @map("attempt_id") @db.Uuid
+  aspectRatio      String?  @map("aspect_ratio")
+  quality          String?
+  referenceCount   Int?     @map("reference_count")
+  inputTokens      Int?     @map("input_tokens")
+  inputTextTokens  Int?     @map("input_text_tokens")
+  inputImageTokens Int?     @map("input_image_tokens")
+  inputAudioTokens Int?     @map("input_audio_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  costMicroUsd     Int      @map("cost_micro_usd")
+  costMicroEur     Int      @map("cost_micro_eur")
+  fxRate           Float    @map("fx_rate")
+  /// No token counts: priced at the recent average (or the model's typical call).
+  estimated        Boolean  @default(false)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([itemId])
+  @@index([modelKey, kind, createdAt])
+  @@map("ai_calls")
+}

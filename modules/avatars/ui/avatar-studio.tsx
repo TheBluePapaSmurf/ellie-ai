@@ -11,6 +11,7 @@ import { ApiError, Button, FormError, TextField, apiFetch, cn } from '@ellie/ui'
 import { REQUIRED_AVATAR_GROUPS, type AvatarAttributes, type AvatarDto } from '../contracts';
 import { AvatarAttributesForm, useAvatarOptions } from './avatar-attributes-form';
 import { SelfAvatarForm } from './self-avatar-form';
+import { usePortraitCost } from './use-portrait-cost';
 import { useAvatars, useCreateAvatar, useDeleteAvatar, useRegenerateAvatar } from './use-avatars';
 
 const DEFAULTS: AvatarAttributes = {
@@ -56,12 +57,13 @@ export function AvatarStudio() {
   // Custom plan (pay per use): no credit limit; the API checks the monthly cap.
   const custom = credits.data?.funding === 'custom';
   const available = custom ? Number.POSITIVE_INFINITY : (credits.data?.available ?? 0);
+  const cost = usePortraitCost(model?.key, credits.data !== undefined && !custom);
 
   async function submit() {
     setError(null);
     if (!REQUIRED_AVATAR_GROUPS.every((g) => attributes[g])) return setError(t('missing'));
     if (!model || !quality) return;
-    if (quality.creditCost > available) return setError(t('notEnoughCredits'));
+    if (cost > available) return setError(t('notEnoughCredits'));
     try {
       await create.mutateAsync({ name: name.trim() || t('namePlaceholder'), attributes, modelKey: model.key, quality: quality.key });
       setName('');
@@ -108,7 +110,7 @@ export function AvatarStudio() {
             <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-4 shadow-[0_16px_40px_-20px_rgba(27,29,42,0.35)] ring-1 ring-line">
               <FormError message={error} />
               <div className="flex items-center justify-between gap-4">
-                <p className="text-sm text-ink-muted tabular-nums">{custom ? t('costCustom') : t('cost', { cost: quality?.creditCost ?? 0, available })}</p>
+                <p className="text-sm text-ink-muted tabular-nums">{custom ? t('costCustom') : t('cost', { cost, available })}</p>
                 <Button size="lg" disabled={create.isPending || !model} onClick={() => void submit()}>
                   {create.isPending ? t('creating') : t('create')}
                 </Button>

@@ -2,28 +2,22 @@ import type { DailyVolumeRow, ModelUsageRow } from '@ellie/mod-generation/contra
 import type { TemplateConfig } from '@ellie/mod-templates/contracts';
 import type { ModelOverviewRow } from '../contracts';
 
-/** Adds names, success rate and estimated provider cost to raw usage rows. */
+/** Adds names, success rate and the real provider cost (ai-usage) to raw usage rows. */
 export function toModelOverview(
   rows: readonly ModelUsageRow[],
-  models: ReadonlyMap<string, { displayName: string; costPerImageUsd: number | null }>,
+  names: ReadonlyMap<string, string>,
+  costs: ReadonlyMap<string, number>,
 ): ModelOverviewRow[] {
   return rows.map((row) => {
-    const model = models.get(row.modelKey);
     const finished = row.succeeded + row.failed + row.uncertain;
-    const cost = model?.costPerImageUsd ?? null;
+    const cost = costs.get(row.modelKey);
     return {
       ...row,
-      displayName: model?.displayName ?? row.modelKey,
+      displayName: names.get(row.modelKey) ?? row.modelKey,
       successRate: finished > 0 ? row.succeeded / finished : null,
-      costPerImageUsd: cost,
-      estimatedCostUsd: cost === null ? null : round2((row.succeeded + row.uncertain) * cost),
+      costUsd: cost === undefined ? null : round2(cost),
     };
   });
-}
-
-export function sumCost(rows: readonly ModelOverviewRow[]): number | null {
-  const known = rows.filter((r) => r.estimatedCostUsd !== null);
-  return known.length === 0 ? null : round2(known.reduce((sum, r) => sum + r.estimatedCostUsd!, 0));
 }
 
 /**

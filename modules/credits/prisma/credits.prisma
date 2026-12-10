@@ -1,5 +1,6 @@
 // Owned by modules/credits. Invariants (enforced by CHECK constraints in the migration):
 // balance >= 0, reserved >= 0, reserved <= balance.
+// Every amount in these tables is in TENTHS of a credit (46 = 4.6 credits); the ledger converts.
 
 model CreditAccount {
   userId    String   @id @map("user_id")
@@ -21,6 +22,11 @@ model CreditReservation {
   id        String    @id @db.Uuid
   userId    String    @map("user_id")
   amount    Int
+  /// Rates the hold was priced at (null = a fixed-price hold from before token costs: captured whole).
+  fxRate         Float?    @map("fx_rate")
+  creditValueEur Float?    @map("credit_value_eur")
+  /// Tenths actually spent at capture (≤ amount); null until captured.
+  capturedAmount Int?      @map("captured_amount")
   /// held | captured | released
   status    String    @default("held")
   createdAt DateTime  @default(now()) @map("created_at")
@@ -45,4 +51,14 @@ model CreditTransaction {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("credit_transactions")
+}
+
+/// One row (id = 'default'): what one credit is worth in euros of AI cost. Admin-editable.
+model CreditSettings {
+  id             String   @id
+  creditValueEur Float    @map("credit_value_eur")
+  updatedBy      String?  @map("updated_by")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("credit_settings")
 }

@@ -96,6 +96,8 @@ export class FakeImageAdapter implements ProviderAdapter {
   }
 }
 
+export const FAKE_IMAGE_USAGE = { inputTokens: 1_100, inputTextTokens: 700, inputImageTokens: 400, outputTokens: 250 } as const;
+
 /** Colour from the prompt hash, so different prompts look different. */
 function render(request: ImageGenerationRequest, requestId: string): ImageGenerationResult {
   const digest = createHash('sha256').update(request.prompt).digest();
@@ -103,7 +105,8 @@ function render(request: ImageGenerationRequest, requestId: string): ImageGenera
   return {
     images: [{ mimeType: 'image/png', data: solidPng(width, height, [digest[0]!, digest[1]!, digest[2]!]) }],
     providerRequestId: requestId,
-    usage: { estimatedCostUsd: 0 },
+    // Plausible counts (1K image, one reference photo), so cost bookkeeping works offline.
+    usage: FAKE_IMAGE_USAGE,
   };
 }
 

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConflictError, NotFoundError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
+import { USAGE_PRICER, type UsagePricer } from '@ellie/mod-custom-plans/contracts';
 import { GENERATION_JOBS, type GenerationJobDto, type GenerationJobs } from '@ellie/mod-generation/contracts';
 import { MEDIA_RETENTION, type MediaRetention } from '@ellie/mod-media/contracts';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
@@ -42,6 +43,7 @@ export class DailyService {
     @Inject(CREDIT_LEDGER) private readonly ledger: CreditLedger,
     @Inject(DAILY_RUNNER) private readonly runner: DailyRunner,
     @Inject(MEDIA_RETENTION) private readonly retention: MediaRetention,
+    @Inject(USAGE_PRICER) private readonly pricer: UsagePricer,
   ) {}
 
   async schedule(userId: string): Promise<DailyScheduleDto> {
@@ -121,10 +123,14 @@ export class DailyService {
       this.ledger.balance(userId),
       this.db.dailyRun.findUnique({ where: { userId_runDate: { userId, runDate: today } }, select: { id: true } }),
     ]);
+    // Custom plan: about what the drop will cost in euros (each image's estimate; never billed more).
+    const estimatedUsd = draft.holds.reduce((sum, h) => sum + (h.providerCostUsd ?? 0), 0);
+    const eur = balance.funding === 'custom' ? await this.pricer.priceEur(userId, estimatedUsd) : null;
     return {
       products: draft.productIds.length,
       images: draft.images,
       credits: draft.credits ?? 0,
+      eur,
       available: balance.available,
       affordable: draft.credits !== null && (await this.ledger.canCover(userId, draft.holds)),
       funding: balance.funding,
@@ -231,7 +237,7 @@ export class DailyService {
         runDate: true,
         status: true,
         skipReason: true,
-        creditCost: true,
+        creditTenths: true,
         createdAt: true,
         expiresAt: true,
         entries: {
@@ -251,7 +257,7 @@ export class DailyService {
         runDate: run.runDate,
         status: run.status as DailyRunStatus,
         skipReason: run.skipReason,
-        creditCost: run.creditCost,
+        creditCost: run.creditTenths / 10,
         createdAt: run.createdAt.toISOString(),
         expiresAt: run.expiresAt.toISOString(),
         entries: run.entries.map((entry): DailyEntryDto => {

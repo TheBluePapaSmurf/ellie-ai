@@ -10,9 +10,10 @@ const item = (over: Partial<UsageItem>): UsageItem => ({
   purpose: 'content',
   isRevision: false,
   modelKey: 'flare',
-  creditCost: 8,
+  creditTenths: 80,
   inputTokens: 1000,
   outputTokens: 4000,
+  estimated: false,
   ...over,
 });
 
@@ -32,7 +33,7 @@ describe('usage report', () => {
 
   it('adds up per day: only finished images cost money, credits or euros per item', () => {
     const paid = item({ createdAt: new Date('2026-12-03T23:59:00Z') });
-    const metered = item({ jobType: 'carousel', creditCost: 8 });
+    const metered = item({ jobType: 'carousel', creditTenths: 80 });
     const failed = item({ status: 'failed', inputTokens: 500, outputTokens: 0 });
     const running = item({ status: 'storing', createdAt: new Date('2026-12-09T08:00:00Z') });
     const cancelled = item({ status: 'cancelled', inputTokens: 0, outputTokens: 0 });
@@ -83,5 +84,45 @@ describe('usage report', () => {
     expect(report.days).toHaveLength(1);
     expect(report.currencies).toEqual(['credits']);
     expect(report.totals.images).toBe(0);
+  });
+
+  it('counts finished images whose cost was estimated (no token counts), per day, kind and model', () => {
+    const report = buildUsageReport({
+      month: '2026-12',
+      now: new Date('2026-12-04T12:00:00Z'),
+      items: [item({ estimated: true, inputTokens: 0, outputTokens: 0 }), item({}), item({ status: 'failed', estimated: true })],
+      charges: new Map(),
+      models,
+      customPlan: false,
+      firstMonth: '2026-12',
+    });
+    expect(report.days[2]).toMatchObject({ images: 2, estimated: 1, byKind: [expect.objectContaining({ kind: 'single', estimated: 1 })], byModel: [expect.objectContaining({ estimated: 1 })] });
+    expect(report.totals.estimated).toBe(1);
+  });
+
+  it('snapshot: a month with credits, a custom-plan switch, estimates, failures and work in progress', () => {
+    const at = (iso: string) => new Date(iso);
+    const fixed: UsageItem[] = [
+      { ...item({}), id: 'a1', createdAt: at('2026-12-01T09:00:00Z'), creditTenths: 41, inputTokens: 1015, outputTokens: 245 },
+      { ...item({}), id: 'a2', createdAt: at('2026-12-01T09:05:00Z'), jobType: 'carousel', creditTenths: 39, inputTokens: 980, outputTokens: 250 },
+      { ...item({}), id: 'a3', createdAt: at('2026-12-01T10:00:00Z'), isRevision: true, creditTenths: 0, inputTokens: 1100, outputTokens: 250, estimated: true },
+      { ...item({}), id: 'b1', createdAt: at('2026-12-02T23:59:59Z'), purpose: 'daily', jobType: 'bulk', modelKey: 'gpt-image-2', creditTenths: 0, inputTokens: 1200, outputTokens: 260 },
+      { ...item({}), id: 'b2', createdAt: at('2026-12-02T12:00:00Z'), status: 'failed', inputTokens: 400, outputTokens: 0 },
+      { ...item({}), id: 'c1', createdAt: at('2026-12-03T08:00:00Z'), status: 'generating', inputTokens: 0, outputTokens: 0 },
+      { ...item({}), id: 'c2', createdAt: at('2026-12-03T08:00:00Z'), status: 'cancelled', inputTokens: 0, outputTokens: 0 },
+    ];
+    const report = buildUsageReport({
+      month: '2026-12',
+      now: at('2026-12-03T18:00:00Z'),
+      items: fixed,
+      charges: new Map([['b1', 16_632]]),
+      models: new Map([
+        ['flare', { name: 'GPT Image 2.5 Flare', order: 0 }],
+        ['gpt-image-2', { name: 'GPT Image 2', order: 1 }],
+      ]),
+      customPlan: true,
+      firstMonth: '2026-11',
+    });
+    expect(report).toMatchSnapshot();
   });
 });

@@ -3,11 +3,12 @@ import type { FocusBox } from '@ellie/mod-editor/contracts';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { FocusFinder } from '@ellie/mod-prompt-engine/contracts';
 import type { Logger } from '@ellie/observability';
+import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 
 /** Where the parts of a generated photo are that overlay text must not cover. */
 export interface FocusLocator {
   /** Null when unknown (no text model, a failed call): the editor then uses fixed zones. */
-  locate(image: BinaryImage): Promise<FocusBox[] | null>;
+  locate(image: BinaryImage, userId: string): Promise<FocusBox[] | null>;
 }
 
 /**
@@ -19,14 +20,14 @@ export class TextModelFocusLocator implements FocusLocator {
     private readonly deps: { models: ModelSource; textModels: TextModelRegistry; finder: FocusFinder; logger: Logger },
   ) {}
 
-  async locate(image: BinaryImage): Promise<FocusBox[] | null> {
+  async locate(image: BinaryImage, userId: string): Promise<FocusBox[] | null> {
     try {
       const [model] = await this.deps.models.list({ capability: 'text' });
       if (!model) return null;
       const adapter = this.deps.textModels.get(model.provider as ProviderId);
       const answer = await adapter.generateJson(
         { providerModelId: model.providerModelId, ...this.deps.finder.request(), images: [image] },
-        { signal: AbortSignal.timeout(model.timeoutMs) },
+        { signal: AbortSignal.timeout(model.timeoutMs), meta: aiCallMeta(model, userId, 'focus') },
       );
       return this.deps.finder.parse(answer.json);
     } catch (error) {

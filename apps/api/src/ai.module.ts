@@ -1,12 +1,16 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { FakeTextAdapter, FakeTranscriber, OpenAITextAdapter, OpenAITranscriber, TextModelRegistry, type Transcriber } from '@ellie/ai-providers';
+import { AI_CALL_LOG, type AiCallLog } from '@ellie/mod-ai-usage/contracts';
+import { MeteredTextModels, MeteredTranscriber } from '@ellie/mod-ai-usage/api';
 import { fakeTextModelAnswer } from '@ellie/mod-prompt-engine/api';
-import { TEXT_MODELS, TRANSCRIBER } from '@ellie/nest-kit';
+import { LOGGER, TEXT_MODELS, TRANSCRIBER } from '@ellie/nest-kit';
+import type { Logger } from '@ellie/observability';
 import type { ApiEnv } from './env';
 
 /**
  * AI adapters the API process uses directly (text models for planning/analysis, speech-to-text).
- * Real providers when keys are set and AI_FAKE_PROVIDERS is off; free fakes otherwise.
+ * Real providers when keys are set and AI_FAKE_PROVIDERS is off; free fakes otherwise. Every call's
+ * cost is recorded (ai-usage) from the `meta` its caller passes.
  */
 @Global()
 @Module({})
@@ -15,8 +19,8 @@ export class AiModule {
     return {
       module: AiModule,
       providers: [
-        { provide: TEXT_MODELS, useValue: createTextModels(env) },
-        { provide: TRANSCRIBER, useValue: createTranscriber(env) },
+        { provide: TEXT_MODELS, useFactory: (log: AiCallLog, logger: Logger) => new MeteredTextModels(createTextModels(env), log, logger), inject: [AI_CALL_LOG, LOGGER] },
+        { provide: TRANSCRIBER, useFactory: (log: AiCallLog, logger: Logger) => new MeteredTranscriber(createTranscriber(env), log, logger), inject: [AI_CALL_LOG, LOGGER] },
       ],
       exports: [TEXT_MODELS, TRANSCRIBER],
     };

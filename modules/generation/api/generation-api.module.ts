@@ -1,3 +1,4 @@
+import { AI_COST_STATS, type AiCostStats } from '@ellie/mod-ai-usage/contracts';
 import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import type { DbClient } from '@ellie/db';
@@ -39,14 +40,14 @@ import { UsageController } from './usage.controller';
     { provide: GENERATION_STATS, inject: [DB], useFactory: (db: DbClient) => new PrismaGenerationStats(db) },
     {
       provide: USAGE_REPORT,
-      inject: [DB, USAGE_CHARGE_READER, CUSTOM_PLAN_MEMBERS, MODEL_SOURCE],
-      useFactory: (db: DbClient, charges: UsageChargeReader, customPlans: CustomPlanMembers, models: ModelSource) =>
-        new UsageReport({ db, charges, customPlans, models }),
+      inject: [DB, USAGE_CHARGE_READER, CUSTOM_PLAN_MEMBERS, MODEL_SOURCE, AI_COST_STATS],
+      useFactory: (db: DbClient, charges: UsageChargeReader, customPlans: CustomPlanMembers, models: ModelSource, aiCalls: AiCostStats) =>
+        new UsageReport({ db, charges, customPlans, models, aiCalls }),
     },
     {
       provide: JOB_VIEWS,
-      inject: [DB, MEDIA_ASSET_READER, URL_SIGNER],
-      useFactory: (db: DbClient, assets: MediaAssetReader, urls: CachedUrlSigner) => new JobViews(db, assets, urls),
+      inject: [DB, MEDIA_ASSET_READER, URL_SIGNER, USAGE_CHARGE_READER],
+      useFactory: (db: DbClient, assets: MediaAssetReader, urls: CachedUrlSigner, charges: UsageChargeReader) => new JobViews(db, assets, urls, charges),
     },
     {
       provide: EVENT_HUB,

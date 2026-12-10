@@ -1,8 +1,9 @@
 import { AppError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
-import type { CreditHold, CreditLedger } from '@ellie/mod-credits/contracts';
-import { MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
-import { costPerImageUsd, creditCostFor, type ModelSource } from '@ellie/mod-models/contracts';
+import { roundCredits, type CreditHold, type CreditLedger, type CreditPricer } from '@ellie/mod-credits/contracts';
+import { DAILY_ASPECT_RATIO, MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
+import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
+import type { ModelSource } from '@ellie/mod-models/contracts';
 import type { CatalogProduct, ProductCatalog, ProductLooks, ProductNames } from '@ellie/mod-products/contracts';
 import {
   CART_CTA,
@@ -28,6 +29,10 @@ export interface DailyRunnerDeps {
   jobs: GenerationJobs;
   ledger: CreditLedger;
   models: ModelSource;
+  /** Up-front cost of an image (recent average + headroom), for the drop's cover check. */
+  costs: AiCostEstimator;
+  /** Converts the estimate into credits (the admin's credit value). */
+  pricer: CreditPricer;
   copy: DailyCopy;
   /** Short spoken names for the picked products, before copy and images (long shop titles read badly). */
   names?: ProductNames;
@@ -83,8 +88,8 @@ export class DailyRunner {
     await this.startJobs(userId, runDate, schedule, language, entries);
 
     const started = await db.dailyEntry.findMany({ where: { runId: run.id, status: 'queued' }, select: { jobId: true } });
-    const creditCost = (await this.deps.jobs.jobs(userId, [...new Set(started.map((e) => e.jobId!))])).reduce((sum, job) => sum + job.creditCost, 0);
-    await db.dailyRun.update({ where: { id: run.id }, data: { status: 'generating', creditCost } });
+    const creditCost = roundCredits((await this.deps.jobs.jobs(userId, [...new Set(started.map((e) => e.jobId!))])).reduce((sum, job) => sum + job.creditCost, 0));
+    await db.dailyRun.update({ where: { id: run.id }, data: { status: 'generating', creditTenths: Math.round(creditCost * 10) } });
     logger.info({ userId, runDate, entries: entries.length, creditCost }, 'daily drop started');
   }
 
@@ -146,11 +151,15 @@ export class DailyRunner {
       0,
     );
     const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
-    const perImage = model ? creditCostFor(model, model.qualityOptions[0]?.key ?? 'standard') : null;
-    const credits = perImage === null ? null : perImage * images;
+    const estimate = model
+      ? (await this.deps.costs.estimateImage({ modelKey: model.key, delivery: 'direct', aspectRatio: DAILY_ASPECT_RATIO, quality: model.qualityOptions[0]?.key ?? 'standard' })).usd
+      : null;
+    // No model or no cost price: the drop can't be priced (skipped like a drop without credits).
+    const perImage = await this.deps.pricer.creditsFor(estimate);
+    const credits = perImage === null ? null : roundCredits(perImage * images);
     // What the drop will hold, image by image (direct price: the conservative estimate).
-    const holds: CreditHold[] = model
-      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: costPerImageUsd(model), modelKey: model.key }))
+    const holds: CreditHold[] = model && perImage !== null
+      ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: estimate, modelKey: model.key }))
       : [];
     // Only the pins that made it into this drop are used up; the others wait for the next one.
     const inDrop = new Set(productIds);
@@ -341,7 +350,7 @@ export class DailyRunner {
         },
       ];
     });
-    const copy = await this.deps.copy.write(language, posts);
+    const copy = await this.deps.copy.write(userId, language, posts);
     // Few rows (≤ 50); each gets its own text, so one update per entry.
     await db.$transaction(
       [...copy].map(([id, post]) =>
