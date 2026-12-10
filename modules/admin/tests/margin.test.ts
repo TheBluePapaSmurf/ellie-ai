@@ -4,10 +4,11 @@ import { buildMarginRows } from '../domain/margin';
 const cost = (userId: string, day: string, costMicroEur: number, estimatedCalls = 0) => ({ userId, day, calls: 2, estimatedCalls, costMicroEur });
 
 describe('margin per customer per day', () => {
-  it('credits of a paid plan: cost + 5% against credits × net € per credit', () => {
-    // €0.10 cost → €0.105 with cloud; 40 credits × €0.005 = €0.20 → margin 47.5%.
+  it('credits of a paid plan: AI + measured cloud cost against credits × net € per credit', () => {
+    // €0.10 AI + €0.005 cloud = €0.105; 40 credits × €0.005 = €0.20 → margin 47.5%.
     const [row] = buildMarginRows({
       costs: [cost('u1', '2026-12-09', 100_000)],
+      cloud: [{ userId: 'u1', day: '2026-12-09', costMicroEur: 5_000 }],
       credits: [{ userId: 'u1', day: '2026-12-09', credits: 40 }],
       charges: [],
       eurPerCredit: new Map([['u1', 0.005]]),
@@ -18,7 +19,9 @@ describe('margin per customer per day', () => {
 
   it('flags a day below 30%, free credits and paid-for-nothing days; never a custom plan', () => {
     const rows = buildMarginRows({
-      costs: [cost('thin', '2026-12-09', 100_000), cost('free', '2026-12-09', 50_000), cost('text', '2026-12-08', 2_000), cost('custom', '2026-12-09', 100_000), cost('custom', '2026-12-08', 1_000)],
+      costs: [cost('thin', '2026-12-09', 105_000), cost('free', '2026-12-09', 50_000), cost('text', '2026-12-08', 2_000), cost('custom', '2026-12-09', 100_000), cost('custom', '2026-12-08', 1_000)],
+      // Cloud only (storage of someone who made nothing that day) still shows as a cost.
+      cloud: [{ userId: 'custom', day: '2026-12-09', costMicroEur: 5_000 }, { userId: 'idle', day: '2026-12-07', costMicroEur: 300 }, { userId: 'zero', day: '2026-12-07', costMicroEur: 0 }],
       credits: [
         { userId: 'thin', day: '2026-12-09', credits: 20 },
         { userId: 'free', day: '2026-12-09', credits: 12 },
@@ -36,11 +39,12 @@ describe('margin per customer per day', () => {
     expect(by('custom').margin).toBeCloseTo(0, 4);
     expect(by('custom', '2026-12-08')).toMatchObject({ basis: 'custom', low: false }); // text only, still at cost
     // Newest day first, then the most expensive.
-    expect(rows.map((r) => `${r.day} ${r.userId}`)).toEqual(['2026-12-09 thin', '2026-12-09 custom', '2026-12-09 free', '2026-12-08 text', '2026-12-08 custom']);
+    expect(by('idle', '2026-12-07')).toMatchObject({ costEur: 0.0003, basis: 'none', low: true });
+    expect(rows.map((r) => `${r.day} ${r.userId}`)).toEqual(['2026-12-09 thin', '2026-12-09 custom', '2026-12-09 free', '2026-12-08 text', '2026-12-08 custom', '2026-12-07 idle']);
   });
 
   it('credits spent without AI cost recorded that day still show (cost 0, full margin)', () => {
-    const [row] = buildMarginRows({ costs: [], credits: [{ userId: 'u', day: '2026-12-07', credits: 4.1 }], charges: [], eurPerCredit: new Map([['u', 0.01]]), customPlan: new Set() });
+    const [row] = buildMarginRows({ costs: [], cloud: [], credits: [{ userId: 'u', day: '2026-12-07', credits: 4.1 }], charges: [], eurPerCredit: new Map([['u', 0.01]]), customPlan: new Set() });
     expect(row).toMatchObject({ costEur: 0, paidEur: 0.041, margin: 1, low: false });
   });
 });

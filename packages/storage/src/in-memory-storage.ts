@@ -5,6 +5,7 @@ import {
   type PutObjectOptions,
   type SignedUrl,
   type StoragePort,
+  type StoredObjectInfo,
 } from './storage-port';
 
 /** Test double: keeps objects in memory. Never used in production. */
@@ -41,6 +42,10 @@ export class InMemoryStorage implements StoragePort {
 
   async deleteObject(key: string): Promise<void> {
     this.objects.delete(key);
+  }
+
+  async *listObjects(prefix: string): AsyncIterable<StoredObjectInfo[]> {
+    yield [...this.objects.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, { body }]) => ({ key, sizeBytes: body.length }));
   }
 
   async createUploadUrl(key: string, contentType: string, expiresInSeconds = DEFAULT_URL_TTL_SECONDS): Promise<SignedUrl> {

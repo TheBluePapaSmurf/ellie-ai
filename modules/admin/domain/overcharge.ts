@@ -11,8 +11,8 @@ export interface OverchargeTally {
 }
 
 /**
- * What each custom-plan customer was charged versus what tokens + 5% would have been, per charge at
- * the rate it was priced at. Pure: the controller reads the rows. A charge without token counts is
+ * What each custom-plan customer was charged versus what its tokens would have been, per charge at
+ * the rate and hosting surcharge it was priced at (5% before real cloud costs, none since). Pure: the controller reads the rows. A charge without token counts is
  * priced at the model's typical call (counted in `estimatedImages`); a model without costs keeps
  * its charged price (no claim either way).
  */
@@ -40,7 +40,7 @@ export function tallyOvercharge(
     }
     tally.images += 1;
     tally.chargedMicros += charge.priceMicros;
-    tally.fairMicros += usd === null ? charge.priceMicros : usagePriceMicros(usd, { fxRate: charge.fxRate });
+    tally.fairMicros += usd === null ? charge.priceMicros : usagePriceMicros(usd, { fxRate: charge.fxRate, overheadBps: charge.overheadBps });
   }
   return [...tallies.values()].sort((a, b) => b.chargedMicros - b.fairMicros - (a.chargedMicros - a.fairMicros));
 }

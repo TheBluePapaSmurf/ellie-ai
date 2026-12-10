@@ -83,8 +83,8 @@ export function BillingPage({ customPlan, extras, usage }: BillingPageProps = {}
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{t('customTitle')}</h1>
         </header>
-        {customPlan}
         {usage}
+        {customPlan}
         {extras}
         <UsageInvoices />
         {subscribed ? <Banner tone="warning">{t('customWithSubscription')}</Banner> : null}

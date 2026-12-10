@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ApiError, FormError, apiFetch, cn } from '@ellie/ui';
 import { ADMIN_MARGIN_API, type MarginReportDto } from '../contracts';
 
-/** Admin → Margin: per customer per UTC day, the real AI cost (+ 5%) against what their use brought in. */
+/** Admin → Margin: per customer per UTC day, the real AI + cloud cost against what their use brought in. */
 export function AdminMargin() {
   const t = useTranslations('admin.margin');
   const format = useFormatter();

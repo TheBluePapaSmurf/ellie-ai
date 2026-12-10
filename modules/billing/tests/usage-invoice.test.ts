@@ -20,6 +20,35 @@ describe('usage invoice lines', () => {
     expect(invoiceTotalCents(lines)).toBe(499);
   });
 
+  it('custom plans: one line per cloud cost kind with its days; empty kinds are left out', () => {
+    const lines = usageInvoiceLines(
+      [
+        { modelKey: 'flare', images: 2, totalMicros: 90_000 },
+        { modelKey: 'cloud:storage', images: 0, totalMicros: 558_000, cloud: { kind: 'storage', days: 31 } },
+        { modelKey: 'cloud:egress', images: 0, totalMicros: 0, cloud: { kind: 'egress', days: 31 } },
+        { modelKey: 'cloud:compute', images: 0, totalMicros: 12_345, cloud: { kind: 'compute', days: 1 } },
+      ],
+      name,
+    );
+    expect(lines).toEqual([
+      { description: '2 images · GPT Image 2.5 Flare (at cost)', amountCents: 9 },
+      { description: 'Cloud storage · 31 days (at cost)', amountCents: 56 },
+      { description: 'Compute time · 1 day (at cost)', amountCents: 1 },
+    ]);
+  });
+
+  it('custom plans: one platform fee line per month', () => {
+    expect(
+      usageInvoiceLines(
+        [
+          { modelKey: 'platform:2026-12', images: 0, totalMicros: 7_500_000, platform: { month: '2026-12' } },
+          { modelKey: 'platform:2027-01', images: 0, totalMicros: 0, platform: { month: '2027-01' } },
+        ],
+        name,
+      ),
+    ).toEqual([{ description: 'Platform fee · December 2026', amountCents: 750 }]);
+  });
+
   it('small amounts are below Stripe’s minimum and carry over', () => {
     const lines = usageInvoiceLines([{ modelKey: 'flare', images: 1, totalMicros: 47_250 }], name);
     expect(invoiceTotalCents(lines)).toBeLessThan(MIN_USAGE_INVOICE_CENTS);

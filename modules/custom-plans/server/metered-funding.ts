@@ -66,7 +66,7 @@ export class PrismaMeteredFunding implements MeteredFunding {
     const tx = handle as TxClient;
     const cost = actual?.providerCostUsd;
     if (to === 'captured' && cost !== undefined && Number.isFinite(cost) && cost >= 0) {
-      // Billed at what the provider really charged (tokens) + 5%, at the rate of the hold, and
+      // Billed at what the provider really charged (tokens), at the rate of the hold, and
       // never more than was held: the customer never pays more than the estimate shown up front.
       const [held] = await tx.$queryRaw<{ fx_rate: number; price_micros: number; user_id: string }[]>`
         SELECT fx_rate, price_micros, user_id FROM usage_charges WHERE id = ${referenceId}::uuid AND status = 'held' FOR UPDATE`;
@@ -133,12 +133,23 @@ export class PrismaMeteredFunding implements MeteredFunding {
     });
   }
 
-  /** Captured + held this UTC month (held items count: they'll most likely be billed). */
+  /** Captured + held this UTC month (held items count: they'll most likely be billed) + booked cloud costs + the platform fee. */
   private async usedThisMonth(client: TxClient | DbClient, userId: string): Promise<number> {
-    const result = await client.usageCharge.aggregate({
-      where: { userId, status: { in: ['held', 'captured'] }, createdAt: { gte: monthStartUtc(this.now()) } },
-      _sum: { priceMicros: true },
-    });
-    return result._sum.priceMicros ?? 0;
+    const since = monthStartUtc(this.now());
+    const [images, cloud, platform] = await Promise.all([
+      client.usageCharge.aggregate({
+        where: { userId, status: { in: ['held', 'captured'] }, createdAt: { gte: since } },
+        _sum: { priceMicros: true },
+      }),
+      client.cloudCharge.aggregate({
+        where: { userId, day: { gte: since } },
+        _sum: { priceMicros: true },
+      }),
+      client.platformFee.aggregate({
+        where: { userId, month: since.toISOString().slice(0, 7) },
+        _sum: { priceMicros: true },
+      }),
+    ]);
+    return (images._sum.priceMicros ?? 0) + (cloud._sum.priceMicros ?? 0) + (platform._sum.priceMicros ?? 0);
   }
 }

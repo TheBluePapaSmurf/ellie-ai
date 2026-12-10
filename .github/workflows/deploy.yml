@@ -27,6 +27,7 @@ jobs:
       REGION: ${{ vars.GCP_REGION }}
       ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS }}
       OPENAI_PROJECT_ID: ${{ vars.OPENAI_PROJECT_ID }}
+      GCP_BILLING_EXPORT_TABLE: ${{ vars.GCP_BILLING_EXPORT_TABLE }}
       TAG: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4

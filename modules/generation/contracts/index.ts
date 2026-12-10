@@ -629,6 +629,44 @@ export interface UsageDayDto extends UsageFigures {
   day: string;
   byKind: UsageKindRow[];
   byModel: UsageModelRow[];
+  /** Custom plans only: the day's booked cloud costs (absent = not booked or not a custom plan). */
+  cloud?: UsageCloudDayDto;
+}
+
+/**
+ * Custom plans pay production costs per kind: AI generation (the images' tokens) and cloud costs
+ * (storage, downloads, compute time) per day, plus a fixed platform fee per month.
+ */
+export const COST_KINDS = ['ai', 'storage', 'egress', 'compute'] as const;
+export type CostKind = (typeof COST_KINDS)[number];
+
+/** A day's cloud usage and what it cost (€ excl. VAT). Storage is GiB held that day (GiB-days). */
+export interface UsageCloudDayDto {
+  storageGib: number;
+  storageEur: number;
+  egressGib: number;
+  egressEur: number;
+  computeMinutes: number;
+  computeEur: number;
+}
+
+export interface UsageCostsDto {
+  /** Images (captured charges) this month. */
+  aiEur: number;
+  storageEur: number;
+  egressEur: number;
+  computeEur: number;
+  /** Storage + downloads + compute. */
+  cloudEur: number;
+  /** The month's platform fee; null = none booked. Prorated: `days` of `daysInMonth`. */
+  platform: { eur: number; days: number; daysInMonth: number } | null;
+  /** AI + cloud + platform fee (billed or booked). */
+  totalEur: number;
+  /** Images still being made (they count toward the cap). */
+  heldEur: number;
+  monthlyCapEur: number | null;
+  /** Current month with a cap only: cap − (total + held), never below 0. */
+  remainingEur: number | null;
 }
 
 export interface UsageReportDto {
@@ -642,6 +680,8 @@ export interface UsageReportDto {
   currencies: ('credits' | 'eur')[];
   /** Oldest month with activity (for the month picker); null = nothing made yet. */
   firstMonth: string | null;
+  /** Custom plans (or a month with cloud costs/platform fee): costs per kind. Absent for credits. */
+  costs?: UsageCostsDto;
 }
 
 export const USAGE_REPORT_API = '/api/usage';

@@ -1,0 +1,109 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`cloud check > compares storage (incl. downloads) and API with the bill, splits usage per user group 1`] = `
+{
+  "customers": [
+    {
+      "calculatedEur": 5.8,
+      "chargedCloudEur": 5.4,
+      "computeMinutes": 30,
+      "egressGib": 2,
+      "email": "k@example.com",
+      "name": "Klant",
+      "platformEur": 12.5,
+      "storageGibDays": 30,
+      "userId": "cust1",
+    },
+    {
+      "calculatedEur": 0,
+      "chargedCloudEur": 0,
+      "computeMinutes": 0,
+      "egressGib": 0,
+      "email": null,
+      "name": null,
+      "platformEur": 6.05,
+      "storageGibDays": 0,
+      "userId": "cust2",
+    },
+  ],
+  "groups": [
+    {
+      "calculatedEur": 3.5,
+      "computeMinutes": 30,
+      "egressGib": 2,
+      "group": "free",
+      "storageGibDays": 30,
+      "users": 1,
+    },
+    {
+      "calculatedEur": 2.5,
+      "computeMinutes": 30,
+      "egressGib": 2,
+      "group": "subscription",
+      "storageGibDays": 30,
+      "users": 1,
+    },
+    {
+      "calculatedEur": 5.8,
+      "computeMinutes": 30,
+      "egressGib": 2,
+      "group": "custom",
+      "storageGibDays": 30,
+      "users": 1,
+    },
+  ],
+  "month": "2026-12",
+  "notice": null,
+  "services": [
+    {
+      "alert": null,
+      "billEur": 30,
+      "calculatedEur": null,
+      "difference": null,
+      "group": "database",
+      "kind": "fixed",
+      "services": [
+        "Cloud SQL",
+      ],
+    },
+    {
+      "alert": "too-high",
+      "billEur": 4,
+      "calculatedEur": 6,
+      "difference": 0.5,
+      "group": "api",
+      "kind": "variable",
+      "services": [
+        "Cloud Run",
+      ],
+    },
+    {
+      "alert": null,
+      "billEur": 20,
+      "calculatedEur": 4,
+      "difference": -0.8,
+      "group": "worker",
+      "kind": "worker",
+      "services": [
+        "Cloud Run",
+      ],
+    },
+    {
+      "alert": "too-high",
+      "billEur": 1,
+      "calculatedEur": 1.8,
+      "difference": 0.8,
+      "group": "storage",
+      "kind": "variable",
+      "services": [
+        "Cloud Storage",
+      ],
+    },
+  ],
+  "settled": true,
+  "totals": {
+    "billEur": 55,
+    "calculatedEur": 11.8,
+  },
+}
+`;

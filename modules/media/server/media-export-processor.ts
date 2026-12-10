@@ -1,7 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { ZipArchive } from 'archiver';
 import type { DbClient } from '@ellie/db';
-import type { Logger } from '@ellie/observability';
+import { attributeWorkTo, type Logger } from '@ellie/observability';
 import type { StoragePort } from '@ellie/storage';
 
 /**
@@ -19,6 +19,7 @@ export class MediaExportProcessor {
     const claimed = await this.db.mediaExport.updateMany({ where: { id: exportId, status: 'queued' }, data: { status: 'running' } });
     if (claimed.count === 0) return;
     const job = await this.db.mediaExport.findUniqueOrThrow({ where: { id: exportId } });
+    attributeWorkTo(job.userId);
 
     try {
       const assets = await this.db.mediaAsset.findMany({

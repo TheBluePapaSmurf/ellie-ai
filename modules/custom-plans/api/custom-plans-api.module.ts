@@ -1,4 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Module, Param, Put, type DynamicModule } from '@nestjs/common';
+import { ValidationError } from '@ellie/core';
+import { CLOUD_BILL_STATS, CLOUD_PRICES, type CloudBillStats, type CloudPriceSource } from '@ellie/mod-cloud-usage/contracts';
 import type { DbClient } from '@ellie/db';
 import { USER_DIRECTORY, type UserDirectory } from '@ellie/mod-auth/contracts';
 import { METERED_FUNDING } from '@ellie/mod-credits/contracts';
@@ -8,17 +10,20 @@ import type { Logger } from '@ellie/observability';
 import { AI_COST_ESTIMATOR, type AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
 import {
   AssignCustomPlanInput,
+  PlatformFeeInput,
   CUSTOM_PLAN_DIRECTORY,
   CUSTOM_PLAN_MEMBERS,
   USAGE_CHARGE_READER,
   USAGE_PRICER,
   USAGE_STATEMENTS,
   type AdminCustomPlanDto,
+  type AdminPlatformFeeDto,
   type CustomPlanUsageDto,
 } from '../contracts';
-import { CustomPlanService, PrismaMeteredFunding } from '../server';
+import { CustomPlanService, PlatformFees, PrismaMeteredFunding } from '../server';
 
 const CUSTOM_PLAN_SERVICE = Symbol('CUSTOM_PLAN_SERVICE');
+const PLATFORM_FEES = Symbol('PLATFORM_FEES');
 
 export interface CustomPlansApiOptions {
   /** Euros per US dollar for usage prices. */
@@ -59,6 +64,35 @@ class AdminCustomPlanController {
 }
 
 /**
+ * Admin write path: the platform fee. Every change applies from NEXT month (a running month never
+ * changes); a customer's own rate (null = back to the default) goes before the default.
+ */
+@RequireRole('admin')
+@Controller('admin')
+class AdminPlatformFeeController {
+  constructor(@Inject(PLATFORM_FEES) private readonly fees: PlatformFees) {}
+
+  @Get('platform-fee')
+  get(): Promise<AdminPlatformFeeDto> {
+    return this.fees.admin();
+  }
+
+  @Put('platform-fee')
+  async setDefault(@CurrentUser() admin: RequestUser, @Body(new ZodPipe(PlatformFeeInput)) input: PlatformFeeInput): Promise<AdminPlatformFeeDto> {
+    if (input.amountEur === null) throw new ValidationError('The default platform fee needs an amount');
+    await this.fees.setNextRate(admin.id, 'default', input.amountEur);
+    return this.fees.admin();
+  }
+
+  @Put('users/:userId/platform-fee')
+  @HttpCode(204)
+  async setForUser(@CurrentUser() admin: RequestUser, @Param('userId') userId: string, @Body(new ZodPipe(PlatformFeeInput)) input: PlatformFeeInput): Promise<void> {
+    if (userId === 'default') throw new ValidationError('Unknown user');
+    await this.fees.setNextRate(admin.id, userId, input.amountEur);
+  }
+}
+
+/**
  * Global: the credits ledger picks up METERED_FUNDING, admin reads CUSTOM_PLAN_DIRECTORY, Daily Drops
  * reads CUSTOM_PLAN_MEMBERS, billing reads USAGE_STATEMENTS and generation's usage report reads
  * USAGE_CHARGE_READER, all by their contract tokens.
@@ -69,7 +103,7 @@ export class CustomPlansApiModule {
     return {
       module: CustomPlansApiModule,
       global: true,
-      controllers: [CustomPlanController, AdminCustomPlanController],
+      controllers: [CustomPlanController, AdminCustomPlanController, AdminPlatformFeeController],
       providers: [
         {
           provide: CUSTOM_PLAN_SERVICE,
@@ -81,6 +115,11 @@ export class CustomPlansApiModule {
           provide: METERED_FUNDING,
           inject: [DB, LOGGER],
           useFactory: (db: DbClient, logger: Logger) => new PrismaMeteredFunding(db, options.usdEurRate, undefined, logger.child({ component: 'custom-plans' })),
+        },
+        {
+          provide: PLATFORM_FEES,
+          inject: [DB, CLOUD_BILL_STATS, CLOUD_PRICES],
+          useFactory: (db: DbClient, bill: CloudBillStats, prices: CloudPriceSource) => new PlatformFees({ db, bill, prices, fxRate: options.usdEurRate }),
         },
         { provide: CUSTOM_PLAN_DIRECTORY, useExisting: CUSTOM_PLAN_SERVICE },
         { provide: CUSTOM_PLAN_MEMBERS, useExisting: CUSTOM_PLAN_SERVICE },

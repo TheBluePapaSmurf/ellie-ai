@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_OVERHEAD, microsToEur, monthStartUtc, usagePriceMicros } from '../contracts';
+import { microsToEur, monthStartUtc, usagePriceMicros } from '../contracts';
 import { eurToCents, settledPriceMicros, withinCap } from '../domain/cap';
 import { linesTotalMicros, mergeLines } from '../domain/usage';
 
 describe('usage pricing', () => {
-  it('is the token cost in euros plus 5% for hosting, nothing more (no margin per customer)', () => {
-    expect(CLOUD_OVERHEAD).toBe(0.05);
-    // GPT Image 2.5 Flare: $0.05 × 0.90 × 1.05 = €0.04725
-    expect(usagePriceMicros(0.05, { fxRate: 0.9 })).toBe(47_250);
-    expect(microsToEur(47_250)).toBeCloseTo(0.04725, 6);
-    expect(usagePriceMicros(0.0194, { fxRate: 0.9 })).toBe(Math.round(0.0194 * 0.9 * 1.05 * 1e6));
+  it('is the token cost in euros, nothing more (no margin, no hosting surcharge: cloud costs are booked per day)', () => {
+    // GPT Image 2.5 Flare: $0.05 × 0.90 = €0.045
+    expect(usagePriceMicros(0.05, { fxRate: 0.9 })).toBe(45_000);
+    expect(microsToEur(45_000)).toBeCloseTo(0.045, 6);
+    // Re-checking a charge from before real cloud costs: + its 5%.
+    expect(usagePriceMicros(0.05, { fxRate: 0.9, overheadBps: 500 })).toBe(47_250);
   });
 
   it('batch = half the provider cost, so half the price', () => {

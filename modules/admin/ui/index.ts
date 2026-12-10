@@ -4,5 +4,6 @@ export { AdminPresets } from './admin-presets';
 export { AdminPlans } from './admin-plans';
 export { AdminUsers } from './admin-users';
 export { AdminMargin } from './admin-margin';
+export { AdminCloudUsage } from './admin-cloud-usage';
 export { AdminTabs } from './admin-tabs';
 export { adminMessages } from './messages';

@@ -20,6 +20,8 @@ DB_INSTANCE=ellie-db
 REDIS_INSTANCE=ellie-redis
 REPO=ellie
 BUCKET="${PROJECT_ID}-media"
+# Usage logs of the media bucket (signed-URL downloads per user = egress, cloud-usage module).
+LOG_BUCKET="${PROJECT_ID}-media-logs"
 RUNTIME_SA="ellie-runtime@${PROJECT_ID}.iam.gserviceaccount.com"
 WEB_SA="ellie-web@${PROJECT_ID}.iam.gserviceaccount.com"
 DEPLOYER_SA="ellie-deployer@${PROJECT_ID}.iam.gserviceaccount.com"
@@ -38,7 +40,7 @@ step "APIs"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com redis.googleapis.com \
   artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com \
   iamcredentials.googleapis.com sts.googleapis.com compute.googleapis.com storage.googleapis.com \
-  cloudresourcemanager.googleapis.com billingbudgets.googleapis.com logging.googleapis.com
+  cloudresourcemanager.googleapis.com billingbudgets.googleapis.com logging.googleapis.com \n  bigquery.googleapis.com
 
 step "Network: default VPC with Private Google Access (Cloud Run reaches Redis and the internal API)"
 exists gcloud compute networks describe default || gcloud compute networks create default --subnet-mode=auto
@@ -87,6 +89,17 @@ cat >/tmp/ellie-cors.json <<JSON
 JSON
 gcloud storage buckets update "gs://${BUCKET}" --cors-file=/tmp/ellie-cors.json >/dev/null
 
+step "Usage logs of ${BUCKET} into ${LOG_BUCKET} (egress per user; deleted after 14 days)"
+exists gcloud storage buckets describe "gs://${LOG_BUCKET}" ||
+  gcloud storage buckets create "gs://${LOG_BUCKET}" --location="$REGION" --uniform-bucket-level-access --public-access-prevention
+cat >/tmp/ellie-log-lifecycle.json <<'JSON'
+{ "rule": [ { "action": { "type": "Delete" }, "condition": { "age": 14 } } ] }
+JSON
+gcloud storage buckets update "gs://${LOG_BUCKET}" --lifecycle-file=/tmp/ellie-log-lifecycle.json >/dev/null
+# Google's log writer delivers the hourly usage logs into the log bucket.
+gcloud storage buckets add-iam-policy-binding "gs://${LOG_BUCKET}" --member="group:cloud-storage-analytics@google.com" --role=roles/storage.objectCreator >/dev/null
+gcloud storage buckets update "gs://${BUCKET}" --log-bucket="gs://${LOG_BUCKET}" --log-object-prefix="${BUCKET}" >/dev/null
+
 step "Service accounts"
 for sa in ellie-runtime:"Ellie API, worker and release job" ellie-web:"Ellie web" ellie-deployer:"Ellie deploys (GitHub Actions)"; do
   name=${sa%%:*}
@@ -97,6 +110,16 @@ for role in roles/cloudsql.client roles/secretmanager.secretAccessor roles/loggi
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${RUNTIME_SA}" --role="$role" --condition=None >/dev/null
 done
 gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member="serviceAccount:${RUNTIME_SA}" --role=roles/storage.objectAdmin >/dev/null
+gcloud storage buckets add-iam-policy-binding "gs://${LOG_BUCKET}" --member="serviceAccount:${RUNTIME_SA}" --role=roles/storage.objectViewer >/dev/null
+# Cloud Billing export (docs/DEPLOY.md → "Cloud Billing export"): the dataset the console exports
+# into, readable by the worker (platform-fee suggestion, bill check). The export itself is turned on
+# in the console; it can't be scripted.
+exists bq --project_id="$PROJECT_ID" show --dataset "${PROJECT_ID}:billing_export" ||
+  bq --project_id="$PROJECT_ID" mk --dataset --location=EU "${PROJECT_ID}:billing_export" >/dev/null
+# Project level (the project holds no other BigQuery data); read-only.
+for role in roles/bigquery.jobUser roles/bigquery.dataViewer; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${RUNTIME_SA}" --role="$role" --condition=None >/dev/null
+done
 # V4 signed URLs without a key file: the runtime account signs blobs as itself.
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --member="serviceAccount:${RUNTIME_SA}" --role=roles/iam.serviceAccountTokenCreator >/dev/null
 # Deploys also read the database/Redis/project details and attach services to the VPC.
@@ -146,6 +169,7 @@ PROJECT_NUMBER=${PROJECT_NUMBER}
 REGION=${REGION}
 REDIS_URL=redis://${REDIS_HOST}:6379
 GCS_BUCKET=${BUCKET}
+GCS_USAGE_LOG_BUCKET=${LOG_BUCKET}
 CLOUD_SQL=$(gcloud sql instances describe "$DB_INSTANCE" --format='value(connectionName)')
 API_URL=https://ellie-api-${PROJECT_NUMBER}.${REGION}.run.app
 APP_URL=https://ellie-web-${PROJECT_NUMBER}.${REGION}.run.app

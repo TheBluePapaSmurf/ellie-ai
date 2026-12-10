@@ -17,6 +17,7 @@
     "@ellie/db": "workspace:*",
     "@ellie/mod-ai-usage": "workspace:*",
     "@ellie/mod-auth": "workspace:*",
+    "@ellie/mod-cloud-usage": "workspace:*",
     "@ellie/mod-credits": "workspace:*",
     "@ellie/mod-models": "workspace:*",
     "@ellie/nest-kit": "workspace:*",

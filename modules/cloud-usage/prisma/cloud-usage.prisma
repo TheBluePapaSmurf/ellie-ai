@@ -1,0 +1,57 @@
+// Owned by modules/cloud-usage.
+
+/// One user's cloud usage on one UTC day. Numbers only, never content.
+model CloudUsageDay {
+  userId       String   @map("user_id")
+  day          DateTime @db.Date
+  /// Bytes held at the day's storage snapshot (= byte-days); null = not counted yet.
+  storageBytes BigInt?  @map("storage_bytes")
+  /// Bytes sent through signed URLs (usage logs); null = not measured.
+  egressBytes  BigInt?  @map("egress_bytes")
+  apiMs        BigInt   @default(0) @map("api_ms")
+  workerMs     BigInt   @default(0) @map("worker_ms")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("cloud_usage_days")
+}
+
+/// Buffered compute batches already added to cloud_usage_days (a crash between adding and
+/// clearing the Redis batch must not count it twice).
+model CloudUsageFlush {
+  id        String   @id
+  appliedAt DateTime @default(now()) @map("applied_at")
+
+  @@map("cloud_usage_flushes")
+}
+
+/// Unit prices (USD) cloud usage is charged at (custom plans only). One row, id 'default'; no row = the defaults in contracts.
+model CloudPriceSettings {
+  id                     String   @id
+  storageUsdPerGibMonth  Float    @map("storage_usd_per_gib_month")
+  egressUsdPerGib        Float    @map("egress_usd_per_gib")
+  apiUsdPerVcpuSecond    Float    @map("api_usd_per_vcpu_second")
+  apiUsdPerGibSecond     Float    @map("api_usd_per_gib_second")
+  workerUsdPerVcpuSecond Float    @map("worker_usd_per_vcpu_second")
+  workerUsdPerGibSecond  Float    @map("worker_usd_per_gib_second")
+  updatedBy              String?  @map("updated_by")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("cloud_prices")
+}
+
+/// The real Google Cloud bill per UTC invoice month and cost group, from the Cloud Billing export
+/// in BigQuery (worker, re-read daily for this and last month). Micro-euros incl. credits/discounts.
+model CloudBillMonth {
+  month      String
+  /// database | redis | api | worker | web | storage | network | other (CLOUD_BILL_GROUPS).
+  group      String
+  costMicros BigInt   @map("cost_micros")
+  /// The services that went into this group, for the admin ("Cloud SQL, Cloud Run").
+  services   String[]
+  readAt     DateTime @map("read_at")
+
+  @@id([month, group])
+  @@map("cloud_bill_months")
+}

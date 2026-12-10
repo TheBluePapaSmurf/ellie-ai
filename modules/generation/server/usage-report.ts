@@ -29,13 +29,14 @@ export class UsageReport {
     const now = this.deps.now?.() ?? new Date();
     const selected = month ?? monthOf(now);
     const { from, to } = monthRange(selected);
-    const [items, charges, members, models, first] = await Promise.all([
+    const [items, charges, members, models, first, costs] = await Promise.all([
       this.items(userId, from, to),
       // A charge is written in the item's transaction; the hour of slack only guards the month's edges.
       this.deps.charges.capturedBetween(userId, new Date(from.getTime() - HOUR), new Date(to.getTime() + HOUR)),
       this.deps.customPlans.withPlan([userId]),
       this.deps.models.list({ capability: 'image', includeDisabled: true }),
       this.deps.db.generationItem.findFirst({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+      this.deps.charges.monthCosts(userId, selected),
     ]);
     return buildUsageReport({
       month: selected,
@@ -46,6 +47,7 @@ export class UsageReport {
       models: new Map(models.map((m, order) => [m.key, { name: m.displayName, order }])),
       customPlan: members.has(userId),
       firstMonth: first ? monthOf(first.createdAt) : null,
+      costs,
     });
   }
 

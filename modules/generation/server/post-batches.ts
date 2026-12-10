@@ -4,7 +4,7 @@ import type { CreditLedger, CreditPricer } from '@ellie/mod-credits/contracts';
 import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
 import type { ModelSource } from '@ellie/mod-models/contracts';
 import { MAX_PAID_POST_SLIDES } from '@ellie/mod-prompt-engine/contracts';
-import type { Logger } from '@ellie/observability';
+import { attributeWorkTo, type Logger } from '@ellie/observability';
 import { writeOutbox } from '@ellie/queue';
 import { POST_BATCH_TOPIC, type CreatePostBatchInput, type PostBatchDto } from '../contracts';
 import type { JobCreator } from './job-creator';
@@ -84,6 +84,7 @@ export class PostBatchRunner {
   async run(batchId: string): Promise<void> {
     const batch = await this.db.postBatch.findUnique({ where: { id: batchId } });
     if (!batch) throw new NotFoundError('Post batch', batchId);
+    attributeWorkTo(batch.userId);
     if (batch.status === 'completed' || batch.status === 'failed') return;
     await this.db.postBatch.update({ where: { id: batchId }, data: { status: 'running' } });
     const input = batch.settings as unknown as CreatePostBatchInput;
