@@ -128,6 +128,22 @@ export const CLOUD_PRICES = Symbol('CLOUD_PRICES');
 /** What everyone's measured cloud usage costs us per UTC day, at the current unit prices (admin margin). */
 export interface CloudCostStats {
   costByUserDay(since: Date): Promise<{ userId: string; day: string; costMicroEur: number }[]>;
+  /** Every user's usage in one UTC month ("2026-12") and what it costs at the current unit prices, per kind (admin check). */
+  monthByUser(month: string): Promise<CloudMonthUsage[]>;
+}
+
+/** One user's cloud usage in a month, priced at the current unit prices (euros). */
+export interface CloudMonthUsage {
+  userId: string;
+  /** Sum of the counted days' storage (days without a count add nothing). */
+  storageGibDays: number;
+  egressGib: number;
+  apiSeconds: number;
+  workerSeconds: number;
+  storageEur: number;
+  egressEur: number;
+  apiEur: number;
+  workerEur: number;
 }
 
 export const CLOUD_COST_STATS = Symbol('CLOUD_COST_STATS');

@@ -1,5 +1,5 @@
 import type { DbClient } from '@ellie/db';
-import { cloudCostUsd, type CloudCostStats, type CloudPriceSource, type CloudUsageRow, type CloudUsageStats } from '../contracts';
+import { GIB, cloudCostUsd, type CloudCostStats, type CloudMonthUsage, type CloudPriceSource, type CloudUsageRow, type CloudUsageStats } from '../contracts';
 
 export class PrismaCloudUsageStats implements CloudUsageStats, CloudCostStats {
   /** `pricing` is only needed for `costByUserDay`. */
@@ -17,6 +17,40 @@ export class PrismaCloudUsageStats implements CloudUsageStats, CloudCostStats {
         userId: r.userId,
         day: r.day,
         costMicroEur: Math.round((usd.storage + usd.egress + usd.compute) * this.pricing!.fxRate * 1_000_000),
+      };
+    });
+  }
+
+  async monthByUser(month: string): Promise<CloudMonthUsage[]> {
+    if (!this.pricing) throw new Error('PrismaCloudUsageStats: no pricing configured');
+    const [rows, prices] = await Promise.all([
+      this.db.$queryRaw<{ user_id: string; storage: bigint | null; egress: bigint | null; api_ms: bigint | null; worker_ms: bigint | null }[]>`
+        SELECT user_id, SUM(storage_bytes)::bigint AS storage, SUM(egress_bytes)::bigint AS egress,
+               SUM(api_ms)::bigint AS api_ms, SUM(worker_ms)::bigint AS worker_ms
+        FROM cloud_usage_days WHERE to_char(day, 'YYYY-MM') = ${month}
+        GROUP BY user_id ORDER BY user_id`,
+      this.pricing.prices.current(),
+    ]);
+    const fx = this.pricing.fxRate;
+    const day = `${month}-01`; // same month = same days-in-month for the storage price
+    return rows.map((r) => {
+      const storageBytes = Number(r.storage ?? 0);
+      const egressBytes = Number(r.egress ?? 0);
+      const apiMs = Number(r.api_ms ?? 0);
+      const workerMs = Number(r.worker_ms ?? 0);
+      const base = cloudCostUsd({ day, storageBytes, egressBytes, apiMs: 0, workerMs: 0 }, prices);
+      const api = cloudCostUsd({ day, storageBytes: 0, egressBytes: 0, apiMs, workerMs: 0 }, prices).compute;
+      const worker = cloudCostUsd({ day, storageBytes: 0, egressBytes: 0, apiMs: 0, workerMs }, prices).compute;
+      return {
+        userId: r.user_id,
+        storageGibDays: storageBytes / GIB,
+        egressGib: egressBytes / GIB,
+        apiSeconds: apiMs / 1000,
+        workerSeconds: workerMs / 1000,
+        storageEur: base.storage * fx,
+        egressEur: base.egress * fx,
+        apiEur: api * fx,
+        workerEur: worker * fx,
       };
     });
   }

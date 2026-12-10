@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Module, Param, Put, Query } from '@nestjs/common';
 import { ValidationError } from '@ellie/core';
 import { AI_COST_STATS, type AiCostStats } from '@ellie/mod-ai-usage/contracts';
-import { CLOUD_COST_STATS, CLOUD_USAGE_STATS, GIB, resourceSeconds, type CloudCostStats, type CloudUsageStats } from '@ellie/mod-cloud-usage/contracts';
+import { CLOUD_BILL_STATS, CLOUD_COST_STATS, CLOUD_USAGE_STATS, GIB, resourceSeconds, type CloudBillStats, type CloudCostStats, type CloudUsageStats } from '@ellie/mod-cloud-usage/contracts';
 import { USER_DIRECTORY, USER_STATS, type UserDirectory, type UserStats } from '@ellie/mod-auth/contracts';
 import { BILLING_STATS, type BillingStats } from '@ellie/mod-billing/contracts';
 import { CREDIT_STATS, type CreditStats } from '@ellie/mod-credits/contracts';
@@ -11,7 +11,8 @@ import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRESET_ADMIN, PresetCategory, SavePresetInput, type AdminPresetDto, type PresetAdmin } from '@ellie/mod-prompt-library/contracts';
 import { TEMPLATES } from '@ellie/mod-templates/contracts';
 import { RequireRole, ZodPipe } from '@ellie/nest-kit';
-import { AdminUsersQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type CloudUsageReportDto, type MarginReportDto, type OverchargeReportDto } from '../contracts';
+import { AdminUsersQuery, CloudCheckQuery, OVERCHARGE_SINCE, OverviewQuery, type AdminOverviewDto, type AdminUsersPageDto, type CloudCheckDto, type CloudUsageReportDto, type CloudUserGroup, type MarginReportDto, type OverchargeReportDto } from '../contracts';
+import { buildCloudCheck } from '../domain/cloud-check';
 import { buildMarginRows, marginOf } from '../domain/margin';
 import { tallyOvercharge } from '../domain/overcharge';
 import { fillDays, periodStart, presetsUsedByTemplates, toModelOverview } from '../domain/overview';
@@ -34,6 +35,7 @@ class AdminController {
     @Inject(CUSTOM_PLAN_DIRECTORY) private readonly customPlans: CustomPlanDirectory,
     @Inject(CLOUD_USAGE_STATS) private readonly cloudUsage: CloudUsageStats,
     @Inject(CLOUD_COST_STATS) private readonly cloudCosts: CloudCostStats,
+    @Inject(CLOUD_BILL_STATS) private readonly cloudBill: CloudBillStats,
   ) {}
 
   /** Registered users with their plan (custom plan terms, credit subscription). Writes go to the owner modules. */
@@ -128,6 +130,35 @@ class AdminController {
         };
       }),
     };
+  }
+
+  /**
+   * One UTC month: Google's bill per service against our cloud costs calculated from usage at the
+   * current unit prices, usage per user group and per custom-plan customer. Read-only: nothing is
+   * corrected automatically; a big difference only tells the admin to adjust the unit prices.
+   */
+  @Get('cloud-check')
+  async cloudCheck(@Query(new ZodPipe(CloudCheckQuery)) query: CloudCheckQuery): Promise<CloudCheckDto> {
+    const [bill, usage, charged] = await Promise.all([
+      this.cloudBill.month(query.month),
+      this.cloudCosts.monthByUser(query.month),
+      this.customPlans.cloudChargedForMonth(query.month),
+    ]);
+    const ids = [...new Set([...usage.map((u) => u.userId), ...charged.map((c) => c.userId)])];
+    const [plans, subscriptions, users] = await Promise.all([this.customPlans.forUsers(ids), this.billing.subscriptionsOf(ids), this.directory.findMany(ids)]);
+    const custom = new Set([...plans.map((p) => p.userId), ...charged.map((c) => c.userId)]);
+    const subscribed = new Set(subscriptions.filter((s) => s.status === 'active' || s.status === 'trialing' || s.status === 'past_due').map((s) => s.userId));
+    const groupOf = (userId: string): CloudUserGroup => (custom.has(userId) ? 'custom' : subscribed.has(userId) ? 'subscription' : 'free');
+    return buildCloudCheck({
+      month: query.month,
+      now: new Date(),
+      exportConfigured: this.cloudBill.exportConfigured(),
+      bill,
+      usage,
+      groupOf,
+      charged,
+      who: new Map(users.map((u) => [u.id, { name: u.name, email: u.email }])),
+    });
   }
 
   @Get('overview')

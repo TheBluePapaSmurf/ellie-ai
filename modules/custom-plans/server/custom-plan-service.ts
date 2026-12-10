@@ -157,6 +157,17 @@ export class CustomPlanService implements CustomPlanDirectory, CustomPlanMembers
     return rows.map((r) => ({ userId: r.user_id, day: r.day, priceMicros: Number(r.price_micros) }));
   }
 
+  async cloudChargedForMonth(month: string): Promise<{ userId: string; cloudMicros: number; platformMicros: number }[]> {
+    const rows = await this.db.$queryRaw<{ user_id: string; cloud: bigint; platform: bigint }[]>`
+      SELECT user_id, SUM(cloud)::bigint AS cloud, SUM(platform)::bigint AS platform FROM (
+        SELECT user_id, price_micros AS cloud, 0 AS platform FROM cloud_charges WHERE to_char(day, 'YYYY-MM') = ${month}
+        UNION ALL
+        SELECT user_id, 0, price_micros FROM platform_fees WHERE month = ${month}
+      ) charges
+      GROUP BY user_id ORDER BY user_id`;
+    return rows.map((r) => ({ userId: r.user_id, cloudMicros: Number(r.cloud), platformMicros: Number(r.platform) }));
+  }
+
   // ---- The user's own view ----
 
   async usage(userId: string): Promise<CustomPlanUsageDto> {

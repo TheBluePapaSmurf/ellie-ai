@@ -167,6 +167,8 @@ export interface CustomPlanDirectory {
   capturedSince(since: Date): Promise<CapturedChargeRow[]>;
   /** Captured image charges + booked cloud charges per user per UTC day ("2026-12-09"), micro-euros excl. VAT, from `since` on. */
   chargedByUserDay(since: Date): Promise<{ userId: string; day: string; priceMicros: number }[]>;
+  /** Booked cloud charges and platform fee per customer for one UTC month ("2026-12"), micro-euros (admin cloud check). */
+  cloudChargedForMonth(month: string): Promise<{ userId: string; cloudMicros: number; platformMicros: number }[]>;
 }
 
 export const CUSTOM_PLAN_DIRECTORY = Symbol('CUSTOM_PLAN_DIRECTORY');

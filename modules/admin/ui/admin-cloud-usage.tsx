@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ApiError, FormError, apiFetch } from '@ellie/ui';
 import { ADMIN_CLOUD_USAGE_API, type CloudUsageReportDto } from '../contracts';
+import { AdminCloudCheck } from './admin-cloud-check';
 
 /** Admin → Cloud: storage, egress and compute time per user per UTC day (measured for everyone). */
 export function AdminCloudUsage() {
@@ -20,6 +21,8 @@ export function AdminCloudUsage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminCloudCheck />
+      <h2 className="mt-4 text-lg font-semibold">{t('usageTitle')}</h2>
       <p className="max-w-3xl text-ink-muted">{t('intro')}</p>
       <label className="flex items-center gap-2 self-start text-sm">
         <span className="text-ink-muted">{t('period')}</span>

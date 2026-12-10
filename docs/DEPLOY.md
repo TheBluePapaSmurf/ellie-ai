@@ -69,6 +69,7 @@ The worker reads the real Google Cloud bill from the Billing export in BigQuery 
 4. GitHub → Settings → Variables → `GCP_BILLING_EXPORT_TABLE` = `ellie-app-production.billing_export.gcp_billing_export_v1_…`, then deploy. (`deploy.sh` passes it to API and worker.)
 - Cloud Run services carry the label `ellie-service` (api | worker | web, set by `deploy.sh`) so the bill can tell them apart; costs from before the first deploy with labels count as "other".
 - Groups: database (Cloud SQL), redis (Memorystore), api, worker, web, storage, network, other. FIXED = database, redis, worker, web, network, other; the platform-fee suggestion = last month's fixed costs − the worker time already charged per use (worker job time × unit prices), ÷ users with any API or worker time that month.
+- Admin → Cloud usage → Monthly check compares the bill per service with our calculated costs (usage at the current unit prices): storage (incl. downloads) and API more than 20% apart in a settled month (≥ 5 days after it ended) = adjust the unit prices in Admin → Plans. Nothing is corrected automatically.
 
 ## Payments (Stripe)
 

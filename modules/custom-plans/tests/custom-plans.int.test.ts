@@ -544,5 +544,24 @@ describe.runIf(RUN)('custom plans (PostgreSQL)', () => {
       });
       expect(await plans.monthCosts(newUser(), '2031-03')).toBeNull();
     });
+
+    it('booked cloud charges and platform fee per customer for a month (admin check)', async () => {
+      const [withFee, cloudOnly] = [newUser(), newUser()];
+      const charge = (userId: string, day: string, priceMicros: number) =>
+        db.cloudCharge.create({
+          data: { userId, day: new Date(day), storageGibDays: 1, egressGib: 0, computeSeconds: 0, storageMicros: priceMicros, egressMicros: 0, computeMicros: 0, priceMicros, fxRate: 0.9, prices: {} },
+        });
+      await charge(withFee, '2031-10-01', 100_000);
+      await charge(withFee, '2031-10-31', 50_000);
+      await charge(withFee, '2031-11-01', 999); // next month
+      await charge(cloudOnly, '2031-10-15', 7_000);
+      await db.platformFee.create({ data: { userId: withFee, month: '2031-10', rateCents: 1000, days: 31, daysInMonth: 31, priceMicros: 10_000_000 } });
+
+      const rows = (await plans.cloudChargedForMonth('2031-10')).filter((r) => r.userId === withFee || r.userId === cloudOnly);
+      expect(rows.sort((x, y) => x.cloudMicros - y.cloudMicros)).toEqual([
+        { userId: cloudOnly, cloudMicros: 7_000, platformMicros: 0 },
+        { userId: withFee, cloudMicros: 150_000, platformMicros: 10_000_000 },
+      ]);
+    });
   });
 });

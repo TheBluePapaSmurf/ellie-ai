@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '@ellie/core';
 import { createPrismaClient, type DbClient } from '@ellie/db';
 import { InMemoryStorage } from '@ellie/storage';
+import { DEFAULT_CLOUD_PRICES, GIB, cloudCostUsd } from '../contracts';
 import { CloudBillImporter, CloudUsageCollector, PrismaCloudBillStats, PrismaCloudUsageStats, RedisCloudMeter, computeKey, type BillSource } from '../server';
 
 const RUN = Boolean(process.env.RUN_DB_TESTS && process.env.DATABASE_URL);
@@ -203,5 +204,27 @@ describe.runIf(RUN)('cloud bill (PostgreSQL + Redis)', () => {
     const stats = new PrismaCloudBillStats(db, true);
     expect(await stats.activeUsers(month)).toBe(2);
     expect(await stats.workerMs(month)).toBe(10_000);
+  });
+
+  it("a month's usage per user, priced per kind at the current unit prices (admin check)", async () => {
+    const [a, b] = users as [string, string];
+    await db.cloudUsageDay.createMany({
+      data: [
+        { userId: a, day: new Date('2031-08-01'), storageBytes: BigInt(2 * GIB), egressBytes: BigInt(GIB), apiMs: 60_000, workerMs: 0 },
+        { userId: a, day: new Date('2031-08-02'), storageBytes: BigInt(2 * GIB), apiMs: 0, workerMs: 120_000 },
+        { userId: a, day: new Date('2031-08-03'), apiMs: 0, workerMs: 0 }, // not counted yet: adds nothing
+        { userId: b, day: new Date('2031-09-01'), apiMs: 1, workerMs: 1 }, // next month
+      ],
+    });
+    const stats = new PrismaCloudUsageStats(db, { prices: { current: async () => DEFAULT_CLOUD_PRICES }, fxRate: 0.9 });
+    const rows = await stats.monthByUser('2031-08');
+    expect(rows.map((r) => r.userId)).toEqual([a]);
+    const [row] = rows as [NonNullable<(typeof rows)[0]>];
+    expect(row).toMatchObject({ storageGibDays: 4, egressGib: 1, apiSeconds: 60, workerSeconds: 120 });
+    const usd = (apiMs: number, workerMs: number) => cloudCostUsd({ day: '2031-08-01', storageBytes: 4 * GIB, egressBytes: GIB, apiMs, workerMs }, DEFAULT_CLOUD_PRICES);
+    expect(row.storageEur).toBeCloseTo(usd(0, 0).storage * 0.9, 10);
+    expect(row.egressEur).toBeCloseTo(usd(0, 0).egress * 0.9, 10);
+    expect(row.apiEur).toBeCloseTo(usd(60_000, 0).compute * 0.9, 10);
+    expect(row.workerEur).toBeCloseTo(usd(0, 120_000).compute * 0.9, 10);
   });
 });

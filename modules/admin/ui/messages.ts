@@ -124,12 +124,53 @@ export const adminMessages = {
     },
     cloud: {
       intro:
-        'Cloud usage per user per day (UTC), measured for everyone: storage held, images downloaded through signed links (browser and Chrome extension) and the time the API and the worker spent on their requests and jobs. No amounts yet: only custom-plan customers will pay this.',
+        'Cloud usage per user per day (UTC), measured for everyone: storage held, images downloaded through signed links (browser and Chrome extension) and the time the API and the worker spent on their requests and jobs. Only custom-plan customers pay for it (at the unit prices in Admin → Plans).',
       period: 'Period',
       days: 'Last {days} days',
       empty: 'No cloud usage recorded in this period.',
       noEgress: 'Downloads aren’t measured here: the bucket’s usage logs aren’t set up (GCS_USAGE_LOG_BUCKET), or haven’t been read yet. Locally this is expected.',
       columns: { day: 'Day', user: 'User', storage: 'Storage', egress: 'Downloads', api: 'API time', worker: 'Worker time', vcpu: 'vCPU-s', gib: 'GiB-s' },
+      usageTitle: 'Usage per user per day',
+      check: {
+        title: 'Monthly check',
+        intro:
+          'Google’s bill per service against what we calculate from everyone’s measured usage at the current unit prices. Storage (incl. downloads, which Google bills under Cloud Storage) and the API are charged per use: more than {tolerance}% apart either way means the unit prices need adjusting. Nothing is corrected automatically.',
+        month: 'Month',
+        noBill: 'No bill for {month} yet: the worker reads the Cloud Billing export hourly, and Google adds a day’s costs with a delay of up to a day.',
+        notSettled: 'This month isn’t settled yet: Google keeps correcting the bill until a few days after the month ends, so no difference is flagged.',
+        noExport: {
+          title: 'The Cloud Billing export to BigQuery isn’t set up (GCP_BILLING_EXPORT_TABLE is empty). To turn it on:',
+          steps: {
+            '1': 'Run infra/gcp/setup.sh (idempotent): it enables the BigQuery API, creates the dataset billing_export (EU) and lets the runtime account read it.',
+            '2': 'Google Cloud console → Billing → the billing account of ellie-app-production → Billing export → BigQuery export → Standard usage cost → Edit settings: project ellie-app-production, dataset billing_export → Save (needs Billing Account Administrator or Costs Manager).',
+            '3': 'Wait for the table gcp_billing_export_v1_… (a few hours; Google may fill in the current and previous month).',
+            '4': 'GitHub → Settings → Variables → GCP_BILLING_EXPORT_TABLE = ellie-app-production.billing_export.gcp_billing_export_v1_…, then deploy.',
+            '5': 'Details: docs/DEPLOY.md → “Cloud Billing export”.',
+          },
+        },
+        alert: {
+          'too-high': '{group}: we calculate {difference} more than Google billed (more than {tolerance}%). Our unit prices are too high.',
+          'too-low': '{group}: we calculate {difference} less than Google billed (more than {tolerance}%). Our unit prices are too low.',
+          adjust: 'Adjust the unit prices',
+        },
+        groups: { database: 'Database', redis: 'Redis', api: 'API', worker: 'Worker', web: 'Website', storage: 'Storage + downloads', network: 'Network', other: 'Other' },
+        kinds: {
+          variable: 'Charged per use: compared',
+          worker: 'Jobs only; the always-on rest is fixed',
+          fixed: 'Fixed: in the platform fee',
+        },
+        services: { caption: 'Bill per service against calculated', group: 'Service', bill: 'Google bill', calculated: 'Calculated', difference: 'Difference', compared: 'How it’s compared', total: 'Total' },
+        userGroups: { title: 'Per user group', group: 'Group', users: 'Users', free: 'Free', subscription: 'Subscription', custom: 'Custom plan' },
+        usage: { storage: 'Storage (GB-days)', egress: 'Downloads (GB)', compute: 'Compute (min)', calculated: 'Calculated' },
+        customers: {
+          title: 'Custom-plan customers',
+          none: 'No custom-plan customers used the cloud this month.',
+          customer: 'Customer',
+          charged: 'Cloud charged',
+          platform: 'Platform fee',
+        },
+        note: 'Calculated = this month’s usage at TODAY’s unit prices; charged = what was booked per day at that day’s prices (final). The API is expected to calculate high: we add up every request’s time, while Cloud Run bills an instance once for up to 80 requests at the same time. Free and subscription users don’t pay cloud costs separately. A user’s group is their plan today.',
+      },
       note: 'Storage is a snapshot of everything under the user’s folders (originals, thumbnails, edits, uploads, zip exports), counted every 6 hours; downloads come from the hourly usage logs; compute time is the wall time of each request and job, times the service’s vCPUs and memory (API 1 vCPU / 1 GiB, worker 1 vCPU / 2 GiB). Shared files (previews, the extension) belong to nobody.',
     },
     margin: {

@@ -3,6 +3,7 @@ import type { DailyVolumeRow, ModelUsageRow } from '@ellie/mod-generation/contra
 import type { SubscriptionCount, SubscriptionStatus } from '@ellie/mod-billing/contracts';
 import type { DirectoryUserDto } from '@ellie/mod-auth/contracts';
 import type { AdminCustomPlanDto } from '@ellie/mod-custom-plans/contracts';
+import type { CloudBillGroup } from '@ellie/mod-cloud-usage/contracts';
 
 /** Public contract of the admin console. */
 
@@ -145,3 +146,65 @@ export interface CloudUsageReportDto {
 }
 
 export const ADMIN_CLOUD_USAGE_API = '/api/admin/cloud-usage';
+
+// ---- Cloud check: calculated cloud costs against the real bill, per month (read-only) ----
+
+/** Above this difference between calculated and billed, the unit prices need adjusting. */
+export const CLOUD_CHECK_TOLERANCE = 0.2;
+
+export const CloudCheckQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
+export type CloudCheckQuery = z.infer<typeof CloudCheckQuery>;
+
+/** How a bill group is compared: `variable` = charged per use (alert on a difference), `worker` = jobs only (rest is fixed), `fixed` = platform fee. */
+export type CloudCheckKind = 'variable' | 'worker' | 'fixed';
+
+export interface CloudCheckServiceDto {
+  group: CloudBillGroup;
+  kind: CloudCheckKind;
+  /** Google's bill for the group; null = not on the bill (yet). */
+  billEur: number | null;
+  /** From our measured usage at the current unit prices; null for fixed groups. */
+  calculatedEur: number | null;
+  /** (calculated − bill) / bill; null when either side is missing or the bill is 0. */
+  difference: number | null;
+  /** Only for variable groups of a settled month: our prices are too high / too low. */
+  alert: 'too-high' | 'too-low' | null;
+  services: string[];
+}
+
+export type CloudUserGroup = 'free' | 'subscription' | 'custom';
+
+export interface CloudCheckUsage {
+  users: number;
+  storageGibDays: number;
+  egressGib: number;
+  computeMinutes: number;
+  calculatedEur: number;
+}
+
+export interface CloudCheckGroupDto extends CloudCheckUsage {
+  group: CloudUserGroup;
+}
+
+export interface CloudCheckCustomerDto extends Omit<CloudCheckUsage, 'users'> {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  /** Cloud charges booked for the month (final, at the prices of their day). */
+  chargedCloudEur: number;
+  platformEur: number;
+}
+
+export interface CloudCheckDto {
+  month: string;
+  /** The month has ended and the bill's late corrections (first 5 days after) are in. */
+  settled: boolean;
+  /** `no-export`: GCP_BILLING_EXPORT_TABLE isn't set; `no-bill`: nothing read for this month (yet). */
+  notice: 'no-export' | 'no-bill' | null;
+  services: CloudCheckServiceDto[];
+  totals: { billEur: number; calculatedEur: number };
+  groups: CloudCheckGroupDto[];
+  customers: CloudCheckCustomerDto[];
+}
+
+export const ADMIN_CLOUD_CHECK_API = '/api/admin/cloud-check';
