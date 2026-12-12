@@ -949,6 +949,32 @@ export function postLanguage(templateId: PostTemplateId, language: CarouselLangu
   return POST_TEMPLATE_SHAPES[templateId].language ?? language;
 }
 
+/**
+ * The story angle of a post's hook: WHY someone swipes, apart from the template (which decides HOW
+ * it looks). Taken from what scores on TikTok Shop carousels (docs/research/tiktok-carousel-patterns.md).
+ * The planner instructions per angle live in prompt-engine `domain/post-angles.ts`.
+ */
+export const POST_ANGLES = ['kleingeld', 'vriendentip', 'prijsreactie', 'cadeau', 'relatie', 'herkenning'] as const;
+export const PostAngle = z.enum(POST_ANGLES);
+export type PostAngle = z.infer<typeof PostAngle>;
+
+/**
+ * The angles that fit a template's own concept. Empty = the template IS the angle (problem/solution,
+ * the two queues): no angle is given.
+ */
+export const TEMPLATE_ANGLES: Record<PostTemplateId, readonly PostAngle[]> = {
+  verhaal: POST_ANGLES,
+  meme: ['kleingeld', 'vriendentip', 'prijsreactie', 'herkenning'],
+  persoon_vraag: ['kleingeld', 'cadeau', 'relatie', 'herkenning'],
+  whatsapp: ['kleingeld', 'vriendentip', 'prijsreactie', 'cadeau', 'relatie'],
+  what_do_you_mean: ['relatie', 'cadeau'],
+  probleem_oplossing: [],
+  slechte_goede_rij: [],
+};
+
+/** "Kleingeld" (money/budget) scored best on both researched accounts, so it comes up twice as often. */
+export const ANGLE_WEIGHTS: Record<PostAngle, number> = { kleingeld: 2, vriendentip: 1, prijsreactie: 1, cadeau: 1, relatie: 1, herkenning: 1 };
+
 /** What the code decided for one post before the planner writes it. */
 export interface PostChoice {
   templateId: PostTemplateId;
@@ -958,39 +984,66 @@ export interface PostChoice {
   variant: PostVariant | null;
   /** Who the product is for; the person using or wearing it matches (absent/null = anyone). */
   audience?: ProductAudience | null;
+  /** The hook's story angle (absent/null = the template's own concept, or a post from before angles). */
+  angle?: PostAngle | null;
 }
 
 /**
  * Picks a post's template, slide count and product shot (the code decides, never the model):
  * - template: the user's choice wins; otherwise an equal chance among the active templates,
- *   never the product's previous template unless only one is active;
+ *   never the product's previous template unless only one is active (a chosen angle narrows
+ *   this to the templates it fits);
  * - slides: 2 or 3 (a user choice wins);
  * - WhatsApp: variant A for 2 slides, B for 3;
- * - product shot: a woman or a man only when the product's audience allows it (a user choice wins).
+ * - product shot: a woman or a man only when the product's audience allows it (a user choice wins);
+ * - angle: among the angles the template fits (`TEMPLATE_ANGLES`, weighted by `ANGLE_WEIGHTS`),
+ *   never the product's previous angle when another fits; a user choice wins when the template
+ *   fits it. Drawn last, so the other choices for a seed stay what they were before angles.
  */
 export function choosePost(input: {
   active: readonly PostTemplateId[];
   previous?: PostTemplateId | string | null;
+  previousAngle?: PostAngle | string | null;
   audience?: ProductAudience | null;
-  requested?: { templateId?: PostTemplateId | null; slideCount?: PostSlideCount | null; productShot?: ProductShot | null };
+  requested?: { templateId?: PostTemplateId | null; slideCount?: PostSlideCount | null; productShot?: ProductShot | null; angle?: PostAngle | null };
   rng: () => number;
 }): PostChoice {
   const pick = <T>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(input.rng() * list.length))]!;
   let templateId = input.requested?.templateId ?? null;
   if (!templateId) {
     if (input.active.length === 0) throw new Error('No active post templates');
-    const fresh = input.active.length > 1 ? input.active.filter((t) => t !== input.previous) : input.active;
-    templateId = pick(fresh.length > 0 ? fresh : input.active);
+    // A chosen angle only picks among the templates it fits (when one is on).
+    const wanted = input.requested?.angle;
+    const fitting = wanted ? input.active.filter((t) => TEMPLATE_ANGLES[t].includes(wanted)) : [];
+    const pool = fitting.length > 0 ? fitting : input.active;
+    const fresh = pool.length > 1 ? pool.filter((t) => t !== input.previous) : pool;
+    templateId = pick(fresh.length > 0 ? fresh : pool);
   }
   const slideCount: PostSlideCount = input.requested?.slideCount ?? (input.rng() < 0.5 ? 2 : 3);
   const productShot = input.requested?.productShot ?? pick(shotsFor(input.audience));
+  const angle = chooseAngle(templateId, input.requested?.angle ?? null, input.previousAngle ?? null, input.rng);
   return {
     templateId,
     slideCount,
     productShot,
     variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null,
     ...(input.audience ? { audience: input.audience } : {}),
+    angle,
   };
+}
+
+function chooseAngle(templateId: PostTemplateId, requested: PostAngle | null, previous: string | null, rng: () => number): PostAngle | null {
+  const fits = TEMPLATE_ANGLES[templateId];
+  if (fits.length === 0) return null;
+  if (requested && fits.includes(requested)) return requested;
+  const fresh = fits.length > 1 ? fits.filter((a) => a !== previous) : fits;
+  const total = fresh.reduce((sum, a) => sum + ANGLE_WEIGHTS[a], 0);
+  let roll = rng() * total;
+  for (const angle of fresh) {
+    roll -= ANGLE_WEIGHTS[angle];
+    if (roll < 0) return angle;
+  }
+  return fresh[fresh.length - 1]!;
 }
 
 const postText = z.string().trim().min(1).max(POST_LIMITS.textChars);

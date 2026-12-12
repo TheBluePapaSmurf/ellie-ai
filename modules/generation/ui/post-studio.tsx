@@ -7,10 +7,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   CarouselLanguage,
   MAX_PAID_POST_SLIDES,
+  POST_ANGLES,
   PRODUCT_SHOTS,
   PostPlan,
   checkPostPlan,
   paidPostSlides,
+  type PostAngle,
   type PostSlideCount,
   type PostTemplateId,
   type ProductShot,
@@ -53,6 +55,7 @@ export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTem
   const [templateId, setTemplateId] = useState<string>(initialTemplate ?? AUTO);
   const [slideCount, setSlideCount] = useState<string>(AUTO);
   const [productShot, setProductShot] = useState<string>(AUTO);
+  const [angle, setAngle] = useState<string>(AUTO);
   const [post, setPost] = useState<PostPlanDto | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -81,6 +84,7 @@ export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTem
           ...(templateId ? { templateId } : {}),
           ...(slideCount ? { slideCount: Number(slideCount) as PostSlideCount } : {}),
           ...(productShot ? { productShot: productShot as ProductShot } : {}),
+          ...(angle ? { angle: angle as PostAngle } : {}),
           direction: settings.prompt.trim() || undefined,
           avatarId: avatarId ?? undefined,
           ...(offer ? { offer } : {}),
@@ -149,7 +153,8 @@ export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTem
           <h2 className="font-display text-xl font-semibold">
             {t('reviewTitle', { template: templateName(post.choice.templateId), slides: post.choice.slideCount })}
           </h2>
-          <p className="text-sm text-ink-muted">{t('reviewBody', { shot: t(`shotNames.${post.choice.productShot}`) })}</p>
+          <p className="text-sm text-ink-muted">{t('reviewBody', { shot: t(`shotNames.${post.choice.productShot}`) })}
+            {post.choice.angle ? ` ${t('reviewAngle', { angle: t(`angleNames.${post.choice.angle}`) })}` : null}</p>
         </div>
         <Button variant="secondary" size="sm" onClick={runPlanning}>
           <RotateCcw aria-hidden className="size-4" />
@@ -227,6 +232,17 @@ export function PostStudio({ renderProductPicker, renderAvatarPicker, initialTem
             onChange={change(setProductShot)}
             hint={t('productShotHint')}
             options={[{ value: AUTO, title: t('automatic'), description: t('automaticShot'), ...auto }, ...PRODUCT_SHOTS.map((shot) => ({ value: shot, title: t(`shotNames.${shot}`) }))]}
+          />
+          <PickerField
+            label={t('angle')}
+            closeLabel={ts('close')}
+            value={angle}
+            onChange={change(setAngle)}
+            hint={t('angleHint')}
+            options={[
+              { value: AUTO, title: t('automatic'), description: t('automaticAngle'), ...auto },
+              ...POST_ANGLES.map((a) => ({ value: a, title: t(`angleNames.${a}`), description: t(`angleHints.${a}`) })),
+            ]}
           />
           {renderAvatarPicker ? <PanelField label={ts('fields.avatar')}>{renderAvatarPicker(avatarId, setAvatarId)}</PanelField> : null}
           <PickerField

@@ -560,6 +560,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
             templateVersion: planned.templateVersion,
             slideCount: planned.choice.slideCount,
             productShot: planned.choice.productShot,
+            angle: planned.choice.angle ?? null,
             variant: planned.choice.variant,
             language: planned.language,
             hook: planned.plan.hook,

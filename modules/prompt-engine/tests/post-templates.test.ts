@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_RULES_TEXT } from '../domain/content-rules';
 import {
+  ANGLE_WEIGHTS,
   MAX_POST_SLIDES,
+  POST_ANGLES,
+  TEMPLATE_ANGLES,
   POST_TEMPLATE_IDS,
   POST_TEMPLATE_SHAPES,
   CART_CLICK,
@@ -24,6 +27,7 @@ describe('promisedComfort (review)', () => {
   });
 });
 import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan, withCartClick } from '../domain/post-planner';
+import { ANGLE_BRIEFS } from '../domain/post-angles';
 
 /** Deterministic rng for the tests. */
 function rngFrom(seed: number): () => number {
@@ -111,6 +115,55 @@ describe('choosePost (random choices by the code)', () => {
     const shots = new Set(Array.from({ length: 300 }, () => choosePost({ active: ALL, audience: 'all', rng }).productShot));
     expect([...shots].sort()).toEqual(['display', 'man', 'woman']);
     expect(choosePost({ active: ALL, audience: 'women', rng }).audience).toBe('women');
+  });
+});
+
+describe('choosePost (hook angle)', () => {
+  it('picks only angles the template fits, and none for templates with their own concept', () => {
+    const rng = rngFrom(21);
+    for (let i = 0; i < 500; i++) {
+      const c = choosePost({ active: ALL, rng });
+      const fits = TEMPLATE_ANGLES[c.templateId];
+      if (fits.length === 0) expect(c.angle).toBeNull();
+      else expect(fits).toContain(c.angle);
+    }
+  });
+
+  it('uses every angle, "kleingeld" about twice as often as the others', () => {
+    const rng = rngFrom(22);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 7000; i++) {
+      const { angle } = choosePost({ active: ['verhaal'], rng });
+      counts.set(angle!, (counts.get(angle!) ?? 0) + 1);
+    }
+    expect([...counts.keys()].sort()).toEqual([...POST_ANGLES].sort());
+    const total = Object.values(ANGLE_WEIGHTS).reduce((a, b) => a + b, 0);
+    for (const angle of POST_ANGLES) expect(counts.get(angle)! / 7000).toBeCloseTo(ANGLE_WEIGHTS[angle] / total, 1);
+  });
+
+  it("never repeats the product's previous angle when another fits", () => {
+    const rng = rngFrom(23);
+    for (let i = 0; i < 300; i++) expect(choosePost({ active: ['what_do_you_mean'], previousAngle: 'relatie', rng }).angle).toBe('cadeau');
+  });
+
+  it("lets the user's angle win and only picks templates it fits", () => {
+    const rng = rngFrom(24);
+    for (let i = 0; i < 200; i++) {
+      const c = choosePost({ active: ALL, previousAngle: 'cadeau', requested: { angle: 'cadeau' }, rng });
+      expect(c.angle).toBe('cadeau');
+      expect(TEMPLATE_ANGLES[c.templateId]).toContain('cadeau');
+    }
+    // A template that doesn't fit the angle keeps its own concept.
+    expect(choosePost({ active: ALL, requested: { templateId: 'probleem_oplossing', angle: 'cadeau' }, rng }).angle).toBeNull();
+  });
+
+  it('keeps the template, slides and product shot of a seed as they were before angles', () => {
+    // The angle is drawn last: the first three draws decide the rest, exactly as before.
+    const a = choosePost({ active: ALL, rng: rngFrom(99) });
+    const draws = rngFrom(99);
+    const templateId = ALL[Math.floor(draws() * ALL.length)];
+    expect(a.templateId).toBe(templateId);
+    expect(a.slideCount).toBe(draws() < 0.5 ? 2 : 3);
   });
 });
 
@@ -257,6 +310,24 @@ describe('PostPlannerV1', () => {
   it('names the format and its caption strip: 9:16 by default, 3:4 for Daily Drops', () => {
     expect(planner.request(input(choice('meme', 2))).system).toContain('Beeldformaat is 9:16 voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste 20%.');
     expect(planner.request(input(choice('meme', 2), { aspectRatio: '3:4' })).system).toContain('Beeldformaat is 3:4 voor alle slides. Laat ruimte voor tekst: houd gezichten en het product uit de onderste 10%.');
+  });
+
+  it('gives the hook angle: its brief in the system prompt, its name in the settings', () => {
+    const request = planner.request(input({ ...choice('whatsapp', 2), angle: 'kleingeld' }));
+    expect(request.system).toContain('INVALSHOEK');
+    expect(request.system).toContain(ANGLE_BRIEFS.kleingeld);
+    expect(request.prompt).toContain('Invalshoek: kleingeld');
+    const without = planner.request(input(choice('probleem_oplossing', 2)));
+    expect(without.system).not.toContain('INVALSHOEK');
+    expect(without.prompt).not.toContain('Invalshoek:');
+  });
+
+  it('never lets an angle ask for amounts, scarcity or real people', () => {
+    for (const brief of Object.values(ANGLE_BRIEFS)) {
+      expect(namesPrice(brief)).toBe(false);
+      expect(brief).not.toMatch(/op = op|zolang de voorraad|alleen vandaag/i);
+    }
+    expect(ANGLE_BRIEFS.prijsreactie).toContain('nooit een bekend gezicht');
   });
 
   it('writes English for what_do_you_mean', () => {

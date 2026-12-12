@@ -23,6 +23,7 @@ import {
 import { postSafeZone } from '@ellie/mod-prompt-library/contracts';
 import { reviewPostPlan } from './copy-check';
 import { feedbackBlock } from './copy-principles';
+import { angleBlock } from './post-angles';
 
 const LANGUAGE_NL: Record<CarouselLanguage, string> = { nl: 'Nederlands', en: 'Engels', de: 'Duits', fr: 'Frans' };
 const SHOT_NL: Record<ProductShot, string> = { woman: 'vrouw met product', man: 'man met product', display: 'display (het product alleen, mooi neergezet)' };
@@ -59,7 +60,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.7.0';
+  readonly version = 'post-planner-1.8.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -79,6 +80,8 @@ export class PostPlannerV1 implements PostPlanner {
         `- Houd het kort: maximaal ${POST_LIMITS.wordsPerText} woorden per tekstvlak en maximaal ${POST_LIMITS.textsPerSlide} tekstvlakken per slide. Chats en advertentiebeelden volgen hun eigen template.`,
         `- Gebruik 0 tot ${POST_LIMITS.emojisPerSlide} emoji's per slide.`,
         '- De tekst is het belangrijkste onderdeel. Bedenk eerst 5 verschillende hooks in "hook_ideeen" en kies de leukste als "hook".',
+        '- Een hook draait om een mens: een situatie, een gevoel of een reactie. Beschrijf op slide 1 nooit het product zelf.',
+        '- Schrijf zoals iemand het typt: korte zinnen, hoofdletters of uitgerekte woorden voor nadruk ("NEEE", "DIE prijs") en emoji\'s alleen als emotie (😭 🥹 😳 👇).',
         '- Voorbeelden in het template laten alleen de stijl zien. Neem ze niet letterlijk over.',
         '- Gebruik geen hook, openingszin of grap die lijkt op de recent gebruikte hooks.',
         '- Zet geen tekst in "beeldprompt": Ellie zet alle tekst, chatschermen, borden en pijlen zelf over het beeld.',
@@ -111,9 +114,12 @@ export class PostPlannerV1 implements PostPlanner {
         'Geef alleen JSON terug volgens het schema: "template", "hook", "slides" (elk met "nummer", "rol", "tekst", optioneel "iconen" en "oproep", "beeldprompt", "toont_product") en "caption" (korte caption met precies 3 brede, populaire hashtags, de breedste eerst; geen merknamen en geen lange samenstellingen).',
       ].join('\n'),
       ['TEMPLATE', input.templatePrompt.trim()].join('\n'),
+      angleBlock(choice.angle),
       slidesBlock(choice, language),
       CONTENT_RULES_TEXT,
-    ].join('\n\n');
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     const prompt = [productBlock(input), settingsBlock(input), feedbackBlock(feedback)].filter(Boolean).join('\n\n');
     return { system, prompt, responseSchema: RESPONSE_SCHEMA };
@@ -167,6 +173,7 @@ function settingsBlock(input: PostPlanInput): string {
     `Template: ${choice.templateId}${choice.variant ? ` (variant ${choice.variant})` : ''}`,
     `Aantal slides: ${choice.slideCount} (2 of 3, nooit 1 en nooit meer dan 3)`,
     `Productbeeld: ${shotNl(choice)}`,
+    choice.angle ? `Invalshoek: ${choice.angle}` : null,
     audienceRule(choice.audience),
     `Recent gebruikte hooks: ${input.recentHooks.length ? input.recentHooks.map((h) => `"${h}"`).join('; ') : '(nog geen)'}`,
     input.avatar ? `De persoon op de slides moet zijn: ${input.avatar}` : null,

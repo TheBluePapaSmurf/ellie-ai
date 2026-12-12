@@ -14,6 +14,7 @@ import {
   type CarouselLanguage,
   type Offer,
   type OfferText,
+  type PostAngle,
   type PostChoice,
   type PostPlan,
   type PostPlanInput,
@@ -38,6 +39,8 @@ export interface PostPlanRequest {
   templateId?: PostTemplateId;
   slideCount?: PostSlideCount;
   productShot?: ProductShot;
+  /** The hook's story angle; absent = Ellie picks one the template fits. */
+  angle?: PostAngle;
   direction?: string;
   avatarId?: string;
   /** The slides' format (default 9:16); Daily Drops ask for 3:4. */
@@ -61,7 +64,7 @@ export interface PlannedPost {
 }
 
 /**
- * Step 1 of a post: the CODE chooses template, slide count and product shot (unless the user
+ * Step 1 of a post: the CODE chooses template, slide count, product shot and hook angle (unless the user
  * did), then a text model writes the post from the general brief + the template's brief (prompt
  * library `post-templates`), knowing the user's last 30 hooks. Free, nothing stored.
  *
@@ -105,14 +108,15 @@ export class PostPlanning {
     if (!request.templateId && active.length === 0) throw new ValidationError('No post templates are switched on');
 
     const [previous, recent] = await Promise.all([
-      this.db.post.findFirst({ where: { userId, productId: product.id }, orderBy: { createdAt: 'desc' }, select: { templateId: true } }),
+      this.db.post.findFirst({ where: { userId, productId: product.id }, orderBy: { createdAt: 'desc' }, select: { templateId: true, angle: true } }),
       this.recentHooks(userId),
     ]);
     const choice = choosePost({
       active,
       previous: previous?.templateId ?? null,
+      previousAngle: previous?.angle ?? null,
       audience: product.audience ?? null,
-      requested: { templateId: request.templateId ?? null, slideCount: request.slideCount ?? null, productShot: request.productShot ?? null },
+      requested: { templateId: request.templateId ?? null, slideCount: request.slideCount ?? null, productShot: request.productShot ?? null, angle: request.angle ?? null },
       rng: request.rng ?? Math.random,
     });
     const template = templates.find((t) => t.id === choice.templateId)!;
