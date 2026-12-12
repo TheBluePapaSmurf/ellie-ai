@@ -60,7 +60,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.8.0';
+  readonly version = 'post-planner-1.9.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -175,6 +175,7 @@ function settingsBlock(input: PostPlanInput): string {
     `Productbeeld: ${shotNl(choice)}`,
     choice.angle ? `Invalshoek: ${choice.angle}` : null,
     audienceRule(choice.audience),
+    choice.intimate ? 'Ondergoed of badkleding: op GEEN enkele slide draagt iemand dit product. Laat het product alleen zien (opgevouwen, plat neergelegd of op een hanger); mensen mogen wel in beeld, maar zonder het product aan.' : null,
     `Recent gebruikte hooks: ${input.recentHooks.length ? input.recentHooks.map((h) => `"${h}"`).join('; ') : '(nog geen)'}`,
     input.avatar ? `De persoon op de slides moet zijn: ${input.avatar}` : null,
     input.direction?.trim() ? `Extra richting van de verkoper: ${input.direction.trim()}` : null,

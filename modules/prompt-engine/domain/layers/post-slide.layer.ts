@@ -10,6 +10,7 @@ import {
   type PostLayout,
   type PostChoice,
   type PostOverlay,
+  type PostSeason,
   type PostTextSpot,
   type ProductAudience,
   type ProductShot,
@@ -18,9 +19,11 @@ import {
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { describePerson } from './person';
 import { postTextSpot } from '../post-text-spot';
+import { CAPTURE_LINE, EVERYDAY_PEOPLE, PERSON_IN_SCENE, REAL_PHOTO, postCapture } from '../post-capture';
+import { describePostPerson, postPerson } from '../post-person';
 
 const IMAGE_KIND: Record<PostImageKind, string> = {
-  photo: 'A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished.',
+  photo: REAL_PHOTO,
   meme: 'A photorealistic, absurdly funny meme photo: an exaggerated pose and expression, sharp and well lit, like a viral reaction image. Never a famous person or an existing character.',
   ad: 'A polished product advertisement image: the product large in the foreground on a clean, styled background, soft even light, premium and tidy, with calm space on one side.',
   cartoon: 'A colourful, cheerful flat cartoon illustration with clean shapes and bold colours (an illustration, not a photo).',
@@ -46,6 +49,14 @@ const AUDIENCE: Record<Exclude<ProductAudience, 'all'>, string> = {
   men: 'This is a product for men: whoever wears or uses it (or anything like it) is a man. A woman may appear only as someone else in the scene or giving it as a gift, never wearing or using it herself.',
 };
 
+/** Who wears or uses the product on a slide with the post's shot (the audience in a gift shot); null = no one. */
+function wearer(choice: PostChoice): 'woman' | 'man' | null {
+  if (choice.productShot === 'display') return null;
+  if (choice.audience === 'women') return 'woman';
+  if (choice.audience === 'men') return 'man';
+  return choice.productShot;
+}
+
 function shotLine(choice: PostChoice): string {
   const audience = choice.audience;
   if ((audience === 'women' && choice.productShot === 'man') || (audience === 'men' && choice.productShot === 'woman')) return GIFT[audience];
@@ -63,6 +74,15 @@ const COMPOSITION: Record<PostTextSpot, string> = {
   left: 'Composition: the subject is in the right half of the frame; the left 40% is a calm, plain area (an empty wall, a doorway, sky or a softly blurred room) with nothing important in it, where text is added later.',
   right: 'Composition: the subject is in the left half of the frame; the right 40% is a calm, plain area (an empty wall, a doorway, sky or a softly blurred room) with nothing important in it, where text is added later.',
 };
+
+/** The season's look (`seasonFor` on the day the job was made); photo and meme slides only. */
+const SEASON: Record<PostSeason, string> = {
+  christmas:
+    'It is the Christmas season: indoors, a few Christmas touches in the background (fairy lights, a small tree or a garland) and warm, cosy light; outdoors, a crisp winter day.',
+};
+
+/** Underwear and swimwear (`PostChoice.intimate`): shown on their own on every slide, never worn. */
+const NOT_WORN = 'Nobody wears the product in this image: it is shown on its own (folded, laid flat or on a hanger).';
 
 /** How big the product is in the photo: tiny products in a big room were a common fault. */
 const PRODUCT_SIZE = {
@@ -158,7 +178,8 @@ export class PostSlideLayer implements PromptLayer {
     const size = !slide.toont_product || shape.image === 'collage' ? null : shape.image === 'ad' || (shape.usesShot && post.choice.productShot === 'display') ? PRODUCT_SIZE.alone : PRODUCT_SIZE.held;
     const shows = slide.toont_product ? [`${capitalise(product)} is clearly visible and looks exactly like the product photos.`, size].filter(Boolean).join(' ') : `${capitalise(product)} is not in this image.`;
     const queues = shape.layout === 'two-boards' ? TWO_QUEUES : null;
-    draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, queues, shot, shows, audience].filter(Boolean).join(' '));
+    const notWorn = post.choice.intimate && slide.toont_product ? NOT_WORN : null;
+    draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, queues, shot, shows, notWorn, audience].filter(Boolean).join(' '));
 
     if (input.avatar && shape.usesShot && Object.keys(input.avatar.attributes).length > 0) {
       draft.add('subject', this.name, `The person: ${describePerson(input.avatar, presets, provider, draft).trim()}.`);
@@ -182,11 +203,24 @@ export class PostSlideLayer implements PromptLayer {
     }
 
     const spot = postTextSpot(post);
+    const realPhoto = kind === REAL_PHOTO;
+    // How the photo was taken (a selfie, a flat lay…), ordinary people, and the season: real photos look like creators' posts.
+    const capture = postCapture(post, spot);
+    if (realPhoto || shape.image === 'meme') {
+      // The post's own ordinary person (seeded per post), unless a saved avatar decides who it is.
+      const someone = !input.avatar && (shot !== null || PERSON_IN_SCENE.test(slide.beeldprompt));
+      // The full person (gender, hairstyle, beard) on every slide of a post whose shot is a person: slides 2–3
+      // copy slide 1's face, so a neutral slide 1 lost the hairstyle. Display posts name only neutral traits.
+      const person = someone ? `The main person is ${describePostPerson(postPerson(post), wearer(post.choice))}, with an ordinary, natural face.` : null;
+      draft.add('scene', this.name, [capture ? CAPTURE_LINE[capture] : null, EVERYDAY_PEOPLE, person, post.season ? SEASON[post.season] : null].filter(Boolean).join(' '));
+    }
     draft.add('composition', this.name, spot ? COMPOSITION[spot] : SPACE[shape.layout]);
     draft.add('text', this.name, `${NO_TEXT} ${safeLine(ratio)}`);
     draft.addNegative('text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words');
     if (!slide.toont_product) draft.addNegative(`${product}, product packaging`);
     if (shape.image === 'meme') draft.addNegative('celebrity, famous person, cartoon character, mascot');
+    if (realPhoto) draft.addNegative('studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose');
+    if (notWorn) draft.addNegative('person wearing the product, underwear model, swimwear model, lingerie on a body');
   }
 }
 

@@ -228,6 +228,53 @@ Dit is de grootste winst: TikTok-makers fotograferen **met de tekstplek erin**. 
   persoon, kleding onder de kin, product laag met ruimte erboven). Wat overblijft is vooral tekst op een gedragen
   product (een shirt met print, een badjas). Kleine bovenkoppen lezen slecht: dat is fase 4 (tekststijl).
 
+### Stand (2026-12-12): fase 3 gebouwd
+
+- **Opnametypes:** `postCapture` (prompt-engine `domain/post-capture.ts`) kiest per slide, geseed per post en
+  slide, een van zeven types: close selfie, spiegelselfie, door een vriend gefotografeerd, over de schouder,
+  product in de hand (POV), product op tafel, flat lay. Alleen types die passen bij wie er in beeld is én bij
+  de tekstplek uit fase 2 (onder de kin = selfie; een zijkant = de persoon in één helft). Bewerkingen van
+  slide 1 houden de camera van slide 1; memes, advertenties, cartoons en chats houden hun eigen stijl.
+  - "Auto 's avonds" uit het plan zit er níet in: dat is een plek, en botst met de scène die de planner al
+    schrijft (een keuken wordt dan een auto). Kan terugkomen als de planner zelf de plek kiest.
+- **Echte foto, gewone mensen:** elke echte fotoslide krijgt `REAL_PHOTO` (huidtextuur, wat korrel, gemengd
+  licht, niet perfect gekaderd; geen studio, geen stockfoto, geen retouche) en `EVERYDAY_PEOPLE`. Negatieven:
+  studiolicht, stockfoto, retouche, modellenpose.
+- **Seizoen:** `seasonFor(datum)`: 1–26 december = kerst (lampjes, een boompje, warm licht binnen; een
+  winterse dag buiten). De job creator geeft de dag van de job mee; de rest van het jaar niets.
+- **Ondergoed en badkleding:** `isIntimateWear` herkent ze aan hele woorden in de titel (dus niet
+  "bikinilijn" of "anti-slip"). `choosePost` maakt de shot dan altijd `display`, ook als de gebruiker een
+  persoon koos; de planner (1.9.0) en elke slide zeggen dat niemand het product draagt.
+- ENGINE_VERSION 1.26.0.
+- Testrun 2026-12-12 (Flare): 4 Studio-posts (12 slides, 9:16) en de 21 slides die de Daily Drop van die
+  ochtend nog moest maken (3:4; de worker maakte ze af na de herstart). Kosten: $0,24 voor de 12 slides, $0,37
+  voor de rest van de drop (die liep toch al).
+  - **Wat werkt:** kerstsfeer in vrijwel elk beeld; de opnametypes zijn zichtbaar (spiegelselfie met telefoon,
+    selfie met gestrekte arm, product in de hand, product op tafel tussen spullen); huid en licht ogen minder
+    als studio.
+  - **Wat nog niet werkt:** dezelfde paar gezichten komen steeds terug (een donkerharige vrouw met knotje, een
+    man met stoppelbaard); "gewone mensen" alleen in woorden is te zwak. Volgende stap: per post een geseede
+    persoonsbeschrijving (leeftijd 20–45, haar, postuur, bril) zoals de opnametypes.
+  - **Plaatsing (`posts:overlap`, 27 slides):** opgeslagen 10% op een gezicht en 12% op een product (2 van 21
+    en 2 van 17); bij opnieuw meten 5% en 0%. Het verschil komt vooral van de focusmeting zelf (het tekstmodel
+    meet een tweede keer anders); fase 3 verandert de tekstplaatsing niet. Te klein om conclusies te trekken.
+  - Geen ondergoed of badkleding in de testcatalogus: die regel is alleen met tests gecontroleerd.
+- **Daarna gebouwd: een eigen persoon per post** (ENGINE_VERSION 1.27.0, 1.28.0). `postPerson` (prompt-engine
+  `domain/post-person.ts`) kiest per post, geseed, een gewone volwassene: leeftijd 20–45, huidskleur,
+  haarkleur die daarbij past, kapsel, postuur, soms een bril, bij mannen wel of geen baard. Elke slide van die
+  post beschrijft dezelfde persoon. Het geslacht staat er alleen bij op slides met de shot van de post (de
+  drager, ook bij een cadeau-shot); andere slides met een persoon krijgen alleen de neutrale kenmerken, zodat
+  ze niet botsen met de scène van de planner. Met een opgeslagen avatar doet dit niets.
+- Testrun personen 2026-12-12 (4 Studio-posts, 12 slides, $0,24): vier duidelijk verschillende mensen
+  (een vrouw met getinte huid en bril, een roodharige man met volle baard en voller postuur, een zwartharige man
+  met sproeten, een vrouw met getinte huid en lang zwart haar), elk herkenbaar dezelfde binnen de post.
+  - **Fout gevonden:** slide 1 kreeg alleen de neutrale kenmerken en slides 2–3 nemen het gezicht van slide 1
+    over, dus het kapsel of de baard van de beschrijving ging verloren (bob werd lang haar; slide 1 zonder baard,
+    slide 2 met). **Opgelost (ENGINE_VERSION 1.28.0):** bij een post met een persoon als shot staat de hele
+    beschrijving (geslacht, kapsel, baard) op elke slide; alleen posts met het product los blijven neutraal.
+    Deze oplossing is nog niet op echte beelden bekeken.
+  - Ze zijn nog steeds aantrekkelijk en verzorgd, maar niet meer steeds dezelfde twee modellen.
+
 ## 6. Volgorde en inschatting
 
 | Fase | Wat | Raakt | Extra kosten per beeld | Omvang |

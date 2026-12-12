@@ -6,6 +6,8 @@ exports[`PostSlideLayer (image prompts) > matches the snapshot for every templat
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
@@ -81,6 +83,8 @@ exports[`PostSlideLayer (image prompts) > matches the snapshot for every templat
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
@@ -151,7 +155,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > meme/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -159,13 +163,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "cta": "Klik op het winkelmandje 🛒",
     "language": "nl",
@@ -193,9 +199,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/2/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
+
+Shot by a friend with a phone at chest height, half body, a natural unposed moment, as if the person was just told to look up. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -203,7 +211,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-center",
@@ -221,7 +229,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/2/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -229,13 +237,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "top-outline",
@@ -262,9 +272,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
+
+Shot by a friend with a phone at chest height, half body, a natural unposed moment, as if the person was just told to look up. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -272,7 +284,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-center",
@@ -290,7 +302,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -298,13 +310,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "top-outline",
@@ -331,7 +345,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > persoon_vraag/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -339,13 +353,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "cta": "Klik op het winkelmandje 🛒",
     "language": "nl",
@@ -373,9 +389,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/2/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
+
+Shot by a friend with a phone at chest height, half body, a natural unposed moment, as if the person was just told to look up. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -383,7 +401,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-outline",
@@ -401,7 +419,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/2/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: image 1 shows the image to edit; images 2–3 show the product (reproduce it exactly). Edit the first image: keep exactly the same room, objects, camera angle, framing and light, as an ordinary phone photo; only change what the scene describes (the problem is now solved with the product).
 
@@ -409,13 +427,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-outline",
@@ -446,9 +466,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/3/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
+
+Shot by a friend with a phone at chest height, half body, a natural unposed moment, as if the person was just told to look up. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -456,7 +478,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-outline",
@@ -474,7 +496,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/3/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: image 1 shows the image to edit; images 2–3 show the product (reproduce it exactly). Edit the first image: keep exactly the same room, objects, camera angle, framing and light, as an ordinary phone photo; only change what the scene describes (the problem is now solved with the product).
 
@@ -482,13 +504,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-outline",
@@ -519,7 +543,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > probleem_oplossing/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -527,13 +551,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "cta": "Klik op het winkelmandje 🛒",
     "language": "nl",
@@ -602,7 +628,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/2/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -610,13 +636,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "cta": "Klik op het winkelmandje 🛒",
     "language": "nl",
@@ -685,7 +713,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/3/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -693,13 +721,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -726,7 +756,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > slechte_goede_rij/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -734,13 +764,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "cta": "Klik op het winkelmandje 🛒",
     "language": "nl",
@@ -768,7 +800,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/2/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -776,13 +808,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -809,7 +843,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/2/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -817,13 +851,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -850,7 +886,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/3/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -858,13 +894,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -891,7 +929,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/3/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -899,13 +937,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -932,7 +972,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > verhaal/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -940,13 +980,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -973,9 +1015,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/2/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
+
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -983,7 +1027,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "yellow-caps",
@@ -1001,7 +1045,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/2/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -1009,13 +1053,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "top-outline",
@@ -1043,9 +1089,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/3/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
+
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -1053,7 +1101,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "yellow-caps",
@@ -1071,7 +1119,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/3/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 2 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -1079,13 +1127,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "top-outline",
@@ -1113,7 +1163,7 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > what_do_you_mean/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. A woman holds, wears or uses the product naturally. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -1121,13 +1171,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.
 
+Shot as a close selfie with the phone front camera at arm’s length: slight wide-angle distortion, the face sharp, the room softly behind. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-bottom",
@@ -1193,7 +1245,7 @@ Avoid: phone screenshot, app interface, social-media UI, status bar, like or com
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/2/slide 2 1`] = `
 {
-  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
+  "positive": "Slide 2 of a 2-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -1201,13 +1253,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "collage-labels",
@@ -1234,9 +1288,11 @@ Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/3/slide 1 1`] = `
 {
-  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
+  "positive": "Slide 1 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: A cosy living room in warm evening lamp light, a person looking at the camera with a curious expression. The Cosy Fleece longsleeve is not in this image.
 
 Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.
+
+Shot by a friend with a phone at chest height, half body, a natural unposed moment, as if the person was just told to look up. People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose. The main person is a woman in her mid thirties with brown skin, dark brown hair in a messy bun and an average build, with an ordinary, natural face.
 
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
@@ -1244,7 +1300,7 @@ The image has NO text, letters, numbers, captions, labels, signs with words, log
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, the Cosy Fleece longsleeve, product packaging, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "caption-center",
@@ -1311,7 +1367,7 @@ Avoid: phone screenshot, app interface, social-media UI, status bar, like or com
 
 exports[`PostSlideLayer (image prompts) > matches the snapshot for every template and slide > whatsapp/3/slide 3 1`] = `
 {
-  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
+  "positive": "Slide 3 of a 3-slide TikTok Shop photo carousel (9:16). A real phone photo, not a studio shoot and not a stock photo: natural skin texture with pores, a little grain, mixed indoor or daylight light, slightly imperfect framing, no beauty retouching. Scene: Fleece longsleeve shown clearly in a warm, real home, natural phone-photo light. The Cosy Fleece longsleeve is clearly visible and looks exactly like the product photos. The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.
 
 Reference images: images 1–2 show the product (reproduce it exactly).
 
@@ -1319,13 +1375,15 @@ The product must match the product reference photos exactly: same shape, proport
 
 Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.
 
+People look like ordinary people, attractive in an everyday way: natural hair, casual everyday clothes, real skin, relaxed expressions, never a model pose.
+
 Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
 
 The image has NO text, letters, numbers, captions, labels, signs with words, logos, badges, buttons, arrows, icons or graphic panels anywhere (text printed on the product itself stays exactly as it is). Keep faces and the product out of the bottom fifth of the frame, where the app shows its caption.
 
 Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
 
-Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+Avoid: text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words, studio lighting, stock photo, beauty retouching, airbrushed skin, fashion model pose, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
   "postOverlay": {
     "language": "nl",
     "layout": "corner-label",
