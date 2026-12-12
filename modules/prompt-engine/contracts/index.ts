@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.24.0';
+export const ENGINE_VERSION = '1.25.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -437,6 +437,16 @@ export interface PromptSpec {
   rendered?: 'chat';
 }
 
+/**
+ * Where a post slide's text goes, chosen BEFORE the image is made (domain/post-text-spot.ts): the
+ * image prompt composes the photo with that part calm and empty, and the editor tries it first.
+ * As TikTok creators shoot it: headroom above a product or head (`top`), plain clothing under the
+ * chin of a close selfie (`under-chin`), an empty half beside a person (`left`/`right`), or a calm
+ * floor or table in the lower part (`bottom`).
+ */
+export const POST_TEXT_SPOTS = ['top', 'under-chin', 'left', 'right', 'bottom'] as const;
+export type PostTextSpot = (typeof POST_TEXT_SPOTS)[number];
+
 /** What Ellie's editor sets on a post slide (texts, icons, call to action, arrows, offer label, chat screen). */
 export interface PostOverlay {
   templateId: PostTemplateId;
@@ -448,6 +458,8 @@ export interface PostOverlay {
   swipeArrow: boolean;
   /** The resolved offer (corner label), only where the layout shows it. */
   offer?: OverlayText;
+  /** Where the image keeps room for the text (absent: layouts with fixed places, and posts made before 1.25.0). */
+  spot?: PostTextSpot;
   language: CarouselLanguage;
   /** Chat slides: the screen Ellie draws. */
   chat?: { messages: PostChatMessage[]; contactName: string; theme: 'light' | 'dark'; time: string; battery: number };

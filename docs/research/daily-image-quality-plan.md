@@ -207,6 +207,27 @@ Dit is de grootste winst: TikTok-makers fotograferen **met de tekstplek erin**. 
   product te raken. Vroeger stond de knop dan op het product. Fase 2 (plek plannen in het beeld) lost dit aan de bron op.
 - Weggelaten ondersteunende teksten: 10 (van ~150).
 
+### Stand (2026-12-12): fase 2 gebouwd
+
+- De code kiest per slide vóór het beeld een tekstplek (`postTextSpot`): boven, onder de kin, links, rechts of
+  onder. De beeldprompt beschrijft de compositie met die plek leeg, en vraagt een productgrootte (alleen: halve
+  breedte; vastgehouden: minstens een vijfde). De editor probeert die plek eerst.
+- ENGINE_VERSION 1.25.0.
+- Testrun 2026-12-12 met echte beelden (Flare): 4 Studio-posts (12 slides, 9:16) plus een volledige Daily Drop
+  (32 slides, 3:4). De worker startte die drop zelf bij het opstarten: het schema stond aan en vandaag had nog
+  niet gedraaid. Kosten in die periode samen: $0,84. Gemeten met `posts:overlap` op 44 slides, als opgeslagen:
+
+  | | Voor fase 1+2 (87 slides) | Na fase 1+2 (44 nieuwe slides) |
+  |---|---|---|
+  | Tekst over een gezicht | 24% | **5%** (2/39) |
+  | Tekst over een product | 38% | **0%** (0/29) |
+  | > 25% van een groot product | 50% | 43% (6/14) |
+  | Een van deze | 47% | **14%** (6/44) |
+
+- Op het oog: bijna elk beeld heeft de gevraagde lege plek (ruimte boven het hoofd, een lege muur naast de
+  persoon, kleding onder de kin, product laag met ruimte erboven). Wat overblijft is vooral tekst op een gedragen
+  product (een shirt met print, een badjas). Kleine bovenkoppen lezen slecht: dat is fase 4 (tekststijl).
+
 ## 6. Volgorde en inschatting
 
 | Fase | Wat | Raakt | Extra kosten per beeld | Omvang |

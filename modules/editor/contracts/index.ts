@@ -218,7 +218,12 @@ export interface PostSlideContent {
   offer?: OverlayContent;
   /** Parts of the photo text must not cover (as for carousel slides). */
   focus?: FocusBox[];
+  /** Where the image was composed with room for the text (prompt-engine `PostTextSpot`): tried first. */
+  spot?: PostTextSpot;
 }
+
+/** Same names as prompt-engine `POST_TEXT_SPOTS` (the editor doesn't depend on the prompt engine). */
+export type PostTextSpot = 'top' | 'under-chin' | 'left' | 'right' | 'bottom';
 
 /**
  * A carousel slide's copy, per slide role (same shape as prompt-engine `SlideOverlay`; the offer

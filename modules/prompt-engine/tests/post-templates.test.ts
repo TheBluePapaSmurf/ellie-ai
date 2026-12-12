@@ -415,6 +415,60 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(daily).not.toContain('bottom fifth');
   });
 
+  it('composes every free-text slide around a chosen text spot, which the editor gets too', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        for (let i = 0; i < count; i++) {
+          const spec = build(c, i);
+          const overlay = spec.postOverlay;
+          if (!overlay || overlay.layout === 'chat' || overlay.layout === 'two-boards' || (overlay.layout === 'collage-labels' && overlay.texts.length >= 3)) {
+            expect(overlay?.spot).toBeUndefined();
+            continue;
+          }
+          expect(overlay.spot, `${id}/${count}/${i + 1}`).toBeDefined();
+          expect(spec.positive).toContain('Composition:');
+          expect(spec.positive).toContain('where text is added later');
+        }
+      }
+    }
+  });
+
+  it('fixed spots: reaction capitals under the chin, benefits beside the product, a top line at the top', () => {
+    const spotOf = (id: PostTemplateId, count: 2 | 3, layout: string) => {
+      const c = choice(id, count);
+      for (let i = 0; i < count; i++) {
+        const o = build(c, i).postOverlay;
+        if (o?.layout === layout) return o.spot;
+      }
+      return 'missing';
+    };
+    expect(spotOf('what_do_you_mean', 2, 'yellow-caps')).toBe('under-chin');
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const ad = spotOf(id, count, 'ad-benefits');
+        if (ad !== 'missing') expect(ad).toBe('left');
+        const top = spotOf(id, count, 'top-outline');
+        if (top !== 'missing') expect(top).toBe('top');
+      }
+    }
+  });
+
+  it('the spot is stable per post and varies between posts', () => {
+    const c = choice('verhaal', 3);
+    const spots = (seed: string) => [0, 1, 2].map((i) => build(c, i, { seed }).postOverlay?.spot);
+    expect(spots('post-1')).toEqual(spots('post-1'));
+    const many = new Set(Array.from({ length: 20 }, (_, n) => spots(`post-${n}`).join(',')));
+    expect(many.size).toBeGreaterThan(1);
+  });
+
+  it('asks for a product big enough to see: about half the width alone, a fifth when held', () => {
+    const alone = build({ ...choice('meme', 2), productShot: 'display' }, 1).positive;
+    expect(alone).toContain('fills about half of the frame width');
+    const held = build(choice('persoon_vraag', 2), 1).positive;
+    expect(held).toContain('at least a fifth of the frame width');
+  });
+
   it('sends product photos only to slides that show the product', () => {
     const c = choice('meme', 2);
     expect(build(c, 0).references.filter((r) => r.role === 'PRODUCT_REFERENCE')).toHaveLength(0);

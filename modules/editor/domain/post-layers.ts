@@ -1,5 +1,5 @@
 import { postSafeZone } from '@ellie/mod-prompt-library/contracts';
-import { COVER_LIMIT, type BrandPalette, type FocusBox, type PostOverlayResult, type PostSlideContent, type StickerLayer, type TextCoverage, type TextLayer } from '../contracts';
+import { COVER_LIMIT, type BrandPalette, type FocusBox, type PostOverlayResult, type PostSlideContent, type PostTextSpot, type StickerLayer, type TextCoverage, type TextLayer } from '../contracts';
 import { coverageKind, covers, layerRect, textCoverage } from './text-overlap';
 import {
   BODY,
@@ -60,7 +60,7 @@ export function postLayers(
   const copyBottom = button ? Math.min(zone.ctaTop, button.top - BUTTON_GAP) : zone.safeBottom;
   const region: Rect = { ...zone.region, x: sides.x, w: sides.w, h: copyBottom - zone.region.y };
   const fit = new Fitter(region, ratio, measure);
-  const place = new CopyPlacer(content.focus ?? [], ratio, measure);
+  const place = new CopyPlacer(content.focus ?? [], ratio, measure, content.spot ? spotArea(content.spot, region) : null);
   const layers: TextLayer[] = [];
   const stickers: StickerLayer[] = [];
   const rowsOf = (f: Fitter, ts: readonly string[], font: Font | readonly Font[], fill: Fill & Partial<TextLayer>) =>
@@ -136,7 +136,7 @@ export function postLayers(
         const corner = new Fitter({ x: 0.05, y: region.y, w: 0.6, h: 0.2 }, ratio, measure);
         const offer = (f: Fitter, scale: number) => [[f.layer('offer', 'deal', label, { ...HEADING, size: 0.042 * scale }, look.deal, { align: 'left' })]];
         const block: Block = { from: 'top', maxWidth: 0.6, minWidth: 0.3, build: (f, s) => offer(f, s) };
-        layers.push(...place.copy([label], () => block, region, () => corner.stackDown(offer(corner, 1), region.y)));
+        layers.push(...place.copy([label], () => block, region, () => corner.stackDown(offer(corner, 1), region.y), { ownPlace: true }));
       }
       if (texts.length) {
         const below = { ...region, y: 0.2, h: bottomOf(region) - 0.2 };
@@ -210,18 +210,39 @@ class CopyPlacer {
   private readonly taken: Rect[] = [];
   /** Texts left out (the last lines) to keep faces and the product free. */
   left = 0;
+  /** The first block of copy goes to the spot the image kept free; later blocks place as usual. */
+  private spotUsed = false;
 
   constructor(
     private readonly focus: readonly FocusBox[],
     private readonly ratio: number,
     private readonly measure: MeasureEm,
+    /** Where the image was composed with room for the text (`PostTextSpot`), if known. */
+    private readonly spot: SpotArea | null = null,
   ) {}
 
-  copy(texts: readonly string[], block: (texts: readonly string[]) => Block, region: Rect, fixed: (texts: readonly string[]) => TextLayer[], options: { flip?: boolean } = {}): TextLayer[] {
+  /** `ownPlace`: the block has its own fixed place (the corner label) and leaves the spot to the copy. */
+  copy(texts: readonly string[], block: (texts: readonly string[]) => Block, region: Rect, fixed: (texts: readonly string[]) => TextLayer[], options: { flip?: boolean; ownPlace?: boolean } = {}): TextLayer[] {
     if (texts.length === 0) return [];
-    const placed = this.focus.length ? this.search(texts, block, region, fixed, options) : fixed(texts);
+    const spot = this.spotUsed || options.ownPlace ? null : this.spot && within(this.spot, region);
+    if (!options.ownPlace) this.spotUsed = true;
+    const placed = this.focus.length
+      ? (spot && this.inSpot(texts, block, spot)) ?? this.search(texts, block, region, fixed, options)
+      : spot ? this.spotStack(texts, block, spot) : fixed(texts);
     for (const layer of placed) this.taken.push(pad(layerRect(layer, this.ratio, this.measure)));
     return placed;
+  }
+
+  /** The spot the photo was composed with, clear of the measured focus, at ≥ 85% size. */
+  private inSpot(texts: readonly string[], block: (texts: readonly string[]) => Block, spot: SpotArea): TextLayer[] | null {
+    return around(this.focus, fitTo(block(texts), spot), spot.area, this.ratio, this.measure, { minScale: MIN_SCALE, taken: this.taken });
+  }
+
+  /** No measurement: trust the composition and stack the copy in the spot. */
+  private spotStack(texts: readonly string[], block: (texts: readonly string[]) => Block, spot: SpotArea): TextLayer[] {
+    const fit = new Fitter(spot.area, this.ratio, this.measure);
+    const rows = fitTo(block(texts), spot).build(fit, 1);
+    return spot.from === 'top' ? fit.stackBetween(rows, spot.area.y, bottomOf(spot.area)) : fit.stackUp(rows, bottomOf(spot.area));
   }
 
   private search(texts: readonly string[], block: (texts: readonly string[]) => Block, region: Rect, fixed: (texts: readonly string[]) => TextLayer[], options: { flip?: boolean }): TextLayer[] {
@@ -340,6 +361,49 @@ function postStages(focus: readonly FocusBox[]): Rect[][] {
   const small = kept.filter((f) => coverageKind(f) !== 'largeProduct');
   const stages = [mergeColumns(focus), [...focus], kept, small];
   return stages.filter((stage, i) => i === 0 || JSON.stringify(stage) !== JSON.stringify(stages[i - 1]));
+}
+
+/** A text spot as a part of the copy region, and the end the copy starts from. */
+interface SpotArea {
+  area: Rect;
+  from: Block['from'];
+}
+
+/**
+ * The part of the region the image keeps free for each spot: the upper ~40% (`top`), the lower half
+ * (`bottom`), below the face (`under-chin`, the face is asked for in the upper half), or the left or
+ * right ~45% beside the person.
+ */
+function spotArea(spot: PostTextSpot, region: Rect): SpotArea {
+  const bottom = bottomOf(region);
+  const right = region.x + region.w;
+  const rows = (y0: number, y1: number): Rect => ({ x: region.x, y: Math.max(region.y, y0), w: region.w, h: Math.max(0, Math.min(bottom, y1) - Math.max(region.y, y0)) });
+  switch (spot) {
+    case 'top':
+      return { area: rows(region.y, 0.4), from: 'top' };
+    case 'bottom':
+      return { area: rows(0.5, bottom), from: 'bottom' };
+    case 'under-chin':
+      return { area: rows(0.42, bottom), from: 'top' };
+    case 'left':
+      return { area: { x: region.x, y: Math.max(region.y, 0.15), w: 0.5 - region.x, h: bottom - Math.max(region.y, 0.15) }, from: 'top' };
+    case 'right':
+      return { area: { x: 0.5, y: Math.max(region.y, 0.15), w: right - 0.5, h: bottom - Math.max(region.y, 0.15) }, from: 'top' };
+  }
+}
+
+/** The spot cut to a layout's own region (ad benefits start lower, a corner label's caption too); null when they don't meet. */
+function within(spot: SpotArea, region: Rect): SpotArea | null {
+  const x = Math.max(spot.area.x, region.x);
+  const y = Math.max(spot.area.y, region.y);
+  const w = Math.min(spot.area.x + spot.area.w, region.x + region.w) - x;
+  const h = Math.min(bottomOf(spot.area), bottomOf(region)) - y;
+  return w >= 0.3 && h >= 0.08 ? { area: { x, y, w, h }, from: spot.from } : null;
+}
+
+/** A block narrowed to fit a spot (a side spot is under half the width) and starting from the spot's end. */
+function fitTo(block: Block, spot: SpotArea): Block {
+  return { ...block, from: spot.from, maxWidth: Math.min(block.maxWidth, spot.area.w), minWidth: Math.min(block.minWidth, spot.area.w * 0.85) };
 }
 
 const pad = (f: Rect): Rect => ({ x: f.x - CLEARANCE, y: f.y - CLEARANCE, w: f.w + 2 * CLEARANCE, h: f.h + 2 * CLEARANCE });

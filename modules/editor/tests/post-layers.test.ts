@@ -225,6 +225,33 @@ describe('postLayers', () => {
   });
 });
 
+describe('text spot (the room the image was composed with)', () => {
+  const content = (spot: PostSlideContent['spot'], focus?: FocusBox[]): PostSlideContent => ({ layout: 'caption-bottom', texts: ['Toen ik dit zag wist ik het meteen', 'echt waar'], swipeArrow: false, spot, ...(focus ? { focus } : {}) });
+
+  it('without a measurement the copy goes to the spot', () => {
+    const top = postLayers(content('top'), '3:4').layers;
+    expect(Math.max(...top.map((l) => l.y))).toBeLessThan(0.4);
+    const left = postLayers(content('left'), '3:4').layers;
+    for (const l of left) expect(l.x + l.width / 2).toBeLessThanOrEqual(0.5 + 1e-6);
+    const chin = postLayers(content('under-chin'), '3:4').layers;
+    expect(Math.min(...chin.map((l) => l.y))).toBeGreaterThan(0.42);
+  });
+
+  it('with a measurement the spot comes first, still clear of the focus', () => {
+    // A product low in the middle: the spot "top" is free, so the copy goes there (not to the bottom it would pick by layout).
+    const focus: FocusBox[] = [{ label: 'product', x: 0.25, y: 0.45, w: 0.5, h: 0.35 }];
+    const out = postLayers(content('top', focus), '3:4');
+    expect(Math.max(...out.layers.map((l) => l.y))).toBeLessThan(0.45);
+    expect(out.coverage!.product).toBe(0);
+  });
+
+  it('a spot the photo didn\'t keep free is ignored: the copy still goes around the focus', () => {
+    const focus: FocusBox[] = [{ label: 'head', x: 0.2, y: 0.05, w: 0.6, h: 0.35 }];
+    const out = postLayers(content('top', focus), '3:4');
+    expect(out.coverage!.head).toBeLessThanOrEqual(COVER_LIMIT);
+  });
+});
+
 describe('textCoverage', () => {
   const layer = { id: 't', role: 'custom', text: 'abcdefghij', x: 0.5, y: 0.5, width: 0.9, align: 'center', font: 'sans', weight: 700, size: 0.05, color: '#fff', background: null, shadow: false } as TextLayer;
 

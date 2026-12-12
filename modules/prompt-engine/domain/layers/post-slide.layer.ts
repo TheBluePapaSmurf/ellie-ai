@@ -10,12 +10,14 @@ import {
   type PostLayout,
   type PostChoice,
   type PostOverlay,
+  type PostTextSpot,
   type ProductAudience,
   type ProductShot,
   type PromptInput,
 } from '../../contracts';
 import type { LayerContext, PromptDraft, PromptLayer } from '../prompt-draft';
 import { describePerson } from './person';
+import { postTextSpot } from '../post-text-spot';
 
 const IMAGE_KIND: Record<PostImageKind, string> = {
   photo: 'A candid photo that looks taken with a phone: warm natural light, a real home or a real street, not a studio, not overly polished.',
@@ -50,7 +52,25 @@ function shotLine(choice: PostChoice): string {
   return SHOT[choice.productShot];
 }
 
-/** Where Ellie's editor will put the text: the image keeps that part calm. */
+/**
+ * The photo composed around the text spot chosen for the slide (`postTextSpot`): that part stays
+ * calm and empty, as TikTok creators shoot it, so the text never has to go on a face or the product.
+ */
+const COMPOSITION: Record<PostTextSpot, string> = {
+  top: 'Composition: the subject sits in the lower two thirds of the frame; the upper third is calm, plain background (a wall, the ceiling, sky or a softly blurred room) with nothing important in it, where text is added later. A person keeps clear headroom above the head.',
+  bottom: 'Composition: the subject sits in the upper part of the frame; a calm stretch of plain floor, table or background runs across the lower part (above the bottom strip), where text is added later.',
+  'under-chin': 'Composition: a close phone-camera framing with the face in the upper half of the frame (the eyes about a third from the top); below the chin, the chest and plain clothing fill the frame calmly, where text is added later. Anything held stays beside the face or at the side, never in front of the chest.',
+  left: 'Composition: the subject is in the right half of the frame; the left 40% is a calm, plain area (an empty wall, a doorway, sky or a softly blurred room) with nothing important in it, where text is added later.',
+  right: 'Composition: the subject is in the left half of the frame; the right 40% is a calm, plain area (an empty wall, a doorway, sky or a softly blurred room) with nothing important in it, where text is added later.',
+};
+
+/** How big the product is in the photo: tiny products in a big room were a common fault. */
+const PRODUCT_SIZE = {
+  alone: 'The product fills about half of the frame width, sharp, with its label readable.',
+  held: 'The product is large enough to recognise at a glance (at least a fifth of the frame width), sharp, never small in the background.',
+};
+
+/** Where Ellie's editor will put the text on layouts with fixed places (signs, collage panels): the image keeps that part calm. */
 const SPACE: Record<Exclude<PostLayout, 'chat'>, string> = {
   'caption-bottom': 'Text is added later in the lower third: keep that area calm, with faces and the product above it.',
   'caption-center': 'Text is added later across the middle: keep the subject slightly above or below the centre, with calm background around it.',
@@ -135,7 +155,8 @@ export class PostSlideLayer implements PromptLayer {
     const kind = shape.image === 'collage' && slide.tekst.length < 3 ? IMAGE_KIND.photo : IMAGE_KIND[shape.image];
     const shot = shape.usesShot && slide.toont_product && !input.avatar ? shotLine(post.choice) : null;
     const audience = shape.image !== 'collage' ? audienceRule : null;
-    const shows = slide.toont_product ? `${capitalise(product)} is clearly visible and looks exactly like the product photos.` : `${capitalise(product)} is not in this image.`;
+    const size = !slide.toont_product || shape.image === 'collage' ? null : shape.image === 'ad' || (shape.usesShot && post.choice.productShot === 'display') ? PRODUCT_SIZE.alone : PRODUCT_SIZE.held;
+    const shows = slide.toont_product ? [`${capitalise(product)} is clearly visible and looks exactly like the product photos.`, size].filter(Boolean).join(' ') : `${capitalise(product)} is not in this image.`;
     const queues = shape.layout === 'two-boards' ? TWO_QUEUES : null;
     draft.add('subject', this.name, [intro, kind, `Scene: ${slide.beeldprompt.trim()}`, queues, shot, shows, audience].filter(Boolean).join(' '));
 
@@ -160,7 +181,9 @@ export class PostSlideLayer implements PromptLayer {
       }
     }
 
-    draft.add('text', this.name, `${SPACE[shape.layout]} ${NO_TEXT} ${safeLine(ratio)}`);
+    const spot = postTextSpot(post);
+    draft.add('composition', this.name, spot ? COMPOSITION[spot] : SPACE[shape.layout]);
+    draft.add('text', this.name, `${NO_TEXT} ${safeLine(ratio)}`);
     draft.addNegative('text, letters, captions, watermark, logos, badges, buttons, arrows, icons, graphic panels, speech bubbles, signs with words');
     if (!slide.toont_product) draft.addNegative(`${product}, product packaging`);
     if (shape.image === 'meme') draft.addNegative('celebrity, famous person, cartoon character, mascot');
@@ -180,6 +203,7 @@ export function postOverlay(post: NonNullable<PromptInput['post']>, offer: Overl
     ...(slide.oproep ? { cta: slide.oproep } : {}),
     swipeArrow: Boolean(shape.swipeArrow),
     ...(shape.layout === 'corner-label' && withoutPrices(offer) ? { offer: withoutPrices(offer)! } : {}),
+    ...(postTextSpot(post) ? { spot: postTextSpot(post)! } : {}),
     language: post.language,
   };
   if (shape.layout !== 'chat') return base;
