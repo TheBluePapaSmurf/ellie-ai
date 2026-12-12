@@ -24,6 +24,7 @@
     "@ellie/ui": "workspace:*",
     "@expo-google-fonts/bricolage-grotesque": "^0.4.1",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
+    "@expo-google-fonts/tiktok-sans": "^0.4.3",
     "@napi-rs/canvas": "^1.2.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",

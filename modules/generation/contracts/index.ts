@@ -159,6 +159,8 @@ export const PostChoiceSchema = z
     audience: ProductAudience.nullable().optional(),
     /** The hook's story angle (`TEMPLATE_ANGLES`); absent/null = the template's own concept. */
     angle: PostAngle.nullable().optional(),
+    /** Underwear or swimwear: shot "display", never worn on any slide. */
+    intimate: z.boolean().optional(),
   })
   .refine((c) => (c.templateId === 'whatsapp' ? c.variant === (c.slideCount === 2 ? 'A' : 'B') : c.variant === null), 'WhatsApp uses variant A for 2 slides and B for 3');
 

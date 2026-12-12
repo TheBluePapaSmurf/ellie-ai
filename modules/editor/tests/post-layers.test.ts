@@ -7,7 +7,7 @@ import { COVER_LIMIT, type FocusBox } from '../contracts';
 const RATIO = 9 / 16;
 /** Rough box of a laid-out layer (the estimate measure: 0.5–0.6 em per character). */
 function box(layer: TextLayer) {
-  const em = layer.text.length * (layer.font === 'display' ? 0.6 : 0.5);
+  const em = layer.text.length * { display: 0.6, sans: 0.5, tiktok: 0.55 }[layer.font];
   const lines = Math.max(1, Math.ceil(((em * layer.size) / RATIO) / layer.width));
   const h = layer.size * (lines * TEXT_LAYOUT.lineHeight + (layer.background ? TEXT_LAYOUT.padY * 2 : 0));
   return { top: layer.y - h / 2, bottom: layer.y + h / 2 };
@@ -36,8 +36,33 @@ describe('postLayers', () => {
       expect(box(layer).bottom).toBeLessThanOrEqual(0.81);
       expect(box(layer).top).toBeGreaterThanOrEqual(0);
     }
-    expect(stickers.filter((s) => s.shape === 'arrow-down')).toHaveLength(2);
+    // TikTok's own text style: TikTok Sans, no arrow stickers or buttons for the call to action.
+    expect(stickers.some((s) => s.shape === 'arrow-down')).toBe(false);
     expect(stickers.some((s) => s.shape === 'arrow-right')).toBe(true);
+    for (const layer of layers.filter((l) => !l.id.startsWith('board'))) expect(layer.font).toBe('tiktok');
+  });
+
+  it('writes the call to action as a line of text with pointing emoji, in the copy\'s style', () => {
+    const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Nooit meer koude tenen'], cta: 'Klik op het winkelmandje 🛒', swipeArrow: false }, '9:16');
+    const cta = layers.find((l) => l.role === 'cta')!;
+    expect(cta).toMatchObject({ text: 'Klik op het winkelmandje 👇👇', color: '#FFFFFF', background: null, outline: '#000000' });
+    expect(box(layers[0]!).bottom).toBeLessThanOrEqual(box(cta).top + 0.001);
+  });
+
+  it('sizes copy like TikTok text: 3.5–4.5% of the height, at most ~70% of the width', () => {
+    for (const layout of ['caption-bottom', 'caption-center', 'caption-outline', 'top-outline'] as const) {
+      const { layers } = postLayers({ layout, texts: TEXTS[layout], swipeArrow: false }, '3:4');
+      for (const layer of layers) {
+        expect(layer.size).toBeGreaterThanOrEqual(0.035);
+        expect(layer.size).toBeLessThanOrEqual(0.045);
+        expect(layer.width).toBeLessThanOrEqual(0.72);
+      }
+    }
+  });
+
+  it('puts benefits and labels on white bars with black text', () => {
+    const { layers } = postLayers({ layout: 'ad-benefits', texts: TEXTS['ad-benefits'], swipeArrow: false }, '9:16');
+    for (const layer of layers) expect(layer).toMatchObject({ color: '#000000', background: '#FFFFFF' });
   });
 
   it('puts the two sign texts above the left and the right booth', () => {
@@ -49,7 +74,7 @@ describe('postLayers', () => {
 
   it('writes yellow capitals with a black outline', () => {
     const { layers } = postLayers({ layout: 'yellow-caps', texts: ['dit wist ik niet'], swipeArrow: false }, '9:16');
-    expect(layers[0]).toMatchObject({ text: 'DIT WIST IK NIET', color: '#FFE14D', outline: '#000000' });
+    expect(layers[0]).toMatchObject({ text: 'DIT WIST IK NIET', color: '#FCE14B', outline: '#000000' });
   });
 
   it('keeps captions clear of the measured focus', () => {
@@ -98,7 +123,8 @@ describe('postLayers', () => {
   });
 
   it('moves a bottom caption to the top when the product fills the lower half', () => {
-    const focus = [{ label: 'head', x: 0.3, y: 0.15, w: 0.4, h: 0.15 }, { label: 'product', x: 0.1, y: 0.4, w: 0.8, h: 0.38 }];
+    // Just under the 'large' size (30% of the image), so text may not go on it.
+    const focus = [{ label: 'head', x: 0.3, y: 0.15, w: 0.4, h: 0.15 }, { label: 'product', x: 0.1, y: 0.4, w: 0.76, h: 0.38 }];
     const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Alles tegelijk klaar dankzij de dubbele lades'], swipeArrow: false, focus }, '9:16');
     expect(box(layers[0]!).bottom).toBeLessThanOrEqual(0.4);
   });
@@ -106,23 +132,23 @@ describe('postLayers', () => {
   it('never shrinks a caption to an unreadable size to squeeze it beside the focus', () => {
     const focus = [{ label: 'person', x: 0.05, y: 0.08, w: 0.9, h: 0.62 }];
     const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Ik trok deze kicks aan en ineens klopt alles'], swipeArrow: false, focus }, '9:16');
-    expect(layers[0]!.size).toBeGreaterThanOrEqual(0.034 * 0.85);
+    expect(layers[0]!.size).toBeGreaterThanOrEqual(0.042 * 0.85);
   });
 
-  /** The button's box including its arrows (estimate measure, as the layout uses by default). */
-  function buttonReach(layers: TextLayer[], stickers: { id: string; x: number; y: number }[]) {
+  /** The call to action's box (estimate measure, as the layout uses by default). */
+  function buttonReach(layers: TextLayer[]) {
     const cta = layers.find((l) => l.role === 'cta')!;
-    const arrows = stickers.filter((s) => s.id.startsWith('cta-arrow'));
     const { top, bottom } = box(cta);
-    return { left: Math.min(...arrows.map((a) => a.x - 0.025)), right: Math.max(...arrows.map((a) => a.x + 0.025)), top, bottom, cta };
+    const half = Math.min(cta.width, (cta.text.length * 0.55 * cta.size) / RATIO) / 2;
+    return { left: cta.x - half, right: cta.x + half, top, bottom, cta };
   }
   const covers = (r: { left: number; right: number; top: number; bottom: number }, f: { x: number; y: number; w: number; h: number }) =>
     r.left < f.x + f.w && f.x < r.right && r.top < f.y + f.h && f.y < r.bottom;
 
   it('keeps the call to action and its arrows off a product beside the middle of its band', () => {
     const focus = [{ label: 'product', x: 0.64, y: 0.55, w: 0.28, h: 0.25 }];
-    const { layers, stickers } = postLayers({ layout: 'caption-outline', texts: ['De oplossing'], cta: 'Scoor hem nu', swipeArrow: false, focus }, '9:16');
-    expect(covers(buttonReach(layers, stickers), focus[0]!)).toBe(false);
+    const { layers } = postLayers({ layout: 'caption-outline', texts: ['De oplossing'], cta: 'Scoor hem nu', swipeArrow: false, focus }, '9:16');
+    expect(covers(buttonReach(layers), focus[0]!)).toBe(false);
   });
 
   it('moves the call to action above shoes that fill the bottom of the photo, with the copy above it', () => {
@@ -132,16 +158,16 @@ describe('postLayers', () => {
       { label: 'product', x: 0.36, y: 0.72, w: 0.3, h: 0.09 },
     ];
     const texts = ['Glanzende lak, stevige blokhak en een schattig strikje ✨', 'In TikTok Shop is deze nu veel voordeliger!'];
-    const { layers, stickers } = postLayers({ layout: 'caption-bottom', texts, cta: 'Tik snel op het winkelmandje 🛒', swipeArrow: false, focus }, '9:16');
-    const reach = buttonReach(layers, stickers);
+    const { layers } = postLayers({ layout: 'caption-bottom', texts, cta: 'Tik snel op het winkelmandje 🛒', swipeArrow: false, focus }, '9:16');
+    const reach = buttonReach(layers);
     expect(covers(reach, focus[2]!)).toBe(false);
     expect(covers(reach, focus[0]!)).toBe(false);
     for (const layer of layers.filter((l) => l.role !== 'cta')) expect(box(layer).bottom).toBeLessThanOrEqual(reach.top + 0.001);
   });
 
-  it('drops a pointing emoji from the call to action (the button has arrows)', () => {
+  it('replaces the planner\'s own arrows in the call to action by two pointing emoji', () => {
     const { layers } = postLayers({ layout: 'caption-bottom', texts: ['Nooit meer koude tenen'], cta: 'Scoor ze snel hieronder 👇', swipeArrow: false }, '9:16');
-    expect(layers.find((l) => l.role === 'cta')!.text).toBe('Scoor ze snel hieronder');
+    expect(layers.find((l) => l.role === 'cta')!.text).toBe('Scoor ze snel hieronder 👇👇');
   });
 
   it('shows the offer as a corner label and nothing else when there are no texts', () => {
@@ -156,7 +182,7 @@ describe('postLayers', () => {
     expect(layers.map((l) => Math.floor(l.y * 3))).toEqual([0, 1, 2]);
   });
 
-  it('3:4 (Daily Drops): the copy and button may go lower, the bottom tenth stays free', () => {
+  it('3:4 (Daily Drops): the copy and call to action may go lower, the bottom tenth stays free', () => {
     const content: PostSlideContent = { layout: 'caption-bottom', texts: TEXTS['caption-bottom'], cta: 'Haal hem nu', swipeArrow: false };
     const tall = postLayers(content, '9:16').layers.find((l) => l.role === 'cta')!;
     const daily = postLayers(content, '3:4').layers.find((l) => l.role === 'cta')!;
@@ -191,7 +217,6 @@ describe('postLayers', () => {
       // Just under the 'large' size (a worn product may carry the button, a lantern on a table not).
       const out = all('caption-outline', ['It literally expands into a full lantern'], [{ label: 'product', x: 0.12, y: 0.32, w: 0.76, h: 0.38 }, { label: 'product', x: 0.05, y: 0.7, w: 0.9, h: 0.2 }], { cta: 'Tap the shopping cart' });
       expect(out.layers.some((l) => l.role === 'cta')).toBe(false);
-      expect(out.stickers.some((s) => s.id.startsWith('cta-arrow'))).toBe(false);
       expect(out.coverage!.product).toBeLessThanOrEqual(COVER_LIMIT);
     });
 
