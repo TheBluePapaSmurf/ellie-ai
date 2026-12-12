@@ -80,7 +80,7 @@ export interface Block {
  * the body between them is focus too, so they become one rectangle. Side-by-side parts (the
  * close-up inset) stay apart.
  */
-function mergeColumns(focus: readonly Rect[]): Rect[] {
+export function mergeColumns(focus: readonly Rect[]): Rect[] {
   const out = focus.map((f) => ({ ...f }));
   for (let merged = true; merged; ) {
     merged = false;
@@ -367,7 +367,7 @@ export function imageRatio(aspectRatio: string): number {
 export type MeasureEm = (text: string, font: TextLayer['font'], weight: TextLayer['weight']) => number;
 
 /** Fallback without fonts: average glyph width of the bold display/sans faces (slightly generous). */
-const CHAR_EM = { display: 0.6, sans: 0.5 } as const;
+const CHAR_EM = { display: 0.6, sans: 0.5, tiktok: 0.55 } as const;
 export const estimateEm: MeasureEm = (text, font) => text.length * CHAR_EM[font];
 const ROW_GAP = 0.025;
 const GAP = 0.014;

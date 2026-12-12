@@ -159,6 +159,8 @@ export const PostChoiceSchema = z
     audience: ProductAudience.nullable().optional(),
     /** The hook's story angle (`TEMPLATE_ANGLES`); absent/null = the template's own concept. */
     angle: PostAngle.nullable().optional(),
+    /** Underwear or swimwear: shot "display", never worn on any slide. */
+    intimate: z.boolean().optional(),
   })
   .refine((c) => (c.templateId === 'whatsapp' ? c.variant === (c.slideCount === 2 ? 'A' : 'B') : c.variant === null), 'WhatsApp uses variant A for 2 slides and B for 3');
 
@@ -262,7 +264,8 @@ export const POST_SLIDE_RENDERER = Symbol('POST_SLIDE_RENDERER');
 
 /** Sets a post slide's copy on its stored image (texts, icons, call to action, arrows, offer label). Implemented by the editor module. */
 export interface PostOverlayApplier {
-  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; overlay: PostOverlay; focus?: { label?: string; x: number; y: number; w: number; h: number }[]; palette?: { primary: string; secondary: string; accent: string; text: string; background: string } }): Promise<void>;
+  /** Returns how much of the faces/product the text still covers (null = not measured), whether that is more than allowed, and how many texts were left out for it. */
+  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; overlay: PostOverlay; focus?: { label?: string; x: number; y: number; w: number; h: number }[]; palette?: { primary: string; secondary: string; accent: string; text: string; background: string } }): Promise<{ coverage: { head: number; product: number; largeProduct: number } | null; covered: boolean; dropped: number } | null>;
 }
 export const POST_OVERLAY_APPLIER = Symbol('POST_OVERLAY_APPLIER');
 

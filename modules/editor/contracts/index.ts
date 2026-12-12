@@ -13,6 +13,8 @@ export * from './chat';
 export const FONT_FAMILIES = {
   display: 'Bricolage Grotesque',
   sans: 'Instrument Sans',
+  /** TikTok's own typeface (SIL OFL 1.1): the text on post slides, like creators' text in the app. */
+  tiktok: 'TikTok Sans',
 } as const;
 export type FontFamilyKey = keyof typeof FONT_FAMILIES;
 
@@ -34,7 +36,7 @@ export const TextLayer = z.object({
   y: z.number().min(0).max(1),
   /** Maximum box width as a fraction of the image width; text wraps within it. */
   width: z.number().min(0.1).max(1),
-  font: z.enum(['display', 'sans']),
+  font: z.enum(['display', 'sans', 'tiktok']),
   weight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]),
   /** Font size as a fraction of the image height. */
   size: z.number().min(0.015).max(0.2),
@@ -154,7 +156,37 @@ export interface OverlayApplier {
     palette?: BrandPalette;
   }): Promise<void>;
   /** A post-template slide's copy, laid out per layout (domain/post-layers.ts). */
-  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; content: PostSlideContent; palette?: BrandPalette }): Promise<void>;
+  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; content: PostSlideContent; palette?: BrandPalette }): Promise<PostOverlayResult>;
+}
+
+/**
+ * How much of the photo's faces and product the overlay text covers: per kind, the largest share
+ * (0–1) of one measured box under text. Close-up insets count as the product. A product box larger
+ * than `LARGE_FOCUS` of the image (clothing being worn, a product filling the frame) counts apart:
+ * text may sit on part of it, as creators put text on a shirt under the chin.
+ */
+export interface TextCoverage {
+  head: number;
+  product: number;
+  largeProduct: number;
+}
+
+/** A product box from this share of the image area on is "large" (see TextCoverage). */
+export const LARGE_FOCUS = 0.3;
+/** Text may cover up to this share of a large product box. */
+export const LARGE_COVER_LIMIT = 0.25;
+
+/** A face or the product counts as covered from this share on (an edge of a letter box is fine). */
+export const COVER_LIMIT = 0.05;
+
+/**
+ * What a post overlay left on the photo: coverage (null = focus not measured), whether that is
+ * more than allowed somewhere (`covered`), and texts left out to keep faces and the product free.
+ */
+export interface PostOverlayResult {
+  coverage: TextCoverage | null;
+  covered: boolean;
+  dropped: number;
 }
 
 /**
@@ -188,7 +220,12 @@ export interface PostSlideContent {
   offer?: OverlayContent;
   /** Parts of the photo text must not cover (as for carousel slides). */
   focus?: FocusBox[];
+  /** Where the image was composed with room for the text (prompt-engine `PostTextSpot`): tried first. */
+  spot?: PostTextSpot;
 }
+
+/** Same names as prompt-engine `POST_TEXT_SPOTS` (the editor doesn't depend on the prompt engine). */
+export type PostTextSpot = 'top' | 'under-chin' | 'left' | 'right' | 'bottom';
 
 /**
  * A carousel slide's copy, per slide role (same shape as prompt-engine `SlideOverlay`; the offer

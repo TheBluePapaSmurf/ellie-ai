@@ -13,6 +13,7 @@ import { EDITOR_API, ICON_NAMES, ICON_PATHS, TEXT_LAYOUT, type ChatLayer, type E
 const FONT_VAR: Record<TextLayer['font'], string> = {
   display: 'var(--font-bricolage), sans-serif',
   sans: 'var(--font-instrument), sans-serif',
+  tiktok: 'var(--font-tiktok), sans-serif',
 };
 const RATIOS: [string, number][] = [
   ['9:16', 9 / 16],
@@ -482,7 +483,7 @@ function LayerControls({ layer, onChange, onRemove }: { layer: TextLayer; onChan
         />
       </label>
       <div className="grid grid-cols-2 gap-3">
-        <SelectField label={t('font')} value={layer.font} onChange={(v) => onChange({ font: v as TextLayer['font'] })} options={[['display', t('fonts.display')], ['sans', t('fonts.sans')]]} />
+        <SelectField label={t('font')} value={layer.font} onChange={(v) => onChange({ font: v as TextLayer['font'] })} options={[['display', t('fonts.display')], ['sans', t('fonts.sans')], ['tiktok', t('fonts.tiktok')]]} />
         <SelectField
           label={t('weight')}
           value={String(layer.weight)}

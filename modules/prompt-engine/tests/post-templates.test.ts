@@ -10,7 +10,10 @@ import {
   CART_CLICK,
   checkPostPlan,
   choosePost,
+  isIntimateWear,
   namesPrice,
+  postSlideShapes,
+  seasonFor,
   parseChatLine,
   type PostChoice,
   type PostPlanInput,
@@ -28,6 +31,8 @@ describe('promisedComfort (review)', () => {
 });
 import { fakePostPlanAnswer, PostPlannerV1, samplePostPlan, withCartClick } from '../domain/post-planner';
 import { ANGLE_BRIEFS } from '../domain/post-angles';
+import { CAPTURE_LINE, postCapture } from '../domain/post-capture';
+import { postTextSpot } from '../domain/post-text-spot';
 
 /** Deterministic rng for the tests. */
 function rngFrom(seed: number): () => number {
@@ -415,6 +420,60 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(daily).not.toContain('bottom fifth');
   });
 
+  it('composes every free-text slide around a chosen text spot, which the editor gets too', () => {
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        for (let i = 0; i < count; i++) {
+          const spec = build(c, i);
+          const overlay = spec.postOverlay;
+          if (!overlay || overlay.layout === 'chat' || overlay.layout === 'two-boards' || (overlay.layout === 'collage-labels' && overlay.texts.length >= 3)) {
+            expect(overlay?.spot).toBeUndefined();
+            continue;
+          }
+          expect(overlay.spot, `${id}/${count}/${i + 1}`).toBeDefined();
+          expect(spec.positive).toContain('Composition:');
+          expect(spec.positive).toContain('where text is added later');
+        }
+      }
+    }
+  });
+
+  it('fixed spots: reaction capitals under the chin, benefits beside the product, a top line at the top', () => {
+    const spotOf = (id: PostTemplateId, count: 2 | 3, layout: string) => {
+      const c = choice(id, count);
+      for (let i = 0; i < count; i++) {
+        const o = build(c, i).postOverlay;
+        if (o?.layout === layout) return o.spot;
+      }
+      return 'missing';
+    };
+    expect(spotOf('what_do_you_mean', 2, 'yellow-caps')).toBe('under-chin');
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const ad = spotOf(id, count, 'ad-benefits');
+        if (ad !== 'missing') expect(ad).toBe('left');
+        const top = spotOf(id, count, 'top-outline');
+        if (top !== 'missing') expect(top).toBe('top');
+      }
+    }
+  });
+
+  it('the spot is stable per post and varies between posts', () => {
+    const c = choice('verhaal', 3);
+    const spots = (seed: string) => [0, 1, 2].map((i) => build(c, i, { seed }).postOverlay?.spot);
+    expect(spots('post-1')).toEqual(spots('post-1'));
+    const many = new Set(Array.from({ length: 20 }, (_, n) => spots(`post-${n}`).join(',')));
+    expect(many.size).toBeGreaterThan(1);
+  });
+
+  it('asks for a product big enough to see: about half the width alone, a fifth when held', () => {
+    const alone = build({ ...choice('meme', 2), productShot: 'display' }, 1).positive;
+    expect(alone).toContain('fills about half of the frame width');
+    const held = build(choice('persoon_vraag', 2), 1).positive;
+    expect(held).toContain('at least a fifth of the frame width');
+  });
+
   it('sends product photos only to slides that show the product', () => {
     const c = choice('meme', 2);
     expect(build(c, 0).references.filter((r) => r.role === 'PRODUCT_REFERENCE')).toHaveLength(0);
@@ -451,8 +510,70 @@ describe('PostSlideLayer (image prompts)', async () => {
 
   it('keeps every slide of persoon_vraag a phone photo (no cartoon on the last slide)', () => {
     const spec = build(choice('persoon_vraag', 3), 2);
-    expect(spec.positive).toContain('looks taken with a phone');
+    expect(spec.positive).toContain('A real phone photo');
     expect(spec.positive).not.toContain('cartoon illustration');
+  });
+
+  it('makes real photos look like creators\' posts: no studio or stock look, ordinary people', () => {
+    const spec = build(choice('persoon_vraag', 3), 0);
+    expect(spec.positive).toContain('not a stock photo');
+    expect(spec.positive).toContain('ordinary people');
+    expect(spec.negative).toContain('stock photo');
+    // An ad keeps its own polished look.
+    const ad = build(choice('meme', 2), 1).positive;
+    expect(ad).not.toContain('A real phone photo');
+  });
+
+  it('names how the photo was taken, fitting the text spot', () => {
+    const c: PostChoice = { ...choice('persoon_vraag', 3), productShot: 'woman' };
+    for (let n = 0; n < 40; n++) {
+      const seed = `post-${n}`;
+      for (let i = 0; i < 3; i++) {
+        const post = { plan: samplePostPlan(c, product), choice: c, index: i, language: 'nl' as const, seed };
+        const capture = postCapture(post, postTextSpot(post));
+        const positive = build(c, i, { seed }).positive;
+        if (capture) expect(positive).toContain(CAPTURE_LINE[capture]);
+        if (postTextSpot(post) === 'under-chin' && capture) expect(capture).toBe('selfie');
+      }
+    }
+  });
+
+  it('gives every post its own ordinary person, the same on each of its slides', () => {
+    const c: PostChoice = { ...choice('verhaal', 3), productShot: 'woman' };
+    const personOf = (seed: string, i: number) => /The main person is ([^.]+)\./.exec(build(c, i, { seed }).positive)?.[1] ?? null;
+    // The post's shot is a woman: she is named as one.
+    expect(personOf('a', 1)).toMatch(/^a woman in her /);
+    const people = new Set(Array.from({ length: 30 }, (_, n) => personOf(`p${n}`, 1)));
+    expect(people.size).toBeGreaterThan(20);
+    // Every slide of one post: the same person, gender included (slides 2–3 copy slide 1's face).
+    expect(personOf('a', 0)).toBe(personOf('a', 1));
+    const traits = (text: string | null) => /in (?:her|his|their) (\w+ \w+) with ([^,]+), (\S+)/.exec(text ?? '')?.slice(1).join('|');
+    const slides = [0, 1, 2].map((i) => personOf('a', i)).filter(Boolean);
+    expect(slides.length).toBeGreaterThan(1);
+    expect(new Set(slides.map(traits)).size).toBe(1);
+  });
+
+  it('names no gender where the slide has no product shot', () => {
+    const c: PostChoice = { ...choice('persoon_vraag', 3), productShot: 'display' };
+    for (let i = 0; i < 3; i++) expect(build(c, i, { seed: 'x' }).positive).not.toMatch(/The main person is a (woman|man) /);
+  });
+
+  it('describes the wearer, not the giver, in a gift shot, and leaves a saved avatar alone', () => {
+    const gift: PostChoice = { ...choice('verhaal', 3), productShot: 'man', audience: 'women' };
+    expect(build(gift, 1).positive).toMatch(/The main person is a woman in her /);
+  });
+
+  it('adds the season\'s look only when the job has one', () => {
+    const c = choice('persoon_vraag', 3);
+    expect(build(c, 0, { season: 'christmas' }).positive).toContain('Christmas season');
+    expect(build(c, 0).positive).not.toContain('Christmas');
+  });
+
+  it('never shows underwear or swimwear worn', () => {
+    const c: PostChoice = { ...choice('persoon_vraag', 3), productShot: 'display', intimate: true };
+    const spec = build(c, 2);
+    expect(spec.positive).toContain('Nobody wears the product');
+    expect(spec.negative).toContain('underwear model');
   });
 
   it('draws the bad queue angry and sold out in red, the good one handing over the product in green and gold', () => {
@@ -470,5 +591,76 @@ describe('PostSlideLayer (image prompts)', async () => {
     expect(spec.positive).toContain('This is a product for women');
     expect(spec.positive).toContain('A man hands the product to his girlfriend as a gift');
     expect(build(choice('meme', 2), 1).positive).not.toContain('product for women');
+  });
+});
+
+describe('postCapture (how a photo slide was taken)', () => {
+  it('is stable per post and slide, and varies between posts', () => {
+    const c: PostChoice = { ...choice('verhaal', 3), productShot: 'woman' };
+    const product = { name: 'Fleece longsleeve', brand: 'Cosy', description: null, priceCents: null, referenceImageIds: [] };
+    const plan = samplePostPlan(c, product);
+    const at = (seed: string, index: number) => {
+      const post = { plan, choice: c, index, language: 'nl' as const, seed };
+      return postCapture(post, postTextSpot(post));
+    };
+    expect(at('a', 1)).toBe(at('a', 1));
+    const seen = new Set(Array.from({ length: 40 }, (_, n) => at(`p${n}`, 1)));
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('leaves slides alone that keep their own look: edits of slide 1, memes, ads, cartoons', () => {
+    const product = { name: 'Lamp', brand: '', description: null, priceCents: null, referenceImageIds: [] };
+    for (const id of POST_TEMPLATE_IDS) {
+      for (const count of [2, 3] as const) {
+        const c = choice(id, count);
+        const plan = samplePostPlan(c, product);
+        postSlideShapes(id, count).forEach((shape, index) => {
+          const post = { plan, choice: c, index, language: 'nl' as const, seed: 's' };
+          const capture = postCapture(post, postTextSpot(post));
+          const ownLook = (index > 0 && shape.chain === 'edit') || ['meme', 'ad', 'cartoon', 'chat'].includes(shape.image);
+          if (ownLook) expect(capture, `${id}/${count}/${index}`).toBeNull();
+        });
+      }
+    }
+  });
+
+  it('uses product-only shots when nobody is with the product', () => {
+    const c: PostChoice = { ...choice('persoon_vraag', 3), productShot: 'display' };
+    const product = { name: 'Lamp', brand: '', description: null, priceCents: null, referenceImageIds: [] };
+    for (let n = 0; n < 30; n++) {
+      const post = { plan: samplePostPlan(c, product), choice: c, index: 2, language: 'nl' as const, seed: `d${n}` };
+      const capture = postCapture(post, postTextSpot(post));
+      if (capture) expect(['in-hand', 'table', 'flat-lay']).toContain(capture);
+    }
+  });
+});
+
+describe('underwear, swimwear and the season', () => {
+  it('recognises underwear and swimwear by whole words only', () => {
+    for (const name of ['Strapless BH zwart', 'Bikini set 2-delig', 'Heren boxershorts 3 stuks', 'Naadloze lingerie', 'Badpak met open rug', 'Soutien-gorge sans armature'])
+      expect(isIntimateWear({ name }), name).toBe(true);
+    for (const name of ['Ontharingsset voor de bikinilijn', 'Anti-slip badmat', 'LED-lichtsnoer', 'Brabantse kaas', 'Fleece longsleeve'])
+      expect(isIntimateWear({ name }), name).toBe(false);
+    expect(isIntimateWear({ name: 'Set', description: 'Kanten bh en slipje' })).toBe(true);
+  });
+
+  it('always shows underwear and swimwear on their own, keeping the other choices', () => {
+    const rngA = rngFrom(9);
+    const rngB = rngFrom(9);
+    for (let i = 0; i < 200; i++) {
+      const plain = choosePost({ active: ALL, audience: 'women', rng: rngA });
+      const intimate = choosePost({ active: ALL, audience: 'women', intimate: true, rng: rngB });
+      expect(intimate.productShot).toBe('display');
+      expect(intimate.intimate).toBe(true);
+      expect({ ...intimate, productShot: plain.productShot, intimate: undefined }).toEqual({ ...plain, intimate: undefined });
+    }
+    expect(choosePost({ active: ALL, intimate: true, requested: { productShot: 'woman' }, rng: rngFrom(1) }).productShot).toBe('display');
+  });
+
+  it('is Christmas from 1 to 26 December only', () => {
+    expect(seasonFor(new Date('2026-12-01T00:00:00Z'))).toBe('christmas');
+    expect(seasonFor(new Date('2026-12-26T23:00:00Z'))).toBe('christmas');
+    expect(seasonFor(new Date('2026-12-27T00:00:00Z'))).toBeNull();
+    expect(seasonFor(new Date('2026-11-30T12:00:00Z'))).toBeNull();
   });
 });

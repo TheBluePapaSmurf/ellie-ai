@@ -23,6 +23,10 @@ const FONT_FILES: [family: string, file: string][] = [
   [FONT_FAMILIES.sans, '@expo-google-fonts/instrument-sans/500Medium/InstrumentSans_500Medium.ttf'],
   [FONT_FAMILIES.sans, '@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf'],
   [FONT_FAMILIES.sans, '@expo-google-fonts/instrument-sans/700Bold/InstrumentSans_700Bold.ttf'],
+  [FONT_FAMILIES.tiktok, '@expo-google-fonts/tiktok-sans/500Medium/TikTokSans_500Medium.ttf'],
+  [FONT_FAMILIES.tiktok, '@expo-google-fonts/tiktok-sans/600SemiBold/TikTokSans_600SemiBold.ttf'],
+  [FONT_FAMILIES.tiktok, '@expo-google-fonts/tiktok-sans/700Bold/TikTokSans_700Bold.ttf'],
+  [FONT_FAMILIES.tiktok, '@expo-google-fonts/tiktok-sans/800ExtraBold/TikTokSans_800ExtraBold.ttf'],
 ];
 
 /**

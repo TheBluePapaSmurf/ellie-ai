@@ -2,7 +2,7 @@
 
 exports[`carousel slides > conversion / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -75,7 +75,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > conversion / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -148,7 +148,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay conversion 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -242,7 +242,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay problem 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -311,7 +311,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > overlay mode: a text-free photo with calm space, and the copy for the editor in the spec > overlay solution 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -392,7 +392,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -453,7 +453,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > problem / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "avatar-consistency",
@@ -514,7 +514,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",
@@ -587,7 +587,7 @@ Avoid: unflattering angle, harsh shadows on the face, awkward expression, dull o
 
 exports[`carousel slides > solution / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "carousel-slide",
     "product-consistency",

@@ -2,7 +2,7 @@
 
 exports[`whatsapp chat > prompt / openai-gpt-image-2 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "chat-screen",
     "product-consistency",
@@ -58,7 +58,7 @@ Avoid: phone bezel, hands holding a phone, tilted or angled screen, perspective,
 
 exports[`whatsapp chat > prompt / openai-gpt-image-2-5-flare 1`] = `
 {
-  "engineVersion": "1.24.0",
+  "engineVersion": "1.28.0",
   "layerTrace": [
     "chat-screen",
     "product-consistency",

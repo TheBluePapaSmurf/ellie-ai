@@ -590,7 +590,7 @@ export class GenerationProcessor {
     if (!this.deps.postOverlay || !spec.postOverlay) return;
     try {
       const focus = await this.deps.focus?.locate(image, userId);
-      await this.deps.postOverlay.applyPostOverlay({
+      const result = await this.deps.postOverlay.applyPostOverlay({
         userId,
         assetId,
         aspectRatio,
@@ -598,6 +598,12 @@ export class GenerationProcessor {
         ...(focus?.length ? { focus } : {}),
         ...(spec.brandPalette ? { palette: spec.brandPalette } : {}),
       });
+      // The layout keeps faces and the product free where the photo allows; record where it couldn't.
+      if (result?.covered) {
+        this.deps.logger.warn({ assetId, layout: spec.postOverlay.layout, coverage: result.coverage, dropped: result.dropped }, 'post text still covers a face or the product');
+      } else if (result?.dropped) {
+        this.deps.logger.info({ assetId, layout: spec.postOverlay.layout, dropped: result.dropped }, 'post texts left out to keep faces and the product free');
+      }
     } catch (error) {
       this.deps.logger.warn({ err: error, assetId }, 'post overlay failed; original image kept');
     }
