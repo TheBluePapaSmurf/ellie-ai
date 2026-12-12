@@ -134,6 +134,8 @@ model Post {
   productShot     String   @map("product_shot")
   /// WhatsApp: A (2 slides) | B (3 slides)
   variant         String?
+  /// Hook angle: kleingeld | vriendentip | prijsreactie | cadeau | relatie | herkenning (null = the template's own concept, or before angles)
+  angle           String?
   language        String
   hook            String
   caption         String

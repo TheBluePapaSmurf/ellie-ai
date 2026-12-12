@@ -6,6 +6,7 @@ import {
   ChatScript,
   MAX_REVISION_INSTRUCTION,
   Offer,
+  PostAngle,
   PostPlan,
   PostSlideCount,
   PostTemplateId,
@@ -147,7 +148,7 @@ export const CHATS_API = '/api/chats';
 
 // ---- Posts (the seven post templates: 2 or 3 slides) ----
 
-/** What the code chose for a post (template, slides, product shot; WhatsApp variant A = 2 slides, B = 3). */
+/** What the code chose for a post (template, slides, product shot, hook angle; WhatsApp variant A = 2 slides, B = 3). */
 export const PostChoiceSchema = z
   .object({
     templateId: PostTemplateId,
@@ -156,6 +157,8 @@ export const PostChoiceSchema = z
     variant: z.enum(['A', 'B']).nullable(),
     /** Who the product is for (the person using or wearing it matches); absent = anyone. */
     audience: ProductAudience.nullable().optional(),
+    /** The hook's story angle (`TEMPLATE_ANGLES`); absent/null = the template's own concept. */
+    angle: PostAngle.nullable().optional(),
   })
   .refine((c) => (c.templateId === 'whatsapp' ? c.variant === (c.slideCount === 2 ? 'A' : 'B') : c.variant === null), 'WhatsApp uses variant A for 2 slides and B for 3');
 
@@ -167,6 +170,8 @@ export const PlanPostInput = z.object({
   templateId: PostTemplateId.optional(),
   slideCount: PostSlideCount.optional(),
   productShot: ProductShot.optional(),
+  /** Empty = Ellie picks an angle that fits the template (never the product's previous one). */
+  angle: PostAngle.optional(),
   direction: z.string().trim().max(500).optional(),
   avatarId: z.uuid().optional(),
   /** Overrides the product's own offer for this post. */
