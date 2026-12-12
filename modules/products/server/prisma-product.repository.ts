@@ -1,10 +1,10 @@
-import type { CursorPosition } from '@ellie/core';
 import { Prisma, type DbClient } from '@ellie/db';
 import type {
   NewProductRecord,
   ProductCatalogEntry,
   ProductFieldChanges,
   ProductImageChanges,
+  ProductListFilter,
   ProductRecord,
   ProductRepository,
   ProductSummaryRecord,
@@ -47,40 +47,32 @@ const PRODUCT_SELECT = {
 export class PrismaProductRepository implements ProductRepository {
   constructor(private readonly db: DbClient) {}
 
-  async listByUser(
-    userId: string,
-    { limit, after, search }: { limit: number; after: CursorPosition | null; search?: string },
-  ): Promise<ProductSummaryRecord[]> {
-    const afterDate = after ? new Date(after.createdAt) : null;
-    const term = search?.trim();
-    const contains = term ? { contains: term, mode: 'insensitive' as const } : null;
+  async listByUser(userId: string, filter: ProductListFilter): Promise<ProductSummaryRecord[]> {
+    const { limit, sort, after, terms } = filter;
+    const conditions: Prisma.ProductWhereInput[] = terms.map((term) => {
+      const contains = { contains: term, mode: 'insensitive' as const };
+      return {
+        OR: [{ name: contains }, { shortName: contains }, { brand: contains }, { shortBrand: contains }, { tiktokProductId: contains }],
+      };
+    });
+    if (after?.s === 'newest') {
+      const at = new Date(after.createdAt);
+      conditions.push({ OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: after.id } }] });
+    }
+    if (after?.s === 'name') conditions.push({ OR: [{ nameKey: { gt: after.name } }, { nameKey: after.name, id: { gt: after.id } }] });
+    if (filter.favorite) conditions.push({ favorite: true });
+    if (filter.brand) conditions.push({ brand: filter.brand });
+    if (filter.listId) conditions.push({ listItems: { some: { listId: filter.listId } } });
+
     // One query: cover thumbnail + image count are loaded with the page, never per row.
     const rows = await this.db.product.findMany({
-      where: {
-        userId,
-        deletedAt: null,
-        AND: [
-          afterDate && after
-            ? { OR: [{ createdAt: { lt: afterDate } }, { createdAt: afterDate, id: { lt: after.id } }] }
-            : {},
-          contains
-            ? {
-                OR: [
-                  { name: contains },
-                  { shortName: contains },
-                  { brand: contains },
-                  { shortBrand: contains },
-                  { tiktokProductId: contains },
-                ],
-              }
-            : {},
-        ],
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      where: { userId, deletedAt: null, AND: conditions },
+      orderBy: sort === 'name' ? [{ nameKey: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       select: {
         id: true,
         name: true,
+        nameKey: true,
         brand: true,
         priceCents: true,
         brandStyle: true,
@@ -95,6 +87,7 @@ export class PrismaProductRepository implements ProductRepository {
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
+      sortName: row.nameKey ?? row.name.toLowerCase(),
       brand: row.brand,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -105,6 +98,16 @@ export class PrismaProductRepository implements ProductRepository {
       favorite: row.favorite,
       importedAt: row.importedAt,
     }));
+  }
+
+  async listBrands(userId: string): Promise<{ brand: string; count: number }[]> {
+    const groups = await this.db.product.groupBy({
+      by: ['brand'],
+      where: { userId, deletedAt: null },
+      _count: { _all: true },
+      orderBy: { brand: 'asc' },
+    });
+    return groups.map((g) => ({ brand: g.brand, count: g._count._all }));
   }
 
   async findOwned(userId: string, productId: string): Promise<ProductRecord | null> {
@@ -189,12 +192,32 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
-  async softDelete(userId: string, productId: string): Promise<boolean> {
-    const { count } = await this.db.product.updateMany({
-      where: { id: productId, userId, deletedAt: null },
-      data: { deletedAt: new Date() },
+  async softDeleteMany(userId: string, productIds: readonly string[]): Promise<number> {
+    if (productIds.length === 0) return 0;
+    return this.db.$transaction(async (tx) => {
+      const live = await tx.product.findMany({
+        where: { id: { in: [...productIds] }, userId, deletedAt: null },
+        select: { id: true },
+      });
+      const ids = live.map((p) => p.id);
+      if (ids.length === 0) return 0;
+      // A deleted product leaves every list at once; generations keep referencing the row.
+      await tx.productListItem.deleteMany({ where: { productId: { in: ids } } });
+      const { count } = await tx.product.updateMany({
+        where: { id: { in: ids }, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      return count;
     });
-    return count > 0;
+  }
+
+  async setFavoriteMany(userId: string, productIds: readonly string[], favorite: boolean): Promise<number> {
+    if (productIds.length === 0) return 0;
+    const { count } = await this.db.product.updateMany({
+      where: { id: { in: [...productIds] }, userId, deletedAt: null },
+      data: { favorite, updatedAt: new Date() },
+    });
+    return count;
   }
 
   async listCatalog(userId: string): Promise<ProductCatalogEntry[]> {
