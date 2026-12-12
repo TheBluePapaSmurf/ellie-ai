@@ -275,6 +275,41 @@ Dit is de grootste winst: TikTok-makers fotograferen **met de tekstplek erin**. 
     Deze oplossing is nog niet op echte beelden bekeken.
   - Ze zijn nog steeds aantrekkelijk en verzorgd, maar niet meer steeds dezelfde twee modellen.
 
+### Stand (2026-12-12): fase 4 gebouwd
+
+Beslissingen (2026-12-12): de oproepknop wordt emoji-pijlen, en het lettertype wordt TikTok Sans.
+TikTok Sans is open source: SIL Open Font License 1.1, © 2024 TikTok Inc. Het staat op Google Fonts en de
+licentie zit in het npm-pakket.
+
+- **Lettertype**: editor-font `tiktok` (`FONT_FAMILIES.tiktok` = TikTok Sans).
+  - De server laadt de TTF's (500–800) uit `@expo-google-fonts/tiktok-sans`.
+  - De browser laadt hetzelfde font via `next/font/google` (`--font-tiktok`).
+  - In de editor heet het "TikTok style". De rest van Ellie houdt Bricolage Grotesque en Instrument Sans.
+- **Drie stijlen** in `post-layers.ts`, zonder panelen en zonder knop:
+  - `WHITE`: wit met een dunne zwarte rand (0,1 em), voor alle bijschriften.
+  - `YELLOW`: TikTok-geel #FCE14B met een rand, voor `yellow-caps`.
+  - `BAR`: zwarte tekst op een witte balk, voor voordelen, het aanbiedingslabel en collagelabels.
+  - Het merkpalet geldt niet voor posts, want tekst van creators heeft dat ook nooit.
+- **Grootte**:
+  - hook 4,5% van de hoogte, gewone tekst 4,2%;
+  - een tweede regel en de oproep 3,5%; gele hoofdletters 5%;
+  - hooguit ~70% van de breedte (`MAX_WIDTH` 0,72; hoofdletters 0,8).
+  - De tweede tekst van een bijschrift staat altijd kleiner onder de eerste.
+- **Oproep**: een gewone regel in de wit-met-randstijl, met daarachter 👇👇.
+  - Pijlen of 🛒 van de planner worden vervangen, zodat de regel op 3:4 op één regel past.
+  - Hij staat net boven TikToks captionzone. Komt het product daar, dan staat hij op de laagste vrije plek
+    vanaf 40% van de hoogte. Nooit op een gezicht of het product: is er geen plek, dan is er geen oproep.
+- **Planner** 1.10.0:
+  - de oproep is gewone tekst en Ellie zet zelf 👇👇 erachter, dus de planner schrijft geen pijlen;
+  - een tweede tekstvlak is een korte toevoeging die kleiner eronder komt.
+- Geen vrije plek: de bovenste of onderste rand wordt nu ook op 67% van de grootte geprobeerd, omdat kleinere
+  tekst minder bedekt. Dat bleek nodig omdat de grotere TikTok-tekst anders vaker op het product viel.
+- Gecontroleerd zonder AI-kosten:
+  - de editortests (74);
+  - een render met de echte server-renderer op vier bestaande slides (top-outline, yellow-caps,
+    bijschrift met oproep, voordelen op balken).
+  - Nog niet gedaan: een testrun op nieuwe beelden met gemeten focus.
+
 ## 6. Volgorde en inschatting
 
 | Fase | Wat | Raakt | Extra kosten per beeld | Omvang |
@@ -291,6 +326,6 @@ Elke fase wordt beoordeeld met dezelfde post-eval (blind A/B + overlappercentage
 
 ## 7. Beslissingen voor jou
 
-1. Mag de oproepknop verdwijnen ten gunste van emoji-pijlen (fase 1.3 / 4.3)?
-2. Lettertype: eerst TikTok Sans laten nakijken, of meteen een vrije vervanger?
+1. ~~Mag de oproepknop verdwijnen ten gunste van emoji-pijlen?~~ Ja (2026-12-12).
+2. ~~Lettertype?~~ TikTok Sans (2026-12-12; OFL 1.1).
 3. Resolutie: testen met 1080×1440 (eval ≈ $2–3), wetende dat live ~1,5× zo duur per beeld wordt?
