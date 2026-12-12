@@ -5,17 +5,13 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CarouselLanguage, MAX_PAID_POST_SLIDES, type PostTemplateId } from '@ellie/mod-prompt-engine/contracts';
 import { MultiPickerField, PickerField, cn } from '@ellie/ui';
-import { MAX_POST_BATCH_PER_PRODUCT, MAX_POST_BATCH_TOTAL } from '../contracts';
+import { MAX_POST_BATCH_PER_PRODUCT, MAX_POST_BATCH_PRODUCTS, MAX_POST_BATCH_TOTAL } from '../contracts';
+import type { ProductLine, RenderBulkProductPicker } from './bulk-types';
 import { PromptBar } from './prompt-bar';
 import { PanelField, type RenderAvatarPicker, useAvailableCredits, useGenerationSettings, useSubmitErrorMessage } from './settings-form';
 import { StudioWorkspace } from './studio-workspace';
 import { useCreatePostBatch, usePolledJob, usePostBatch, usePostTemplates } from './use-generation';
 
-/** A product and how many posts it gets (same shape as the bulk image lines). */
-interface ProductLine {
-  productId: string;
-  count: number;
-}
 
 /**
  * Bulk posts: several posts per product from the post templates. The worker writes them one after
@@ -27,7 +23,7 @@ export function BulkPostsStudio({
   renderAvatarPicker,
   modeSwitch,
 }: {
-  renderProductPicker: (value: ProductLine[], onChange: (next: ProductLine[]) => void, maxPerProduct: number) => ReactNode;
+  renderProductPicker: RenderBulkProductPicker;
   renderAvatarPicker?: RenderAvatarPicker;
   modeSwitch: ReactNode;
 }) {
@@ -86,7 +82,7 @@ export function BulkPostsStudio({
           {modeSwitch}
           <PanelField label={t('products')}>
             <p className="text-xs text-ink-muted">{t('productsHint', { max: MAX_POST_BATCH_PER_PRODUCT })}</p>
-            {renderProductPicker(lines, setLines, MAX_POST_BATCH_PER_PRODUCT)}
+            {renderProductPicker(lines, setLines, { perProduct: MAX_POST_BATCH_PER_PRODUCT, total: MAX_POST_BATCH_TOTAL, products: MAX_POST_BATCH_PRODUCTS })}
           </PanelField>
           <MultiPickerField
             label={t('templates')}

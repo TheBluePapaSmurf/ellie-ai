@@ -2,4 +2,5 @@ export { ProductLibrary } from './product-library';
 export { ProductEditor } from './product-editor';
 export { ProductPicker } from './product-picker';
 export { productsMessages } from './messages';
-export { MultiProductPicker, type ProductCount } from './multi-product-picker';
+export { MultiProductPicker, type PickerLimits, type ProductCount } from './multi-product-picker';
+export { ProductBrowser, type ProductBrowserProps } from './product-browser';

@@ -1,20 +1,16 @@
 'use client';
 
-import { Search, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import { Button, PickerField, type PickerOption } from '@ellie/ui';
 import type { ProductSummaryDto } from '../contracts';
+import { ProductBrowser } from './product-browser';
 import { useProductList } from './use-products';
 
-function toOption(p: ProductSummaryDto): PickerOption {
-  return { value: p.id, title: p.name, description: p.brand, imageUrl: p.coverThumbUrl };
-}
-
 /**
- * Product field for the Studio: opens a centred pop-up with every product as a square photo tile.
- * Search (name, brand, TikTok product id) and "load more" page through large catalogues.
+ * Product field for the Studio: opens the product pop-up (search, favourites, brand, list, sort;
+ * per product favourite / add to list / remove from the library).
  */
 export function ProductPicker({
   value,
@@ -27,23 +23,19 @@ export function ProductPicker({
   onClear?: () => void;
 }) {
   const t = useTranslations('products.picker');
-  const [text, setText] = useState('');
-  const [search, setSearch] = useState('');
-  // Search as you type, without a request per keystroke.
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(text.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const list = useProductList(24, search);
-  const products = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const [open, setOpen] = useState(false);
+  // The first page tells whether there are products at all and usually holds the chosen one.
+  const first = useProductList(24);
+  const firstPage = first.data?.pages.flatMap((page) => page.items) ?? [];
   // The chosen product stays shown in the field when a search or page no longer contains it.
   const [picked, setPicked] = useState<ProductSummaryDto | null>(null);
-  const found = products.find((p) => p.id === value);
+  const found = firstPage.find((p) => p.id === value);
   useEffect(() => {
     if (found) setPicked(found);
   }, [found]);
+  const selected = found ?? (picked?.id === value ? picked : undefined);
 
-  if (list.isSuccess && products.length === 0 && !search) {
+  if (first.isSuccess && firstPage.length === 0) {
     return (
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('label')}</span>
@@ -57,54 +49,37 @@ export function ProductPicker({
     );
   }
 
-  const selected = found ?? (picked?.id === value ? picked : undefined);
   return (
     <div className="flex flex-col gap-2">
-      <PickerField
-        label={t('label')}
-        dialogTitle={t('choose')}
-        placeholder={t('choose')}
-        closeLabel={t('close')}
-        value={value}
-        onChange={(id) => {
-          const product = products.find((p) => p.id === id);
-          if (product) setPicked(product);
-          onChange(id);
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold">{t('label')}</span>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-label={`${t('label')}: ${selected?.name ?? t('choose')}`}
+          className="flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] bg-surface px-3 py-1.5 text-left ring-1 ring-line ring-inset hover:ring-ink-muted/50 focus-visible:ring-2 focus-visible:ring-cyc focus-visible:outline-none"
+        >
+          {selected?.coverThumbUrl ? <img src={selected.coverThumbUrl} alt="" className="size-9 shrink-0 rounded-md object-cover" /> : null}
+          <span className={`min-w-0 flex-1 truncate text-[0.9375rem] ${selected ? '' : 'text-ink-muted'}`}>{selected?.name ?? t('choose')}</span>
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted" />
+        </button>
+      </div>
+      <ProductBrowser
+        open={open}
+        onClose={() => setOpen(false)}
+        mode="single"
+        isSelected={(id) => id === value}
+        onPick={(product) => {
+          setPicked(product);
+          onChange(product.id);
+          setOpen(false);
         }}
-        options={products.map(toOption)}
-        selectedOption={selected ? toOption(selected) : null}
-        emptyText={list.isSuccess ? t('noResults') : undefined}
-        toolbar={
-          <label className="relative flex items-center">
-            <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-ink-muted" />
-            <input
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t('searchPlaceholder')}
-              aria-label={t('search')}
-              className="h-10 w-full rounded-[var(--radius-control)] bg-surface pr-3 pl-9 text-sm ring-1 ring-line ring-inset focus-visible:ring-2 focus-visible:ring-cyc focus-visible:outline-none"
-            />
-          </label>
-        }
-        more={
-          list.hasNextPage ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="self-center"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              {list.isFetchingNextPage ? t('loading') : t('loadMore')}
-            </Button>
-          ) : null
-        }
-        footer={
-          <Link href="/products" className="text-sm font-medium text-cyc hover:underline">
-            {t('manage')}
-          </Link>
-        }
+        // Without a "no product" state the chosen product must stay; elsewhere removing it clears the field.
+        cannotDelete={(id) => (id === value && !onClear ? t('cannotDeleteChosen') : null)}
+        onDeleted={(ids) => {
+          if (value && ids.includes(value)) onClear?.();
+        }}
       />
       {selected || (value && onClear) ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -129,18 +104,11 @@ function HouseStyleStrip({ productId, colors }: { productId: string; colors: str
     <p className="flex items-center gap-2 text-xs text-ink-muted">
       <span aria-hidden className="flex">
         {colors.map((color, i) => (
-          <span
-            key={i}
-            className="-ml-1 size-4 rounded-full ring-2 ring-surface first:ml-0"
-            style={{ background: color }}
-          />
+          <span key={i} className="-ml-1 size-4 rounded-full ring-2 ring-surface first:ml-0" style={{ background: color }} />
         ))}
       </span>
       {t('houseStyle')} ·
-      <Link
-        href={`/products/${productId}#house-style`}
-        className="font-medium text-cyc hover:underline"
-      >
+      <Link href={`/products/${productId}#house-style`} className="font-medium text-cyc hover:underline">
         {t('editHouseStyle')}
       </Link>
     </p>

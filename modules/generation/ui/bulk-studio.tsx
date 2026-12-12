@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { cn } from '@ellie/ui';
 import { MAX_BULK_PER_PRODUCT, MAX_BULK_TOTAL } from '../contracts';
 import { BulkPostsStudio } from './bulk-posts';
+import type { ProductLine, RenderBulkProductPicker } from './bulk-types';
 import { BulkProgress } from './bulk-progress';
 import { PromptBar } from './prompt-bar';
 import {
@@ -19,14 +20,9 @@ import { useOfferProblem, type PriceContext } from './offer-fields';
 import { StudioWorkspace } from './studio-workspace';
 import { useCreateBulkGeneration } from './use-generation';
 
-export interface ProductLine {
-  productId: string;
-  count: number;
-}
-
 export interface BulkStudioProps {
   /** Multi-product picker from the products module, composed in by the page. */
-  renderProductPicker: (value: ProductLine[], onChange: (next: ProductLine[]) => void, maxPerProduct: number) => ReactNode;
+  renderProductPicker: RenderBulkProductPicker;
   /** Avatar picker from the avatars module (shown for person templates). */
   renderAvatarPicker?: RenderAvatarPicker;
 }
@@ -98,7 +94,7 @@ function BulkImagesStudio({ renderProductPicker, renderAvatarPicker, modeSwitch 
           {modeSwitch}
           <PanelField label={t('products')}>
             <p className="text-xs text-ink-muted">{t('productsHint', { max: MAX_BULK_PER_PRODUCT })}</p>
-            {renderProductPicker(lines, setLines, MAX_BULK_PER_PRODUCT)}
+            {renderProductPicker(lines, setLines, { perProduct: MAX_BULK_PER_PRODUCT, total: MAX_BULK_TOTAL })}
           </PanelField>
           <StudioSettingsFields settings={settings} price={price} renderAvatarPicker={renderAvatarPicker} />
         </>

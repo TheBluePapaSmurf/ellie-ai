@@ -127,13 +127,112 @@ export const UpdateProductInput = z.object({
 });
 export type UpdateProductInput = z.infer<typeof UpdateProductInput>;
 
+/** newest = newest first (default); name = name A–Z. */
+export const PRODUCT_SORTS = ['newest', 'name'] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
 export const ListProductsQuery = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  /** Part of the name, short name, brand or TikTok product id (case-insensitive). */
+  /**
+   * Words to find (case-insensitive): every word must be part of the name, short name, brand,
+   * short brand or TikTok product id.
+   */
   q: z.string().trim().max(100).optional(),
+  /** Only favourites ('true'); anything else = all products. */
+  favorite: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  /** Exactly this brand (as shown in the library). */
+  brand: z.string().trim().min(1).max(PRODUCT_BRAND_MAX).optional(),
+  /** Only products in this list of the user's. */
+  listId: z.uuid().optional(),
+  sort: z.enum(PRODUCT_SORTS).optional(),
 });
 export type ListProductsQuery = z.infer<typeof ListProductsQuery>;
+/** The filters as the browser keeps them (before they become query parameters). */
+export interface ProductFilters {
+  q?: string;
+  favorite?: boolean;
+  brand?: string;
+  listId?: string;
+  sort?: ProductSort;
+}
+
+/** Turns filters into the list endpoint's query parameters (empty values left out). */
+export function productFilterParams(filters: ProductFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  const q = filters.q?.trim();
+  if (q) params.set('q', q);
+  if (filters.favorite) params.set('favorite', 'true');
+  if (filters.brand) params.set('brand', filters.brand);
+  if (filters.listId) params.set('listId', filters.listId);
+  if (filters.sort && filters.sort !== 'newest') params.set('sort', filters.sort);
+  return params;
+}
+
+// ---- Bulk actions ----
+
+/** Most products one bulk action or list change may name. */
+export const MAX_BULK_PRODUCTS = 200;
+
+const productIds = z
+  .array(z.uuid())
+  .min(1, 'Choose at least one product')
+  .max(MAX_BULK_PRODUCTS, `Choose at most ${MAX_BULK_PRODUCTS} products at once`);
+
+export const BulkProductsInput = z.object({ productIds });
+export type BulkProductsInput = z.infer<typeof BulkProductsInput>;
+
+export const BulkFavoriteInput = z.object({ productIds, favorite: z.boolean() });
+export type BulkFavoriteInput = z.infer<typeof BulkFavoriteInput>;
+
+/** How many of the named products were changed (others weren't the user's or were already gone). */
+export interface BulkResultDto {
+  count: number;
+}
+
+/** A brand in the user's library with its number of live products. */
+export interface BrandCountDto {
+  brand: string;
+  count: number;
+}
+
+// ---- Personal product lists ("Sells well") ----
+
+export const PRODUCT_LISTS_API = '/api/product-lists';
+export const PRODUCT_LIST_NAME_MAX = 60;
+export const MAX_PRODUCT_LISTS = 50;
+export const MAX_LIST_PRODUCTS = 1000;
+
+const listName = z.string().trim().min(1, 'Give the list a name').max(PRODUCT_LIST_NAME_MAX, `Keep the name under ${PRODUCT_LIST_NAME_MAX} characters`);
+
+export const CreateProductListInput = z.object({
+  name: listName,
+  /** Products to put in the new list right away (e.g. the current selection). */
+  productIds: z.array(z.uuid()).max(MAX_BULK_PRODUCTS).default([]),
+});
+export type CreateProductListInput = z.infer<typeof CreateProductListInput>;
+
+export const RenameProductListInput = z.object({ name: listName });
+export type RenameProductListInput = z.infer<typeof RenameProductListInput>;
+
+export const ChangeListProductsInput = z
+  .object({
+    add: z.array(z.uuid()).max(MAX_BULK_PRODUCTS).default([]),
+    remove: z.array(z.uuid()).max(MAX_BULK_PRODUCTS).default([]),
+  })
+  .refine((v) => v.add.length > 0 || v.remove.length > 0, { message: 'Choose products to add or remove', path: ['add'] });
+export type ChangeListProductsInput = z.infer<typeof ChangeListProductsInput>;
+
+export interface ProductListDto {
+  id: string;
+  name: string;
+  /** Live products in the list. */
+  productCount: number;
+  updatedAt: string;
+}
 
 export interface ProductImageDto {
   id: string;
