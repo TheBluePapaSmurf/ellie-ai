@@ -80,7 +80,7 @@ export interface Block {
  * the body between them is focus too, so they become one rectangle. Side-by-side parts (the
  * close-up inset) stay apart.
  */
-function mergeColumns(focus: readonly Rect[]): Rect[] {
+export function mergeColumns(focus: readonly Rect[]): Rect[] {
   const out = focus.map((f) => ({ ...f }));
   for (let merged = true; merged; ) {
     merged = false;

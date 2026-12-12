@@ -3,7 +3,7 @@ import type { DbClient } from '@ellie/db';
 import type { MediaAssetReader, MediaAssetWriter } from '@ellie/mod-media/contracts';
 import { SafeAreaData, TypographyData, type PresetSource } from '@ellie/mod-prompt-library/contracts';
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
-import { EditDocument, hasContent, type EditDto, type OverlayApplier } from '../contracts';
+import { EditDocument, hasContent, type EditDto, type OverlayApplier, type PostOverlayResult } from '../contracts';
 import { carouselLayers } from '../domain/carousel-layers';
 import { postLayers } from '../domain/post-layers';
 import { FALLBACK_SAFE_AREA, defaultLayers, type TypographyStyle } from '../domain/default-layers';
@@ -81,9 +81,10 @@ export class EditorService implements OverlayApplier {
     if (layers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers });
   }
 
-  async applyPostOverlay(input: Parameters<OverlayApplier['applyPostOverlay']>[0]): Promise<void> {
-    const { layers, stickers } = postLayers(input.content, input.aspectRatio, input.palette, measureEm);
+  async applyPostOverlay(input: Parameters<OverlayApplier['applyPostOverlay']>[0]): Promise<PostOverlayResult> {
+    const { layers, stickers, coverage, covered, dropped } = postLayers(input.content, input.aspectRatio, input.palette, measureEm);
     if (layers.length > 0 || stickers.length > 0) await this.save(input.userId, input.assetId, { version: 1, layers, stickers });
+    return { coverage, covered, dropped };
   }
 
   /** The TikTok safe area for this aspect ratio (any platform as a fallback). */

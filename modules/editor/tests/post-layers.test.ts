@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EditDocument, POST_TEXT_LAYOUTS, TEXT_LAYOUT, type PostSlideContent, type TextLayer } from '../contracts';
 import { postLayers } from '../domain/post-layers';
+import { textCoverage } from '../domain/text-overlap';
+import { COVER_LIMIT, type FocusBox } from '../contracts';
 
 const RATIO = 9 / 16;
 /** Rough box of a laid-out layer (the estimate measure: 0.5–0.6 em per character). */
@@ -161,5 +163,76 @@ describe('postLayers', () => {
     expect(tall.y).toBeLessThan(0.8);
     expect(daily.y).toBeGreaterThan(tall.y + 0.05);
     expect(daily.y).toBeLessThan(0.9);
+  });
+  describe('never on a face or the product (Daily Drops, 3:4)', () => {
+    // Cases seen in real drops: a close selfie filling the frame, a product on a table, a person beside the product.
+    const selfie: FocusBox[] = [{ label: 'head', x: 0.18, y: 0.12, w: 0.64, h: 0.5 }];
+    const lamp: FocusBox[] = [{ label: 'product', x: 0.12, y: 0.42, w: 0.76, h: 0.46 }];
+    const all = (layout: PostSlideContent['layout'], texts: string[], focus: FocusBox[], extra: Partial<PostSlideContent> = {}) =>
+      postLayers({ layout, texts, swipeArrow: false, focus, ...extra }, '3:4');
+
+    it('yellow capitals go under the chin or above the head, not on the mouth', () => {
+      const out = all('yellow-caps', ['wdym you want to sit in the dark outside'], selfie);
+      expect(out.coverage!.head).toBeLessThanOrEqual(COVER_LIMIT);
+      expect(out.layers[0]!.text).toBe('WDYM YOU WANT TO SIT IN THE DARK OUTSIDE');
+    });
+
+    it('a top line moves off a face at the top of the frame', () => {
+      const out = all('top-outline', ['Waarom zegt niemand dit?', 'serieus'], [{ label: 'head', x: 0.2, y: 0.02, w: 0.6, h: 0.4 }]);
+      expect(out.coverage!.head).toBeLessThanOrEqual(COVER_LIMIT);
+    });
+
+    it('benefits stay beside or above a big product', () => {
+      const out = all('ad-benefits', ['Glazen schaal om alles helder te zien', 'Krachtig vermogen van 1700 Watt', 'Handig airfryen, braden en warmhouden'], lamp);
+      expect(out.coverage!.product).toBeLessThanOrEqual(COVER_LIMIT);
+    });
+
+    it('the call to action is left out rather than put on a product that fills the lower half', () => {
+      // Just under the 'large' size (a worn product may carry the button, a lantern on a table not).
+      const out = all('caption-outline', ['It literally expands into a full lantern'], [{ label: 'product', x: 0.12, y: 0.32, w: 0.76, h: 0.38 }, { label: 'product', x: 0.05, y: 0.7, w: 0.9, h: 0.2 }], { cta: 'Tap the shopping cart' });
+      expect(out.layers.some((l) => l.role === 'cta')).toBe(false);
+      expect(out.stickers.some((s) => s.id.startsWith('cta-arrow'))).toBe(false);
+      expect(out.coverage!.product).toBeLessThanOrEqual(COVER_LIMIT);
+    });
+
+    it('with no free spot at all, keeps the hook and picks the edge that covers the face least (the top of the forehead)', () => {
+      const filled: FocusBox[] = [{ label: 'head', x: 0.05, y: 0.08, w: 0.9, h: 0.5 }, { label: 'product', x: 0.05, y: 0.6, w: 0.9, h: 0.28 }];
+      const texts = ['Mijn reactie als hij snapt dat echte bloemen na 3 dagen doodgaan', 'Swipe voor de slimste oplossing'];
+      const out = all('caption-bottom', texts, filled);
+      expect(out.layers.map((l) => l.text)).toEqual([texts[0]]);
+      expect(out.dropped).toBe(1);
+      // The face weighs heaviest: only its top edge (hair, forehead), never the eyes or mouth; the product stays free.
+      expect(out.coverage!.head).toBeLessThan(0.1);
+      expect(out.coverage!.product).toBe(0);
+      expect(out.layers[0]!.y).toBeLessThan(0.12);
+    });
+
+    it('leaves the button out when it took the only spot the caption had beside a big face', () => {
+      // Seen in a real drop: head fills the top half, a small product below it on the right, the free strip low on the left.
+      const focus: FocusBox[] = [{ label: 'head', x: 0, y: 0, w: 0.77, h: 0.54 }, { label: 'product', x: 0.43, y: 0.43, w: 0.21, h: 0.26 }];
+      const out = all('caption-outline', ['Wanneer je badkamer eindelijk naar spa ruikt'], focus, { cta: 'Tik snel op het winkelmandje' });
+      expect(out.coverage!.product).toBeLessThanOrEqual(COVER_LIMIT);
+      expect(out.coverage!.head).toBeLessThanOrEqual(COVER_LIMIT);
+    });
+
+    it('reports nothing without a measurement, and the coverage of what it placed with one', () => {
+      expect(postLayers({ layout: 'caption-bottom', texts: ['Hoi'], swipeArrow: false }, '3:4').coverage).toBeNull();
+      const out = all('caption-bottom', ['Toen ik dit zag wist ik het meteen'], [{ label: 'product', x: 0.3, y: 0.5, w: 0.4, h: 0.3 }]);
+      expect(out.coverage).toEqual({ head: 0, product: 0, largeProduct: 0 });
+      expect(out.covered).toBe(false);
+      expect(out.dropped).toBe(0);
+    });
+  });
+});
+
+describe('textCoverage', () => {
+  const layer = { id: 't', role: 'custom', text: 'abcdefghij', x: 0.5, y: 0.5, width: 0.9, align: 'center', font: 'sans', weight: 700, size: 0.05, color: '#fff', background: null, shadow: false } as TextLayer;
+
+  it('is the share of the most covered face or product; insets count as product, other parts not at all', () => {
+    // estimate: 10 chars × 0.5 em × 0.05 / (3/4) ≈ 0.333 wide, 0.05 × lineHeight high, centred on 0.5.
+    const c = textCoverage([layer], [{ label: 'head', x: 0.4, y: 0.4, w: 0.2, h: 0.2 }, { label: 'inset', x: 0, y: 0, w: 0.1, h: 0.1 }, { label: 'other', x: 0.3, y: 0.45, w: 0.4, h: 0.1 }], 3 / 4, (t) => t.length * 0.5);
+    expect(c.head).toBeGreaterThan(0.2);
+    expect(c.head).toBeLessThan(0.5);
+    expect(c.product).toBe(0);
   });
 });

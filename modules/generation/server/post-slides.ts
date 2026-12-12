@@ -1,4 +1,4 @@
-import type { ChatItem, ChatLayer, OverlayApplier, PostTextLayout } from '@ellie/mod-editor/contracts';
+import type { ChatItem, ChatLayer, FocusBox, OverlayApplier, PostSlideContent, PostTextLayout } from '@ellie/mod-editor/contracts';
 import { CHAT_UI_WORDS, chatPhotoMessage, type PostOverlay } from '@ellie/mod-prompt-engine/contracts';
 import type { PostOverlayApplier, PostSlideRenderer } from '../contracts';
 
@@ -25,25 +25,30 @@ export class EditorPostSlides implements PostSlideRenderer, PostOverlayApplier {
     return { mimeType: 'image/png', data: await this.drawChat(layer, input.width, input.height, input.photo) };
   }
 
-  async applyPostOverlay(input: Parameters<PostOverlayApplier['applyPostOverlay']>[0]): Promise<void> {
+  async applyPostOverlay(input: Parameters<PostOverlayApplier['applyPostOverlay']>[0]): ReturnType<PostOverlayApplier['applyPostOverlay']> {
     const { overlay } = input;
-    if (overlay.layout === 'chat') return;
-    await this.overlay.applyPostOverlay({
+    if (overlay.layout === 'chat') return null;
+    return this.overlay.applyPostOverlay({
       userId: input.userId,
       assetId: input.assetId,
       aspectRatio: input.aspectRatio,
-      content: {
-        layout: overlay.layout as PostTextLayout,
-        texts: overlay.texts,
-        ...(overlay.icons?.length ? { icons: overlay.icons } : {}),
-        ...(overlay.cta ? { cta: overlay.cta } : {}),
-        swipeArrow: overlay.swipeArrow,
-        ...(overlay.offer ? { offer: overlay.offer } : {}),
-        ...(input.focus?.length ? { focus: input.focus } : {}),
-      },
+      content: postSlideContent(overlay, input.focus),
       ...(input.palette ? { palette: input.palette } : {}),
     });
   }
+}
+
+/** The editor's content for an image slide's copy (also used by `pnpm posts:overlap` to lay out stored slides again). */
+export function postSlideContent(overlay: PostOverlay, focus?: readonly FocusBox[]): PostSlideContent {
+  return {
+    layout: overlay.layout as PostTextLayout,
+    texts: overlay.texts,
+    ...(overlay.icons?.length ? { icons: overlay.icons } : {}),
+    ...(overlay.cta ? { cta: overlay.cta } : {}),
+    swipeArrow: overlay.swipeArrow,
+    ...(overlay.offer ? { offer: overlay.offer } : {}),
+    ...(focus?.length ? { focus: [...focus] } : {}),
+  };
 }
 
 /**

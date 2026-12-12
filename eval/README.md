@@ -40,3 +40,17 @@ pnpm copy:compare --a=v1 --b=v2
 - Runs resume like `quality:eval` (`--force` runs cases again). Results: `eval/runs/copy-<label>.json`.
 - Testing a change to the principles or the checks? Make the baseline from the previous commit (git worktree), same as for engine changes.
 - Score per case: carousel = hook (does slide 1 make you swipe), flow (each slide earns the next), concrete and believable, overall; headlines = hook, concrete and believable, overall. "Reveal" also shows the automatic review notes per side (scored with the CURRENT checks for both runs, lower is better) and how many calls each case took. The notes are a hint, the blind votes decide.
+
+## Post text on faces and products (`posts:overlap`)
+
+How often the text Ellie sets on a post slide lies on a face or the product, measured on slides that were really made (Studio posts and Daily Drops). Phase 0 of `docs/research/daily-image-quality-plan.md`.
+
+```powershell
+pnpm posts:overlap --dry-run --days=30
+pnpm posts:overlap --label=before --days=30 --limit=100
+```
+
+- Per slide it measures the focus on the original, text-free image with the app's FocusFinder (first text model; a fraction of a cent per slide, cached in `runs/post-overlap-focus.json`, so later runs are free) and compares the text as it was stored with what the CURRENT layout (`postLayers`) sets on the same image. No images are generated and nothing is changed.
+- Covered = text over more than 5% of a face or a normal-sized product (`COVER_LIMIT`). A product box larger than 30% of the image (clothing being worn, a product filling the frame) is counted apart with a 25% limit: text on a shirt under the chin is what creators do.
+- Output: `runs/post-overlap-<label>.json` and an HTML sheet with the boxes drawn (red = face, blue = product, dashed = large product, yellow = text). The images are signed links: locally the sheet needs the storage emulator running.
+- `--purpose=daily` or `content` limits the slides; `--days`, `--limit` the window.

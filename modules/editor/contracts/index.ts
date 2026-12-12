@@ -154,7 +154,37 @@ export interface OverlayApplier {
     palette?: BrandPalette;
   }): Promise<void>;
   /** A post-template slide's copy, laid out per layout (domain/post-layers.ts). */
-  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; content: PostSlideContent; palette?: BrandPalette }): Promise<void>;
+  applyPostOverlay(input: { userId: string; assetId: string; aspectRatio: string; content: PostSlideContent; palette?: BrandPalette }): Promise<PostOverlayResult>;
+}
+
+/**
+ * How much of the photo's faces and product the overlay text covers: per kind, the largest share
+ * (0–1) of one measured box under text. Close-up insets count as the product. A product box larger
+ * than `LARGE_FOCUS` of the image (clothing being worn, a product filling the frame) counts apart:
+ * text may sit on part of it, as creators put text on a shirt under the chin.
+ */
+export interface TextCoverage {
+  head: number;
+  product: number;
+  largeProduct: number;
+}
+
+/** A product box from this share of the image area on is "large" (see TextCoverage). */
+export const LARGE_FOCUS = 0.3;
+/** Text may cover up to this share of a large product box. */
+export const LARGE_COVER_LIMIT = 0.25;
+
+/** A face or the product counts as covered from this share on (an edge of a letter box is fine). */
+export const COVER_LIMIT = 0.05;
+
+/**
+ * What a post overlay left on the photo: coverage (null = focus not measured), whether that is
+ * more than allowed somewhere (`covered`), and texts left out to keep faces and the product free.
+ */
+export interface PostOverlayResult {
+  coverage: TextCoverage | null;
+  covered: boolean;
+  dropped: number;
 }
 
 /**
