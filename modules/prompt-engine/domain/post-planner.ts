@@ -60,7 +60,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.9.0';
+  readonly version = 'post-planner-1.10.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -72,7 +72,7 @@ export class PostPlannerV1 implements PostPlanner {
         '- Slide 1 is de hook. Die wekt nieuwsgierigheid, zodat mensen verder swipen.',
         '- Daarna komt het product duidelijk en mooi in beeld, uiterlijk op de laatste slide.',
         '- De slides vormen samen één verhaallijn. Elke slide reageert op de vorige.',
-        '- De laatste slide eindigt met een oproep in het veld "oproep" (maximaal 6 woorden) die mensen naar het winkelmandje stuurt, zoals "Klik op het winkelmandje 🛒" of "Tik snel op het winkelmandje". Het winkelmandje is de belangrijkste klik: noem het altijd, nooit "shop hier" of "scoor jouw ...". Ellie zet er pijlen naar beneden bij.',
+        '- De laatste slide eindigt met een oproep in het veld "oproep" (maximaal 6 woorden) die mensen naar het winkelmandje stuurt, zoals "Klik op het winkelmandje 🛒" of "Tik snel op het winkelmandje". Het winkelmandje is de belangrijkste klik: noem het altijd, nooit "shop hier" of "scoor jouw ...". Ellie zet het als gewone tekst op de slide en zet er zelf 👇👇 achter, dus schrijf geen pijlen.',
       ].join('\n'),
       [
         'TEKST',
@@ -233,7 +233,9 @@ function textRule(shape: PostSlideShape, choice: PostChoice): string {
     case 'corner-label':
       return `"tekst" = ${count} item; Ellie zet een eventuele aanbieding zelf in een label in de hoek`;
     default:
-      return `"tekst" = ${count} tekstvlakken`;
+      return limits.max >= 2
+        ? `"tekst" = ${count} tekstvlakken: de eerste is de tekst, een eventuele tweede is een korte toevoeging die Ellie kleiner eronder zet`
+        : `"tekst" = ${count} tekstvlakken`;
   }
 }
 

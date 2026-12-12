@@ -23,7 +23,7 @@ export const editorMessages = {
     fields: {
       text: 'Text',
       font: 'Font',
-      fonts: { display: 'Bold display', sans: 'Clean sans' },
+      fonts: { display: 'Bold display', sans: 'Clean sans', tiktok: 'TikTok style' },
       weight: 'Weight',
       size: 'Size',
       width: 'Box width',
