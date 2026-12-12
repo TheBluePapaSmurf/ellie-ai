@@ -7,6 +7,7 @@ import { assertModelSupports, supportsReferenceRole, type Delivery, type ModelSo
 import {
   formatOffer,
   postSlideShapes,
+  seasonFor,
   seededChoiceRng,
   splitPostCaption,
   type AvatarSnapshot,
@@ -614,6 +615,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     position: { index: number; variation: { index: number; seed: string } },
   ) {
     const { product, avatar, settings, carousel, chat, post } = ctx;
+    // Post photos follow the season of the day the job is made (Christmas lights in December).
+    const season = post ? seasonFor(new Date()) : null;
     const blocked = carousel ? startsBlocked(position.index, carousel.chained) : post ? postSlideWaits(post, position.index, Boolean(avatar)) : false;
     const avatarSnapshot: AvatarSnapshot | null = avatar
       ? {
@@ -658,6 +661,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
                 index: position.index,
                 language: post.planned.language,
                 seed: ctx.jobId,
+                ...(season ? { season } : {}),
                 ...(post.planned.offer ? { offer: post.planned.offer } : {}),
                 ...(blocked ? { slideOneRef: CAROUSEL_SLIDE_ONE_REF } : {}),
               },

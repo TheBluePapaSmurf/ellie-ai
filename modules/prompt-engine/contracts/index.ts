@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.24.0';
+export const ENGINE_VERSION = '1.28.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -396,7 +396,17 @@ export interface PromptInput {
    * index), the post's language, an optional offer, the placeholder for slide 1's image (chained
    * slides; replaced when slide 1 is done) and a seed for small random picks (chat name, theme).
    */
-  post?: { plan: PostPlan; choice: PostChoice; index: number; language: CarouselLanguage; offer?: Offer; slideOneRef?: string; seed: string };
+  post?: {
+    plan: PostPlan;
+    choice: PostChoice;
+    index: number;
+    language: CarouselLanguage;
+    offer?: Offer;
+    slideOneRef?: string;
+    seed: string;
+    /** The season on the day the job was made (`seasonFor`); absent = none. */
+    season?: PostSeason;
+  };
   /** Position in a batch (0 = first). Same seed + index ⇒ same prompt. */
   variation?: { index: number; seed: string };
 }
@@ -437,6 +447,16 @@ export interface PromptSpec {
   rendered?: 'chat';
 }
 
+/**
+ * Where a post slide's text goes, chosen BEFORE the image is made (domain/post-text-spot.ts): the
+ * image prompt composes the photo with that part calm and empty, and the editor tries it first.
+ * As TikTok creators shoot it: headroom above a product or head (`top`), plain clothing under the
+ * chin of a close selfie (`under-chin`), an empty half beside a person (`left`/`right`), or a calm
+ * floor or table in the lower part (`bottom`).
+ */
+export const POST_TEXT_SPOTS = ['top', 'under-chin', 'left', 'right', 'bottom'] as const;
+export type PostTextSpot = (typeof POST_TEXT_SPOTS)[number];
+
 /** What Ellie's editor sets on a post slide (texts, icons, call to action, arrows, offer label, chat screen). */
 export interface PostOverlay {
   templateId: PostTemplateId;
@@ -448,6 +468,8 @@ export interface PostOverlay {
   swipeArrow: boolean;
   /** The resolved offer (corner label), only where the layout shows it. */
   offer?: OverlayText;
+  /** Where the image keeps room for the text (absent: layouts with fixed places, and posts made before 1.25.0). */
+  spot?: PostTextSpot;
   language: CarouselLanguage;
   /** Chat slides: the screen Ellie draws. */
   chat?: { messages: PostChatMessage[]; contactName: string; theme: 'light' | 'dark'; time: string; battery: number };
@@ -743,6 +765,31 @@ export function shotsFor(audience: ProductAudience | null | undefined): readonly
   return PRODUCT_SHOTS;
 }
 
+/**
+ * Underwear and swimwear: never shown worn on a post (a close-up of a worn bra or bikini is
+ * suggestive, see CONTENT_RULES_IMAGE), so `choosePost` makes the shot "display". Matched on whole
+ * words of the shop title, so "bikinilijn" (a shaver) or "anti-slip" don't count.
+ */
+const INTIMATE_WEAR = [
+  'bh', "bh's", 'beha', 'bra', 'bras', 'bralette', 'lingerie', 'ondergoed', 'onderbroek', 'onderbroeken', 'slipje', 'slipjes',
+  'boxershort', 'boxershorts', 'panties', 'thong', 'underwear', 'briefs', 'bikini', "bikini's", 'bikinis', 'badpak', 'badpakken',
+  'zwembroek', 'zwembroeken', 'zwemkleding', 'badmode', 'swimsuit', 'swimwear', 'unterwäsche', 'badeanzug', 'soutien-gorge', 'shapewear',
+] as const;
+const INTIMATE_PATTERN = new RegExp(`(^|[^\\p{L}'])(${INTIMATE_WEAR.join('|')})(?=$|[^\\p{L}'])`, 'iu');
+
+/** Is this underwear or swimwear (by its shop title)? Only the first 160 characters of a description count. */
+export function isIntimateWear(product: { name: string; description?: string | null }): boolean {
+  return INTIMATE_PATTERN.test(product.name) || INTIMATE_PATTERN.test((product.description ?? '').slice(0, 160));
+}
+
+/** A season that changes how post photos look (lights, decorations). */
+export type PostSeason = 'christmas';
+
+/** The season of a day (UTC): 1–26 December is Christmas; the rest of the year has none. */
+export function seasonFor(date: Date): PostSeason | null {
+  return date.getUTCMonth() === 11 && date.getUTCDate() <= 26 ? 'christmas' : null;
+}
+
 /** WhatsApp template: variant A = chat + product (2 slides), B = moment + chat + product (3 slides). */
 export type PostVariant = 'A' | 'B';
 
@@ -986,6 +1033,8 @@ export interface PostChoice {
   audience?: ProductAudience | null;
   /** The hook's story angle (absent/null = the template's own concept, or a post from before angles). */
   angle?: PostAngle | null;
+  /** Underwear or swimwear (`isIntimateWear`): the shot is "display" and nobody wears it on any slide. */
+  intimate?: boolean;
 }
 
 /**
@@ -996,6 +1045,7 @@ export interface PostChoice {
  * - slides: 2 or 3 (a user choice wins);
  * - WhatsApp: variant A for 2 slides, B for 3;
  * - product shot: a woman or a man only when the product's audience allows it (a user choice wins);
+ *   underwear and swimwear (`intimate`) are always "display", whatever was asked;
  * - angle: among the angles the template fits (`TEMPLATE_ANGLES`, weighted by `ANGLE_WEIGHTS`),
  *   never the product's previous angle when another fits; a user choice wins when the template
  *   fits it. Drawn last, so the other choices for a seed stay what they were before angles.
@@ -1005,6 +1055,7 @@ export function choosePost(input: {
   previous?: PostTemplateId | string | null;
   previousAngle?: PostAngle | string | null;
   audience?: ProductAudience | null;
+  intimate?: boolean;
   requested?: { templateId?: PostTemplateId | null; slideCount?: PostSlideCount | null; productShot?: ProductShot | null; angle?: PostAngle | null };
   rng: () => number;
 }): PostChoice {
@@ -1020,7 +1071,9 @@ export function choosePost(input: {
     templateId = pick(fresh.length > 0 ? fresh : pool);
   }
   const slideCount: PostSlideCount = input.requested?.slideCount ?? (input.rng() < 0.5 ? 2 : 3);
-  const productShot = input.requested?.productShot ?? pick(shotsFor(input.audience));
+  // Drawn as before (same rng use), then overridden: underwear and swimwear are never worn on a post.
+  const shot = input.requested?.productShot ?? pick(shotsFor(input.audience));
+  const productShot: ProductShot = input.intimate ? 'display' : shot;
   const angle = chooseAngle(templateId, input.requested?.angle ?? null, input.previousAngle ?? null, input.rng);
   return {
     templateId,
@@ -1029,6 +1082,7 @@ export function choosePost(input: {
     variant: templateId === 'whatsapp' ? (slideCount === 2 ? 'A' : 'B') : null,
     ...(input.audience ? { audience: input.audience } : {}),
     angle,
+    ...(input.intimate ? { intimate: true } : {}),
   };
 }
 

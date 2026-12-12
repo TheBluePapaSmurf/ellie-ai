@@ -7,6 +7,7 @@ import {
   POST_TEMPLATE_IDS,
   RECENT_HOOKS,
   choosePost,
+  isIntimateWear,
   formatOffer,
   formatPrice,
   postLanguage,
@@ -116,6 +117,7 @@ export class PostPlanning {
       previous: previous?.templateId ?? null,
       previousAngle: previous?.angle ?? null,
       audience: product.audience ?? null,
+      intimate: isIntimateWear(product),
       requested: { templateId: request.templateId ?? null, slideCount: request.slideCount ?? null, productShot: request.productShot ?? null, angle: request.angle ?? null },
       rng: request.rng ?? Math.random,
     });

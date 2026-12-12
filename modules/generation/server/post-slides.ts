@@ -47,6 +47,7 @@ export function postSlideContent(overlay: PostOverlay, focus?: readonly FocusBox
     ...(overlay.cta ? { cta: overlay.cta } : {}),
     swipeArrow: overlay.swipeArrow,
     ...(overlay.offer ? { offer: overlay.offer } : {}),
+    ...(overlay.spot ? { spot: overlay.spot } : {}),
     ...(focus?.length ? { focus: [...focus] } : {}),
   };
 }

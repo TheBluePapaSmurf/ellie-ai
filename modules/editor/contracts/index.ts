@@ -13,6 +13,8 @@ export * from './chat';
 export const FONT_FAMILIES = {
   display: 'Bricolage Grotesque',
   sans: 'Instrument Sans',
+  /** TikTok's own typeface (SIL OFL 1.1): the text on post slides, like creators' text in the app. */
+  tiktok: 'TikTok Sans',
 } as const;
 export type FontFamilyKey = keyof typeof FONT_FAMILIES;
 
@@ -34,7 +36,7 @@ export const TextLayer = z.object({
   y: z.number().min(0).max(1),
   /** Maximum box width as a fraction of the image width; text wraps within it. */
   width: z.number().min(0.1).max(1),
-  font: z.enum(['display', 'sans']),
+  font: z.enum(['display', 'sans', 'tiktok']),
   weight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]),
   /** Font size as a fraction of the image height. */
   size: z.number().min(0.015).max(0.2),
@@ -218,7 +220,12 @@ export interface PostSlideContent {
   offer?: OverlayContent;
   /** Parts of the photo text must not cover (as for carousel slides). */
   focus?: FocusBox[];
+  /** Where the image was composed with room for the text (prompt-engine `PostTextSpot`): tried first. */
+  spot?: PostTextSpot;
 }
+
+/** Same names as prompt-engine `POST_TEXT_SPOTS` (the editor doesn't depend on the prompt engine). */
+export type PostTextSpot = 'top' | 'under-chin' | 'left' | 'right' | 'bottom';
 
 /**
  * A carousel slide's copy, per slide role (same shape as prompt-engine `SlideOverlay`; the offer
