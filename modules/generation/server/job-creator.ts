@@ -205,7 +205,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   }
 
   /** A WhatsApp-style chat screenshot of an approved conversation; `count` versions of it. */
-  async createChat(userId: string, input: CreateChatInput, options: { id?: string; purpose?: GenerationPurpose } = {}): Promise<GenerationJobDto> {
+  async createChat(userId: string, input: CreateChatInput, options: { id?: string; purpose?: GenerationPurpose; delivery?: Delivery } = {}): Promise<GenerationJobDto> {
     const model = await this.models.get(input.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
     });
@@ -224,6 +224,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       },
       lines: [{ productId: input.productId, count: input.count }],
       avatar: null,
+      ...(options.delivery ? { delivery: options.delivery } : {}),
       chat: { script: input.script, ...(input.offer ? { offer: input.offer } : {}) },
     });
   }
@@ -325,6 +326,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         templateId: request.templateId,
         ...(request.avatarId ? { avatarId: request.avatarId } : {}),
         ...(request.offer ? { offer: request.offer } : {}),
+        ...(request.delivery ? { delivery: request.delivery } : {}),
         rng: seededChoiceRng(request.seed),
       },
       { id: request.jobId, purpose: 'daily' },
@@ -386,6 +388,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         return { productId, count: 1, ...(headline ? { headline } : {}) };
       }),
       avatar,
+      ...(request.delivery ? { delivery: request.delivery } : {}),
     });
     return { jobId: job.id, creditCost: job.creditCost };
   }
@@ -410,7 +413,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         plan,
         modelKey: model.key,
         aspectRatio: aspectRatioFor(model, DAILY_ASPECT_RATIO),
-        delivery: 'direct',
+        delivery: request.delivery ?? 'direct',
         // Automatic posts: the image model paints the slide copy (no overlay step).
         textMode: 'in-model',
         ...(avatarId ? { avatarId } : {}),
@@ -432,7 +435,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const job = await this.createChat(
       request.userId,
       { productId: request.productId, script, modelKey: model.key, aspectRatio: aspectRatioFor(model, DAILY_CHAT_ASPECT_RATIO), count: 1, ...offer },
-      { id: request.jobId, purpose: 'daily' },
+      { id: request.jobId, purpose: 'daily', ...(request.delivery ? { delivery: request.delivery } : {}) },
     );
     return { jobId: job.id, creditCost: job.creditCost };
   }

@@ -46,6 +46,12 @@ export const dailyMessages = {
         hour: 'Ellie starts the drop at this hour.',
         extension: 'Right after midnight (or when you open Chrome), the extension first checks your showcase for new or changed products, then starts the drop. Chrome off all day = no drop that day.',
       },
+      delivery: 'Speed',
+      deliveryOptions: { batch: 'Economy (about half the price)', direct: 'Fast' },
+      deliveryHint: {
+        batch: 'Same images at about half the cost. Usually ready within minutes to a few hours; an image that isn’t there after 4 hours is made the fast way at no extra cost to you.',
+        direct: 'Every image is made right away, at the full price.',
+      },
       model: 'Model',
       language: 'Language of captions and price text',
       languages: { nl: 'Dutch', en: 'English', de: 'German', fr: 'French' },

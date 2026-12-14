@@ -88,6 +88,11 @@ export interface ProviderAdapter {
   submitBatch?(request: ImageGenerationRequest, context?: Pick<GenerationCallContext, 'signal'>): Promise<{ batchId: string }>;
   /** Never throws for a finished batch: its failure comes back as `{ state: 'failed' }`. */
   pollBatch?(batchId: string, context?: Pick<GenerationCallContext, 'signal'>): Promise<BatchPoll>;
+  /**
+   * Asks the provider to stop a batch that takes too long. Not instant and not certain: keep
+   * polling, which then reports either the result (it ran after all, and is billed) or a failure.
+   */
+  cancelBatch?(batchId: string, context?: Pick<GenerationCallContext, 'signal'>): Promise<void>;
 }
 
 /** True when the adapter can run requests through the provider's batch API. */

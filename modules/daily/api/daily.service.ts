@@ -60,6 +60,7 @@ export class DailyService {
         avatarId: row.avatarId,
         templates: row.templates.filter((t): t is DailyScheduleDto['templates'][number] => (DAILY_TEMPLATES as readonly string[]).includes(t)),
         startBy: row.startBy === 'extension' ? 'extension' : 'hour',
+        delivery: row.delivery === 'direct' ? 'direct' : 'batch',
       };
     }
     const [model] = await this.models.list({ capability: 'image' });
@@ -74,6 +75,7 @@ export class DailyService {
       avatarId: null,
       templates: [...DAILY_TEMPLATES],
       startBy: 'hour',
+      delivery: 'batch',
     };
   }
 

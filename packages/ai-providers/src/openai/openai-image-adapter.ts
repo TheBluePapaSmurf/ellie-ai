@@ -137,13 +137,33 @@ export class OpenAIImageAdapter implements ProviderAdapter {
           return failed('invalid_request', batch.errors?.data?.[0]?.message ?? 'OpenAI rejected the batch');
         case 'expired':
           return failed('unavailable', 'OpenAI did not finish the batch within 24 hours');
-        case 'cancelled':
+        case 'cancelled': {
+          // A cancelled batch keeps what it had already finished (and billed): use it.
+          if (batch.output_file_id) {
+            const text = await (await this.client.files.content(batch.output_file_id, { signal: context?.signal })).text();
+            const done = text.trim() ? parseBatchLine(text) : null;
+            if (done?.state === 'succeeded') {
+              void this.cleanUp([batch.input_file_id, batch.output_file_id, batch.error_file_id]);
+              return done;
+            }
+          }
+          void this.cleanUp([batch.input_file_id, batch.output_file_id, batch.error_file_id]);
           return failed('unavailable', 'The OpenAI batch was cancelled');
+        }
         default:
           return { state: 'pending' };
       }
     } catch (error) {
       // Polling failed (network, 5xx): the batch itself is unaffected, the caller polls again.
+      throw toProviderError(error, false);
+    }
+  }
+
+  /** OpenAI stops the batch within about 10 minutes ("cancelling" → "cancelled"); polls report the outcome. */
+  async cancelBatch(batchId: string, context?: Pick<GenerationCallContext, 'signal'>): Promise<void> {
+    try {
+      await this.client.batches.cancel(batchId, { signal: context?.signal });
+    } catch (error) {
       throw toProviderError(error, false);
     }
   }

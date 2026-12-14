@@ -283,7 +283,12 @@ describe.runIf(RUN)('daily drops (PostgreSQL)', () => {
     }
     expect(run.creditTenths).toBeGreaterThan(0);
 
-    for (const item of await db.generationItem.findMany({ where: { userId: user, status: 'queued' }, select: { id: true } })) await processor.process(item.id);
+    // Economy is the default: every image goes to the provider as a batch request, and a poll stores it.
+    expect(await db.generationItem.count({ where: { userId: user, delivery: 'direct' } })).toBe(0);
+    for (const item of await db.generationItem.findMany({ where: { userId: user, status: 'queued' }, select: { id: true } })) {
+      await processor.process(item.id);
+      await processor.process(item.id);
+    }
     const assets = await db.mediaAsset.findMany({ where: { userId: user }, select: { kind: true } });
     expect(assets.length).toBeGreaterThan(0);
     expect(assets.every((a) => a.kind === 'daily')).toBe(true);

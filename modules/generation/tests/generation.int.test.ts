@@ -23,7 +23,7 @@ import { createLogger } from '@ellie/observability';
 import { EditorService } from '@ellie/mod-editor/server';
 import { GenerationService } from '../api/generation.service';
 import type { AvatarSource, CreateCarouselInput, CreateGenerationInput } from '../contracts';
-import { GenerationProcessor } from '../server/generation-processor';
+import { DAILY_BATCH_MAX_WAIT_MS, GenerationProcessor } from '../server/generation-processor';
 import { JobViews } from '../server/job-views';
 import { PrismaGenerationStats } from '../server/generation-stats';
 
@@ -550,6 +550,32 @@ describe.runIf(RUN)('generation pipeline (PostgreSQL)', () => {
       const retry = await item(id);
       expect(retry.status).toBe('queued');
       expect(retry.delivery).toBe('direct');
+      await processor.process(id);
+      expect((await item(id)).status).toBe('succeeded');
+      const attempts = await db.generationAttempt.findMany({ where: { itemId: id }, orderBy: { attemptNo: 'asc' } });
+      expect(attempts.map((a) => [a.outcome, a.providerRequestId?.startsWith('fake_batch_')])).toEqual([
+        ['failed', true],
+        ['succeeded', false],
+      ]);
+    });
+
+    it('a Daily Drop batch that takes too long is cancelled and generated directly', async () => {
+      const user = newUser();
+      const { service, processor } = setup(new FakeImageAdapter({ batchLatencyMs: 60_000 }));
+      const job = await service.createBulk(user, bulk(1));
+      const id = job.items[0]!.id;
+      await db.generationJob.update({ where: { id: job.id }, data: { purpose: 'daily' } });
+      await processor.process(id); // submit
+
+      await processor.process(id); // within the limit: just another poll
+      expect((await item(id)).status).toBe('provider_pending');
+
+      await db.generationItem.update({ where: { id }, data: { batchSubmittedAt: new Date(Date.now() - DAILY_BATCH_MAX_WAIT_MS - 60_000) } });
+      await processor.process(id); // over the limit: the provider is asked to cancel, polling goes on
+      expect((await item(id)).status).toBe('provider_pending');
+
+      await processor.process(id); // the provider reports it cancelled → direct
+      expect(await item(id)).toMatchObject({ status: 'queued', delivery: 'direct' });
       await processor.process(id);
       expect((await item(id)).status).toBe('succeeded');
       const attempts = await db.generationAttempt.findMany({ where: { itemId: id }, orderBy: { attemptNo: 'asc' } });

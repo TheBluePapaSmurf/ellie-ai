@@ -82,6 +82,13 @@ export class FakeImageAdapter implements ProviderAdapter {
     return batch.error ? { state: 'failed', error: batch.error } : { state: 'succeeded', result: batch.result! };
   }
 
+  /** A batch that isn't ready yet is stopped (its next poll fails as `unavailable`); a ready one keeps its result. */
+  async cancelBatch(batchId: string): Promise<void> {
+    const batch = this.batches.get(batchId);
+    if (!batch || Date.now() >= batch.readyAt) return;
+    this.batches.set(batchId, { readyAt: 0, error: new ProviderError('fake', 'unavailable', 'The batch was cancelled') });
+  }
+
   private failIfScheduled(): void {
     if (this.failuresLeft > 0 && this.options.failNext) {
       this.failuresLeft--;

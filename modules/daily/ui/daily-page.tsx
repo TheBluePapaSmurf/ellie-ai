@@ -99,6 +99,7 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
     avatarId: initial.avatarId,
     templates: initial.templates,
     startBy: initial.startBy,
+    delivery: initial.delivery,
   }));
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -158,6 +159,13 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
           <select className={selectClass} value={form.runHour} disabled={form.startBy === 'extension'} onChange={(e) => set('runHour', Number(e.target.value))}>
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('settings.delivery')} hint={t(`settings.deliveryHint.${form.delivery ?? 'batch'}`)}>
+          <select className={selectClass} value={form.delivery ?? 'batch'} onChange={(e) => set('delivery', e.target.value as 'batch' | 'direct')}>
+            {(['batch', 'direct'] as const).map((key) => (
+              <option key={key} value={key}>{t(`settings.deliveryOptions.${key}`)}</option>
             ))}
           </select>
         </Field>

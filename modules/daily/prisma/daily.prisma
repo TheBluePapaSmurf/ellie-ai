@@ -22,6 +22,8 @@ model DailySchedule {
   /// hour: the drop starts at runHour (worker tick). extension: the Chrome extension starts it after
   /// it checked the showcase; the tick leaves it alone (extension off = no drop that day).
   startBy      String    @default("hour") @map("start_by")
+  /// batch: the provider's batch prices (about half; ready minutes to a few hours later). direct: at once.
+  delivery     String    @default("batch")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
