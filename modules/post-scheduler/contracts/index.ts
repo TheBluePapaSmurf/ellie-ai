@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 export * from './extension';
 
+/** Sent by extensions from 0.6.1 on; absent = an older one. */
+const ExtensionVersion = z.string().trim().max(20).optional();
+/** TikTok’s own description limit: what the extension saw in the field is never longer. */
+const DESCRIPTION_SEEN_MAX = 4000;
+
 export const TaskResultInput = z.discriminatedUnion('outcome', [
   /** Scheduled in TikTok Studio. */
   /** Scheduled in TikTok Studio, or saved there as a draft (no product link found). */
@@ -12,11 +17,13 @@ export const TaskResultInput = z.discriminatedUnion('outcome', [
     savedAs: z.enum(['scheduled', 'draft']).default('scheduled'),
     music: z.string().trim().max(200).nullish(),
     musicProblem: z.string().trim().max(300).nullish(),
+    description: z.string().max(DESCRIPTION_SEEN_MAX).nullish(),
+    extensionVersion: ExtensionVersion,
   }),
   /** Something went wrong in Studio; counts as an attempt. */
-  z.object({ outcome: z.literal('failed'), step: z.string().trim().max(60), error: z.string().trim().max(500) }),
+  z.object({ outcome: z.literal('failed'), step: z.string().trim().max(60), error: z.string().trim().max(500), extensionVersion: ExtensionVersion }),
   /** The extension couldn't start (logged out of TikTok, tab closed): the claim is given back. */
-  z.object({ outcome: z.literal('blocked'), step: z.string().trim().max(60), error: z.string().trim().max(500) }),
+  z.object({ outcome: z.literal('blocked'), step: z.string().trim().max(60), error: z.string().trim().max(500), extensionVersion: ExtensionVersion }),
 ]);
 export type TaskResultInput = z.infer<typeof TaskResultInput>;
 

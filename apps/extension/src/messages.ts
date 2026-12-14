@@ -90,6 +90,8 @@ export interface UploadInfo {
   uploadAttempts?: number;
   /** How long the post waited for TikTok, per kind of step ("upload 4.2 s · description 1.1 s"). */
   waits?: string;
+  /** The text in TikTok’s description field right before the final click (sent to Ellie for diagnostics). */
+  description?: string;
 }
 
 export type StepResult =

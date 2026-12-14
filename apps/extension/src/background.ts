@@ -612,7 +612,7 @@ async function report({ task, result, seconds }: PendingReport): Promise<void> {
   if (result.waits) await addLog(`${task.productName}: wachttijd per stap (${seconds} s in totaal): ${waitsText(result.waits)}.`, 'info');
   const time = new Date(task.scheduledAt).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (result.outcome === 'scheduled') {
-    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem });
+    await ellie.report(task.id, { outcome: 'scheduled', productLinked: result.productLinked, linkProblem: result.linkProblem, savedAs: result.savedAs, music: result.music, musicProblem: result.musicProblem, description: result.description ?? null });
     if (result.savedAs === 'draft' && result.productLinked) {
       await addLog(`${task.productName}: als concept opgeslagen, met product (gepland ${time}). Kijk in TikTok Studio bij Concepten.`, 'ok');
     } else if (result.savedAs === 'draft') {

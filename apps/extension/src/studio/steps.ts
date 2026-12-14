@@ -85,19 +85,22 @@ export async function schedulePost(task: PostTaskDto, images: TaskImage[], optio
     // Right before the click: the photos (exactly Ellie's number, all stored by TikTok) and the
     // description are checked once more (TikTok may have redrawn the form and lost something),
     // then the service worker hears that the post is about to be saved.
+    let description: string | undefined;
     const prepare = async () => {
       progress('saving');
       await ensurePhotos(images.length);
       await ensureDescription(caption, hashtags);
+      // What the field holds now goes to Ellie with the result: proof of what was saved.
+      description = shownDescription();
     };
     if (testMode) {
       await step(prepare);
       return { outcome: 'tested', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary() };
     }
-    const finalClick: FinalClick = { productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary() };
-    const final: FinalStep = { prepare, announce: () => announce(finalClick) };
+    const finalClick = (): FinalClick => ({ productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary(), description });
+    const final: FinalStep = { prepare, announce: () => announce(finalClick()) };
     await step(() => (savedAs === 'scheduled' ? confirmSchedule(final) : saveDraft(final)));
-    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary() };
+    return { outcome: 'scheduled', productLinked: link.linked, linkProblem: link.problem, savedAs, ...musicResult, uploadAttempts, waits: waitLog.summary(), description };
   } catch (error) {
     // The longest waits go along with the error: where the post got stuck, and for how long.
     const waited = waitLog.longest();
@@ -422,6 +425,12 @@ async function removePhotos(): Promise<void> {
 async function ensurePhotos(expected: number): Promise<void> {
   if (await storedWithin(expected, FINAL_PHOTO_CHECK_MS)) return;
   throw new StepError('photos', `Not saved: ${photoProblem(expected)}`);
+}
+
+/** The description field’s text as TikTok shows it now (≤ 4000 characters, TikTok’s own limit). */
+function shownDescription(): string {
+  const field = document.querySelector(STUDIO.description);
+  return (field ? editorText(field) : '').slice(0, 4000);
 }
 
 function descriptionEditor(): Promise<HTMLElement> {
