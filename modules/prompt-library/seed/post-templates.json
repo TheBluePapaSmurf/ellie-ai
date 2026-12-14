@@ -145,6 +145,18 @@
   },
   {
     "category": "post-templates",
+    "key": "slechte-goede-rij",
+    "version": 4,
+    "label": "Slechte rij, goede rij",
+    "description": "Post-template slechte_goede_rij: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: slechte_goede_rij\nSlide 1: een kleurrijke cartoon met twee kraampjes naast elkaar. \"Rij\" betekent hier wachtrij.\n- Links (rood geaccentueerd): een overvolle wachtrij van boze, geïrriteerde mensen. Het product is daar helemaal uitverkocht (lege schappen) en de kassamedewerker staat in paniek. Het bord zegt wie daar staat: iemand die het nog op de oude, dure of omslachtige manier doet.\n- Rechts (groen of goud geaccentueerd, stralend): één klant, de enige in de rij. De kassamedewerker geeft blij het product aan die klant, die het aanneemt en vrolijk naar de camera kijkt. Het bord zegt wie daar staat: iemand die dit product hier haalt.\nSlide 2: een realistische foto van het product in een mooie omgeving, met een korte oproep en pijlen naar beneden.\nSlide 3 (bij 3 slides): het product bij een man of vrouw in gebruik, met een feitje. De oproep verhuist dan naar deze slide.\nTekst slide 1: alleen op de twee borden, maximaal 9 woorden per bord. Elk bord is een ik-zin die zegt WIE er in die rij staat, ingevuld voor precies dit product. Links \"Ik die ...\" of \"Ik met ...\" over hoe je het zonder dit product doet: waar je het haalde, hoeveel geld of moeite het kostte, wat je allemaal al probeerde. Rechts \"Ik die ...\" of \"Ik met ...\" over dit product.\nStijlvoorbeelden (alleen de stijl; vul het zelf in voor dit product). Creatine: links \"Ik die mijn creatine in de winkel haal\", rechts \"Ik die ’m nu hier voordelig haal\". Skincare: links \"Ik met een kast vol dure potjes\", rechts \"Ik met die ene virale Koreaanse toner\".\nRegel: noem op beide borden waar het over gaat: het soort product (creatine, toner, airfryer) of het product zelf. Wie alleen de borden leest, snapt de grap.\nRegel: schrijf nooit de opzet zelf op een bord: geen \"korte rij\", \"lange rij\", \"wachtrij\", \"slechte keuze\", \"goede keuze\" of alleen \"deze hier\".\nRegel: de grap is het contrast tussen de twee wachtrijen, niet de korting. Zet op geen enkel bord een prijs of bedrag.\nRegel: de linkerkant is algemeen en merkloos: geen namen van winkels of andere merken.\nVariatie: wissel het contrast (duur/goedkoop, veel moeite/makkelijk, veel spullen/één product) en de plek, zoals een kermis, vliegveld, club of kassa.\nBeeld slide 1: de borden boven de kraampjes zijn leeg (effen kleur, geen letters); Ellie zet de tekst er zelf op.",
+    "data": {
+      "templateId": "slechte_goede_rij"
+    },
+    "sortOrder": 70
+  },
+  {
+    "category": "post-templates",
     "key": "persoon-vraag",
     "version": 3,
     "label": "Persoon met een vraag",
@@ -154,5 +166,17 @@
       "templateId": "persoon_vraag"
     },
     "sortOrder": 30
+  },
+  {
+    "category": "post-templates",
+    "key": "prijs-check",
+    "version": 1,
+    "label": "Prijscheck",
+    "description": "Post-template prijs_check: carousel van 2 of 3 slides.",
+    "promptFragment": "TEMPLATE: prijs_check\nIdee: iemand ziet wat dit product nu kost in TikTok Shop en kan het niet geloven. De post noemt de prijs NIET: de kijker gaat zelf in het winkelmandje kijken.\nSlide 1: een gewone telefoonfoto van iemand die geschrokken of ongelovig naar een telefoon kijkt (grote ogen, hand voor de mond, twee keer kijken), thuis of onderweg. Het product is nog niet te zien. De tekst is de reactie op de prijs van dit soort product.\nSlide 2: het product rustig en groot in beeld. De tekst is één plagende zin over hoe weinig het nu kost en noemt het soort product. Bij 2 slides staat hier de oproep.\nSlide 3 (bij 3 slides): het product in gebruik of mooi neergezet, volgens de instelling, met één concreet feitje uit de productgegevens. De oproep verhuist dan naar deze slide.\nOproep: stuur mensen naar het winkelmandje om de prijs te zien, zoals \"Check de prijs in het winkelmandje\".\nStijlvoorbeelden: slide 1 \"WACHT. Heb je gezien wat deze creatine nu kost?? 😳\", \"Ik dacht echt dat dit een prijsfout was\"; slide 2 \"Bizar hoe goedkoop deze airfryer nu is\", \"Zo goedkoop zag ik hem nog nooit\".\nRegel: nooit een bedrag, percentage, oude prijs of einddatum. Het gaat over de prijs (\"zo goedkoop\", \"voor bijna niks\", \"dit moet een prijsfout zijn\"). Schrijf \"korting\", \"deal\" of \"actie\" alleen als er iets in Aanbieding staat.\nRegel: de hook is de reactie van een mens, geen beschrijving van het product.\nBeeld: alle slides zijn gewone telefoonfoto’s in dezelfde stijl (UGC), nooit een tekening of cartoon. Geen prijskaartjes, kortingsstickers of schermen met leesbare tekst in beeld.\nVariatie: wissel de reactie (ongeloof, schrik, meteen doorsturen naar een vriendin, twee keer kijken) en de plek.",
+    "data": {
+      "templateId": "prijs_check"
+    },
+    "sortOrder": 80
   }
 ]

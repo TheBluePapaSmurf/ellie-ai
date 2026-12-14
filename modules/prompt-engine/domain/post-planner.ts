@@ -60,7 +60,7 @@ const RESPONSE_SCHEMA = z.toJSONSchema(PlanOutput, { target: 'draft-7', unrepres
  * Ellie's editor sets every text afterwards: the images are text-free.
  */
 export class PostPlannerV1 implements PostPlanner {
-  readonly version = 'post-planner-1.10.0';
+  readonly version = 'post-planner-1.11.0';
 
   request(input: PostPlanInput, feedback?: readonly string[]): PlannerRequest {
     const { choice } = input;
@@ -110,8 +110,14 @@ export class PostPlannerV1 implements PostPlanner {
         '- Beloof nooit hoe iets voelt: geen "nul pijn", "geen blaren meer", "pijnvrij", "ultiem comfort" of "de hele dag zonder klachten". Beschrijf wat het product heeft (blokhak, zachte voering, bandje) en hoe het eruitziet.',
       ].join('\n'),
       [
+        'CAPTION',
+        '- De caption is één korte zin die zegt wat dit product is en één concreet ding uit de productgegevens noemt (wat het is, waarvoor het is of wat erbij zit). Wie alleen de caption leest, weet om welk soort product het gaat. Geen vage zinnen die bij elk product passen, zoals "een klein extraatje voor je routine".',
+        '- Sluit af met precies 3 hashtags die bij DIT product horen: eerst het soort product (#creatine, #airfryer, #toner), dan het gebruik of de niche (#krachttraining, #koreaanseskincare), dan één brede categorie (#fitness, #skincare).',
+        '- Geen #tiktokshop, #tiktok, #fyp, #voorjou of #viral: die zeggen niets over het product. Geen merknamen, geen winkelnamen en geen lange samenstellingen.',
+      ].join('\n'),
+      [
         'UITVOER',
-        'Geef alleen JSON terug volgens het schema: "template", "hook", "slides" (elk met "nummer", "rol", "tekst", optioneel "iconen" en "oproep", "beeldprompt", "toont_product") en "caption" (korte caption met precies 3 brede, populaire hashtags, de breedste eerst; geen merknamen en geen lange samenstellingen).',
+        'Geef alleen JSON terug volgens het schema: "template", "hook", "slides" (elk met "nummer", "rol", "tekst", optioneel "iconen" en "oproep", "beeldprompt", "toont_product") en "caption" (de caption met daarachter de 3 hashtags; zie CAPTION).',
       ].join('\n'),
       ['TEMPLATE', input.templatePrompt.trim()].join('\n'),
       angleBlock(choice.angle),
@@ -221,7 +227,7 @@ function textRule(shape: PostSlideShape, choice: PostChoice): string {
   const count = limits.min === limits.max ? `precies ${limits.min}` : `${limits.min} tot ${limits.max}`;
   switch (shape.layout) {
     case 'two-boards':
-      return `"tekst" = precies 2 items: [bord links, bord rechts], elk maximaal ${POST_LIMITS.boardWords} woorden`;
+      return `"tekst" = precies 2 items: [bord links, bord rechts], elk een ik-zin over dit soort product van maximaal ${POST_LIMITS.boardWords} woorden`;
     case 'ad-benefits':
       return `"tekst" = ${count} korte voordelen, met in "iconen" per voordeel een passend icoon`;
     case 'yellow-caps':
@@ -298,7 +304,7 @@ export function samplePostPlan(choice: PostChoice, product: { name: string }, la
     template: choice.templateId,
     hook: `${choice.templateId}: ${slides[0]!.tekst[0] ?? name}`.slice(0, POST_LIMITS.hookChars),
     slides,
-    caption: `${en ? 'You need this' : 'Deze moet je zien'} 👀 #tiktokshop #fyp`,
+    caption: `${en ? 'You need this' : 'Deze moet je zien'} 👀 #cadeautip #wonen #musthave`,
   };
 }
 
@@ -309,7 +315,7 @@ function sampleTexts(shape: PostSlideShape, choice: PostChoice, name: string, en
         ? ['A: Heb je even?', 'B: Altijd, wat is er?', `A: Ik heb ${name} gevonden`, 'B: Stuur de link 😂']
         : ['A: Ik kan dit niet betalen 😂', `B: Maar ${name} is echt de moeite`];
     case 'two-boards':
-      return ['In de winkel', 'Deze hier'];
+      return ['Ik die dit in de winkel haal', 'Ik die het hier haal'];
     case 'ad-benefits':
       return en ? ['Looks great', 'Feels great'] : ['Ziet er top uit', 'Voelt heerlijk'];
     case 'yellow-caps':

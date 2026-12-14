@@ -52,13 +52,13 @@ describe('choosePost (random choices by the code)', () => {
   it('gives every active template an equal chance', () => {
     const rng = rngFrom(1);
     const counts = new Map<string, number>();
-    const draws = 7000;
+    const draws = ALL.length * 1000;
     for (let i = 0; i < draws; i++) {
       const { templateId } = choosePost({ active: ALL, rng });
       counts.set(templateId, (counts.get(templateId) ?? 0) + 1);
     }
-    expect(counts.size).toBe(7);
-    for (const count of counts.values()) expect(Math.abs(count - draws / 7)).toBeLessThan(draws / 7 * 0.15);
+    expect(counts.size).toBe(POST_TEMPLATE_IDS.length);
+    for (const count of counts.values()) expect(Math.abs(count - 1000)).toBeLessThan(150);
   });
 
   it('never repeats the product\'s previous template when another is active', () => {
@@ -362,6 +362,21 @@ describe('PostPlannerV1', () => {
     expect(notes.join(' ')).toMatch(/no offer/);
     expect(notes.join(' ')).toMatch(/4 emojis/);
     expect(notes.join(' ')).toMatch(/too close to a recent hook/);
+  });
+
+  it('reviews queue signs that only name the queue, and filler hashtags', () => {
+    const c = choice('slechte_goede_rij', 2);
+    const plan = samplePostPlan(c, { name: 'Creatine' });
+    expect(planner.review(plan, input(c))).toEqual([]);
+    plan.slides[0]!.tekst = ['Lange rij', 'Korte rij'];
+    expect(planner.review(plan, input(c)).join(' ')).toMatch(/only names the queue/);
+    plan.slides[0]!.tekst = ['Ik die mijn creatine in de winkel haal', 'Ik die hem nu hier haal'];
+    plan.caption = 'Creatine monohydraat in poedervorm 💪 #creatine #fyp #fitness';
+    const notes = planner.review(plan, input(c));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/"#fyp" says nothing about the product/);
+    expect(planner.review({ ...plan, caption: 'Creatine in poedervorm #creatine #krachttraining #fitness' }, input(c))).toEqual([]);
+    expect(checkPostPlan(plan, c)).toEqual([]);
   });
 });
 

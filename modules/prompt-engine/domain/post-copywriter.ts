@@ -39,17 +39,17 @@ const RESPONSE_SCHEMA = z.toJSONSchema(Answer, { target: 'draft-7', unrepresenta
  * Instructions live here, server-only.
  */
 export class PostCopywriterV1 implements PostCopywriter {
-  readonly version = 'post-copywriter-1.5.0';
+  readonly version = 'post-copywriter-1.6.0';
 
   request(input: PostCopyInput): PlannerRequest {
     const language = LANGUAGE_NAME[input.language];
     const system = [
       'You are a social-media copywriter for small webshops. You write the caption and hashtags that go with a product post.',
       `Write every caption in ${language}, in the natural voice of the shop: warm, concrete and benefit-first. No clichés like "game changer", no exaggerated health or medical claims.`,
-      `Every caption is exactly ONE line, no line breaks: one short hook sentence (at most ${HOOK_MAX} characters) that stops the scroll with the product's main benefit, followed on the same line by "${CART_CTA[input.language]}". Nothing else. At most one emoji.`,
+      `Every caption is exactly ONE line, no line breaks: one short hook sentence (at most ${HOOK_MAX} characters) that stops the scroll, says what kind of product this is and names one concrete detail from the product information (never a vague line that would fit any product), followed on the same line by "${CART_CTA[input.language]}". Nothing else. At most one emoji.`,
       `Also write a "headline": the short text printed ON the image (at most ${TEXT_LIMITS.headline} characters, in ${language}). Make it a question about the buyer's problem that this product solves, or a short concrete benefit. No price, no deal, no hashtags, no emoji, no quotation marks, and only facts from the product information.`,
       'Use only the price and deal texts given for a post, exactly as written. Never invent prices, discounts, stock or deadlines.',
-      `Hashtags: exactly ${MAX_HASHTAGS} hashtags per post, broad and popular ones that many people search and follow (for sportswear: #sportschool, #gymlifestyle, #fitness), broadest first. In the caption language where such a tag is common, otherwise the common English one. Lowercase, no spaces, each starting with #. Short words: no long compounds or product names glued together, no brand names, no shop names. Do not put hashtags inside the caption.`,
+      `Hashtags: exactly ${MAX_HASHTAGS} hashtags per post that belong to THIS product: first the kind of product (#creatine, #airfryer, #toner), then its use or niche (#krachttraining, #koreaanseskincare), then one broad category (#fitness, #skincare). Never filler tags that say nothing about the product (#tiktokshop, #tiktok, #fyp, #viral). In the caption language where such a tag is common, otherwise the common English one. Lowercase, no spaces, each starting with #. Short words: no long compounds or product names glued together, no brand names, no shop names. Do not put hashtags inside the caption.`,
       'Answer with one entry per post, using the post\'s ref exactly.',
       CONTENT_RULES_TEXT,
     ].join('\n');

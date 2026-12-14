@@ -14,6 +14,7 @@ export const dailyMessages = {
       what_do_you_mean: 'What do you mean',
       probleem_oplossing: 'Problem and solution',
       slechte_goede_rij: 'Bad line, good line',
+      prijs_check: 'Price check',
       // Earlier drops (history).
       'product-only': 'Product only',
       'person-with-product': 'Person with product',
@@ -28,6 +29,7 @@ export const dailyMessages = {
       what_do_you_mean: 'The “what do you mean …?” meme format, in English.',
       probleem_oplossing: 'The problem, then the same scene solved with the product.',
       slechte_goede_rij: 'Two stalls: a long queue at the bad one, the good one has your product.',
+      prijs_check: 'Someone can’t believe the price; no amount is named, the cart shows it. For days with strong deals.',
       'product-only': 'Only the product, no people.',
       'person-with-product': 'A person holding or using the product.',
       'whatsapp-chat': 'A made-up WhatsApp chat between two friends about the product, with the product card and a pointer to the cart.',
