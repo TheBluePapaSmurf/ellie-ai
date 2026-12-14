@@ -735,7 +735,7 @@ export interface FocusFinder {
 // code. Their SHAPE (which slide does what, where the text goes, which slide builds on another)
 // is fixed here, because the renderer and the checks depend on it.
 
-export const POST_TEMPLATE_IDS = ['verhaal', 'meme', 'persoon_vraag', 'whatsapp', 'what_do_you_mean', 'probleem_oplossing', 'slechte_goede_rij'] as const;
+export const POST_TEMPLATE_IDS = ['verhaal', 'meme', 'persoon_vraag', 'whatsapp', 'what_do_you_mean', 'probleem_oplossing', 'slechte_goede_rij', 'prijs_check'] as const;
 export const PostTemplateId = z.enum(POST_TEMPLATE_IDS);
 export type PostTemplateId = z.infer<typeof PostTemplateId>;
 
@@ -800,7 +800,7 @@ export const POST_LIMITS = {
   wordsPerText: 15,
   textsPerSlide: 2,
   emojisPerSlide: 3,
-  boardWords: 6,
+  boardWords: 9,
   collageLabelWords: 5,
   ctaWords: 6,
   textChars: 110,
@@ -984,6 +984,20 @@ export const POST_TEMPLATE_SHAPES: Record<PostTemplateId, PostTemplateShape> = {
       ],
     },
   },
+  // Someone can't believe the price; the post never names it and sends people to the cart to look.
+  prijs_check: {
+    slides: {
+      2: [
+        S({ role: 'hook', layout: 'caption-center', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'top-outline', image: 'photo', cta: 'required' }),
+      ],
+      3: [
+        S({ role: 'hook', layout: 'caption-center', image: 'photo', product: 'no' }),
+        S({ role: 'product', layout: 'top-outline', image: 'photo' }),
+        S({ role: 'product', layout: 'caption-center', image: 'photo', usesShot: true, cta: 'required' }),
+      ],
+    },
+  },
 };
 
 /** The shape of every slide of a post. */
@@ -1007,7 +1021,7 @@ export type PostAngle = z.infer<typeof PostAngle>;
 
 /**
  * The angles that fit a template's own concept. Empty = the template IS the angle (problem/solution,
- * the two queues): no angle is given.
+ * the two queues, the price check): no angle is given.
  */
 export const TEMPLATE_ANGLES: Record<PostTemplateId, readonly PostAngle[]> = {
   verhaal: POST_ANGLES,
@@ -1017,6 +1031,7 @@ export const TEMPLATE_ANGLES: Record<PostTemplateId, readonly PostAngle[]> = {
   what_do_you_mean: ['relatie', 'cadeau'],
   probleem_oplossing: [],
   slechte_goede_rij: [],
+  prijs_check: [],
 };
 
 /** "Kleingeld" (money/budget) scored best on both researched accounts, so it comes up twice as often. */

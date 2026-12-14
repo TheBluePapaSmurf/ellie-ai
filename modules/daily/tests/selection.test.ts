@@ -134,16 +134,17 @@ describe('planJobs', () => {
     ]);
   });
 
-  it('spreads the seven post templates evenly and never repeats a product’s previous one', () => {
-    const ids = Array.from({ length: 14 }, (_, i) => `p${i}`);
-    const previous = new Map(ids.map((id, i) => [id, DAILY_TEMPLATES[i % 7]!]));
+  it('spreads the post templates evenly and never repeats a product’s previous one', () => {
+    const n = DAILY_TEMPLATES.length;
+    const ids = Array.from({ length: n * 2 }, (_, i) => `p${i}`);
+    const previous = new Map(ids.map((id, i) => [id, DAILY_TEMPLATES[i % n]!]));
     const result = assignTemplates({ productIds: ids, templates: DAILY_TEMPLATES, previous, rng: seededRng('posts') });
     const counts = new Map<string, number>();
     for (const [id, template] of result) {
       expect(template).not.toBe(previous.get(id));
       counts.set(template, (counts.get(template) ?? 0) + 1);
     }
-    expect([...counts.values()]).toEqual(Array(7).fill(2));
+    expect([...counts.values()]).toEqual(Array(n).fill(2));
   });
 });
 

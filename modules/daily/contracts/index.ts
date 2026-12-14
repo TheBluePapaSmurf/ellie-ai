@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Delivery } from '@ellie/mod-models/contracts';
 import { CarouselLanguage, Offer, POST_TEMPLATE_IDS } from '@ellie/mod-prompt-engine/contracts';
 import type { DailyStartBy } from './extension';
 
@@ -41,6 +42,11 @@ export const DailyScheduleInput = z.object({
     .refine((list) => new Set(list).size === list.length, 'Each template once'),
   /** Absent = keep. "hour" switches back from the extension to the scheduled hour. */
   startBy: z.enum(['hour', 'extension']).optional(),
+  /**
+   * Absent = keep. batch ("Economy") = the provider's batch prices, about half, ready minutes to a few
+   * hours later; direct ("Fast") = made at once at the full price. Same model, same images.
+   */
+  delivery: Delivery.optional(),
 });
 export type DailyScheduleInput = z.infer<typeof DailyScheduleInput>;
 
@@ -48,6 +54,7 @@ export interface DailyScheduleDto extends DailyScheduleInput {
   /** False until the user saved settings once (the form then shows defaults). */
   saved: boolean;
   startBy: DailyStartBy;
+  delivery: Delivery;
 }
 
 export const DailyPinInput = z.object({

@@ -444,6 +444,8 @@ export interface DailyBatchRequest {
   productIds: string[];
   /** Per product: its own on-image headline (written by the post copywriter). */
   headlines?: Record<string, string>;
+  /** batch = the provider's batch prices (about half), ready later. Default direct. */
+  delivery?: Delivery;
 }
 
 /** Daily Drops: a carousel for one product, planned by the text model first. */
@@ -455,6 +457,7 @@ export interface DailyCarouselRequest {
   language: CarouselLanguage;
   avatarId?: string;
   offer?: Offer;
+  delivery?: Delivery;
 }
 
 /**
@@ -468,6 +471,7 @@ export interface DailyChatRequest {
   modelKey: string;
   language: CarouselLanguage;
   offer?: Offer;
+  delivery?: Delivery;
 }
 
 /**
@@ -485,6 +489,7 @@ export interface DailyPostRequest {
   seed: string;
   avatarId?: string;
   offer?: Offer;
+  delivery?: Delivery;
 }
 
 /** What a Daily Drop post was written with (stored on the daily entry). */

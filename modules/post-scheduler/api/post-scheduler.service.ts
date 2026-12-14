@@ -162,6 +162,8 @@ export class PostSchedulerService {
     const row = await this.db.scheduledPost.findFirst({ where: { id: taskId, userId }, select: ROW_SELECT });
     if (!row) throw new NotFoundError('Scheduled post', taskId);
     if (row.status !== 'claimed') throw new ConflictError('This post isn’t being scheduled right now');
+    // Diagnostics: which extension reported, and what it saw in TikTok’s description field.
+    const seen = { extensionVersion: input.extensionVersion ?? null, ...(input.outcome === 'scheduled' ? { descriptionSeen: input.description ?? null } : {}) };
     const data =
       input.outcome === 'scheduled'
         ? {
@@ -177,7 +179,7 @@ export class PostSchedulerService {
         : input.outcome === 'blocked'
           ? { status: 'waiting', attempts: Math.max(0, row.attempts - 1), leaseUntil: null, step: input.step, error: input.error }
           : { status: afterFailure(row.attempts, MAX_ATTEMPTS, input.step), leaseUntil: null, step: input.step, error: input.error };
-    const updated = await this.db.scheduledPost.update({ where: { id: row.id }, data, select: ROW_SELECT });
+    const updated = await this.db.scheduledPost.update({ where: { id: row.id }, data: { ...data, ...seen }, select: ROW_SELECT });
     return this.toDto(updated, this.clock.now());
   }
 

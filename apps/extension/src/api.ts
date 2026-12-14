@@ -32,7 +32,7 @@ export const ellie = {
   dailyStatus: () => call<DailyExtensionStartDto>(`${DAILY_EXTENSION_API}/status`, { method: 'GET' }),
   startDaily: () => call<DailyExtensionStartDto>(`${DAILY_EXTENSION_API}/start`, { method: 'POST' }),
   claim: (options: { now?: boolean; retry?: boolean } = {}) => call<ClaimResultDto>(`${POST_SCHEDULER_API}/claim`, { method: 'POST', body: options }),
-  report: (taskId: string, result: TaskResult) => call<unknown>(`${POST_SCHEDULER_API}/tasks/${taskId}/result`, { method: 'POST', body: result }),
+  report: (taskId: string, result: TaskResult) => call<unknown>(`${POST_SCHEDULER_API}/tasks/${taskId}/result`, { method: 'POST', body: { ...result, extensionVersion: chrome.runtime.getManifest().version } }),
   account: () => call<SchedulerAccountDto>(SCHEDULER_ACCOUNT_API, { method: 'GET' }),
   linkAccount: (handle: string, displayName: string | null) => call<SchedulerAccountDto>(SCHEDULER_ACCOUNT_API, { method: 'PUT', body: { handle, displayName } }),
   unlinkAccount: () => call<SchedulerAccountDto>(SCHEDULER_ACCOUNT_API, { method: 'DELETE' }),

@@ -93,7 +93,7 @@ describe('PostCopywriterV1', () => {
     expect(normaliseHashtags(['#fitness', '#gym', '#sport', '#gymlife', '#workout'])).toEqual(['#fitness', '#gym', '#sport']);
   });
 
-  it('asks for exactly three broad, popular hashtags, broadest first, no brands or long compounds', () => {
+  it('asks for exactly three hashtags about this product (kind, use, category), no filler, brands or long compounds', () => {
     const { system, prompt } = new PostCopywriterV1().request({
       language: 'nl',
       posts: [{ ref: 'e1', templateId: 'product-only', product: { name: 'Sportlegging', brand: 'Lumi', description: null } }],
@@ -101,7 +101,8 @@ describe('PostCopywriterV1', () => {
     const text = `${system}
 ${prompt}`;
     expect(text).toMatch(/exactly 3 hashtags/i);
-    expect(text).toMatch(/broadest first/i);
+    expect(text).toMatch(/first the kind of product/i);
+    expect(text).toMatch(/never filler tags/i);
     expect(text).toMatch(/no brand names/i);
     expect(text).not.toMatch(/6–10 hashtags/);
   });

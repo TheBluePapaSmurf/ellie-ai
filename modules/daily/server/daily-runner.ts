@@ -3,7 +3,7 @@ import type { DbClient } from '@ellie/db';
 import { roundCredits, type CreditHold, type CreditLedger, type CreditPricer } from '@ellie/mod-credits/contracts';
 import { DAILY_ASPECT_RATIO, MAX_DAILY_BATCH_PRODUCTS, type GenerationJobDto, type GenerationJobs, type GenerationRequester } from '@ellie/mod-generation/contracts';
 import type { AiCostEstimator } from '@ellie/mod-ai-usage/contracts';
-import type { ModelSource } from '@ellie/mod-models/contracts';
+import type { Delivery, ModelSource } from '@ellie/mod-models/contracts';
 import type { CatalogProduct, ProductCatalog, ProductLooks, ProductNames } from '@ellie/mod-products/contracts';
 import {
   CART_CTA,
@@ -97,7 +97,7 @@ export class DailyRunner {
    * Today's pick, without writing anything: products (pins and favourites first), a template
    * each, grouped into generation jobs, and what it costs. Same seed ⇒ same draft.
    */
-  async draft(userId: string, runDate: string, schedule: { productCount: number; modelKey: string; templates: string[] }) {
+  async draft(userId: string, runDate: string, schedule: { productCount: number; modelKey: string; templates: string[]; delivery?: string }) {
     const { db } = this.deps;
     const rng = seededRng(`${userId}:${runDate}`);
     // Only post templates that are switched on (Admin → Presets); none of the user's left = all active ones.
@@ -152,12 +152,12 @@ export class DailyRunner {
     );
     const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
     const estimate = model
-      ? (await this.deps.costs.estimateImage({ modelKey: model.key, delivery: 'direct', aspectRatio: DAILY_ASPECT_RATIO, quality: model.qualityOptions[0]?.key ?? 'standard' })).usd
+      ? (await this.deps.costs.estimateImage({ modelKey: model.key, delivery: deliveryOf(schedule), aspectRatio: DAILY_ASPECT_RATIO, quality: model.qualityOptions[0]?.key ?? 'standard' })).usd
       : null;
     // No model or no cost price: the drop can't be priced (skipped like a drop without credits).
     const perImage = await this.deps.pricer.creditsFor(estimate);
     const credits = perImage === null ? null : roundCredits(perImage * images);
-    // What the drop will hold, image by image (direct price: the conservative estimate).
+    // What the drop will hold, image by image, at the schedule's delivery prices.
     const holds: CreditHold[] = model && perImage !== null
       ? Array.from({ length: images }, (_, i) => ({ referenceId: `estimate-${i}`, amount: perImage!, providerCostUsd: estimate, modelKey: model.key }))
       : [];
@@ -170,7 +170,7 @@ export class DailyRunner {
   private async plan(
     userId: string,
     runDate: string,
-    schedule: { productCount: number; modelKey: string; templates: string[] },
+    schedule: { productCount: number; modelKey: string; templates: string[]; delivery?: string },
   ): Promise<{ id: string; status: string }> {
     const { db } = this.deps;
     const now = this.deps.now?.() ?? new Date();
@@ -233,7 +233,7 @@ export class DailyRunner {
   private async startJobs(
     userId: string,
     runDate: string,
-    schedule: { modelKey: string; avatarId: string | null },
+    schedule: { modelKey: string; avatarId: string | null; delivery: string },
     language: CarouselLanguage,
     entries: EntryRow[],
   ): Promise<void> {
@@ -244,6 +244,7 @@ export class DailyRunner {
       groups.set(entry.jobId, [...(groups.get(entry.jobId) ?? []), entry]);
     }
     if (groups.size === 0) return;
+    const delivery = deliveryOf(schedule);
     // Resumed run: jobs a previous attempt already created.
     const existing = new Map((await this.deps.jobs.jobs(userId, [...groups.keys()])).map((j) => [j.id, j]));
     let outOfCredits = false;
@@ -271,6 +272,7 @@ export class DailyRunner {
             modelKey: schedule.modelKey,
             language,
             templateId: first.templateId as PostTemplateId,
+            delivery,
             seed: `${userId}:${runDate}:${first.productId}`,
             ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
             ...(offer.success ? { offer: offer.data } : {}),
@@ -287,6 +289,7 @@ export class DailyRunner {
             productId: first.productId,
             modelKey: schedule.modelKey,
             language,
+            delivery,
             ...(offer.success ? { offer: offer.data } : {}),
           });
         } else if (first.templateId === 'product-carousel') {
@@ -296,6 +299,7 @@ export class DailyRunner {
             productId: first.productId,
             modelKey: schedule.modelKey,
             language,
+            delivery,
             ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
             ...(offer.success ? { offer: offer.data } : {}),
           });
@@ -305,6 +309,7 @@ export class DailyRunner {
             userId,
             templateId: first.templateId,
             modelKey: schedule.modelKey,
+            delivery,
             ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
             text: inImageText(language, offer.success ? offer.data : null),
             productIds: group.map((e) => e.productId),
@@ -367,6 +372,11 @@ export class DailyRunner {
  */
 export function inImageText(language: CarouselLanguage, offer: Offer | null): TextSettings {
   return { mode: 'in-model', content: { cta: CART_CTA[language] }, language, ...(offer ? { offer } : {}) };
+}
+
+/** Economy (batch) unless the user chose Fast: a drop is scheduled for the next day, so it can wait. */
+function deliveryOf(schedule: { delivery?: string }): Delivery {
+  return schedule.delivery === 'direct' ? 'direct' : 'batch';
 }
 
 /** A resumed post whose entry missed its copy (the job was made, the entry update wasn't): take it from the job. */

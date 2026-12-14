@@ -242,7 +242,25 @@ export function reviewPostPlan(
   if (twin) notes.push(`The hook "${plan.hook}" is too close to a recent hook ("${twin}"). Pick a different opening, angle and joke.`);
   notes.push(...emptyPraise(all));
   notes.push(...promisedComfort([...all, plan.caption]));
+  notes.push(...boardLabels(plan));
+  const filler = plan.caption.match(FILLER_TAG)?.[0];
+  if (filler) notes.push(`"${filler}" says nothing about the product. Use hashtags for the kind of product, its use and its category instead.`);
   return notes.slice(0, MAX_NOTES);
+}
+
+/** Hashtags that fit every post and so help nobody find this product. */
+const FILLER_TAG = /#(tiktokshop\p{L}*|tiktok|fyp|foryou|foryoupage|voorjou|fy|viral|trending)(?![\p{L}\p{N}_])/iu;
+/** The two-queues setup named on a sign instead of who stands there ("Lange rij", "De goede keuze"). */
+const BOARD_LABEL = /\b(korte|lange|slechte|goede|dure|goedkope|short|long|bad|good)\s+(rij|wachtrij|keuze|queue|line|choice)\b|\bwachtrij\b/i;
+
+/**
+ * The signs of slechte_goede_rij say WHO stands in each queue, filled in for the product
+ * ("Ik die mijn creatine in de winkel haal"). A sign that only names the setup isn't a joke.
+ */
+function boardLabels(plan: PostPlan): string[] {
+  if (plan.template !== 'slechte_goede_rij') return [];
+  const label = (plan.slides[0]?.tekst ?? []).find((text) => BOARD_LABEL.test(text));
+  return label ? [`The sign "${label}" only names the queue. Write who stands there as an "Ik die ..." line about this kind of product.`] : [];
 }
 
 /** Two hooks feel the same when they open with the same three words or share most of their words. */

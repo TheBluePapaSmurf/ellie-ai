@@ -188,8 +188,11 @@ export type TaskResult =
       music?: string | null;
       /** Why no sound was added (absent = music off). */
       musicProblem?: string | null;
+      /** The text in TikTok’s description field right before the final click (diagnostics). */
+      description?: string | null;
+      extensionVersion?: string;
     }
-  | { outcome: 'failed' | 'blocked'; step: string; error: string };
+  | { outcome: 'failed' | 'blocked'; step: string; error: string; extensionVersion?: string };
 
 // ---- The TikTok account this Ellie account schedules for ----
 

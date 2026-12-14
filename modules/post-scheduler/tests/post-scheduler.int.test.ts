@@ -91,8 +91,10 @@ describe.runIf(RUN)('post scheduler (PostgreSQL)', () => {
     const first = await scheduler.claim(user);
     if (first.state !== 'task') throw new Error('expected a task');
     expect(first.task.images).toHaveLength(1);
-    const scheduled = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled' });
+    const scheduled = await scheduler.report(user, first.task.id, { outcome: 'scheduled', productLinked: true, savedAs: 'scheduled', description: 'Creatine in poedervorm #creatine', extensionVersion: '0.6.1' });
     expect(scheduled).toMatchObject({ status: 'scheduled', productLinked: true });
+    // Diagnostics: what the extension saw in the description field, and its version (absent on older ones).
+    expect(await db.scheduledPost.findUnique({ where: { id: first.task.id }, select: { extensionVersion: true, descriptionSeen: true } })).toEqual({ extensionVersion: '0.6.1', descriptionSeen: 'Creatine in poedervorm #creatine' });
 
     const second = await scheduler.claim(user);
     if (second.state !== 'task') throw new Error('expected a task');

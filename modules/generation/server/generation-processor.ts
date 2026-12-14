@@ -30,6 +30,17 @@ import { refreshJobStatus, type JobViews } from './job-views';
 export const BATCH_FIRST_POLL_MS = 15_000;
 /** Providers finish or expire a batch within 24 h; after this we stop waiting and generate directly. */
 export const BATCH_MAX_WAIT_MS = 25 * 60 * 60_000;
+/**
+ * A Daily Drop lives 24 hours and is scheduled for the next day, so its batches can't wait a day:
+ * after this the batch is cancelled and the image made directly (two chained slides ≈ 8.5 h at worst).
+ */
+export const DAILY_BATCH_MAX_WAIT_MS = 4 * 60 * 60_000;
+/** After asking the provider to cancel: how long we keep polling for its outcome before going direct. */
+export const BATCH_CANCEL_GRACE_MS = 15 * 60_000;
+
+export function batchMaxWaitMs(purpose: string): number {
+  return purpose === 'daily' ? DAILY_BATCH_MAX_WAIT_MS : BATCH_MAX_WAIT_MS;
+}
 
 export function nextBatchPollMs(elapsedMs: number): number {
   if (elapsedMs < 2 * 60_000) return BATCH_FIRST_POLL_MS;
@@ -355,8 +366,16 @@ export class GenerationProcessor {
     }
 
     if (poll.state === 'pending') {
-      if (elapsed > BATCH_MAX_WAIT_MS) {
-        await this.batchFailed(item, attempt?.id ?? null, 'unavailable', 'The batch took longer than 24 hours', submittedAt);
+      const limit = batchMaxWaitMs(item.job.purpose);
+      if (elapsed > limit + BATCH_CANCEL_GRACE_MS) {
+        await this.batchFailed(item, attempt?.id ?? null, 'unavailable', 'The batch took too long', submittedAt);
+      } else if (elapsed > limit) {
+        // Too slow: ask the provider to stop it, then keep polling. The next polls bring either its
+        // result (it ran after all: used, nothing made twice) or "cancelled" (→ a direct call).
+        await adapter.cancelBatch?.(item.providerRequestId, { signal: AbortSignal.timeout(60_000) }).catch((error: unknown) => {
+          logger.warn({ err: error, itemId }, 'batch cancel failed; polling on');
+        });
+        await db.$transaction((tx) => schedulePoll(tx, itemId, 60_000));
       } else {
         await db.$transaction((tx) => schedulePoll(tx, itemId, nextBatchPollMs(elapsed)));
       }

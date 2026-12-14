@@ -281,6 +281,7 @@ export const generationMessages = {
         what_do_you_mean: 'The “what do you mean …?” meme format, always in English.',
         probleem_oplossing: 'The problem, then the same scene solved with the product.',
         slechte_goede_rij: 'Two stalls: a long queue at the bad one, the good one has your product.',
+        prijs_check: 'Someone can’t believe the price; no amount is named, the cart shows it. For days with strong deals.',
       },
       slides: 'Slides',
       slideCount: '{count} slides',
