@@ -179,7 +179,7 @@ Dit is de grootste winst: TikTok-makers fotograferen **met de tekstplek erin**. 
    (aanpassing in `LAYOUT_TEXTS` en de planner).
 4. **Grootte 3,5–4,5% van de hoogte**, maximaal ~70% van de breedte.
 
-### Fase 5: resolutie (kost geld: eerst testen)
+### Fase 5: resolutie (kost geld: eerst testen) — NIET UITVOEREN (besluit 2026-12-12: te duur)
 
 - Nu 864×1152 `medium`. TikTok-makers posten 1080×1440. Flare rekent per output-token, en die groeien met
   het aantal pixels: 1080×1440 is ~1,56× zoveel pixels, dus de output kost ongeveer 1,5× zoveel.
@@ -328,4 +328,4 @@ Elke fase wordt beoordeeld met dezelfde post-eval (blind A/B + overlappercentage
 
 1. ~~Mag de oproepknop verdwijnen ten gunste van emoji-pijlen?~~ Ja (2026-12-12).
 2. ~~Lettertype?~~ TikTok Sans (2026-12-12; OFL 1.1).
-3. Resolutie: testen met 1080×1440 (eval ≈ $2–3), wetende dat live ~1,5× zo duur per beeld wordt?
+3. ~~Resolutie: testen met 1080×1440?~~ Nee (2026-12-12): fase 5 gaat niet door. Het maakt elk beeld duurder en de beeldgeneratie is nu al te duur.

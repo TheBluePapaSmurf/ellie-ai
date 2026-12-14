@@ -10,7 +10,13 @@ Onderzocht op 2026-12-12, in de eigen browser, alleen publieke profieldata.
 | Mediaan views per carrousel | 478 | 1.896 |
 | Carrousels ≥ 500 views | 308 | 642 |
 | Top 10% vanaf | 2.345 views | 25.200 views |
-| Postfrequentie | 30–49 per dag, dag en nacht | ~40 per dag, dag en nacht |
+| Postfrequentie (15 nov – 11 dec, geteld op 12 dec) | gem. 24 per dag (mediaan 21, 1–60), dag en nacht | gem. 39 per dag (mediaan 39, 14–72), dag en nacht |
+
+Postfrequentie opnieuw geteld op 2026-12-12 uit de tijdstempels in de post-id's (alle posts van het profiel,
+Nederlandse tijd, alleen hele dagen): @meesterproductverkoper 659 posts in 27 dagen, @meesteroogwgay 1.042
+in 27 dagen. Beide posten wisselend: drukke dagen van 50–70 en rustige van 1–20, verspreid over het hele
+etmaal (ook 's nachts 1–2 per uur). @meesterproductverkoper postte tot half november bijna niets (9 posts in
+juni–augustus) en de laatste week minder (4–19 per dag).
 
 Bekeken: per account de slides van de ~30 best scorende carrousels, plus een
 willekeurige greep uit de zwakste (< 300 / < 500 views) om het verschil te zien.
