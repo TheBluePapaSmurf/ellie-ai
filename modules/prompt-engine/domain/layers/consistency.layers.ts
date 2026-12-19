@@ -101,7 +101,8 @@ export class AvatarConsistencyLayer implements PromptLayer {
     draft.add(
       'consistency',
       this.name,
-      input.slide?.role === 'problem' ? 'Hands look natural with five fingers.' : 'Hands look natural with five fingers, holding the product with a realistic grip.',
+      // A user's own template decides what the person does with the product (hold, wear, use).
+      input.slide?.role === 'problem' || input.custom ? 'Hands look natural with five fingers.' : 'Hands look natural with five fingers, holding the product with a realistic grip.',
     );
   }
 }

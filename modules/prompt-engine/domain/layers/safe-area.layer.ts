@@ -20,6 +20,7 @@ export class SafeAreaLayer implements PromptLayer {
     // Portraits are references, not posts: platform UI zones don't apply. A chat screenshot IS an
     // app interface edge to edge (the preset would forbid a status bar and on-screen UI).
     if (context.template.subject === 'avatar-portrait' || context.template.subject === 'chat-screenshot') return;
+    if (context.input.custom?.safeArea === false) return; // the template's owner switched the safe zones off
     const safeArea = findSafeArea(context);
     if (safeArea) draft.usePreset('safe-area', this.name, safeArea.preset);
   }

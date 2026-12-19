@@ -21,6 +21,7 @@ const STUDIO_TOOLS = [
 
 const LINKS = [
   { key: 'products', href: '/products' },
+  { key: 'templates', href: '/templates' },
   { key: 'daily', href: '/daily' },
   { key: 'media', href: '/media' },
 ] as const;

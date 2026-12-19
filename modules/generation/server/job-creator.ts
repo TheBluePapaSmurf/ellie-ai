@@ -20,7 +20,18 @@ import {
 } from '@ellie/mod-prompt-engine/contracts';
 import type { PresetSource, PromptPreset } from '@ellie/mod-prompt-library/contracts';
 import type { ProductForGeneration, ProductReader } from '@ellie/mod-products/contracts';
-import { AVATAR_PORTRAIT_TEMPLATE_ID, POST_SLIDE_TEMPLATE_ID, PRODUCT_CAROUSEL_TEMPLATE_ID, WHATSAPP_CHAT_TEMPLATE_ID, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
+import {
+  AVATAR_PORTRAIT_TEMPLATE_ID,
+  POST_SLIDE_TEMPLATE_ID,
+  PRODUCT_CAROUSEL_TEMPLATE_ID,
+  WHATSAPP_CHAT_TEMPLATE_ID,
+  customTemplateProblem,
+  customTemplateRowId,
+  findTemplate,
+  type CustomTemplateForGeneration,
+  type CustomTemplateSource,
+  type TemplateConfig,
+} from '@ellie/mod-templates/contracts';
 import { writeOutbox } from '@ellie/queue';
 import {
   FREE_REVISIONS_PER_IMAGE,
@@ -117,6 +128,8 @@ export interface JobCreatorDeps {
   chatPlanner?: ChatPlanning;
   /** Needed for posts made without a Studio review (Daily Drops, bulk post batches). */
   postPlanner?: PostPlanning;
+  /** The user's own templates (Studio single and bulk images). */
+  customTemplates?: CustomTemplateSource;
 }
 
 /**
@@ -139,6 +152,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
   protected readonly carouselPlanner?: CarouselPlanning;
   protected readonly chatPlanner?: ChatPlanning;
   protected readonly postPlanner?: PostPlanning;
+  protected readonly customTemplates?: CustomTemplateSource;
 
   constructor(deps: JobCreatorDeps) {
     this.db = deps.db;
@@ -155,6 +169,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     this.carouselPlanner = deps.carouselPlanner;
     this.chatPlanner = deps.chatPlanner;
     this.postPlanner = deps.postPlanner;
+    this.customTemplates = deps.customTemplates;
   }
 
   async create(userId: string, input: CreateGenerationInput): Promise<GenerationJobDto> {
@@ -448,6 +463,15 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     return this.loadAvatar(userId, settings);
   }
 
+  /** A `custom-<uuid>` template id: the user's own template, for Studio single and bulk images only. */
+  private async loadCustomTemplate(userId: string, job: JobSpec): Promise<CustomTemplateForGeneration | null> {
+    if (!customTemplateRowId(job.settings.templateId)) return null;
+    if (job.purpose !== 'content' || job.carousel || job.chat || job.post) throw new ValidationError('Choose a template');
+    const custom = await this.customTemplates?.getForGeneration(userId, job.settings.templateId);
+    if (!custom) throw new ValidationError('This template no longer exists. Choose another one.');
+    return custom;
+  }
+
   /**
    * One path for every job. Validates everything up front (template, model, products, avatar,
    * prompts), then in ONE transaction: reserves credits, creates the job + items and writes
@@ -455,8 +479,11 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
    */
   private async createJob(userId: string, job: JobSpec): Promise<GenerationJobDto> {
     const { settings, lines } = job;
-    const template = findTemplate(settings.templateId);
+    // The user's own template (Studio images only): its config comes from their saved template.
+    const custom = await this.loadCustomTemplate(userId, job);
+    const template = custom?.config ?? findTemplate(settings.templateId);
     if (!template) throw new ValidationError('Choose a template');
+    if (custom) assertFitsCustomTemplate(custom, settings, lines);
     if (job.purpose !== 'avatar' && !template.listed && !job.carousel && !job.chat && !job.post) throw new ValidationError('Choose a template');
     const model = await this.models.get(settings.modelKey).catch(() => {
       throw new ValidationError('Choose an available model');
@@ -489,7 +516,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, carousel: job.carousel, chat: job.chat, post: job.post, jobId }, {
+        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, custom, carousel: job.carousel, chat: job.chat, post: job.post, jobId }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
@@ -610,6 +637,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       template: TemplateConfig;
       model: ModelSpec;
       presets: PromptPreset[];
+      custom?: CustomTemplateForGeneration | null;
       carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
       chat?: { script: ChatScript; offer?: Offer };
       post?: PostJob;
@@ -654,6 +682,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         text: settings.text,
         overrides: settings.overrides,
         brief: settings.prompt || undefined,
+        ...(ctx.custom ? { custom: { ...ctx.custom.prompt, safeArea: ctx.custom.safeArea } } : {}),
         ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, textMode: carousel.textMode, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
         ...(chat ? { chat } : {}),
         ...(post
@@ -866,4 +895,17 @@ function postSlideWaits(post: PostJob, index: number, hasAvatar: boolean): boole
   const shape = postSlideShapes(post.planned.choice.templateId, post.planned.choice.slideCount)[index];
   if (!shape || shape.layout === 'chat') return false;
   return shape.chain === 'edit' || (shape.chain === 'identity' && !hasAvatar);
+}
+
+/** A user's own template says which texts, scene options and products it may be used with. */
+function assertFitsCustomTemplate(custom: CustomTemplateForGeneration, settings: GenerationSettings, lines: readonly JobLine[]): void {
+  const problem = customTemplateProblem(custom.rules, {
+    textMode: settings.text.mode,
+    headline: Boolean(settings.text.content?.headline) || lines.some((line) => Boolean(line.headline)),
+    cta: Boolean(settings.text.content?.cta),
+    offer: Boolean(settings.text.offer) || Boolean(settings.text.content?.price),
+    overrides: settings.overrides ?? {},
+    productIds: lines.flatMap((line) => (line.productId ? [line.productId] : [])),
+  });
+  if (problem) throw new ValidationError(problem);
 }

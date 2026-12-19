@@ -6,6 +6,7 @@ import { OpenAIPromptFormatter, type PromptFormatter } from './formatters';
 import { BriefLayer } from './layers/brief.layer';
 import { CarouselSlideLayer, slideOverlay } from './layers/carousel-slide.layer';
 import { ChatScreenLayer } from './layers/chat-screen.layer';
+import { CustomTemplateLayer } from './layers/custom-template.layer';
 import { PostSlideLayer, postOverlay } from './layers/post-slide.layer';
 import { AvatarConsistencyLayer, ProductConsistencyLayer } from './layers/consistency.layers';
 import { SafeAreaLayer } from './layers/safe-area.layer';
@@ -21,6 +22,7 @@ import { resolveOffer, resolveTextContent } from './text-content';
 
 export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new SubjectLayer(),
+  new CustomTemplateLayer(),
   new CarouselSlideLayer(),
   new ChatScreenLayer(),
   new PostSlideLayer(),
@@ -70,6 +72,9 @@ export class PromptEngine implements PromptBuilder {
     if ((input.template.subject === 'post-slide') !== Boolean(input.post)) {
       throw new ValidationError('A post slide needs the post-slide template and a post plan');
     }
+    if (input.custom && input.template.subject !== 'product-only' && input.template.subject !== 'person-with-product') {
+      throw new ValidationError('Your own template makes single product images');
+    }
     if (input.avatar && !input.template.acceptsAvatar) {
       throw new ValidationError(`The ${input.template.name} template doesn't use an avatar`);
     }
@@ -93,7 +98,8 @@ export class PromptEngine implements PromptBuilder {
             : {}
           : resolveTextContent(text.data, price);
     const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
-    const auto = autoCategories(input.template, scene);
+    // A user's own template: what isn't linked or chosen is up to their prompt, not Ellie's art direction.
+    const auto = input.custom ? [] : autoCategories(input.template, scene);
     const context: LayerContext = {
       input: { ...input, text: text.data },
       template: input.template,
