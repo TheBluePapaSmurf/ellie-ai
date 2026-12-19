@@ -64,6 +64,12 @@ export class CustomTemplateLayer implements PromptLayer {
 
     const shared = fill(custom.positive);
     if (shared) draft.add('subject', this.name, shared);
+    if (custom.promptOnly) {
+      // Daily Drops: the user's words only (placeholders filled), no lines of Ellie's.
+      if (slide) draft.add('subject', this.name, fill(slide.prompt));
+      draft.addNegative(custom.negative.replace(/[\r\n;]+/g, ','));
+      return;
+    }
     if (slide) draft.add('subject', this.name, `Slide ${slide.index + 1} of ${slide.count} of a carousel: ${fill(slide.prompt)}`);
 
     if (!used.has('product') && !used.has('name')) {

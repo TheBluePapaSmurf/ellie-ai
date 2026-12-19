@@ -106,6 +106,8 @@ interface JobSpec {
   custom?: CustomTemplateForGeneration;
   /** The user's own carousel template: slide = item index, each with its own prompt. `chained` = later slides wait for slide 1's person. */
   customSlides?: { chained: boolean };
+  /** Own templates in Daily Drops and test runs: the image model gets the user's prompt alone (`PromptInput.custom.promptOnly`). */
+  promptOnly?: boolean;
 }
 
 interface PostJob {
@@ -463,7 +465,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
 
   /**
    * "Test this template": one run with one product from the template's own page. Image templates
-   * make `count` images, carousel templates one image per slide. No on-image text.
+   * make `count` images, carousel templates one image per slide. No on-image text. Prompt only, like
+   * Daily Drops, so the test shows what a drop will make.
    */
   async createTemplateTest(userId: string, input: CreateTemplateTestInput): Promise<GenerationJobDto> {
     const custom = await this.customTemplate(userId, input.templateId);
@@ -481,7 +484,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       ...(input.selfConsent ? { selfConsent: input.selfConsent } : {}),
     };
     const avatar = await this.loadAvatar(userId, settings);
-    return this.createCustomJob(userId, custom, model, settings, avatar, { productId: input.productId, count: input.count, purpose: 'content', delivery: 'direct' });
+    return this.createCustomJob(userId, custom, model, settings, avatar, { productId: input.productId, count: input.count, purpose: 'content', delivery: 'direct', promptOnly: true });
   }
 
   /**
@@ -508,6 +511,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       count: 1,
       purpose: 'daily',
       delivery: request.delivery ?? 'direct',
+      promptOnly: true,
     });
     return { jobId: job.id, creditCost: job.creditCost };
   }
@@ -519,7 +523,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     model: ModelSpec,
     settings: GenerationSettings,
     avatar: AvatarForGeneration | null,
-    job: { id?: string; productId: string; count: number; purpose: GenerationPurpose; delivery: Delivery },
+    job: { id?: string; productId: string; count: number; purpose: GenerationPurpose; delivery: Delivery; promptOnly?: boolean },
   ): Promise<GenerationJobDto> {
     const carousel = custom.rules.format === 'carousel';
     return this.createJob(userId, {
@@ -532,6 +536,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       avatar,
       delivery: job.delivery,
       custom,
+      // Daily Drops and test runs (user decision 2026-12-19): the prompt alone, so a test shows what a drop makes.
+      ...(job.promptOnly ? { promptOnly: true } : {}),
       // Without a saved avatar the person is invented on slide 1; later slides use it as the face reference.
       ...(carousel
         ? { customSlides: { chained: custom.config.acceptsAvatar && !avatar && supportsReferenceRole(model, 'AVATAR_IDENTITY_REFERENCE') && model.maxReferenceImages > 1 } }
@@ -612,7 +618,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, custom, customSlides: job.customSlides, carousel: job.carousel, chat: job.chat, post: job.post, jobId }, {
+        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, custom, customSlides: job.customSlides, promptOnly: Boolean(custom && job.promptOnly), carousel: job.carousel, chat: job.chat, post: job.post, jobId }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
@@ -736,6 +742,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       presets: PromptPreset[];
       custom?: CustomTemplateForGeneration | null;
       customSlides?: { chained: boolean };
+      /** Own template in a Daily Drop: the prompt is the user's alone. */
+      promptOnly?: boolean;
       carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
       chat?: { script: ChatScript; offer?: Offer };
       post?: PostJob;
@@ -792,6 +800,8 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
                 positive: ctx.custom.prompt.positive,
                 negative: ctx.custom.prompt.negative,
                 safeArea: ctx.custom.safeArea,
+                // Daily Drops: only the user's own prompt (user decision 2026-12-19).
+                ...(ctx.promptOnly ? { promptOnly: true } : {}),
                 ...(customSlides
                   ? { slide: { index: position.index, count: ctx.custom.prompt.slides.length, prompt: ctx.custom.prompt.slides[position.index] ?? '' } }
                   : {}),

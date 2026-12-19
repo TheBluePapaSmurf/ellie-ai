@@ -47,12 +47,15 @@ export class ProductConsistencyLayer implements PromptLayer {
     if (input.slide?.role === 'problem') return; // the problem slide never shows the product
     // Post slides without the product (a chat's photo attachment is always the product).
     if (input.post && !input.post.plan.slides[input.post.index]?.toont_product && !postChatPhoto(input.post)) return;
-    const look = input.product.look?.trim() || null;
+    const promptOnly = Boolean(input.custom?.promptOnly);
+    // Prompt only: no written look goes along, so the product travels as photos (up to 4).
+    const look = promptOnly ? null : input.product.look?.trim() || null;
     // Room left after references other layers already claimed (a post slide's slide-1 image) and the avatar's.
     const room = model.maxReferenceImages - draft.references.length - identityReferences(context).length;
     const wanted = look ? MAX_PRODUCT_REFERENCES_WITH_LOOK : MAX_PRODUCT_REFERENCES;
     const ids = input.product.referenceImageIds.slice(0, Math.max(0, Math.min(room, wanted)));
     for (const imageId of ids) draft.addReference({ role: 'PRODUCT_REFERENCE', imageId });
+    if (promptOnly) return; // Daily Drops with an own template: the photos, no words of Ellie's
 
     if (look) {
       draft.add('consistency', this.name, `What the product looks like (from all of the seller's photos): ${look}`);
@@ -88,11 +91,14 @@ export class AvatarConsistencyLayer implements PromptLayer {
     const identity = identityReferences(context);
     if (identity.length > 0) {
       for (const imageId of identity) draft.addReference({ role: 'AVATAR_IDENTITY_REFERENCE', imageId });
+      if (input.custom?.promptOnly) return; // the photo only: the user's prompt says the rest
       draft.add(
         'consistency',
         this.name,
         "The person must be the same individual as in the identity reference: same face, facial features, skin tone and hair. Do not change their identity.",
       );
+    } else if (input.custom?.promptOnly) {
+      return;
     } else if (input.avatar) {
       draft.add('consistency', this.name, 'Keep the person exactly as described; do not change their appearance.');
     }
