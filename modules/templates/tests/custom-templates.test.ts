@@ -9,6 +9,7 @@ import {
   customTemplateRules,
   fillCaption,
   normaliseHashtag,
+  splitHashtags,
   usesPerson,
   type CustomTemplateRequest,
 } from '../contracts';
@@ -133,6 +134,18 @@ describe('custom templates', () => {
       const parsed = SaveCustomTemplateInput.parse(input({ copy: { mode: 'product', caption: '', hashtags: ['gym', '#Gym', 'pre-workout'] } }));
       expect(parsed.copy.hashtags).toEqual(['#gym', '#preworkout']);
       expect(messages(input({ copy: { mode: 'fixed', caption: '', hashtags: [] } }))).toEqual(['Write the description']);
+    });
+
+    it('split pasted hashtags and allow 40 letters each', () => {
+      expect(splitHashtags('#Sleutelhanger #cadeau, tas')).toEqual(['#sleutelhanger', '#cadeau', '#tas']);
+      const forty = 'a'.repeat(40);
+      expect(SaveCustomTemplateInput.parse(input({ copy: { mode: 'product', caption: '', hashtags: ['#sleutelhanger #cadeau', forty] } })).copy.hashtags).toEqual([
+        '#sleutelhanger',
+        '#cadeau',
+        `#${forty}`,
+      ]);
+      expect(messages(input({ copy: { mode: 'product', caption: '', hashtags: [`${forty}b`] } }))).toEqual(['A hashtag can have at most 40 letters']);
+      expect(messages(input({ copy: { mode: 'product', caption: '', hashtags: ['a b c d e f'] } }))).toEqual(['At most 5 hashtags']);
     });
 
     it('fill the product into a fixed description', () => {

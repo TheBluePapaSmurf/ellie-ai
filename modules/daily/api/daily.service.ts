@@ -52,6 +52,8 @@ export class DailyService {
   async schedule(userId: string): Promise<DailyScheduleDto> {
     const row = await this.db.dailySchedule.findUnique({ where: { userId } });
     if (row) {
+      // Templates deleted since they were chosen drop out of the settings (the runner skips them too).
+      const mine = row.customTemplates.length > 0 ? await this.myTemplateIds(userId) : new Set<string>();
       return {
         saved: true,
         enabled: row.enabled,
@@ -63,7 +65,7 @@ export class DailyService {
         avatarId: row.avatarId,
         templates: row.templates.filter((t): t is DailyScheduleDto['templates'][number] => (DAILY_TEMPLATES as readonly string[]).includes(t)),
         templateSource: row.templateSource === 'custom' ? 'custom' : 'standard',
-        customTemplates: row.customTemplates.filter(isOwnTemplate),
+        customTemplates: row.customTemplates.filter((id) => isOwnTemplate(id) && mine.has(id)),
         startBy: row.startBy === 'extension' ? 'extension' : 'hour',
         delivery: row.delivery === 'direct' ? 'direct' : 'batch',
       };
@@ -86,14 +88,18 @@ export class DailyService {
     };
   }
 
+  private async myTemplateIds(userId: string): Promise<Set<string>> {
+    return new Set((await this.templates?.summaries(userId) ?? []).map((t) => t.templateId));
+  }
+
   async saveSchedule(userId: string, input: DailyScheduleInput): Promise<DailyScheduleDto> {
     const model = await this.models.get(input.modelKey).catch(() => null);
     if (!model?.enabled || !model.capabilities.includes('image')) throw new ValidationError('Choose an available model');
-    if (input.templateSource === 'custom') {
-      const mine = new Set((await this.templates?.summaries(userId) ?? []).map((t) => t.templateId));
-      if (input.customTemplates.some((id) => !mine.has(id))) throw new ValidationError('One of the chosen templates no longer exists');
-    }
-    const data = { ...input, templates: [...input.templates], customTemplates: [...input.customTemplates] };
+    // A chosen template that was deleted meanwhile is simply left out.
+    const mine = input.customTemplates.length > 0 ? await this.myTemplateIds(userId) : new Set<string>();
+    const customTemplates = input.customTemplates.filter((id) => mine.has(id));
+    if (input.templateSource === 'custom' && customTemplates.length === 0) throw new ValidationError('Choose at least one of your templates');
+    const data = { ...input, templates: [...input.templates], customTemplates };
     await this.db.dailySchedule.upsert({ where: { userId }, create: { userId, ...data }, update: data });
     return this.schedule(userId);
   }

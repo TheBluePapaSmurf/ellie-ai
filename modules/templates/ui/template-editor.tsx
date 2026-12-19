@@ -25,7 +25,7 @@ import {
   type CommercialEventKey,
   DEFAULT_TEMPLATE_COPY,
   SaveCustomTemplateInput,
-  normaliseHashtag,
+  splitHashtags,
   type CustomPlaceholder,
   type CustomTemplateDto,
   type CustomTemplateFormat,
@@ -700,11 +700,15 @@ function HashtagField({ value, onChange, hint }: { value: string[]; onChange: (t
   const id = useId();
   const [text, setText] = useState('');
   const full = value.length >= CUSTOM_TEMPLATE_LIMITS.hashtags;
+  // A pasted "#a #b, c" becomes three tags; each is cut to the letter limit, the rest past the maximum is left out.
   const add = (raw: string) => {
-    const tag = normaliseHashtag(raw).slice(0, CUSTOM_TEMPLATE_LIMITS.hashtag + 1);
     setText('');
-    if (!tag || value.includes(tag) || full) return;
-    onChange([...value, tag]);
+    const next = [...value];
+    for (const tag of splitHashtags(raw).map((t) => t.slice(0, CUSTOM_TEMPLATE_LIMITS.hashtag + 1))) {
+      if (next.length >= CUSTOM_TEMPLATE_LIMITS.hashtags) break;
+      if (!next.includes(tag)) next.push(tag);
+    }
+    if (next.length !== value.length) onChange(next);
   };
   return (
     <div className="flex flex-col gap-1.5">
@@ -736,6 +740,13 @@ function HashtagField({ value, onChange, hint }: { value: string[]; onChange: (t
                 add(text);
               } else if (e.key === 'Backspace' && !text && value.length) {
                 onChange(value.slice(0, -1));
+              }
+            }}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData('text');
+              if (/[\s,#]/.test(pasted.trim().slice(1))) {
+                e.preventDefault();
+                add(text + pasted);
               }
             }}
             onBlur={() => text && add(text)}

@@ -43,6 +43,7 @@ export const CUSTOM_TEMPLATE_LIMITS = {
   caption: 2000,
   direction: 500,
   hashtags: 5,
+  /** Letters per hashtag, without the '#'. */
   hashtag: 40,
   /** Products a template can be limited to. */
   products: 200,
@@ -88,11 +89,19 @@ export const TemplateSlide = z.object({
 });
 export type TemplateSlide = z.infer<typeof TemplateSlide>;
 
-/** "#Pre Workout" → "#preworkout": the form TikTok's description takes. Empty when nothing is left. */
+/** "#Pre-Workout" → "#preworkout": the form TikTok's description takes. Empty when nothing is left. */
 export function normaliseHashtag(tag: string): string {
   // TikTok hashtags are letters, digits and underscores only.
   const word = tag.replace(/[^\p{L}\p{N}_]+/gu, '').toLowerCase();
   return word ? `#${word}` : '';
+}
+
+/**
+ * What someone typed or pasted into the hashtag field ("#sleutelhanger #cadeau, tas") → one tag
+ * per word, normalised. A space, comma or '#' starts a new tag.
+ */
+export function splitHashtags(raw: string): string[] {
+  return raw.split(/[\s,#]+/).map(normaliseHashtag).filter(Boolean);
 }
 
 /**
@@ -105,10 +114,15 @@ export const TemplateCopy = z
   .object({
     mode: z.enum(['product', 'fixed']),
     caption: z.string().trim().max(CUSTOM_TEMPLATE_LIMITS.caption, `Keep the description under ${CUSTOM_TEMPLATE_LIMITS.caption} characters`),
+    // Split and normalised first (a pasted "#a #b" is two tags), then checked.
     hashtags: z
-      .array(z.string().trim().max(CUSTOM_TEMPLATE_LIMITS.hashtag))
-      .max(CUSTOM_TEMPLATE_LIMITS.hashtags, `At most ${CUSTOM_TEMPLATE_LIMITS.hashtags} hashtags`)
-      .transform((tags) => [...new Set(tags.map(normaliseHashtag).filter(Boolean))]),
+      .array(z.string().max(CUSTOM_TEMPLATE_LIMITS.caption))
+      .transform((tags) => [...new Set(tags.flatMap(splitHashtags))])
+      .pipe(
+        z
+          .array(z.string().max(CUSTOM_TEMPLATE_LIMITS.hashtag + 1, `A hashtag can have at most ${CUSTOM_TEMPLATE_LIMITS.hashtag} letters`))
+          .max(CUSTOM_TEMPLATE_LIMITS.hashtags, `At most ${CUSTOM_TEMPLATE_LIMITS.hashtags} hashtags`),
+      ),
   })
   .superRefine((copy, ctx) => {
     if (copy.mode === 'fixed' && !copy.caption) ctx.addIssue({ code: 'custom', path: ['caption'], message: 'Write the description' });
@@ -138,8 +152,8 @@ export type SceneLinks = Partial<Record<SceneCategory, SceneLink>>;
 
 export const SaveCustomTemplateInput = z
   .object({
-    name: z.string().trim().min(1, 'Give the template a name').max(CUSTOM_TEMPLATE_LIMITS.name),
-    description: z.string().trim().max(CUSTOM_TEMPLATE_LIMITS.description).default(''),
+    name: z.string().trim().min(1, 'Give the template a name').max(CUSTOM_TEMPLATE_LIMITS.name, `Keep the name under ${CUSTOM_TEMPLATE_LIMITS.name} characters`),
+    description: z.string().trim().max(CUSTOM_TEMPLATE_LIMITS.description, `Keep the short description under ${CUSTOM_TEMPLATE_LIMITS.description} characters`).default(''),
     format: CustomTemplateFormat.default('image'),
     /**
      * Image: the prompt of the image. Carousel: what every slide shares (look, person, light); may
