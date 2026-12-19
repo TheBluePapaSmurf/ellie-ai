@@ -3,6 +3,8 @@
  * always gives the same pick, so a retried run never reshuffles.
  */
 
+import { POST_DAY_OFFSET_DAYS, eventWindow } from '@ellie/mod-templates/contracts';
+
 export type Rng = () => number;
 
 /** Small seeded PRNG (mulberry32 over an FNV-1a hash of the seed). */
@@ -103,6 +105,39 @@ export function assignTemplates(input: {
 export interface OwnTemplate {
   templateId: string;
   productIds: readonly string[] | null;
+  /** Date of the event it is in season for (it then goes before the product's other templates); null/absent = always on. */
+  eventDate?: string | null;
+}
+
+/** Event templates are judged by the day the posts go online (templates contracts). */
+export const POST_DAY_OFFSET = POST_DAY_OFFSET_DAYS;
+
+/**
+ * The templates that take part on `postDay`: those without events always, an event template only
+ * in the days before its event (`eventWindow`), carrying that event's date. `resting` = event
+ * templates left out today, with the first day one of them joins again (null = no known date).
+ */
+export function seasonalTemplates<T extends { templateId: string; productIds: readonly string[] | null; events: readonly string[]; eventLeadDays: number | null }>(
+  templates: readonly T[],
+  postDay: string,
+): { active: (OwnTemplate & { eventDate: string | null })[]; resting: number; nextFrom: string | null } {
+  const active: (OwnTemplate & { eventDate: string | null })[] = [];
+  let resting = 0;
+  let nextFrom: string | null = null;
+  for (const t of templates) {
+    if (t.events.length === 0) {
+      active.push({ templateId: t.templateId, productIds: t.productIds, eventDate: null });
+      continue;
+    }
+    const window = eventWindow(t.events, t.eventLeadDays, postDay);
+    if (window?.active) {
+      active.push({ templateId: t.templateId, productIds: t.productIds, eventDate: window.date });
+      continue;
+    }
+    resting++;
+    if (window && (nextFrom === null || window.from < nextFrom)) nextFrom = window.from;
+  }
+  return { active, resting, nextFrom };
 }
 
 /** Products at least one of the templates is meant for, in catalogue order. */
@@ -127,8 +162,11 @@ export function assignOwnTemplates(input: {
   const order = shuffle(input.templates, input.rng);
   const out = new Map<string, string>();
   for (const productId of input.productIds) {
-    const fitting = order.filter((t) => t.productIds === null || t.productIds.includes(productId));
-    if (fitting.length === 0) continue;
+    const fits = order.filter((t) => t.productIds === null || t.productIds.includes(productId));
+    if (fits.length === 0) continue;
+    // An event coming up goes first: only the templates for the nearest event, while it lasts.
+    const soonest = fits.reduce<string | null>((min, t) => (t.eventDate && (min === null || t.eventDate < min) ? t.eventDate : min), null);
+    const fitting = soonest ? fits.filter((t) => t.eventDate === soonest) : fits;
     const fresh = fitting.length > 1 ? fitting.filter((t) => t.templateId !== input.previous.get(productId)) : fitting;
     const pick = fresh.reduce((best, t) => (used.get(t.templateId)! < used.get(best.templateId)! ? t : best));
     used.set(pick.templateId, used.get(pick.templateId)! + 1);

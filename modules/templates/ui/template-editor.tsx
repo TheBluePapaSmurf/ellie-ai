@@ -11,7 +11,18 @@ import { PROMPT_LIBRARY_API, SCENE_CATEGORIES, type PromptLibraryDto, type Scene
 import { ApiError, Button, FormError, MultiPickerField, SegmentedControl, TextField, apiFetch, cn } from '@ellie/ui';
 import {
   CUSTOM_PLACEHOLDERS,
+  COMMERCIAL_EVENTS,
   CUSTOM_TEMPLATE_LIMITS,
+  EVENT_LEAD_DAYS,
+  addDays,
+  commercialEvent,
+  eventWindow,
+  formatEventDay,
+  localToday,
+  postDay,
+  isCommercialEventKey,
+  nextOccurrence,
+  type CommercialEventKey,
   DEFAULT_TEMPLATE_COPY,
   SaveCustomTemplateInput,
   normaliseHashtag,
@@ -38,6 +49,8 @@ const EMPTY: Draft = {
   negativePrompt: '',
   scene: {},
   productIds: [],
+  events: [],
+  eventLeadDays: null,
   aspectRatio: '3:4',
   standardNegatives: false,
   safeArea: false,
@@ -246,7 +259,11 @@ function EditorForm({ template, renderProductSelect, renderTest }: { template?: 
             {renderProductSelect(t('chooseProducts'), draft.productIds, (productIds) => set({ productIds }), CUSTOM_TEMPLATE_LIMITS.products)}
           </Section>
 
-          <Section number={4} title={t('steps.copy')} hint={t('steps.copyHint')}>
+          <Section number={4} title={t('steps.events')} hint={t('steps.eventsHint')}>
+            <EventsField events={draft.events} leadDays={draft.eventLeadDays} onChange={(change) => set(change)} />
+          </Section>
+
+          <Section number={5} title={t('steps.copy')} hint={t('steps.copyHint')}>
             <CopyFields value={draft.copy} onChange={(copy) => set({ copy })} />
           </Section>
 
@@ -325,6 +342,72 @@ function EditorForm({ template, renderProductSelect, renderTest }: { template?: 
 
 const SELECT_CLASS =
   'h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] font-normal ring-1 ring-line ring-inset focus:ring-2 focus:ring-cyc focus:outline-none';
+
+/** Section 4: the occasions a template is for (Daily Drops uses it only in the days before one). */
+function EventsField({
+  events,
+  leadDays,
+  onChange,
+}: {
+  events: readonly string[];
+  leadDays: number | null;
+  onChange: (change: { events?: CommercialEventKey[]; eventLeadDays?: number | null }) => void;
+}) {
+  const t = useTranslations('templates.editor');
+  const day = postDay();
+  const today = localToday();
+  const window = eventWindow(events, leadDays, day);
+  const event = window ? commercialEvent(window.key) : undefined;
+  const leadOf = (key: string) => commercialEvent(key)?.leadDays ?? 0;
+  return (
+    <div className="flex flex-col gap-4">
+      <MultiPickerField
+        label={t('events')}
+        dialogTitle={t('eventsDialog')}
+        placeholder={t('noEvents')}
+        closeLabel={t('close')}
+        doneLabel={t('done')}
+        values={events}
+        max={CUSTOM_TEMPLATE_LIMITS.events}
+        onChange={(keys) => onChange({ events: keys.filter(isCommercialEventKey) })}
+        options={COMMERCIAL_EVENTS.map((e) => {
+          const date = nextOccurrence(e, day);
+          return {
+            value: e.key,
+            title: `${e.emoji} ${e.name}`,
+            description: date
+              ? t('eventOption', { date: formatEventDay(date, today), from: formatEventDay(addDays(date, -(leadDays ?? e.leadDays)), today) })
+              : t('eventNoDate'),
+          };
+        })}
+      />
+      {events.length > 0 && (
+        <>
+          <TextField
+            label={t('leadDays')}
+            type="number"
+            inputMode="numeric"
+            min={EVENT_LEAD_DAYS.min}
+            max={EVENT_LEAD_DAYS.max}
+            placeholder={t('leadDaysPlaceholder')}
+            hint={t('leadDaysHint', { christmas: leadOf('christmas'), valentine: leadOf('valentines-day'), blackFriday: leadOf('black-friday'), min: EVENT_LEAD_DAYS.min, max: EVENT_LEAD_DAYS.max })}
+            value={leadDays ?? ''}
+            onChange={(e) => onChange({ eventLeadDays: e.target.value === '' ? null : Math.round(Number(e.target.value)) })}
+          />
+          {window && event && (
+            <p className={cn('rounded-lg px-3 py-2 text-sm', window.active ? 'bg-cyc-soft text-cyc-strong' : 'bg-backdrop text-ink-muted')}>
+              {t(window.active ? 'eventActive' : 'eventResting', {
+                event: `${event.emoji} ${event.name}`,
+                date: formatEventDay(window.date, today),
+                from: formatEventDay(window.from, today),
+              })}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 
 function Section({ number, title, hint, children }: { number: number; title: string; hint?: string; children: ReactNode }) {
   return (

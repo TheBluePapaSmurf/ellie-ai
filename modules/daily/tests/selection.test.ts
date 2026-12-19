@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planJobs } from '../domain/jobs';
 import { DAILY_TEMPLATES } from '../contracts';
-import { assignOwnTemplates, assignTemplates, isDue, localNow, productsForTemplates, seededRng, selectProducts } from '../domain/selection';
+import { assignOwnTemplates, assignTemplates, isDue, localNow, productsForTemplates, seasonalTemplates, seededRng, selectProducts } from '../domain/selection';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, favorite: i === 11 }));
 const TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-chat', 'product-carousel'];
@@ -192,6 +192,34 @@ describe('own templates', () => {
   it('leave out products no template fits, and keep a lone fitting template even if it was the previous one', () => {
     const assigned = assignOwnTemplates({ productIds: ['p1', 'p2'], templates: [{ templateId: A, productIds: ['p1'] }], previous: new Map([['p1', A]]), rng: seededRng('x') });
     expect([...assigned]).toEqual([['p1', A]]);
+  });
+
+  it('take part in a drop only in the days before their event (judged by the post day)', () => {
+    const templates = [
+      { templateId: A, productIds: ['p1'], events: [], eventLeadDays: null },
+      { templateId: B, productIds: ['p1'], events: ['christmas'], eventLeadDays: null },
+      { templateId: C, productIds: ['p2'], events: ['valentines-day'], eventLeadDays: null },
+    ];
+    const november = seasonalTemplates(templates, '2027-11-10');
+    expect(november.active.map((t) => [t.templateId, t.eventDate])).toEqual([[A, null], [B, '2027-12-25']]);
+    expect(november).toMatchObject({ resting: 1, nextFrom: '2028-01-15' });
+    // Christmas is over: rests until next year's window.
+    const boxingDay = seasonalTemplates(templates, '2027-12-26');
+    expect(boxingDay.active.map((t) => t.templateId)).toEqual([A]);
+    expect(boxingDay.nextFrom).toBe('2028-01-15');
+  });
+
+  it('prefer the template of the nearest event for its product, while it lasts', () => {
+    const templates = [
+      { templateId: A, productIds: ['p1', 'p2'], eventDate: null },
+      { templateId: B, productIds: ['p1'], eventDate: '2027-12-25' },
+      { templateId: C, productIds: ['p1'], eventDate: '2027-12-05' },
+    ];
+    for (const seed of ['a', 'b', 'c']) {
+      const assigned = assignOwnTemplates({ productIds: ['p1', 'p2'], templates, previous: new Map([['p1', C]]), rng: seededRng(seed) });
+      expect(assigned.get('p1')).toBe(C);
+      expect(assigned.get('p2')).toBe(A);
+    }
   });
 
   it('make one job per product', () => {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SCENE_CATEGORIES, type SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import type { TemplateConfig } from './config';
+import { COMMERCIAL_EVENT_KEYS, EVENT_LEAD_DAYS } from './events';
 
 /**
  * Custom templates ("My templates"): a user's OWN master prompt (positive + negative) that works
@@ -30,7 +31,7 @@ export function customTemplateRowId(templateId: string): string | null {
 export const CUSTOM_TEMPLATE_LIMITS = {
   name: 60,
   description: 200,
-  positivePrompt: 6000,
+  positivePrompt: 10000,
   minPositivePrompt: 20,
   negativePrompt: 2000,
   /** Carousels: slides per template, and each slide's own prompt. */
@@ -45,6 +46,8 @@ export const CUSTOM_TEMPLATE_LIMITS = {
   hashtag: 40,
   /** Products a template can be limited to. */
   products: 200,
+  /** Commercial events per template. */
+  events: 10,
   /** Presets linked per scene category. */
   presetsPerCategory: 40,
   /** Templates per user. */
@@ -152,6 +155,17 @@ export const SaveCustomTemplateInput = z
     negativePrompt: z.string().trim().max(CUSTOM_TEMPLATE_LIMITS.negativePrompt, `Keep the negative prompt under ${CUSTOM_TEMPLATE_LIMITS.negativePrompt} characters`).default(''),
     /** Scene categories this template may be combined with; a category left out isn't offered. */
     scene: SceneLinks,
+    /**
+     * Commercial events this template is for (Daily Drops uses it only in the days before one, and
+     * then before the product's other templates). Empty = always.
+     */
+    events: z
+      .array(z.enum(COMMERCIAL_EVENT_KEYS))
+      .max(CUSTOM_TEMPLATE_LIMITS.events, `At most ${CUSTOM_TEMPLATE_LIMITS.events} events`)
+      .default([])
+      .transform((keys) => [...new Set(keys)]),
+    /** Days before each chosen event the template joins Daily Drops; null = each event's default. */
+    eventLeadDays: z.number().int().min(EVENT_LEAD_DAYS.min).max(EVENT_LEAD_DAYS.max).nullable().default(null),
     /** Products this template is meant for (always chosen: a template is made for its products). */
     productIds: z.array(z.uuid()).min(1, 'Choose the products this template is for').max(CUSTOM_TEMPLATE_LIMITS.products),
     aspectRatio: z.string().regex(/^\d{1,2}:\d{1,2}$/),
@@ -198,6 +212,9 @@ export interface CustomTemplateRules {
   allowed: Partial<Record<SceneCategory, string[]>>;
   /** null = every product (only templates saved before products became required, until they're saved again). */
   productIds: string[] | null;
+  /** Commercial events (empty = always) and the template's own lead time (null = each event's default). */
+  events: string[];
+  eventLeadDays: number | null;
 }
 
 /** The declarative config the Prompt Engine and the Studio work with (pure). */
@@ -230,7 +247,9 @@ export function customTemplateConfig(
   };
 }
 
-export function customTemplateRules(template: Pick<CustomTemplateDto, 'scene' | 'productIds' | 'format' | 'slides' | 'positivePrompt'>): CustomTemplateRules {
+export function customTemplateRules(
+  template: Pick<CustomTemplateDto, 'scene' | 'productIds' | 'format' | 'slides' | 'positivePrompt' | 'events' | 'eventLeadDays'>,
+): CustomTemplateRules {
   const allowed: Partial<Record<SceneCategory, string[]>> = {};
   for (const category of SCENE_CATEGORIES) {
     const link = template.scene[category];
@@ -243,6 +262,8 @@ export function customTemplateRules(template: Pick<CustomTemplateDto, 'scene' | 
     allowed,
     // Empty = an old template saved with "every product" (null in the database).
     productIds: template.productIds.length > 0 ? template.productIds : null,
+    events: template.events,
+    eventLeadDays: template.eventLeadDays,
   };
 }
 

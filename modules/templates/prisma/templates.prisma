@@ -24,6 +24,10 @@ model CustomTemplate {
   text              Json
   /// Product ids this template is meant for; null = every product.
   productIds        Json?     @map("product_ids")
+  /// Commercial event keys (templates contracts COMMERCIAL_EVENTS); empty = always in Daily Drops.
+  events            String[]  @default([])
+  /// Days before each event the template joins Daily Drops; null = each event's default.
+  eventLeadDays     Int?      @map("event_lead_days")
   aspectRatio       String    @map("aspect_ratio")
   /// Add Ellie's general quality negatives to the template's own.
   standardNegatives Boolean   @default(true) @map("standard_negatives")
