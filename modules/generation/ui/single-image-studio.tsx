@@ -39,7 +39,8 @@ export function SingleImageStudio({ renderProductPicker, renderAvatarPicker }: S
 
   const validate = () => {
     if (!productId) return t('chooseProduct');
-    if (settings.textMode !== 'none' && offerProblem) return offerProblem;
+    if (!settings.fitsProducts([productId])) return t('ownTemplates.notForProduct', { count: 1 });
+    if (settings.textMode !== 'none' && settings.textFields.offer && offerProblem) return offerProblem;
     if (cost > available) return t('notEnoughCredits');
     return null;
   };
@@ -61,7 +62,7 @@ export function SingleImageStudio({ renderProductPicker, renderAvatarPicker }: S
       panel={
         <>
           {renderProductPicker(productId, setProductId)}
-          <StudioSettingsFields settings={settings} price={price} renderAvatarPicker={renderAvatarPicker} />
+          <StudioSettingsFields settings={settings} price={price} productIds={productId ? [productId] : []} renderAvatarPicker={renderAvatarPicker} />
         </>
       }
       stage={<GenerationResults jobId={jobId} />}

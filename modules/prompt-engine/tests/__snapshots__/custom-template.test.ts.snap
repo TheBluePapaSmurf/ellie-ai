@@ -1,0 +1,55 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`custom templates (the user’s own master prompt) > builds the whole prompt around the user’s text 1`] = `
+{
+  "engineVersion": "1.29.0",
+  "layerTrace": [
+    "custom-template",
+    "product-consistency",
+    "safe-area",
+    "content-rules",
+    "negative",
+    "format:openai",
+  ],
+  "negative": "cartoon, plastic look, extra products, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours",
+  "params": {
+    "aspectRatio": "9:16",
+    "quality": "standard",
+    "sizes": {
+      "16:9": "1280x720",
+      "1:1": "1024x1024",
+      "3:4": "864x1152",
+      "9:16": "720x1280",
+    },
+  },
+  "positive": "A candid phone photo of the Chocolaterie Mila Bonbons 12 stuks on a wooden table, soft window light. About the product: Matte black box with gold foil lettering and twelve hand-painted bonbons.
+
+Reference images: images 1–2 show the product (reproduce it exactly).
+
+The product must match the product reference photos exactly: same shape, proportions, colours, materials, label text and logo placement. Do not redesign, rename or add anything to the product.
+
+Compose with generous breathing room: place the product, any face and all important details in the central part of the frame, with only calm, unimportant background along the top edge, the lower fifth of the image and the right-hand side. The photo itself fills the entire frame from edge to edge.
+
+Content rules: every person in the image is clearly an adult (18+); no children, teenagers or anyone who looks under 18. Nothing sexual, suggestive or nude: people are fully and normally dressed for the setting, in natural, non-seductive poses. If the product is made for children or babies, show only the product, with no child in the image.
+
+Avoid: cartoon, plastic look, extra products, changed product design, different label text, different logo, phone screenshot, app interface, social-media UI, status bar, like or comment or share icons, on-screen buttons, usernames, social-media captions with hashtags, progress bar, frame guides, crop marks, percentage labels, added captions or lettering or overlaid text (text printed on the product itself is fine), children, teenagers, anyone who looks under 18, nudity, sexual or suggestive content, seductive poses, blurry, low resolution, distorted or warped product, extra or missing parts on the product, misspelled or garbled text, watermarks, logos that are not on the product, cluttered background, oversaturated colours.",
+  "presetVersions": {
+    "negative-prompts/general": 1,
+    "negative-prompts/no-text": 1,
+    "safe-areas/tiktok-9-16": 2,
+  },
+  "references": [
+    {
+      "imageId": "img-1",
+      "role": "PRODUCT_REFERENCE",
+    },
+    {
+      "imageId": "img-2",
+      "role": "PRODUCT_REFERENCE",
+    },
+  ],
+  "scene": {},
+  "templateId": "custom-0b7c1f0e-6a55-4f0c-9d2e-3b1c5a7d9e10",
+  "templateVersion": "3.0.0",
+}
+`;

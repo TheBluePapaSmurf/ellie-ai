@@ -9,6 +9,7 @@ import type { AiModelDto, Delivery } from '@ellie/mod-models/contracts';
 import { TEXT_LIMITS } from '@ellie/mod-prompt-engine/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
 import { Sparkles } from 'lucide-react';
+import Link from 'next/link';
 import { ApiError, PickerField, TextField, apiFetch } from '@ellie/ui';
 import type { GenerationSettings } from '../contracts';
 import { HeadlineSuggest } from './headline-suggest';
@@ -16,6 +17,8 @@ import { OfferFields, useOfferState, type PriceContext } from './offer-fields';
 import { useModels, usePromptLibrary, useTemplates } from './use-generation';
 
 type TextMode = GenerationSettings['text']['mode'];
+
+const TEXT_MODES: readonly TextMode[] = ['none', 'in-model', 'overlay'];
 
 /**
  * Settings shared by the single and bulk Studio: template, model, format, text, scene and the
@@ -29,7 +32,7 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
   const [templateId, setTemplateId] = useState('product-only');
   const [modelKey, setModelKey] = useState<string | null>(null);
   const [aspectRatio, setAspectRatio] = useState('9:16');
-  const [textMode, setTextMode] = useState<TextMode>('none');
+  const [chosenTextMode, setTextMode] = useState<TextMode>('none');
   const [text, setText] = useState({ headline: '', cta: '' });
   const offer = useOfferState();
   const [overrides, setOverrides] = useState<Partial<Record<SceneCategory, string>>>({});
@@ -37,7 +40,19 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
   const [prompt, setPrompt] = useState('');
   const [delivery, setDelivery] = useState<Delivery>(options.batch ? 'batch' : 'direct');
 
+  // "Use in Studio" on a template opens the Studio with it chosen (?template=<id>).
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('template');
+    if (wanted && templates.data?.some((tpl) => tpl.id === wanted)) setTemplateId(wanted);
+    // Once, when the templates have loaded.
+  }, [templates.isSuccess]);
   const template = templates.data?.find((tpl) => tpl.id === templateId);
+  /** The user's own template says which texts, scene options and products it goes with. */
+  const rules = template?.custom ?? null;
+  const textModes = rules ? TEXT_MODES.filter((mode) => rules.text.modes.includes(mode)) : TEXT_MODES;
+  // A text option the template doesn't allow falls back to its first one.
+  const textMode = textModes.includes(chosenTextMode) ? chosenTextMode : (textModes[0] ?? 'none');
+  const textFields = { headline: rules?.text.headline ?? true, cta: rules?.text.cta ?? true, offer: rules?.text.offer ?? true };
   // Carousels have no template: the avatar always applies there.
   const avatarId = options.avatarWithoutTemplate || template?.acceptsAvatar ? (avatar?.id ?? null) : null;
   /** The user's own avatar is chosen: needs "this is me" at Generate and a model that keeps faces. */
@@ -52,6 +67,12 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     if (model && !model.aspectRatios.includes(aspectRatio as never)) setAspectRatio(model.aspectRatios[0]!);
   }, [model, aspectRatio]);
   useEffect(() => setOverrides({}), [templateId]);
+  // The user's own template comes with its own format (when the model has it).
+  const ownFormat = rules ? template?.recommendedAspectRatio : undefined;
+  useEffect(() => {
+    if (ownFormat && model?.aspectRatios.includes(ownFormat as never)) setAspectRatio(ownFormat);
+    // Only when another template is picked: the user may still change the format afterwards.
+  }, [templateId, ownFormat]);
 
   const spending = useSpending();
   /**
@@ -76,8 +97,8 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
   /** The request body part shared by both endpoints. */
   const toSettings = (): GenerationSettings | null => {
     if (!model) return null;
-    const content = Object.fromEntries(Object.entries(text).filter(([, v]) => v.trim() !== ''));
-    const chosen = textMode === 'none' ? null : offer.build().offer;
+    const content = Object.fromEntries(Object.entries(text).filter(([field, v]) => v.trim() !== '' && textFields[field as 'headline' | 'cta']));
+    const chosen = textMode === 'none' || !textFields.offer ? null : offer.build().offer;
     return {
       templateId,
       modelKey: model.key,
@@ -104,6 +125,10 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     setAspectRatio,
     textMode,
     setTextMode,
+    textModes,
+    textFields,
+    /** False when the chosen template is one of the user's own and isn't meant for (all of) these products. */
+    fitsProducts: (productIds: readonly string[]) => !rules?.productIds || productIds.every((id) => rules.productIds!.includes(id)),
     offer,
     text,
     setText,
@@ -140,16 +165,19 @@ export const keepsIdentity = (m: AiModelDto) => m.referenceRoles.includes('AVATA
 export function StudioSettingsFields({
   settings: s,
   price,
+  productIds = [],
   renderAvatarPicker,
 }: {
   settings: GenerationSettingsState;
   price: PriceContext;
+  /** The chosen product(s): the user's own templates may be meant for some products only. */
+  productIds?: readonly string[];
   renderAvatarPicker?: RenderAvatarPicker;
 }) {
   const t = useTranslations('generation.studio');
   // A price or deal is text on the image: choosing one turns text on; "No text" removes it.
   const activateOffer = () => {
-    if (s.textMode === 'none') s.setTextMode('in-model');
+    if (s.textMode === 'none') s.setTextMode(s.textModes.find((mode) => mode !== 'none') ?? 'none');
   };
   const chooseTextMode = (mode: TextMode) => {
     s.setTextMode(mode);
@@ -162,22 +190,40 @@ export function StudioSettingsFields({
         closeLabel={t('close')}
         value={s.templateId}
         onChange={s.setTemplateId}
-        options={s.templates.map((tpl) => ({ value: tpl.id, title: tpl.name, description: tpl.description, imageUrl: tpl.previewUrl }))}
+        hint={s.fitsProducts(productIds) ? undefined : t('ownTemplates.notForProduct', { count: productIds.length })}
+        options={s.templates.map((tpl) => {
+          const fits = !tpl.custom?.productIds || productIds.every((id) => tpl.custom!.productIds!.includes(id));
+          return {
+            value: tpl.id,
+            title: tpl.custom ? t('ownTemplates.title', { name: tpl.name }) : tpl.name,
+            description: fits ? tpl.description || (tpl.custom ? t('ownTemplates.description') : '') : t('ownTemplates.notForProduct', { count: productIds.length }),
+            imageUrl: tpl.previewUrl,
+            ...(tpl.custom ? { icon: <Sparkles aria-hidden className="size-6" /> } : {}),
+            disabled: !fits,
+          };
+        })}
+        footer={
+          <Link href="/templates" className="text-sm font-medium text-cyc hover:underline">
+            {t('ownTemplates.manage')}
+          </Link>
+        }
       />
 
       {s.template?.acceptsAvatar && renderAvatarPicker ? <PanelField label={t('fields.avatar')}>{renderAvatarPicker(s.avatarId, s.setAvatarId)}</PanelField> : null}
 
-      <PickerField
-        label={t('fields.text')}
-        closeLabel={t('close')}
-        value={s.textMode}
-        onChange={(v) => chooseTextMode(v as TextMode)}
-        hint={t(`text.${s.textMode}.hint`)}
-        options={(['none', 'in-model', 'overlay'] as const).map((mode) => ({ value: mode, title: t(`text.${mode}.label`), description: t(`text.${mode}.hint`) }))}
-      />
+      {s.textModes.length > 1 || s.textMode !== 'none' ? (
+        <PickerField
+          label={t('fields.text')}
+          closeLabel={t('close')}
+          value={s.textMode}
+          onChange={(v) => chooseTextMode(v as TextMode)}
+          hint={t(`text.${s.textMode}.hint`)}
+          options={s.textModes.map((mode) => ({ value: mode, title: t(`text.${mode}.label`), description: t(`text.${mode}.hint`) }))}
+        />
+      ) : null}
       {s.textMode !== 'none' ? (
         <div className="-mt-2 flex flex-col gap-3">
-          {(['headline', 'cta'] as const).map((field) => (
+          {(['headline', 'cta'] as const).filter((field) => s.textFields[field]).map((field) => (
             <Fragment key={field}>
               <TextField
                 label={t(`text.${field}`)}
@@ -199,7 +245,7 @@ export function StudioSettingsFields({
         </div>
       ) : null}
 
-      <OfferFields state={s.offer} price={price} onActivate={activateOffer} />
+      {s.textFields.offer && s.textModes.some((mode) => mode !== 'none') ? <OfferFields state={s.offer} price={price} onActivate={activateOffer} /> : null}
 
       <SceneFields settings={s} />
     </>
@@ -215,6 +261,8 @@ function SceneFields({ settings: s }: { settings: GenerationSettingsState }) {
       key={category}
       category={category}
       fallbackKey={template.defaults[category]}
+      allowedKeys={template.custom?.allowed[category]}
+      own={Boolean(template.custom)}
       value={s.overrides[category] ?? ''}
       onChange={(value) => {
         const next = { ...s.overrides };
@@ -230,18 +278,24 @@ function SceneFields({ settings: s }: { settings: GenerationSettingsState }) {
 export function ScenePresetField({
   category,
   fallbackKey,
+  allowedKeys,
+  own = false,
   value,
   onChange,
 }: {
   category: SceneCategory;
   fallbackKey?: string;
+  /** The user's own template: only the options it links. */
+  allowedKeys?: readonly string[];
+  /** The user's own template: "Automatic" without a default leaves it to their prompt. */
+  own?: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
   const t = useTranslations('generation.studio.scene');
   const tc = useTranslations('generation.studio');
   const library = usePromptLibrary();
-  const presets = library.data?.[category] ?? [];
+  const presets = (library.data?.[category] ?? []).filter((p) => !allowedKeys || allowedKeys.includes(p.key));
   const fallback = presets.find((p) => p.key === fallbackKey);
   return (
     <PickerField
@@ -253,7 +307,7 @@ export function ScenePresetField({
         {
           value: '',
           title: fallback ? t('automaticWith', { label: fallback.label }) : t('automatic'),
-          description: t('automaticHint'),
+          description: own ? t(fallback ? 'ownDefaultHint' : 'ownAutomaticHint') : t('automaticHint'),
           imageUrl: fallback?.previewUrl ?? null,
           icon: <Sparkles aria-hidden className="size-6" />,
         },

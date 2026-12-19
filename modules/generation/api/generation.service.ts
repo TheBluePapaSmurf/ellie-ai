@@ -7,6 +7,7 @@ import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PROMPT_BUILDER, type PromptBuilder } from '@ellie/mod-prompt-engine/contracts';
 import { PRESET_SOURCE, type PresetSource } from '@ellie/mod-prompt-library/contracts';
 import { PRODUCT_READER, type ProductReader } from '@ellie/mod-products/contracts';
+import { CUSTOM_TEMPLATE_SOURCE, type CustomTemplateSource } from '@ellie/mod-templates/contracts';
 import { DB } from '@ellie/nest-kit';
 import { AVATAR_SOURCE, type AvatarSource } from '../contracts';
 import { JobCreator } from '../server/job-creator';
@@ -34,7 +35,8 @@ export class GenerationService extends JobCreator {
     @Optional() carouselPlanner?: CarouselPlanningService,
     @Optional() chatPlanner?: ChatPlanningService,
     @Optional() postPlanner?: PostPlanningService,
+    @Optional() @Inject(CUSTOM_TEMPLATE_SOURCE) customTemplates?: CustomTemplateSource,
   ) {
-    super({ db, ledger, models, products, presets, prompts, views, assets, costs, pricer, avatars, carouselPlanner, chatPlanner, postPlanner });
+    super({ db, ledger, models, products, presets, prompts, views, assets, costs, pricer, avatars, carouselPlanner, chatPlanner, postPlanner, customTemplates });
   }
 }

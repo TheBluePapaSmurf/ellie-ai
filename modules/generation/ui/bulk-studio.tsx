@@ -74,7 +74,8 @@ function BulkImagesStudio({ renderProductPicker, renderAvatarPicker, modeSwitch 
   const validate = () => {
     if (lines.length === 0) return t('chooseProducts');
     if (total > MAX_BULK_TOTAL) return t('tooMany', { max: MAX_BULK_TOTAL });
-    if (settings.textMode !== 'none' && offerProblem) return offerProblem;
+    if (!settings.fitsProducts(lines.map((line) => line.productId))) return ts('ownTemplates.notForProduct', { count: lines.length });
+    if (settings.textMode !== 'none' && settings.textFields.offer && offerProblem) return offerProblem;
     if (cost > available) return ts('notEnoughCredits');
     return null;
   };
@@ -100,7 +101,7 @@ function BulkImagesStudio({ renderProductPicker, renderAvatarPicker, modeSwitch 
             <p className="text-xs text-ink-muted">{t('productsHint', { max: MAX_BULK_PER_PRODUCT })}</p>
             {renderProductPicker(lines, setLines, MAX_BULK_PER_PRODUCT)}
           </PanelField>
-          <StudioSettingsFields settings={settings} price={price} renderAvatarPicker={renderAvatarPicker} />
+          <StudioSettingsFields settings={settings} price={price} productIds={lines.map((line) => line.productId)} renderAvatarPicker={renderAvatarPicker} />
         </>
       }
       stage={<BulkProgress jobId={jobId} />}

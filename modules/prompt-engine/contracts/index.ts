@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.28.0';
+export const ENGINE_VERSION = '1.29.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -380,6 +380,13 @@ export interface PromptInput {
   brief?: string;
   /** Scene choices the user made explicitly; these are never varied. */
   overrides?: ScenePresetKeys;
+  /**
+   * A user's own template (templates contracts `custom.ts`): their master prompt replaces Ellie's
+   * subject description. Placeholders ({product}, {name}, {brand}, {description}, {person}) are
+   * filled per product; `negative` is added to the things to avoid. `safeArea: false` leaves the
+   * platform's interface zones out of the prompt.
+   */
+  custom?: { positive: string; negative: string; safeArea?: boolean };
   /**
    * Carousel slides: which slide this is, the (user-approved) plan, an optional price offer (shown
    * on the last slide) and who sets the copy: the image model ("in-model", default) or Ellie's

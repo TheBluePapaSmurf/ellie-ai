@@ -83,6 +83,12 @@ export const generationMessages = {
         avatar: 'Avatar',
         text: 'Text on the image',
       },
+      ownTemplates: {
+        title: '{name} · mine',
+        description: 'Your own prompt template.',
+        manage: 'Make or edit your own templates',
+        notForProduct: '{count, plural, one {This template isn’t meant for this product.} other {This template isn’t meant for every chosen product.}}',
+      },
       text: {
         none: { label: 'No text', hint: 'A clean image.' },
         'in-model': { label: 'Text in the image', hint: 'The AI paints the text into the photo.' },
@@ -141,6 +147,8 @@ export const generationMessages = {
         automatic: 'Automatic',
         automaticWith: 'Automatic ({label})',
         automaticHint: 'Ellie picks what suits your product best, and varies it across a batch.',
+        ownAutomaticHint: 'Nothing is added: your prompt decides.',
+        ownDefaultHint: 'Your template’s own choice.',
         categories: {
           styles: 'Style',
           lighting: 'Lighting',

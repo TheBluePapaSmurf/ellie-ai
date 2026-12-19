@@ -1,0 +1,35 @@
+// Owned by modules/templates. A user's own prompt templates ("My templates"). Ellie's built-in
+// templates are code (contracts/index.ts) and have no table. userId and product ids are plain ids
+// (no cross-module relations).
+
+model CustomTemplate {
+  id                String    @id @db.Uuid
+  userId            String    @map("user_id")
+  name              String
+  description       String    @default("")
+  /// The user's master prompt; may hold {product}, {name}, {brand}, {description}, {person}.
+  positivePrompt    String    @map("positive_prompt")
+  negativePrompt    String    @default("") @map("negative_prompt")
+  /// The image shows a person (an avatar can be attached).
+  person            Boolean   @default(false)
+  /// { styles: { allowed: ["ugc", …], default: "ugc" | null }, … } — prompt-library preset keys.
+  scene             Json
+  /// { modes: ["none", "in-model", "overlay"], headline, cta, offer }
+  text              Json
+  /// Product ids this template is meant for; null = every product.
+  productIds        Json?     @map("product_ids")
+  aspectRatio       String    @map("aspect_ratio")
+  /// Add Ellie's general quality negatives to the template's own.
+  standardNegatives Boolean   @default(true) @map("standard_negatives")
+  /// Keep the focus out of TikTok's interface zones.
+  safeArea          Boolean   @default(true) @map("safe_area")
+  /// Goes up with every save; jobs record it as templateVersion "<revision>.0.0".
+  revision          Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  /// Soft delete: finished jobs and media keep naming the template id.
+  deletedAt         DateTime? @map("deleted_at")
+
+  @@index([userId, deletedAt, createdAt(sort: Desc)])
+  @@map("custom_templates")
+}

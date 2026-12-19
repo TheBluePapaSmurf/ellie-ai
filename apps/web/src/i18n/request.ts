@@ -11,6 +11,7 @@ import { generationMessages } from '@ellie/mod-generation/ui';
 import { mediaMessages } from '@ellie/mod-media/ui';
 import { postSchedulerMessages } from '@ellie/mod-post-scheduler/ui';
 import { productsMessages } from '@ellie/mod-products/ui';
+import { templatesMessages } from '@ellie/mod-templates/ui';
 import { adminMessages } from '@ellie/mod-admin/ui';
 import { shellMessages } from './shell-messages';
 
@@ -23,6 +24,7 @@ const messages = {
   ...authMessages,
   ...dashboardMessages,
   ...productsMessages,
+  ...templatesMessages,
   ...creditsMessages,
   ...generationMessages,
   ...mediaMessages,
