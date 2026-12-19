@@ -9,6 +9,7 @@ import {
   SceneLinks,
   TemplateCopy,
   TemplateSlide,
+  isCommercialEventKey,
   customTemplateConfig,
   customTemplateId,
   customTemplateRowId,
@@ -34,6 +35,8 @@ interface Row {
   negativePrompt: string;
   scene: unknown;
   productIds: unknown;
+  events: string[];
+  eventLeadDays: number | null;
   aspectRatio: string;
   standardNegatives: boolean;
   safeArea: boolean;
@@ -53,6 +56,8 @@ const SELECT = {
   negativePrompt: true,
   scene: true,
   productIds: true,
+  events: true,
+  eventLeadDays: true,
   aspectRatio: true,
   standardNegatives: true,
   safeArea: true,
@@ -86,6 +91,9 @@ function toDto(row: Row): CustomTemplateDto {
     negativePrompt: row.negativePrompt,
     scene: scene.success ? scene.data : {},
     productIds,
+    // An event key no longer in the list drops out quietly.
+    events: row.events.filter(isCommercialEventKey),
+    eventLeadDays: row.eventLeadDays,
     aspectRatio: row.aspectRatio,
     standardNegatives: row.standardNegatives,
     safeArea: row.safeArea,
@@ -215,6 +223,8 @@ function toData(input: SaveCustomTemplateInput) {
     scene: input.scene as object,
     text: NO_TEXT,
     productIds: [...new Set(input.productIds)] as Prisma.InputJsonValue,
+    events: input.events,
+    eventLeadDays: input.events.length > 0 ? input.eventLeadDays : null,
     aspectRatio: input.aspectRatio,
     standardNegatives: input.standardNegatives,
     safeArea: input.safeArea,

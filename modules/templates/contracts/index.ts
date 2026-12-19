@@ -11,6 +11,7 @@ import type { CustomTemplateRules } from './custom';
 
 export * from './config';
 export * from './custom';
+export * from './events';
 
 /** A Studio template plus its example image (null until `pnpm presets:previews --only=templates` made one). */
 export type TemplateDto = TemplateConfig & {

@@ -16,11 +16,11 @@ import {
   type PostTemplateId,
   type TextSettings,
 } from '@ellie/mod-prompt-engine/contracts';
-import { CUSTOM_TEMPLATE_LIMITS, fillCaption, type CustomTemplateSource, type CustomTemplateSummary } from '@ellie/mod-templates/contracts';
+import { CUSTOM_TEMPLATE_LIMITS, addDays, fillCaption, type CustomTemplateSource, type CustomTemplateSummary } from '@ellie/mod-templates/contracts';
 import type { Logger } from '@ellie/observability';
 import { DAILY_LIFETIME_MS, DAILY_TEMPLATES, MAX_DAILY_PRODUCTS } from '../contracts';
 import { WHATSAPP_CHAT_TEMPLATE, isOwnTemplate, isPostTemplate, planJobs } from '../domain/jobs';
-import { assignOwnTemplates, assignTemplates, imagesFor, productsForTemplates, seededRng, selectProducts } from '../domain/selection';
+import { POST_DAY_OFFSET, assignOwnTemplates, assignTemplates, imagesFor, productsForTemplates, seasonalTemplates, seededRng, selectProducts } from '../domain/selection';
 import type { DailyCopy } from './daily-copy';
 
 export interface DailyRunnerDeps {
@@ -119,7 +119,12 @@ export class DailyRunner {
     const active = own ? [] : await this.deps.requester.activePostTemplates();
     const chosen = schedule.templates.filter((t) => (DAILY_TEMPLATES as readonly string[]).includes(t) && (active as string[]).includes(t));
     const templates = chosen.length ? chosen : active;
-    const ownRules = (own ?? []).map((t) => ({ templateId: t.templateId, productIds: t.rules.productIds }));
+    // Event templates only take part in the days before their event (judged by the day the posts go online).
+    const season = seasonalTemplates(
+      (own ?? []).map((t) => ({ templateId: t.templateId, productIds: t.rules.productIds, events: t.rules.events, eventLeadDays: t.rules.eventLeadDays })),
+      addDays(runDate, POST_DAY_OFFSET),
+    );
+    const ownRules = season.active;
 
     const [catalog, pins, history] = await Promise.all([
       this.deps.catalog.listForDaily(userId),
@@ -192,6 +197,8 @@ export class DailyRunner {
       holds,
       /** Own templates chosen, but none of them exists any more. */
       noTemplates: own !== null && own.length === 0,
+      /** Own templates chosen, but every one of them waits for its event. */
+      outOfSeason: own !== null && own.length > 0 && ownRules.length === 0,
     };
   }
 
@@ -203,12 +210,14 @@ export class DailyRunner {
   ): Promise<{ id: string; status: string }> {
     const { db } = this.deps;
     const now = this.deps.now?.() ?? new Date();
-    const { productIds, jobs, offers, pinIds, credits, holds, noTemplates } = await this.draft(userId, runDate, schedule);
+    const { productIds, jobs, offers, pinIds, credits, holds, noTemplates, outOfSeason } = await this.draft(userId, runDate, schedule);
     const skipReason =
       productIds.length === 0
         ? noTemplates
           ? 'no_templates'
-          : 'no_products'
+          : outOfSeason
+            ? 'out_of_season'
+            : 'no_products'
         : credits === null
           ? 'model_unavailable'
           : !(await this.deps.ledger.canCover(userId, holds))

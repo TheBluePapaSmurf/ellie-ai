@@ -4,7 +4,7 @@ import { GalleryHorizontalEnd, Image as ImageIcon, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@ellie/ui';
-import { CUSTOM_TEMPLATE_LIMITS, type CustomTemplateDto } from '../contracts';
+import { CUSTOM_TEMPLATE_LIMITS, commercialEvent, eventWindow, formatEventDay, localToday, postDay, type CustomTemplateDto } from '../contracts';
 import { useCustomTemplates } from './use-custom-templates';
 
 /** "My templates": the user's own master prompts, newest first. */
@@ -64,6 +64,18 @@ export function TemplateLibrary() {
   );
 }
 
+/** One chip per event, and when the template is in Daily Drops ("now" or "from 26 Oct"). */
+function eventChips(template: CustomTemplateDto, t: ReturnType<typeof useTranslations<'templates.library'>>): string[] {
+  if (template.events.length === 0) return [];
+  const names = template.events.flatMap((key) => {
+    const event = commercialEvent(key);
+    return event ? [`${event.emoji} ${event.name}`] : [];
+  });
+  const window = eventWindow(template.events, template.eventLeadDays, postDay());
+  const status = window ? (window.active ? t('inSeason') : t('restsUntil', { from: formatEventDay(window.from, localToday()) })) : null;
+  return status ? [...names, status] : names;
+}
+
 function TemplateCard({ template }: { template: CustomTemplateDto }) {
   const t = useTranslations('templates.library');
   const carousel = template.format === 'carousel';
@@ -72,6 +84,7 @@ function TemplateCard({ template }: { template: CustomTemplateDto }) {
     carousel ? t('carousel', { count: template.slides.length }) : t('image'),
     template.productIds.length > 0 ? t('someProducts', { count: template.productIds.length }) : t('noProducts'),
     ...(template.copy.mode === 'fixed' ? [t('fixedCopy')] : []),
+    ...eventChips(template, t),
   ];
   return (
     <article className="relative flex h-full flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-5 ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-cyc hover:ring-ink-muted/40">

@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, Button, FormError, SegmentedControl, cn } from '@ellie/ui';
 import { formatOffer, type CarouselLanguage, type Offer } from '@ellie/mod-prompt-engine/contracts';
+import { commercialEvent, eventWindow, formatEventDay, localToday as browserToday, postDay } from '@ellie/mod-templates/contracts';
 import {
   DAILY_TEMPLATES,
   DailyScheduleInput,
@@ -301,6 +302,7 @@ function TemplateChoice({ form, set }: { form: DailyScheduleInput; set: SetField
                         template.productIds ? t('ownProducts', { count: template.productIds.length }) : t('ownAllProducts'),
                       ].join(' · ')}
                     </span>
+                    <OwnTemplateSeason events={template.events} leadDays={template.eventLeadDays} />
                     <CheckMark on={on} />
                   </button>
                 </li>
@@ -541,10 +543,25 @@ function ClearToday() {
   );
 }
 
+/** When an event template takes part: "🎄 Christmas · in drops now" or "… · from 26 Oct". */
+function OwnTemplateSeason({ events, leadDays }: { events: readonly string[]; leadDays: number | null }) {
+  const t = useTranslations('daily.settings');
+  if (events.length === 0) return null;
+  const window = eventWindow(events, leadDays, postDay());
+  const event = window ? commercialEvent(window.key) : undefined;
+  if (!window || !event) return <span className="text-xs text-ink-muted">{t('ownNoDate')}</span>;
+  const name = `${event.emoji} ${event.name}`;
+  return (
+    <span className={cn('text-xs', window.active ? 'font-medium text-cyc-strong' : 'text-ink-muted')}>
+      {window.active ? t('ownInSeason', { event: name }) : t('ownResting', { event: name, from: formatEventDay(window.from, browserToday()) })}
+    </span>
+  );
+}
+
 function RunView({ run, renderEntryStatus }: { run: DailyRunDto } & Pick<DailyPageProps, 'renderEntryStatus'>) {
   const t = useTranslations('daily.feed');
   if (run.status === 'skipped') {
-    const reason = run.skipReason && ['insufficient_credits', 'no_products', 'model_unavailable', 'no_templates'].includes(run.skipReason) ? run.skipReason : 'insufficient_credits';
+    const reason = run.skipReason && ['insufficient_credits', 'no_products', 'model_unavailable', 'no_templates', 'out_of_season'].includes(run.skipReason) ? run.skipReason : 'insufficient_credits';
     return <p className="rounded-[var(--radius-panel)] bg-softbox/20 p-4">{t(`skipped.${reason}`)}</p>;
   }
   if (run.status === 'planning' && run.entries.length === 0) return <p className="text-ink-muted">{t('planning')}</p>;
