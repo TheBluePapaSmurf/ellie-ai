@@ -19,6 +19,8 @@ Een template is de **eigen masterprompt** van de verkoper. Ellie stuurt die prom
 | De inhoudsregels: alleen volwassenen, niets seksueels of uitdagends, kinderproducten zonder kinderen | |
 | Optioneel: "veilige zone" (niets belangrijks onder de TikTok-knoppen) en standaard-kwaliteitsuitsluitingen | |
 
+**In Daily Drops (en bij een testrun) stuurt Ellie alléén de prompt.** Daar gaat niets van bovenstaande "WEL"-kolom mee behalve de productfoto's (en de foto van het gekoppelde avatar) en de inhoudsregels. Geen productnaam of beschrijving erachter, geen gekoppelde instellingen, geen veilige zone, geen standaard-uitsluitingen en geen "Slide 2 of 3"-kop. De placeholders worden wel ingevuld. De prompt moet dus op zichzelf het hele beeld beschrijven. De testrun in de template-editor werkt precies zo, dus wat je daar ziet, krijg je in Daily Drops.
+
 **Wat je dus zelf in de prompt zet:** wie of wat er in beeld is, waar, wat diegene doet, het licht, de camera, de sfeer, en **elke tekst die op het beeld moet**, letterlijk.
 
 ---
@@ -73,8 +75,8 @@ Ellie vult deze in per product. Gebruik ze in plaats van een vaste productnaam, 
 
 Regels:
 - **Schrijf de prompt in het Engels.** De placeholders worden Engelse zinsdelen ("the Vital Pre-workout"), dus een Engelse prompt leest het vloeiendst. Tekst die óp het beeld komt, schrijf je in de taal van het publiek (meestal Nederlands), tussen aanhalingstekens.
-- **Gebruik `{product}` daar waar het product in beeld komt.** Zonder `{product}` en `{name}` voegt Ellie de regel "The product in this image is …" toe.
-- **`{description}`** is optioneel. Gebruik je het niet, dan zet Ellie de beschrijving er los achter ("About the product: …"). Gebruik het alleen als de beschrijving echt iets aan het beeld toevoegt.
+- **Gebruik `{product}` daar waar het product in beeld komt.** Zonder `{product}` en `{name}` voegt Ellie in de Studio de regel "The product in this image is …" toe; in Daily Drops niet, dan weet het model alleen van de foto's wat het product is. Zet `{product}` er dus altijd in.
+- **`{description}`** is optioneel. Gebruik je het niet, dan zet Ellie de beschrijving er los achter ("About the product: …"). Gebruik het alleen als de beschrijving echt iets aan het beeld toevoegt. (In Daily Drops wordt een ongebruikte beschrijving niet meegestuurd.)
 - **`{person}` alleen als er iemand in beeld moet.** Dan kan de verkoper een avatar koppelen (steeds dezelfde persoon). Zonder `{person}` wordt er geen avatar meegestuurd. Zet je wel een persoon in de prompt maar geen `{person}`, bijvoorbeeld "a young woman", dan kiest het model zelf hoe die eruitziet.
 - Iets anders tussen `{ }` laat Ellie staan zoals je het schreef. Gebruik dus geen eigen placeholders.
 

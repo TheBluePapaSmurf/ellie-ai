@@ -39,6 +39,9 @@ export const DEFAULT_LAYERS: readonly PromptLayer[] = [
   new NegativePromptLayer(),
 ];
 
+/** Daily Drops with a user's own template: their prompt, the reference photos and the content rules, nothing else. */
+const PROMPT_ONLY_LAYERS = new Set(['custom-template', 'product-consistency', 'avatar-consistency', 'content-rules']);
+
 export const DEFAULT_FORMATTERS: readonly PromptFormatter[] = [new OpenAIPromptFormatter()];
 
 /**
@@ -97,7 +100,10 @@ export class PromptEngine implements PromptBuilder {
             ? resolveOffer(input.post.offer, price, input.post.language)
             : {}
           : resolveTextContent(text.data, price);
-    const { scene, varied } = resolveScene(input.template, input.overrides, input.variation);
+    const promptOnly = Boolean(input.custom?.promptOnly);
+    const resolved = resolveScene(input.template, input.overrides, input.variation);
+    // Prompt only: linked scene presets are Ellie's prompt text too, so none are applied.
+    const { scene, varied } = promptOnly ? { scene: {}, varied: [] as typeof resolved.varied } : resolved;
     // A user's own template: what isn't linked or chosen is up to their prompt, not Ellie's art direction.
     const auto = input.custom ? [] : autoCategories(input.template, scene);
     const context: LayerContext = {
@@ -113,7 +119,7 @@ export class PromptEngine implements PromptBuilder {
     };
 
     const draft = new PromptDraft(context.provider);
-    for (const layer of this.layers) layer.apply(context, draft);
+    for (const layer of this.layers) if (!promptOnly || PROMPT_ONLY_LAYERS.has(layer.name)) layer.apply(context, draft);
     const formatted = formatter.format(draft);
 
     return {

@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.30.0';
+export const ENGINE_VERSION = '1.31.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -390,6 +390,13 @@ export interface PromptInput {
     positive: string;
     negative: string;
     safeArea?: boolean;
+    /**
+     * Daily Drops (user decision 2026-12-19): the user's prompt and nothing of Ellie's. Placeholders
+     * are still filled and the product (and avatar) photos still go along as references, but no
+     * product/fidelity lines, linked scene presets, safe area, text or standard negatives, slide
+     * header or "The product in this image is …" are added. Only the content rules stay.
+     */
+    promptOnly?: boolean;
     /** Carousel templates: this slide's own prompt (`positive` is then what every slide shares). */
     slide?: { index: number; count: number; prompt: string };
   };

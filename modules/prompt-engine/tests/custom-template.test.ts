@@ -160,6 +160,47 @@ describe('custom templates (the user’s own master prompt)', () => {
     expect(spec.positive).toContain('Make it feel like Christmas morning.');
   });
 
+  describe('Daily Drops: prompt only (user decision 2026-12-19)', () => {
+    const only = (custom: Partial<NonNullable<PromptInput['custom']>> = {}, overrides: Partial<PromptInput> = {}) =>
+      engine.build(base({ custom: { ...base().custom!, promptOnly: true, ...custom }, ...overrides }), presets);
+
+    it('sends the user’s prompt, the product photos and the content rules, nothing else', () => {
+      const linked = config({ scene: { styles: { allowed: ['ugc'], default: 'ugc' } } });
+      const spec = only({}, { template: linked, product: { ...BONBONS, look: 'A matte black box.' } });
+      expect(spec.positive).toBe(
+        'A candid phone photo of the Chocolaterie Mila Bonbons 12 stuks on a wooden table, soft window light.\n\n' +
+          'Reference images: images 1–2 show the product (reproduce it exactly).\n\n' +
+          `${CONTENT_RULES_IMAGE}\n\nAvoid: ${spec.negative}.`,
+      );
+      // No written look: the photos carry the product.
+      expect(spec.references.map((r) => r.imageId)).toEqual(['img-1', 'img-2']);
+      expect(spec.scene).toEqual({});
+      expect(spec.presetVersions).toEqual({});
+      expect(spec.layerTrace).toEqual(['custom-template', 'content-rules', 'format:openai']);
+      // Only the user's negatives and the content rules: no 'general', 'no-text' or fidelity terms.
+      expect(spec.negative.startsWith('cartoon, plastic look, extra products, ')).toBe(true);
+      for (const term of ['blurry', 'overlaid text', 'changed product design']) expect(spec.negative).not.toContain(term);
+    });
+
+    it('adds no product line, description, slide header, safe area, text or brief', () => {
+      const spec = only(
+        { positive: 'A cosy gift scene.', safeArea: true, slide: { index: 1, count: 3, prompt: 'Close-up on the bench.' } },
+        { text: { mode: 'in-model', content: { headline: 'Voor wie je lief is' } }, brief: 'Make it Christmas.' },
+      );
+      expect(spec.positive.split('\n\n')[0]).toBe('A cosy gift scene. Close-up on the bench.');
+      for (const line of ['The product', 'About the product', 'Slide 2 of 3', 'Voor wie je lief is', 'Christmas', 'Compose with']) expect(spec.positive).not.toContain(line);
+    });
+
+    it('keeps the identity photo for a person, without words of Ellie’s', () => {
+      const template = config({ positivePrompt: '{person} with {product}.' });
+      const slideOne = { name: 'slide 1', attributes: {}, referenceImageId: 'carousel-slide-1' };
+      const spec = only({ positive: '', slide: { index: 2, count: 3, prompt: 'The same person laughs, {product} in hand.' } }, { template, avatar: slideOne });
+      expect(spec.references.map((r) => r.role)).toEqual(['PRODUCT_REFERENCE', 'PRODUCT_REFERENCE', 'AVATAR_IDENTITY_REFERENCE']);
+      expect(spec.positive).not.toContain('same individual');
+      expect(spec.positive).not.toContain('Hands look natural');
+    });
+  });
+
   it('is only for single product images', () => {
     expect(() => engine.build(base({ template: findTemplate('avatar-portrait')!, product: null, avatar: { name: 'Mia', attributes: {}, referenceImageId: null } }), presets)).toThrow('Your own template makes single product images');
   });
