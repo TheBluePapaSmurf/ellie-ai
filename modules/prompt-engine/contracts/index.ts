@@ -4,7 +4,7 @@ import type { AvatarAttributeValues, PresetCategory, PromptPreset } from '@ellie
 import type { ScenePresetKeys, TemplateConfig } from '@ellie/mod-templates/contracts';
 
 /** Bump on any change that alters prompt output; recorded with every generation. */
-export const ENGINE_VERSION = '1.29.0';
+export const ENGINE_VERSION = '1.30.0';
 
 export const TextMode = z.enum(['none', 'in-model', 'overlay']);
 export type TextMode = z.infer<typeof TextMode>;
@@ -386,7 +386,13 @@ export interface PromptInput {
    * filled per product; `negative` is added to the things to avoid. `safeArea: false` leaves the
    * platform's interface zones out of the prompt.
    */
-  custom?: { positive: string; negative: string; safeArea?: boolean };
+  custom?: {
+    positive: string;
+    negative: string;
+    safeArea?: boolean;
+    /** Carousel templates: this slide's own prompt (`positive` is then what every slide shares). */
+    slide?: { index: number; count: number; prompt: string };
+  };
   /**
    * Carousel slides: which slide this is, the (user-approved) plan, an optional price offer (shown
    * on the last slide) and who sets the copy: the image model ("in-model", default) or Ellie's
@@ -616,6 +622,8 @@ export interface PostCopyInput {
     templateId: string;
     /** Exact price/deal texts when the post shows an offer. */
     offer: OfferText | null;
+    /** The seller's own direction for this post's caption (their template's), followed where it doesn't break the rules. */
+    direction?: string;
   }[];
 }
 

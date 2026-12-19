@@ -7,3 +7,4 @@ export { DealEditor } from './offer-fields';
 export { ChatStudio, type ChatStudioProps } from './chat-studio';
 export { PostStudio, type PostStudioProps } from './post-studio';
 export { UsageTable } from './usage-table';
+export { TemplateTestPanel, type TemplateTestPanelProps } from './template-test';

@@ -157,8 +157,8 @@ describe('tasks and post text', () => {
     expect(postDescription('x'.repeat(5000), [])).toHaveLength(MAX_DESCRIPTION);
   });
 
-  it('puts at most 3 hashtags in a post, also for posts written with more', () => {
-    expect(postHashtags(['#a', 'b', '#a', 'c', 'd', 'e'])).toEqual(['#a', '#b', '#c']);
-    expect(postDescription('Hoi', ['a', 'b', 'c', 'd'])).toBe('Hoi\n\n#a #b #c');
+  it('puts at most 5 hashtags in a post (own templates add theirs), also for posts written with more', () => {
+    expect(postHashtags(['#a', 'b', '#a', 'c', 'd', 'e', 'f', 'g'])).toEqual(['#a', '#b', '#c', '#d', '#e']);
+    expect(postDescription('Hoi', ['a', 'b', 'c', 'd', 'e', 'f'])).toBe('Hoi\n\n#a #b #c #d #e');
   });
 });

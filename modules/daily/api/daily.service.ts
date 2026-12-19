@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConflictError, NotFoundError, ValidationError, newId } from '@ellie/core';
 import type { DbClient } from '@ellie/db';
 import { CREDIT_LEDGER, type CreditLedger } from '@ellie/mod-credits/contracts';
@@ -8,6 +8,7 @@ import { MEDIA_RETENTION, type MediaRetention } from '@ellie/mod-media/contracts
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRODUCT_CATALOG, type ProductCatalog } from '@ellie/mod-products/contracts';
 import { OFFER_ERRORS, Offer, formatOffer } from '@ellie/mod-prompt-engine/contracts';
+import { CUSTOM_TEMPLATE_SOURCE, type CustomTemplateSource } from '@ellie/mod-templates/contracts';
 import { DB } from '@ellie/nest-kit';
 import {
   DAILY_TEMPLATES,
@@ -23,6 +24,7 @@ import {
   type DailyScheduleInput,
   type DailyTodayDto,
 } from '../contracts';
+import { isOwnTemplate } from '../domain/jobs';
 import { imagesFor, localNow } from '../domain/selection';
 import { DailyRunner, queueRun } from '../server';
 import { DAILY_RUNNER } from './tokens';
@@ -44,6 +46,7 @@ export class DailyService {
     @Inject(DAILY_RUNNER) private readonly runner: DailyRunner,
     @Inject(MEDIA_RETENTION) private readonly retention: MediaRetention,
     @Inject(USAGE_PRICER) private readonly pricer: UsagePricer,
+    @Optional() @Inject(CUSTOM_TEMPLATE_SOURCE) private readonly templates?: CustomTemplateSource,
   ) {}
 
   async schedule(userId: string): Promise<DailyScheduleDto> {
@@ -59,6 +62,8 @@ export class DailyService {
         language: row.language as DailyScheduleDto['language'],
         avatarId: row.avatarId,
         templates: row.templates.filter((t): t is DailyScheduleDto['templates'][number] => (DAILY_TEMPLATES as readonly string[]).includes(t)),
+        templateSource: row.templateSource === 'custom' ? 'custom' : 'standard',
+        customTemplates: row.customTemplates.filter(isOwnTemplate),
         startBy: row.startBy === 'extension' ? 'extension' : 'hour',
         delivery: row.delivery === 'direct' ? 'direct' : 'batch',
       };
@@ -74,6 +79,8 @@ export class DailyService {
       language: 'nl',
       avatarId: null,
       templates: [...DAILY_TEMPLATES],
+      templateSource: 'standard',
+      customTemplates: [],
       startBy: 'hour',
       delivery: 'batch',
     };
@@ -82,7 +89,11 @@ export class DailyService {
   async saveSchedule(userId: string, input: DailyScheduleInput): Promise<DailyScheduleDto> {
     const model = await this.models.get(input.modelKey).catch(() => null);
     if (!model?.enabled || !model.capabilities.includes('image')) throw new ValidationError('Choose an available model');
-    const data = { ...input, templates: [...input.templates] };
+    if (input.templateSource === 'custom') {
+      const mine = new Set((await this.templates?.summaries(userId) ?? []).map((t) => t.templateId));
+      if (input.customTemplates.some((id) => !mine.has(id))) throw new ValidationError('One of the chosen templates no longer exists');
+    }
+    const data = { ...input, templates: [...input.templates], customTemplates: [...input.customTemplates] };
     await this.db.dailySchedule.upsert({ where: { userId }, create: { userId, ...data }, update: data });
     return this.schedule(userId);
   }
@@ -250,8 +261,14 @@ export class DailyService {
     });
     if (!run) return { run: null };
     const jobIds = [...new Set(run.entries.flatMap((e) => (e.jobId && e.status === 'queued' ? [e.jobId] : [])))];
-    const [jobs, catalog] = await Promise.all([this.generations.jobs(userId, jobIds), this.catalog.listForDaily(userId)]);
+    const own = run.entries.some((e) => isOwnTemplate(e.templateId));
+    const [jobs, catalog, templates] = await Promise.all([
+      this.generations.jobs(userId, jobIds),
+      this.catalog.listForDaily(userId),
+      own && this.templates ? this.templates.summaries(userId) : Promise.resolve([]),
+    ]);
     const jobById = new Map(jobs.map((j) => [j.id, j]));
+    const templateById = new Map(templates.map((t) => [t.templateId, t]));
     const names = new Map(catalog.map((p) => [p.id, p.name]));
     return {
       run: {
@@ -269,13 +286,20 @@ export class DailyService {
             productId: entry.productId,
             productName: names.get(entry.productId) ?? '—',
             templateId: entry.templateId,
+            templateName: templateById.get(entry.templateId)?.name ?? null,
             status: entry.status as DailyEntryStatus,
             jobStatus: job?.status ?? null,
             error: entry.error ?? itemError(job, entry.productId),
             caption: entry.caption,
             hashtags: entry.hashtags,
             images: imagesOf(job, entry.productId),
-            expectedImages: job?.post?.slideCount ?? imagesFor(entry.templateId),
+            expectedImages:
+              job?.post?.slideCount ??
+              (isOwnTemplate(entry.templateId)
+                ? job?.type === 'carousel'
+                  ? job.items.length
+                  : (templateById.get(entry.templateId)?.rules.slides ?? 1)
+                : imagesFor(entry.templateId)),
           };
         }),
       },

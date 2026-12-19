@@ -2,11 +2,13 @@
  * Why a post didn't make it, in plain Dutch for the popup (pure, tested). The extension reports the
  * technical step + message to Ellie; the user sees these sentences instead.
  */
+import { BROWSER_NAME } from './browser';
+
 const BY_STEP: Record<string, string> = {
   upload: 'TikTok sloeg een van de foto’s niet op, ook niet na 3 pogingen.',
   photos: 'Niet alle foto’s stonden in TikTok, dus de post is niet ingepland (er komt nooit een halve carrousel online).',
   description: 'De tekst bij de post bleef niet staan in TikTok.',
-  login: 'Je bent in deze Chrome niet ingelogd op TikTok.',
+  login: `Je bent in deze ${BROWSER_NAME} niet ingelogd op TikTok.`,
   'tiktok-account': 'Er is op een ander TikTok-account ingelogd.',
   'studio-crashed': 'TikTok Studio liep vast (“Er is iets misgegaan”).',
   timeout: 'TikTok Studio deed er te lang over.',

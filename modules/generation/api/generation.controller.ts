@@ -6,7 +6,7 @@ import { AppError, NotFoundError, ValidationError } from '@ellie/core';
 import { aiCallMeta } from '@ellie/mod-ai-usage/contracts';
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { CurrentUser, RateLimit, TRANSCRIBER, ZodPipe, type RequestUser } from '@ellie/nest-kit';
-import { CreateBulkGenerationInput, CreateCarouselInput, CreateChatInput, CreateGenerationInput, CreateRevisionInput, MAX_VOICE_BYTES, type GenerationEvent, type GenerationJobDto, type TranscriptionDto } from '../contracts';
+import { CreateBulkGenerationInput, CreateCarouselInput, CreateChatInput, CreateGenerationInput, CreateRevisionInput, CreateTemplateTestInput, MAX_VOICE_BYTES, type GenerationEvent, type GenerationJobDto, type TranscriptionDto } from '../contracts';
 import type { GenerationEventHub } from '../server/events';
 import type { JobViews } from '../server/job-views';
 import { GenerationService } from './generation.service';
@@ -61,6 +61,16 @@ export class GenerationController {
     @Body(new ZodPipe(CreateGenerationInput)) input: CreateGenerationInput,
   ): Promise<GenerationJobDto> {
     return this.generations.create(user.id, input);
+  }
+
+  /** "Test this template" from the user's own template page (images or a carousel of slides). */
+  @Post('template-test')
+  @RateLimit({ name: 'generation:create', limit: 20, windowSeconds: 60 })
+  createTemplateTest(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(CreateTemplateTestInput)) input: CreateTemplateTestInput,
+  ): Promise<GenerationJobDto> {
+    return this.generations.createTemplateTest(user.id, input);
   }
 
   /** Step 2 of a carousel: three slides from the (possibly edited) plan. */

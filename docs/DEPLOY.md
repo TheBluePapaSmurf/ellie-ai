@@ -46,6 +46,26 @@ the previous release.
 - Logs: Cloud Console → Logging, or `gcloud run services logs read ellie-api --region=europe-west4`.
 - Health: `/health/live`, `/health/ready` on API and worker (internal).
 
+## Your real accounts locally (`pnpm accounts:pull`)
+
+Sign in to the LOCAL test environment with your production email and password. The script copies
+only the accounts you name: the user (name, role) and its email/password login (the scrypt hash).
+No sessions, products, templates or other data. Production is opened read-only (Postgres refuses
+every write) and the script refuses to write to anything but a database on this computer.
+
+1. Once: install the Google Cloud CLI and the Cloud SQL Auth Proxy, then
+   `gcloud auth login` and `gcloud auth application-default login` with an account that has the
+   **Cloud SQL Client** role in `ellie-app-production`.
+2. Start the proxy (leave it running): `cloud-sql-proxy ellie-app-production:europe-west4:ellie-db --port 5433`
+3. Set in `.env` (the password is in Secret Manager → `DATABASE_URL`):
+   `SOURCE_DATABASE_URL=postgresql://ellie:<password>@127.0.0.1:5433/ellie`
+4. `pnpm accounts:pull --email=you@example.com,other@example.com`
+
+Running it again refreshes the accounts (name, role, password as in production). An email that is
+already used locally by ANOTHER account is refused; `--replace` removes that local account and its
+local data first. `pnpm db:seed` never removes copied accounts; only a new Docker volume does.
+Stop the proxy and remove `SOURCE_DATABASE_URL` from `.env` when you are done.
+
 ## Rotating a secret
 
 `printf '%s' "NEW_VALUE" | gcloud secrets versions add OPENAI_API_KEY --data-file=-` and redeploy
@@ -150,14 +170,32 @@ shop answers instead. To go live:
 Seller tokens are stored encrypted with a key derived from `AUTH_SECRET`: rotating `AUTH_SECRET` means
 every seller connects again.
 
-## Chrome extension (TikTok Studio scheduler)
+## Browser extension (TikTok Studio scheduler: Chrome + Firefox)
 
-Nothing to configure. The server image builds `apps/extension` (Dockerfile); the API zips
-`apps/extension/dist/template` with this environment's `APP_URL` filled in the first time an admin
-clicks **Admin → Extension → Download**, stores it under `extension/…zip` (content-hashed) and hands out
-a 10-minute signed link. A new extension version = bump `apps/extension/package.json` `version` and deploy;
+Chrome: nothing to configure. The server image builds `apps/extension` for both browsers
+(Dockerfile); the API zips `apps/extension/dist/<browser>/template` with this environment's `APP_URL`
+filled in the first time someone downloads it (`/extension`, picks the browser it's opened in),
+stores it under `extension/…zip` (content-hashed) and hands out a 10-minute signed link. A new extension version = bump `apps/extension/package.json` `version` and deploy;
 installed copies are updated by loading the new zip (Chrome can't auto-update extensions outside the Web
 Store). Revoke a lost browser's access under **Admin → Extension → Connected browsers**.
+
+### Firefox extension (signing)
+
+Firefox only installs add-ons that Mozilla signed. Without a signed file Firefox users get the plain
+zip, which Firefox loads only temporarily (about:debugging, gone when Firefox closes): fine for testing.
+To give an environment a real Firefox install, once per extension version:
+
+1. Once: an addons.mozilla.org developer account for Ellie → Tools → **Manage API Keys**; put the JWT
+   issuer and secret in `.env` as `AMO_JWT_ISSUER` / `AMO_JWT_SECRET`.
+2. `pnpm extension:build`, then `pnpm extension:sign-firefox --app-url=<the environment's APP_URL>`.
+   Mozilla signs it as an UNLISTED add-on (not in the public add-on store; automatic review, a few
+   minutes). Each signing needs a new `version` in `apps/extension/package.json`.
+3. Commit `apps/extension/signed/firefox/ellie-extension-<version>-<host>.xpi` and deploy. The API then
+   serves that file as is to Firefox users of that environment (they click Download → Add).
+
+Firefox has no `chrome.debugger`, so the extension opens TikTok Studio in a window of its own there;
+the user keeps it visible (Firefox pauses a minimised window). An installed signed copy doesn't update
+itself either: users download the new version.
 
 ## Not yet set up
 

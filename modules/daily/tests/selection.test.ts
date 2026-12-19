@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planJobs } from '../domain/jobs';
 import { DAILY_TEMPLATES } from '../contracts';
-import { assignTemplates, isDue, localNow, seededRng, selectProducts } from '../domain/selection';
+import { assignOwnTemplates, assignTemplates, isDue, localNow, productsForTemplates, seededRng, selectProducts } from '../domain/selection';
 
 const catalog = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, favorite: i === 11 }));
 const TEMPLATES = ['product-only', 'person-with-product', 'whatsapp-chat', 'product-carousel'];
@@ -161,5 +161,44 @@ describe('schedule timing', () => {
     expect(isDue({ ...base, runHour: 10 }, now)).toBeNull();
     expect(isDue({ ...base, lastRunDate: '2026-12-06' }, now)).toBeNull();
     expect(isDue({ ...base, enabled: false }, now)).toBeNull();
+  });
+});
+
+describe('own templates', () => {
+  const A = 'custom-0b7c1f0e-6a55-4f0c-9d2e-3b1c5a7d9e10';
+  const B = 'custom-1b7c1f0e-6a55-4f0c-9d2e-3b1c5a7d9e10';
+  const C = 'custom-2b7c1f0e-6a55-4f0c-9d2e-3b1c5a7d9e10';
+
+  it('bring their own products (null = every product)', () => {
+    expect(productsForTemplates(catalog, [{ templateId: A, productIds: ['p3', 'p7'] }, { templateId: B, productIds: ['p7', 'p9'] }]).map((p) => p.id)).toEqual(['p3', 'p7', 'p9']);
+    expect(productsForTemplates(catalog, [{ templateId: A, productIds: ['p3'] }, { templateId: B, productIds: null }])).toHaveLength(catalog.length);
+  });
+
+  it('give each product a template meant for it, spread evenly, never the previous one when another fits', () => {
+    const templates = [
+      { templateId: A, productIds: ['p1'] },
+      { templateId: B, productIds: null },
+      { templateId: C, productIds: null },
+    ];
+    const assigned = assignOwnTemplates({ productIds: ['p1', 'p2', 'p3', 'p4'], templates, previous: new Map([['p2', B]]), rng: seededRng('x') });
+    expect(assigned.size).toBe(4);
+    expect([A, B, C]).toContain(assigned.get('p1'));
+    expect(assigned.get('p2')).not.toBe(B);
+    for (const id of ['p2', 'p3', 'p4']) expect(assigned.get(id)).not.toBe(A);
+    const counts = [B, C].map((id) => [...assigned.values()].filter((v) => v === id).length);
+    expect(Math.abs(counts[0]! - counts[1]!)).toBeLessThanOrEqual(1);
+  });
+
+  it('leave out products no template fits, and keep a lone fitting template even if it was the previous one', () => {
+    const assigned = assignOwnTemplates({ productIds: ['p1', 'p2'], templates: [{ templateId: A, productIds: ['p1'] }], previous: new Map([['p1', A]]), rng: seededRng('x') });
+    expect([...assigned]).toEqual([['p1', A]]);
+  });
+
+  it('make one job per product', () => {
+    const jobs = planJobs({ assignments: new Map([['p1', A], ['p2', A]]), offers: new Map(), priced: new Set(), maxPerJob: 10 });
+    expect(jobs.map((j) => [j.kind, j.templateId, j.productIds])).toEqual([
+      ['custom', A, ['p1']],
+      ['custom', A, ['p2']],
+    ]);
   });
 });

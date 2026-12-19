@@ -1,1 +1,1 @@
-export { ExtensionPackager, type ExtensionDownload } from './extension-package';
+export { ExtensionPackager, signedXpiName, type ExtensionDownload, type ExtensionPackagerOptions } from './extension-package';

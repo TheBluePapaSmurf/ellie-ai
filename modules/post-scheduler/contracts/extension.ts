@@ -38,8 +38,8 @@ export const MAX_DESCRIPTION = 4000;
  */
 export type ScheduledPostStatus = 'waiting' | 'claimed' | 'scheduled' | 'draft' | 'unconfirmed' | 'failed' | 'skipped' | 'expired';
 
-/** Hashtags per post in TikTok (also for posts written before the copywriter was limited to 3). */
-export const MAX_POST_HASHTAGS = 3;
+/** Hashtags per post in TikTok: Ellie writes 3, a template of the user's own may bring up to 5 (extension 0.6.2). */
+export const MAX_POST_HASHTAGS = 5;
 
 /** The post's hashtags as they go into TikTok: "#word", valid characters only, unique, at most MAX_POST_HASHTAGS. */
 export function postHashtags(hashtags: readonly string[]): string[] {
@@ -172,8 +172,24 @@ export const EXTENSION_PAGE_PATH = '/extension';
 
 export const EXTENSION_DOWNLOAD_API = '/api/extension/download';
 
-/** available false = the extension isn't built on this server (run `pnpm extension:build`). */
-export type ExtensionDownloadDto = { available: true; version: string; url: string; fileName: string } | { available: false };
+/** The browsers the extension is built for (one code base, apps/extension build.mjs). */
+export const EXTENSION_BROWSERS = ['chrome', 'firefox'] as const;
+export type ExtensionBrowser = (typeof EXTENSION_BROWSERS)[number];
+
+/**
+ * available false = the extension isn't built on this server (run `pnpm extension:build`).
+ * `signed`: Firefox only installs add-ons Mozilla signed; a Firefox download without a signed
+ * .xpi for this environment is the plain zip (about:debugging, until Firefox restarts).
+ * Chrome downloads are always the zip (Load unpacked), `signed` false.
+ */
+export type ExtensionDownloadDto =
+  | { available: true; browser: ExtensionBrowser; version: string; url: string; fileName: string; signed: boolean }
+  | { available: false; browser: ExtensionBrowser };
+
+/** The browser a user agent belongs to, for the download page's default (Firefox, else Chrome). */
+export function extensionBrowserFor(userAgent: string): ExtensionBrowser {
+  return /\bFirefox\//.test(userAgent) && !/\bSeamonkey\//i.test(userAgent) ? 'firefox' : 'chrome';
+}
 
 /** What the extension reports for a claimed post (validated by TaskResultInput). */
 export type TaskResult =

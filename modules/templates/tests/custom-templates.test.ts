@@ -7,6 +7,9 @@ import {
   customTemplateProblem,
   customTemplateRowId,
   customTemplateRules,
+  fillCaption,
+  normaliseHashtag,
+  usesPerson,
   type CustomTemplateRequest,
 } from '../contracts';
 
@@ -17,10 +20,8 @@ const PRODUCT_B = '22222222-2222-4222-8222-222222222222';
 const input = (overrides: Record<string, unknown> = {}) => ({
   name: 'Gift table',
   positivePrompt: 'A candid phone photo of {product} on a wooden table.',
-  person: false,
   scene: { styles: { allowed: ['ugc', 'realistic'], default: 'ugc' }, lighting: { allowed: ['natural'], default: null } },
-  text: { modes: ['none', 'in-model'], headline: true, cta: false, offer: false },
-  productIds: null,
+  productIds: [PRODUCT_A],
   aspectRatio: '3:4',
   standardNegatives: true,
   safeArea: true,
@@ -39,13 +40,12 @@ describe('custom templates', () => {
     expect([parsed.description, parsed.negativePrompt]).toEqual(['', '']);
   });
 
-  it('refuse a default that isn’t linked, poses without a person, and an empty product list', () => {
+  it('refuse a default that isn’t linked and a template without products', () => {
     const messages = (value: unknown) => SaveCustomTemplateInput.safeParse(value).error?.issues.map((i) => i.message) ?? [];
     expect(messages(input({ scene: { styles: { allowed: ['ugc'], default: 'realistic' } } }))).toEqual(['The default must be one of the linked options']);
-    expect(messages(input({ scene: { poses: { allowed: ['sitting'], default: null } } }))).toEqual(['Poses need a template with a person']);
-    expect(messages(input({ person: true, scene: { poses: { allowed: ['sitting'], default: null } } }))).toEqual([]);
-    expect(messages(input({ productIds: [] }))).toEqual(['Choose at least one product, or allow every product']);
-    expect(messages(input({ text: { modes: [], headline: false, cta: false, offer: false } }))).toEqual(['Allow at least one text option']);
+    expect(messages(input({ scene: { poses: { allowed: ['sitting'], default: null } } }))).toEqual([]);
+    expect(messages(input({ productIds: [] }))).toEqual(['Choose the products this template is for']);
+    expect(messages(input({ productIds: null }))).not.toEqual([]);
     expect(messages(input({ positivePrompt: 'too short' }))).toEqual(['Write the prompt (at least a sentence)']);
   });
 
@@ -64,16 +64,20 @@ describe('custom templates', () => {
       recommendedAspectRatio: '3:4',
       listed: true,
     });
-    expect(customTemplateConfig({ ...template, person: true, standardNegatives: false })).toMatchObject({ subject: 'person-with-product', acceptsAvatar: true, negativePresets: [] });
+    // A person (and an avatar) only when the prompt places one with {person}; otherwise the prompt or the model decides.
+    expect(customTemplateConfig({ ...template, positivePrompt: '{person} holds {product} in a gym.', standardNegatives: false })).toMatchObject({
+      subject: 'person-with-product',
+      acceptsAvatar: true,
+      negativePresets: [],
+    });
+    expect(usesPerson({ positivePrompt: '', slides: [{ prompt: 'Slide with { Person } smiling.' }] })).toBe(true);
+    expect(usesPerson({ positivePrompt: 'A woman holds {product}.', slides: [] })).toBe(false);
   });
 
   describe('rules', () => {
     const rules = customTemplateRules(SaveCustomTemplateInput.parse(input({ productIds: [PRODUCT_A] })));
     const request = (overrides: Partial<CustomTemplateRequest> = {}): CustomTemplateRequest => ({
-      textMode: 'none',
-      headline: false,
-      cta: false,
-      offer: false,
+      text: false,
       overrides: {},
       productIds: [PRODUCT_A],
       ...overrides,
@@ -81,13 +85,11 @@ describe('custom templates', () => {
 
     it('allow what the template links', () => {
       expect(customTemplateProblem(rules, request())).toBeNull();
-      expect(customTemplateProblem(rules, request({ textMode: 'in-model', headline: true, overrides: { styles: 'realistic', lighting: 'natural' } }))).toBeNull();
+      expect(customTemplateProblem(rules, request({ overrides: { styles: 'realistic', lighting: 'natural' } }))).toBeNull();
     });
 
-    it('refuse texts the template doesn’t use', () => {
-      expect(customTemplateProblem(rules, request({ textMode: 'overlay' }))).toBe('This template doesn’t allow this text option');
-      expect(customTemplateProblem(rules, request({ textMode: 'in-model', cta: true }))).toBe('This template doesn’t use a call to action');
-      expect(customTemplateProblem(rules, request({ textMode: 'in-model', offer: true }))).toBe('This template doesn’t show a price or deal');
+    it('refuse Ellie’s on-image text: the prompt carries its own words', () => {
+      expect(customTemplateProblem(rules, request({ text: true }))).toBe('Write the text on the image into the template’s prompt');
     });
 
     it('refuse scene options that aren’t linked', () => {
@@ -98,7 +100,43 @@ describe('custom templates', () => {
     it('refuse products the template isn’t meant for', () => {
       expect(customTemplateProblem(rules, request({ productIds: [PRODUCT_B] }))).toBe('This template isn’t meant for this product');
       expect(customTemplateProblem(rules, request({ productIds: [PRODUCT_A, PRODUCT_B] }))).toBe('This template isn’t meant for every chosen product');
+      // An old template saved with "every product" keeps working until it's saved again.
       expect(customTemplateProblem({ ...rules, productIds: null }, request({ productIds: [PRODUCT_B] }))).toBeNull();
+      expect(customTemplateRules({ ...SaveCustomTemplateInput.parse(input()), productIds: [] }).productIds).toBeNull();
+    });
+  });
+  describe('formats and post text', () => {
+    const messages = (value: unknown) => SaveCustomTemplateInput.safeParse(value).error?.issues.map((i) => i.message) ?? [];
+    const carousel = (overrides: Record<string, unknown> = {}) =>
+      input({ format: 'carousel', positivePrompt: '', slides: [{ prompt: 'A tired face at 6 am.' }, { prompt: 'Close-up of {product} with a scoop.' }], ...overrides });
+
+    it('default to one image with Ellie writing the post text', () => {
+      const parsed = SaveCustomTemplateInput.parse(input());
+      expect(parsed.format).toBe('image');
+      expect(parsed.slides).toEqual([]);
+      expect(parsed.copy).toEqual({ mode: 'product', caption: '', hashtags: [] });
+    });
+
+    it('take a carousel of slide prompts without a shared prompt, and count its slides', () => {
+      const parsed = SaveCustomTemplateInput.parse(carousel());
+      expect(customTemplateRules(parsed)).toMatchObject({ format: 'carousel', slides: 2 });
+      expect(customTemplateRules(SaveCustomTemplateInput.parse(input()))).toMatchObject({ format: 'image', slides: 1 });
+    });
+
+    it('refuse a carousel with one slide, and slides on an image', () => {
+      expect(messages(carousel({ slides: [{ prompt: 'Only one slide here.' }] }))).toContain('A carousel has at least 2 slides');
+      expect(messages(input({ slides: [{ prompt: 'A slide on an image template.' }] }))).toContain('Only a carousel has slides');
+    });
+
+    it('normalise hashtags and need a description for fixed text', () => {
+      expect(normaliseHashtag('  Pre Workout! ')).toBe('#preworkout');
+      const parsed = SaveCustomTemplateInput.parse(input({ copy: { mode: 'product', caption: '', hashtags: ['gym', '#Gym', 'pre-workout'] } }));
+      expect(parsed.copy.hashtags).toEqual(['#gym', '#preworkout']);
+      expect(messages(input({ copy: { mode: 'fixed', caption: '', hashtags: [] } }))).toEqual(['Write the description']);
+    });
+
+    it('fill the product into a fixed description', () => {
+      expect(fillCaption('My morning ritual: {product} by {brand} 💪', { name: 'Pre-workout', brand: 'Vital' })).toBe('My morning ritual: Vital Pre-workout by Vital 💪');
     });
   });
 });

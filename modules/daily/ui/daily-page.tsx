@@ -1,10 +1,10 @@
 'use client';
 
-import { Check, Copy, Download, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, X } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ApiError, Button, FormError, cn } from '@ellie/ui';
+import { ApiError, Button, FormError, SegmentedControl, cn } from '@ellie/ui';
 import { formatOffer, type CarouselLanguage, type Offer } from '@ellie/mod-prompt-engine/contracts';
 import {
   DAILY_TEMPLATES,
@@ -28,6 +28,7 @@ import {
   useRemoveDailyPin,
   useRunDailyNow,
   useSaveDailySchedule,
+  useOwnTemplates,
   useTemplatePreviews,
 } from './use-daily';
 
@@ -65,13 +66,13 @@ export function DailyPage({ renderProductPicker, renderAvatarPicker, renderDealE
           {t('extensionLink')}
         </Link>
       </header>
-      {/* Settings and "extra in the next drop" first: they're what you change; the drop follows below. */}
+      {/* The drop first: it's what you come for. Settings and extras follow. */}
+      <TodayFeed renderEntryStatus={renderEntryStatus} renderDropStatus={renderDropStatus} />
       {/* minmax(0, …): a long product name must not widen its column (a bare fr track grows to its content). */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ScheduleForm renderAvatarPicker={renderAvatarPicker} />
         <Pins renderProductPicker={renderProductPicker} renderDealEditor={renderDealEditor} />
       </div>
-      <TodayFeed renderEntryStatus={renderEntryStatus} renderDropStatus={renderDropStatus} />
     </div>
   );
 }
@@ -98,6 +99,8 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
     language: initial.language,
     avatarId: initial.avatarId,
     templates: initial.templates,
+    templateSource: initial.templateSource,
+    customTemplates: initial.customTemplates,
     startBy: initial.startBy,
     delivery: initial.delivery,
   }));
@@ -120,25 +123,23 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
     }
   }
 
-  const previews = useTemplatePreviews();
-  const toggleTemplate = (id: (typeof DAILY_TEMPLATES)[number]) =>
-    set('templates', form.templates.includes(id) ? form.templates.filter((x) => x !== id) : DAILY_TEMPLATES.filter((x) => x === id || form.templates.includes(x)));
-
+  const startBy = form.startBy ?? 'hour';
   return (
     <section className={panel} aria-labelledby="daily-settings">
-      <h2 id="daily-settings" className="font-display text-xl font-semibold">{t('settings.title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="daily-settings" className="font-display text-xl font-semibold">{t('settings.title')}</h2>
+        <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+          <input type="checkbox" role="switch" className="peer sr-only" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
+          <span aria-hidden className="relative h-6 w-11 rounded-full bg-line transition-colors peer-checked:bg-cyc peer-focus-visible:ring-2 peer-focus-visible:ring-cyc peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+          {t('settings.enabled')}
+        </label>
+      </div>
       <FormError message={error} />
 
-      <label className="flex items-start gap-3">
-        <input type="checkbox" className="mt-1 size-4 accent-[var(--color-cyc)]" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
-        <span className="flex flex-col">
-          <span className="font-medium">{t('settings.enabled')}</span>
-          <span className="text-sm text-ink-muted">{t('settings.enabledHint')}</span>
-        </span>
-      </label>
+      <TemplateChoice form={form} set={set} />
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label={t('settings.productCount')} hint={t('settings.productCountHint')}>
+      <div className="grid gap-5 sm:grid-cols-3">
+        <Field label={t('settings.productCount')}>
           <input
             type="number"
             min={1}
@@ -148,99 +149,187 @@ function ScheduleFields({ initial, renderAvatarPicker }: { initial: DailySchedul
             onChange={(e) => set('productCount', Math.max(1, Math.min(MAX_DAILY_PRODUCTS, Number(e.target.value) || 1)))}
           />
         </Field>
-        <Field label={t('settings.startBy')} hint={t(`settings.startByHint.${form.startBy ?? 'hour'}`)}>
-          <select className={selectClass} value={form.startBy ?? 'hour'} onChange={(e) => set('startBy', e.target.value as 'hour' | 'extension')}>
+        <Field label={t('settings.startBy')}>
+          <select className={selectClass} value={startBy} onChange={(e) => set('startBy', e.target.value as 'hour' | 'extension')}>
             {(['hour', 'extension'] as const).map((key) => (
               <option key={key} value={key}>{t(`settings.startByOptions.${key}`)}</option>
             ))}
           </select>
         </Field>
-        <Field label={t('settings.runHour')}>
-          <select className={selectClass} value={form.runHour} disabled={form.startBy === 'extension'} onChange={(e) => set('runHour', Number(e.target.value))}>
-            {Array.from({ length: 24 }, (_, h) => (
-              <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t('settings.delivery')} hint={t(`settings.deliveryHint.${form.delivery ?? 'batch'}`)}>
-          <select className={selectClass} value={form.delivery ?? 'batch'} onChange={(e) => set('delivery', e.target.value as 'batch' | 'direct')}>
-            {(['batch', 'direct'] as const).map((key) => (
-              <option key={key} value={key}>{t(`settings.deliveryOptions.${key}`)}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t('settings.model')}>
-          <select className={selectClass} value={form.modelKey} onChange={(e) => set('modelKey', e.target.value)}>
-            {(models.data ?? []).map((m) => (
-              <option key={m.key} value={m.key}>{m.displayName}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t('settings.language')}>
-          <select className={selectClass} value={form.language} onChange={(e) => set('language', e.target.value as DailyScheduleInput['language'])}>
-            {LANGUAGES.map((l) => (
-              <option key={l} value={l}>{t(`settings.languages.${l}`)}</option>
-            ))}
-          </select>
-        </Field>
+        {startBy === 'hour' ? (
+          <Field label={t('settings.runHour')}>
+            <select className={selectClass} value={form.runHour} onChange={(e) => set('runHour', Number(e.target.value))}>
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
       </div>
+      <p className="-mt-2 text-sm text-ink-muted">{t(`settings.startByHint.${startBy}`)}</p>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">{t('settings.templates')}</legend>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {DAILY_TEMPLATES.map((id) => {
-            const on = form.templates.includes(id);
-            const image = previews.data?.[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleTemplate(id)}
-                className={cn(
-                  'relative flex flex-col overflow-hidden rounded-[var(--radius-panel)] text-left ring-inset transition-shadow',
-                  on ? 'ring-2 ring-cyc' : 'ring-1 ring-line hover:ring-ink/30',
-                )}
-              >
-                {image ? (
-                  <span className="aspect-square w-full bg-backdrop">
-                    <img src={image} alt="" loading="lazy" className={cn('size-full object-cover transition-opacity', on ? '' : 'opacity-60')} />
-                  </span>
-                ) : null}
-                <span className="flex flex-col gap-0.5 p-2.5">
-                  <span className={cn('text-sm font-medium', !image && 'pr-6')}>{t(`templates.${id}`)}</span>
-                  <span className="text-xs text-ink-muted">{t(`templateHints.${id}`)}</span>
-                </span>
-                <span
-                  aria-hidden
-                  className={cn(
-                    'absolute top-2 right-2 grid size-6 place-items-center rounded-full ring-1 transition-colors',
-                    on ? 'bg-cyc text-white ring-cyc' : 'bg-surface/90 text-transparent ring-line',
-                  )}
-                >
-                  <Check className="size-4" />
-                </span>
-              </button>
-            );
-          })}
+      <details className="group rounded-[var(--radius-control)] ring-1 ring-line">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          {t('settings.more')}
+          <ChevronDown aria-hidden className="size-4 text-ink-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-5 px-4 pb-4">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label={t('settings.model')}>
+              <select className={selectClass} value={form.modelKey} onChange={(e) => set('modelKey', e.target.value)}>
+                {(models.data ?? []).map((m) => (
+                  <option key={m.key} value={m.key}>{m.displayName}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t('settings.language')}>
+              <select className={selectClass} value={form.language} onChange={(e) => set('language', e.target.value as DailyScheduleInput['language'])}>
+                {LANGUAGES.map((l) => (
+                  <option key={l} value={l}>{t(`settings.languages.${l}`)}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t('settings.delivery')} hint={t(`settings.deliveryHint.${form.delivery ?? 'batch'}`)}>
+              <select className={selectClass} value={form.delivery ?? 'batch'} onChange={(e) => set('delivery', e.target.value as 'batch' | 'direct')}>
+                {(['batch', 'direct'] as const).map((key) => (
+                  <option key={key} value={key}>{t(`settings.deliveryOptions.${key}`)}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{t('settings.avatar')}</span>
+            {renderAvatarPicker(form.avatarId, (id, isSelf) => {
+              if (isSelf) return setError(t('settings.selfAvatar'));
+              set('avatarId', id);
+            })}
+          </div>
         </div>
-        <p className="text-sm text-ink-muted">{t('settings.templatesHint')}</p>
-      </fieldset>
+      </details>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">{t('settings.avatar')}</span>
-        {renderAvatarPicker(form.avatarId, (id, isSelf) => {
-          if (isSelf) return setError(t('settings.selfAvatar'));
-          set('avatarId', id);
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <Button onClick={() => void onSave()} disabled={save.isPending}>{t('settings.save')}</Button>
         {savedAt ? <span className="inline-flex items-center gap-1 text-sm text-cyc-strong"><Check aria-hidden className="size-4" />{t('settings.saved')}</span> : null}
         {initial.saved ? <RunNow /> : null}
       </div>
     </section>
+  );
+}
+
+type SetField = <K extends keyof DailyScheduleInput>(key: K, value: DailyScheduleInput[K]) => void;
+
+/** Ellie's post templates, or the user's own templates (which bring their own products). */
+function TemplateChoice({ form, set }: { form: DailyScheduleInput; set: SetField }) {
+  const t = useTranslations('daily.settings');
+  const td = useTranslations('daily');
+  const previews = useTemplatePreviews();
+  const own = useOwnTemplates();
+  const toggleStandard = (id: (typeof DAILY_TEMPLATES)[number]) =>
+    set('templates', form.templates.includes(id) ? form.templates.filter((x) => x !== id) : DAILY_TEMPLATES.filter((x) => x === id || form.templates.includes(x)));
+  const toggleOwn = (id: string) =>
+    set('customTemplates', form.customTemplates.includes(id) ? form.customTemplates.filter((x) => x !== id) : [...form.customTemplates, id]);
+
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-3 text-sm font-medium">{t('templates')}</legend>
+      <SegmentedControl
+        label={t('templates')}
+        value={form.templateSource}
+        onChange={(source) => set('templateSource', source)}
+        options={[
+          { value: 'standard', label: t('sources.standard') },
+          { value: 'custom', label: t('sources.custom') },
+        ]}
+        className="self-start"
+      />
+      {form.templateSource === 'standard' ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {DAILY_TEMPLATES.map((id) => {
+              const on = form.templates.includes(id);
+              const image = previews.data?.[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  title={td(`templateHints.${id}`)}
+                  onClick={() => toggleStandard(id)}
+                  className={cn(
+                    'relative flex flex-col overflow-hidden rounded-[var(--radius-panel)] text-left ring-inset transition-shadow',
+                    on ? 'ring-2 ring-cyc' : 'ring-1 ring-line hover:ring-ink/30',
+                  )}
+                >
+                  {image ? (
+                    <span className="aspect-square w-full bg-backdrop">
+                      <img src={image} alt="" loading="lazy" className={cn('size-full object-cover transition-opacity', on ? '' : 'opacity-60')} />
+                    </span>
+                  ) : null}
+                  <TemplateName id={id} hasImage={Boolean(image)} />
+                  <CheckMark on={on} />
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-sm text-ink-muted">{t('templatesHint')}</p>
+        </>
+      ) : own.data && own.data.length === 0 ? (
+        <div className="flex flex-col items-start gap-3 rounded-[var(--radius-control)] border border-dashed border-ink-muted/40 p-4 text-sm text-ink-muted">
+          {t('ownEmpty')}
+          <Link href="/templates/new" className="font-medium text-cyc-strong underline">{t('ownNew')}</Link>
+        </div>
+      ) : (
+        <>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {(own.data ?? []).map((template) => {
+              const on = form.customTemplates.includes(template.templateId);
+              return (
+                <li key={template.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleOwn(template.templateId)}
+                    className={cn(
+                      'relative flex w-full flex-col gap-0.5 rounded-[var(--radius-control)] p-3 pr-10 text-left ring-inset transition-shadow',
+                      on ? 'bg-cyc-soft ring-2 ring-cyc' : 'ring-1 ring-line hover:ring-ink/30',
+                    )}
+                  >
+                    <span className="font-medium">{template.name}</span>
+                    <span className="text-xs text-ink-muted">
+                      {[
+                        template.format === 'carousel' ? t('ownSlides', { count: template.slides.length }) : t('ownImage'),
+                        template.productIds ? t('ownProducts', { count: template.productIds.length }) : t('ownAllProducts'),
+                      ].join(' · ')}
+                    </span>
+                    <CheckMark on={on} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-sm text-ink-muted">{t('ownHint')}</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+function TemplateName({ id, hasImage }: { id: (typeof DAILY_TEMPLATES)[number]; hasImage: boolean }) {
+  const t = useTranslations('daily');
+  return <span className={cn('p-2.5 text-sm font-medium', !hasImage && 'pr-10')}>{t(`templates.${id}`)}</span>;
+}
+
+function CheckMark({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'absolute top-2 right-2 grid size-6 place-items-center rounded-full ring-1 transition-colors',
+        on ? 'bg-cyc text-white ring-cyc' : 'bg-surface/90 text-transparent ring-line',
+      )}
+    >
+      <Check className="size-4" />
+    </span>
   );
 }
 
@@ -455,7 +544,7 @@ function ClearToday() {
 function RunView({ run, renderEntryStatus }: { run: DailyRunDto } & Pick<DailyPageProps, 'renderEntryStatus'>) {
   const t = useTranslations('daily.feed');
   if (run.status === 'skipped') {
-    const reason = run.skipReason && ['insufficient_credits', 'no_products', 'model_unavailable'].includes(run.skipReason) ? run.skipReason : 'insufficient_credits';
+    const reason = run.skipReason && ['insufficient_credits', 'no_products', 'model_unavailable', 'no_templates'].includes(run.skipReason) ? run.skipReason : 'insufficient_credits';
     return <p className="rounded-[var(--radius-panel)] bg-softbox/20 p-4">{t(`skipped.${reason}`)}</p>;
   }
   if (run.status === 'planning' && run.entries.length === 0) return <p className="text-ink-muted">{t('planning')}</p>;
@@ -512,7 +601,7 @@ function EntryCard({ entry, status }: { entry: DailyEntryDto; status?: ReactNode
       </div>
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="truncate font-medium">{entry.productName}</span>
-        <span className="shrink-0 rounded-full bg-backdrop px-2.5 py-0.5 text-xs font-medium text-ink-muted">{t(`templates.${entry.templateId as (typeof DAILY_TEMPLATES)[number]}`)}</span>
+        <span className="max-w-[50%] shrink-0 truncate rounded-full bg-backdrop px-2.5 py-0.5 text-xs font-medium text-ink-muted">{entry.templateName ?? t(`templates.${entry.templateId as (typeof DAILY_TEMPLATES)[number]}`)}</span>
       </div>
       {entry.status === 'queued' ? <Copywriting entry={entry} /> : null}
       {status ? <div className="px-1">{status}</div> : null}

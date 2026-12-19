@@ -124,7 +124,7 @@ export const adminMessages = {
     },
     cloud: {
       intro:
-        'Cloud usage per user per day (UTC), measured for everyone: storage held, images downloaded through signed links (browser and Chrome extension) and the time the API and the worker spent on their requests and jobs. Only custom-plan customers pay for it (at the unit prices in Admin → Plans).',
+        'Cloud usage per user per day (UTC), measured for everyone: storage held, images downloaded through signed links (browser and browser extension) and the time the API and the worker spent on their requests and jobs. Only custom-plan customers pay for it (at the unit prices in Admin → Plans).',
       period: 'Period',
       days: 'Last {days} days',
       empty: 'No cloud usage recorded in this period.',

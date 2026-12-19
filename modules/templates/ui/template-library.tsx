@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Sparkles } from 'lucide-react';
+import { GalleryHorizontalEnd, Image as ImageIcon, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@ellie/ui';
@@ -66,39 +66,39 @@ export function TemplateLibrary() {
 
 function TemplateCard({ template }: { template: CustomTemplateDto }) {
   const t = useTranslations('templates.library');
-  const linked = Object.keys(template.scene).length;
+  const carousel = template.format === 'carousel';
+  const preview = carousel ? template.slides[0]?.prompt || template.positivePrompt : template.positivePrompt;
+  const chips = [
+    carousel ? t('carousel', { count: template.slides.length }) : t('image'),
+    template.productIds.length > 0 ? t('someProducts', { count: template.productIds.length }) : t('noProducts'),
+    ...(template.copy.mode === 'fixed' ? [t('fixedCopy')] : []),
+  ];
   return (
-    <article className="flex h-full flex-col gap-4 rounded-[var(--radius-panel)] bg-surface p-5 ring-1 ring-line">
+    <article className="relative flex h-full flex-col gap-3 rounded-[var(--radius-panel)] bg-surface p-5 ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-cyc hover:ring-ink-muted/40">
       <div className="flex items-start gap-3">
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-control)] bg-cyc-soft text-cyc">
-          <Sparkles className="size-5" />
+          {carousel ? <GalleryHorizontalEnd className="size-5" /> : <ImageIcon className="size-5" />}
         </span>
-        <div className="flex min-w-0 flex-col">
-          <h2 className="truncate font-display text-lg leading-tight font-semibold">{template.name}</h2>
-          {template.description ? <p className="truncate text-sm text-ink-muted">{template.description}</p> : null}
-        </div>
+        <h2 className="min-w-0 flex-1 font-display text-lg leading-tight font-semibold">
+          {/* The whole card opens the template. */}
+          <Link href={`/templates/${template.id}`} className="after:absolute after:inset-0 focus:outline-none">
+            {template.name}
+          </Link>
+        </h2>
       </div>
-      <p className="line-clamp-4 text-sm leading-relaxed whitespace-pre-line text-ink-muted">{template.positivePrompt}</p>
-      <ul className="mt-auto flex flex-wrap gap-1.5 text-xs font-medium text-ink-muted">
-        {[
-          template.person ? t('withPerson') : t('productOnly'),
-          t('linked', { count: linked }),
-          template.productIds ? t('someProducts', { count: template.productIds.length }) : t('allProducts'),
-          template.aspectRatio,
-        ].map((chip) => (
+      <p className="line-clamp-3 text-sm leading-relaxed text-ink-muted">{preview}</p>
+      <ul className="mt-auto flex flex-wrap gap-1.5 pt-1 text-xs font-medium text-ink-muted">
+        {chips.map((chip) => (
           <li key={chip} className="rounded-full bg-backdrop px-2.5 py-0.5">
             {chip}
           </li>
         ))}
       </ul>
-      <div className="flex gap-2">
-        <Button asChild variant="secondary" size="sm">
-          <Link href={`/templates/${template.id}`}>{t('edit')}</Link>
-        </Button>
-        <Button asChild variant="ghost" size="sm">
+      {!carousel ? (
+        <Button asChild variant="ghost" size="sm" className="relative z-10 self-start">
           <Link href={`/studio/image?template=${template.templateId}`}>{t('useInStudio')}</Link>
         </Button>
-      </div>
+      ) : null}
     </article>
   );
 }

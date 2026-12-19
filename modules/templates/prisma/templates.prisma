@@ -7,8 +7,14 @@ model CustomTemplate {
   userId            String    @map("user_id")
   name              String
   description       String    @default("")
-  /// The user's master prompt; may hold {product}, {name}, {brand}, {description}, {person}.
+  /// "image" (one image per product) | "carousel" (slides, each with its own prompt).
+  format            String    @default("image")
+  /// The user's master prompt; may hold {product}, {name}, {brand}, {description}, {person}. Carousel: what every slide shares.
   positivePrompt    String    @map("positive_prompt")
+  /// Carousels: [{ prompt }] in slide order; [] for images.
+  slides            Json      @default("[]")
+  /// Post caption + hashtags: { mode: "product" | "fixed", caption, hashtags }.
+  copy              Json      @default("{\"mode\": \"product\", \"caption\": \"\", \"hashtags\": []}")
   negativePrompt    String    @default("") @map("negative_prompt")
   /// The image shows a person (an avatar can be attached).
   person            Boolean   @default(false)

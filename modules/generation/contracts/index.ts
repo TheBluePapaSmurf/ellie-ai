@@ -83,6 +83,28 @@ export const CreateGenerationInput = GenerationSettings.extend({
 });
 export type CreateGenerationInput = z.infer<typeof CreateGenerationInput>;
 
+// ---- Test runs of the user's own templates ----
+
+/**
+ * "Test this template" on its own page: one run with one product, without the Studio. An image
+ * template makes `count` images, a carousel template one image per slide. No text on the image
+ * (a carousel's slides carry what their prompts say); the template's own format.
+ */
+export const CreateTemplateTestInput = z.object({
+  /** `custom-<uuid>`. */
+  templateId: z.string().min(1),
+  productId: z.uuid('Choose a product'),
+  modelKey: z.string().min(1, 'Choose a model'),
+  count: z.number().int().min(1).max(MAX_SINGLE_COUNT).default(1),
+  overrides: sceneKeys.optional(),
+  avatarId: z.uuid().optional(),
+  /** Required when the avatar is the user's own: "this avatar is me". */
+  selfConsent: z.literal(true).optional(),
+});
+export type CreateTemplateTestInput = z.infer<typeof CreateTemplateTestInput>;
+
+export const TEMPLATE_TEST_API = '/api/generations/template-test';
+
 // ---- Carousels ----
 
 /** Step 1: let the AI plan the carousel (free, a few seconds; nothing is stored). */
@@ -514,12 +536,32 @@ export const DAILY_ASPECT_RATIO = '3:4';
 export const MAX_DAILY_BATCH_PRODUCTS = 50;
 
 /** Lets other modules start generations through the regular pipeline (credits, outbox, recovery). */
+/**
+ * Daily Drops with the user's own template: one image (its text rules decide the on-image text:
+ * `headline`, the cart line and `offer` only where the template allows them) or one carousel
+ * (one image per slide). The template's own aspect ratio when the model has it.
+ */
+export interface DailyCustomRequest {
+  jobId: string;
+  userId: string;
+  productId: string;
+  /** `custom-<uuid>`. */
+  templateId: string;
+  modelKey: string;
+  language: CarouselLanguage;
+  avatarId?: string;
+  offer?: Offer;
+  headline?: string;
+  delivery?: Delivery;
+}
+
 export interface GenerationRequester {
   requestAvatarPortrait(request: AvatarPortraitRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyBatch(request: DailyBatchRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyCarousel(request: DailyCarouselRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyChat(request: DailyChatRequest): Promise<{ jobId: string; creditCost: number }>;
   requestDailyPost(request: DailyPostRequest): Promise<DailyPostResult>;
+  requestDailyCustom(request: DailyCustomRequest): Promise<{ jobId: string; creditCost: number }>;
   /** Post templates that are switched on (prompt library), in display order. */
   activePostTemplates(): Promise<z.infer<typeof PostTemplateId>[]>;
 }

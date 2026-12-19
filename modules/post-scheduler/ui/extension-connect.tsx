@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { EXTENSION_TOKENS_API, type CreatedExtensionTokenDto } from '@ellie/mod-auth/contracts';
 import { ApiError, Button, apiFetch } from '@ellie/ui';
-import { EXTENSION_CONNECTED_MESSAGE, EXTENSION_READY_MESSAGE, EXTENSION_TOKEN_MESSAGE } from '../contracts';
+import { EXTENSION_CONNECTED_MESSAGE, EXTENSION_READY_MESSAGE, EXTENSION_TOKEN_MESSAGE, extensionBrowserFor } from '../contracts';
 
 type State = 'waiting' | 'ready' | 'connecting' | 'connected' | 'error';
 
@@ -38,7 +38,7 @@ export function ExtensionConnect() {
     try {
       const created = await apiFetch<CreatedExtensionTokenDto>(EXTENSION_TOKENS_API, {
         method: 'POST',
-        json: { name: t('tokenName') },
+        json: { name: t('tokenName', { browser: extensionBrowserFor(navigator.userAgent) === 'firefox' ? 'Firefox' : 'Chrome' }) },
       });
       window.postMessage({ type: EXTENSION_TOKEN_MESSAGE, token: created.token, appUrl: window.location.origin }, window.location.origin);
     } catch (e) {

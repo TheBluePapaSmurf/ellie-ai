@@ -1,4 +1,5 @@
 import type { DropOverviewDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import { BROWSER, BROWSER_NAME } from './browser';
 import type { ManualRound, PopupState, Progress, ProgressPhase, RoundSummary } from './messages';
 
 /**
@@ -99,17 +100,22 @@ export const HELP_SCREENS: { title: string; body: string }[] = [
   },
   {
     title: 'Voor je begint',
-    body: 'Gebruik een eigen Chrome-profiel. Wees daarin ingelogd op je eigen Ellie-account én op je eigen TikTok-account. Bovenaan de extensie zie je altijd welke twee accounts samen inplannen. De eerste keer bevestig je dat ze bij elkaar horen.',
+    body: `Gebruik een eigen ${BROWSER_NAME}-profiel. Wees daarin ingelogd op je eigen Ellie-account én op je eigen TikTok-account. Bovenaan de extensie zie je altijd welke twee accounts samen inplannen. De eerste keer bevestig je dat ze bij elkaar horen.`,
   },
   {
     title: 'Inplannen',
-    body: 'Klik op “Inplannen naar TikTok”, controleer wat er gaat gebeuren en klik op Start. De extensie opent TikTok Studio in een eigen tabblad: laat dat tabblad met rust. Chrome toont dan bovenin een balk “… is foutopsporing aan het uitvoeren”. Dat is normaal: zo kan de extensie ook verder als het tabblad niet in beeld is. Klik in die balk niet op Annuleren.',
+    body:
+      BROWSER === 'firefox'
+        ? 'Klik op “Inplannen naar TikTok”, controleer wat er gaat gebeuren en klik op Start. De extensie opent TikTok Studio in een eigen venster: laat dat venster open en in beeld tot de extensie klaar is (niet minimaliseren). Firefox pauzeert TikTok in een venster dat niet in beeld is.'
+        : 'Klik op “Inplannen naar TikTok”, controleer wat er gaat gebeuren en klik op Start. De extensie opent TikTok Studio in een eigen tabblad: laat dat tabblad met rust. Chrome toont dan bovenin een balk “… is foutopsporing aan het uitvoeren”. Dat is normaal: zo kan de extensie ook verder als het tabblad niet in beeld is. Klik in die balk niet op Annuleren.',
   },
 ];
 
 /** Shown while planning: what the debugger bar means, so nobody clicks Cancel in a fright. */
 export const WHILE_PLANNING_TEXT =
-  'Laat het TikTok-tabblad met rust tot de extensie klaar is. Zie je bovenin Chrome “Ellie – TikTok Studio scheduler is foutopsporing aan het uitvoeren”? Dat is normaal en veilig: zo werkt TikTok ook als het tabblad niet in beeld is. Klik in die balk niet op Annuleren.';
+  BROWSER === 'firefox'
+    ? 'Laat het TikTok-venster open en in beeld tot de extensie klaar is (niet minimaliseren): Firefox pauzeert TikTok in een venster dat niet in beeld is.'
+    : 'Laat het TikTok-tabblad met rust tot de extensie klaar is. Zie je bovenin Chrome “Ellie – TikTok Studio scheduler is foutopsporing aan het uitvoeren”? Dat is normaal en veilig: zo werkt TikTok ook als het tabblad niet in beeld is. Klik in die balk niet op Annuleren.';
 
 /**
  * "Post 3 van 25": a post tried again (after a crash, or a failed one on retry) keeps its number,

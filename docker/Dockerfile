@@ -13,7 +13,7 @@ WORKDIR /app
 FROM base AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
-# The Chrome extension template is zipped per environment by the API (admin center → Extension).
+# The extension (Chrome + Firefox) is packed per environment by the API (/extension); signed Firefox add-ons come from apps/extension/signed.
 RUN pnpm db:generate && pnpm extension:build && sed -i "s/\r$//" docker/start.sh
 
 # ---- web: Next.js standalone ----

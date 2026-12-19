@@ -15,8 +15,12 @@ model DailySchedule {
   language     String    @default("nl")
   /// Optional saved fictional avatar for person templates and carousels.
   avatarId     String?   @map("avatar_id") @db.Uuid
-  /// Template ids Ellie rotates through.
+  /// Ellie's template ids the drop rotates through (templateSource = standard).
   templates    String[]
+  /// standard: Ellie's post templates. custom: the user's own templates (and their products).
+  templateSource  String   @default("standard") @map("template_source")
+  /// The user's own template ids (custom-<uuid>) for templateSource = custom.
+  customTemplates String[] @default([]) @map("custom_templates")
   /// Local date (YYYY-MM-DD) of the last drop started by the schedule.
   lastRunDate  String?   @map("last_run_date")
   /// hour: the drop starts at runHour (worker tick). extension: the Chrome extension starts it after

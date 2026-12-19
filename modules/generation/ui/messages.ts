@@ -56,7 +56,7 @@ export const generationMessages = {
         explain: {
           ai: 'What the AI model charges to make your images.',
           storage: 'Keeping your images stored.',
-          egress: 'Downloading your images, also by the Chrome extension.',
+          egress: 'Downloading your images, also by the browser extension.',
           compute: 'The time our servers spend working on your requests and jobs.',
           platform: 'Fixed costs for the database and servers, shared by all users.',
         },
@@ -143,6 +143,9 @@ export const generationMessages = {
           saleInBulk: 'A sale price is per product: use a discount % for several products.',
         },
       },
+      sceneGroup: 'Look and scene',
+      sceneAutomatic: 'Automatic',
+      sceneChanged: '{count, plural, one {# setting chosen} other {# settings chosen}}',
       scene: {
         automatic: 'Automatic',
         automaticWith: 'Automatic ({label})',
@@ -476,6 +479,22 @@ export const generationMessages = {
     cost: {
       spent: 'Cost: {credits, plural, one {# credit} other {# credits}}',
       spentEur: 'Cost: {eur} (real AI cost)',
+    },
+    templateTest: {
+      title: 'Test this template',
+      product: 'Product',
+      model: 'Model',
+      count: 'Images',
+      slides: '{count} slides, one image each.',
+      run: 'Run test',
+      confirm: '{count, plural, one {Make # image} other {Make # images}}',
+      confirmYes: 'Yes, make it',
+      confirmNo: 'Cancel',
+      costCredits: '± {count} credits',
+      costEur: '± € {amount}',
+      noPrice: 'This model has no price yet',
+      notEnough: 'Not enough credits for this test.',
+      slide: 'Slide {number}',
     },
     results: {
       title: 'Results',

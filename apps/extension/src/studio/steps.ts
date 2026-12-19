@@ -128,7 +128,7 @@ async function step<T>(run: () => Promise<T>): Promise<T> {
 
 async function ensureLoggedIn(): Promise<void> {
   if (STUDIO.loginHints.some((hint) => location.href.includes(hint))) {
-    throw new StepError('login', 'Not logged in to TikTok in this Chrome. Log in once, then click “Check now”.', true);
+    throw new StepError('login', 'Not logged in to TikTok in this browser. Log in once, then click “Check now”.', true);
   }
   await waitFor(
     () => document.querySelector(STUDIO.fileInput) ?? byText(document, STUDIO.photosTab, STUDIO.photosTabTexts),
@@ -136,7 +136,7 @@ async function ensureLoggedIn(): Promise<void> {
     'TikTok Studio didn’t open (logged out of TikTok?)',
     30_000,
   ).catch(() => {
-    throw new StepError('login', 'TikTok Studio didn’t open. Log in to TikTok in this Chrome.', true);
+    throw new StepError('login', 'TikTok Studio didn’t open. Log in to TikTok in this browser.', true);
   });
 }
 

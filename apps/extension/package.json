@@ -1,11 +1,12 @@
 {
   "name": "@ellie/extension",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
-  "description": "Ellie Chrome extension: schedules finished Daily Drop posts in TikTok Studio, in the user's own signed-in Chrome, and starts the TikTok Shop product import.",
+  "description": "Ellie browser extension (Chrome + Firefox): schedules finished Daily Drop posts in TikTok Studio, in the user's own signed-in browser, and starts the TikTok Shop product import.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "sign-firefox": "node --env-file-if-exists=../../.env sign-firefox.mjs",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

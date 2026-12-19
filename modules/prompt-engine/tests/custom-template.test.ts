@@ -4,6 +4,7 @@ import { loadSeedPresets } from '@ellie/mod-prompt-library/server';
 import { customTemplateConfig, findTemplate, type TemplateConfig } from '@ellie/mod-templates/contracts';
 import type { PromptInput } from '../contracts';
 import { CONTENT_RULES_IMAGE } from '../domain/content-rules';
+import { PERSON_APPEAL } from '../domain/layers/appeal';
 import { PromptEngine } from '../domain/prompt-engine';
 
 const presets = loadSeedPresets();
@@ -12,7 +13,7 @@ const engine = new PromptEngine();
 
 const ID = '0b7c1f0e-6a55-4f0c-9d2e-3b1c5a7d9e10';
 const config = (overrides: Partial<Parameters<typeof customTemplateConfig>[0]> = {}): TemplateConfig =>
-  customTemplateConfig({ id: ID, revision: 3, name: 'Gift table', description: '', person: false, scene: {}, aspectRatio: '9:16', standardNegatives: true, ...overrides });
+  customTemplateConfig({ id: ID, revision: 3, name: 'Gift table', description: '', positivePrompt: '', slides: [], scene: {}, aspectRatio: '9:16', standardNegatives: true, ...overrides });
 
 const BONBONS = {
   name: 'Bonbons 12 stuks',
@@ -101,7 +102,7 @@ describe('custom templates (the user’s own master prompt)', () => {
   });
 
   it('places the avatar where the prompt says {person}, or adds them', () => {
-    const template = config({ person: true });
+    const template = config({ positivePrompt: '{person} with {product}.' });
     const avatar = { name: 'Mia', attributes: { gender: 'gender-female', ageRange: 'age-25-34' }, referenceImageId: 'portrait-1' };
     const placed = engine.build(base({ template, avatar, custom: { positive: '{person} unwraps {product} at the table.', negative: '' } }), presets);
     expect(placed.positive).not.toContain('{person}');
@@ -113,6 +114,44 @@ describe('custom templates (the user’s own master prompt)', () => {
     expect(added.positive).toContain('The person in the image is');
     const nobody = engine.build(base({ template, custom: { positive: '{person} unwraps {product}.', negative: '' } }), presets);
     expect(nobody.positive).toContain('a friendly, natural-looking adult unwraps the Chocolaterie Mila Bonbons 12 stuks.');
+  });
+
+  it('adds nothing of Ellie’s own to the person: no appeal, no default looks', () => {
+    const template = config({ positivePrompt: '{person} with {product}.' });
+    const avatar = { name: 'Mia', attributes: { gender: 'gender-female', ageRange: 'age-25-34' }, referenceImageId: 'portrait-1' };
+    const spec = engine.build(base({ template, avatar }), presets);
+    expect(spec.positive).not.toContain(PERSON_APPEAL);
+    expect(spec.negative).not.toContain('unflattering angle');
+  });
+
+  it('gives later images of a set no shot ideas of Ellie’s own', () => {
+    const linked = config({ scene: { lighting: { allowed: ['natural', 'softbox'], default: null } } });
+    const second = engine.build(base({ template: linked, variation: { index: 1, seed: 'job-1' } }), presets);
+    expect(second.layerTrace).not.toContain('variation');
+  });
+
+  it('builds a carousel slide from the shared prompt and that slide’s own prompt', () => {
+    const custom = { positive: 'Warm phone photos in a home gym, {person} in the frame.', negative: '', slide: { index: 1, count: 3, prompt: 'Close-up of {product} on the bench, scoop next to it.' } };
+    const template = config({ positivePrompt: '{person} with {product}.' });
+    const spec = engine.build(base({ template, custom }), presets);
+    expect(spec.positive).toContain('Warm phone photos in a home gym');
+    expect(spec.positive).toContain('Slide 2 of 3 of a carousel: Close-up of the Chocolaterie Mila Bonbons 12 stuks on the bench');
+    expect(spec.positive).not.toContain('The product in this image is');
+    // A slide without a product placeholder still knows the product, but isn't told to show it.
+    const noProduct = engine.build(base({ custom: { positive: '', negative: '', slide: { index: 0, count: 3, prompt: 'Someone looks tired at 6 am in the gym.' } } }), presets);
+    expect(noProduct.positive).toContain('Slide 1 of 3 of a carousel: Someone looks tired at 6 am in the gym.');
+    expect(noProduct.positive).toContain('The product of this carousel is the Chocolaterie Mila Bonbons 12 stuks; show it where this slide asks for it.');
+  });
+
+  it('keeps slide 1’s person on later slides without describing them again', () => {
+    const template = config({ positivePrompt: '{person} with {product}.' });
+    const slideOne = { name: 'slide 1', attributes: {}, referenceImageId: 'carousel-slide-1' };
+    const custom = { positive: '', negative: '', slide: { index: 2, count: 3, prompt: 'The same person laughs, {product} in hand.' } };
+    const spec = engine.build(base({ template, avatar: slideOne, custom }), presets);
+    expect(spec.references.map((r) => r.imageId)).toContain('carousel-slide-1');
+    expect(spec.positive).toContain('same individual as in the identity reference');
+    expect(spec.positive).not.toContain('The person in the image is');
+    expect(spec.positive).not.toContain('friendly, natural-looking adult');
   });
 
   it('still sets on-image text and the Studio brief', () => {

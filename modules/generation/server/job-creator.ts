@@ -45,9 +45,11 @@ import {
   type CreatePostInput,
   type CreateGenerationInput,
   type CreateRevisionInput,
+  type CreateTemplateTestInput,
   type DailyBatchRequest,
   type DailyCarouselRequest,
   type DailyChatRequest,
+  type DailyCustomRequest,
   type DailyPostRequest,
   type DailyPostResult,
   type GenerationJobDto,
@@ -100,6 +102,10 @@ interface JobSpec {
   chat?: { script: ChatScript; offer?: Offer };
   /** Post templates: the post (slide = item index); stored as a `posts` row in the same transaction. */
   post?: PostJob;
+  /** The user's own template, when the caller already loaded it. */
+  custom?: CustomTemplateForGeneration;
+  /** The user's own carousel template: slide = item index, each with its own prompt. `chained` = later slides wait for slide 1's person. */
+  customSlides?: { chained: boolean };
 }
 
 interface PostJob {
@@ -128,7 +134,7 @@ export interface JobCreatorDeps {
   chatPlanner?: ChatPlanning;
   /** Needed for posts made without a Studio review (Daily Drops, bulk post batches). */
   postPlanner?: PostPlanning;
-  /** The user's own templates (Studio single and bulk images). */
+  /** The user's own templates (Studio single/bulk images, template test runs, Daily Drops). */
   customTemplates?: CustomTemplateSource;
 }
 
@@ -455,6 +461,91 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     return { jobId: job.id, creditCost: job.creditCost };
   }
 
+  /**
+   * "Test this template": one run with one product from the template's own page. Image templates
+   * make `count` images, carousel templates one image per slide. No on-image text.
+   */
+  async createTemplateTest(userId: string, input: CreateTemplateTestInput): Promise<GenerationJobDto> {
+    const custom = await this.customTemplate(userId, input.templateId);
+    const model = await this.models.get(input.modelKey).catch(() => {
+      throw new ValidationError('Choose an available model');
+    });
+    const settings: GenerationSettings = {
+      templateId: custom.config.id,
+      modelKey: model.key,
+      quality: model.qualityOptions[0]?.key ?? 'standard',
+      aspectRatio: aspectRatioFor(model, custom.config.recommendedAspectRatio),
+      text: { mode: 'none' },
+      ...(input.overrides ? { overrides: input.overrides } : {}),
+      ...(input.avatarId && custom.config.acceptsAvatar ? { avatarId: input.avatarId } : {}),
+      ...(input.selfConsent ? { selfConsent: input.selfConsent } : {}),
+    };
+    const avatar = await this.loadAvatar(userId, settings);
+    return this.createCustomJob(userId, custom, model, settings, avatar, { productId: input.productId, count: input.count, purpose: 'content', delivery: 'direct' });
+  }
+
+  /**
+   * Daily Drops with the user's own template: Ellie puts no text on the image (the template's prompt
+   * carries its own words), and only a fictional avatar is used.
+   */
+  async requestDailyCustom(request: DailyCustomRequest): Promise<{ jobId: string; creditCost: number }> {
+    const custom = await this.customTemplate(request.userId, request.templateId);
+    const model = await this.models.get(request.modelKey).catch(() => {
+      throw new ValidationError('Choose an available model');
+    });
+    const settings: GenerationSettings = {
+      templateId: custom.config.id,
+      modelKey: model.key,
+      quality: model.qualityOptions[0]?.key ?? 'standard',
+      aspectRatio: aspectRatioFor(model, custom.config.recommendedAspectRatio),
+      text: { mode: 'none' },
+      ...(request.avatarId && custom.config.acceptsAvatar ? { avatarId: request.avatarId } : {}),
+    };
+    const avatar = await this.loadDailyAvatar(request.userId, settings);
+    const job = await this.createCustomJob(request.userId, custom, model, settings, avatar, {
+      id: request.jobId,
+      productId: request.productId,
+      count: 1,
+      purpose: 'daily',
+      delivery: request.delivery ?? 'direct',
+    });
+    return { jobId: job.id, creditCost: job.creditCost };
+  }
+
+  /** An image job (`count` images) or a carousel job (one item per slide) of the user's own template. */
+  private createCustomJob(
+    userId: string,
+    custom: CustomTemplateForGeneration,
+    model: ModelSpec,
+    settings: GenerationSettings,
+    avatar: AvatarForGeneration | null,
+    job: { id?: string; productId: string; count: number; purpose: GenerationPurpose; delivery: Delivery },
+  ): Promise<GenerationJobDto> {
+    const carousel = custom.rules.format === 'carousel';
+    return this.createJob(userId, {
+      ...(job.id ? { id: job.id } : {}),
+      type: carousel ? 'carousel' : 'single',
+      purpose: job.purpose,
+      subjectId: null,
+      settings,
+      lines: [{ productId: job.productId, count: carousel ? custom.prompt.slides.length : job.count }],
+      avatar,
+      delivery: job.delivery,
+      custom,
+      // Without a saved avatar the person is invented on slide 1; later slides use it as the face reference.
+      ...(carousel
+        ? { customSlides: { chained: custom.config.acceptsAvatar && !avatar && supportsReferenceRole(model, 'AVATAR_IDENTITY_REFERENCE') && model.maxReferenceImages > 1 } }
+        : {}),
+    });
+  }
+
+  private async customTemplate(userId: string, templateId: string): Promise<CustomTemplateForGeneration> {
+    if (!customTemplateRowId(templateId)) throw new ValidationError('Choose one of your own templates');
+    const custom = await this.customTemplates?.getForGeneration(userId, templateId);
+    if (!custom) throw new ValidationError('This template no longer exists. Choose another one.');
+    return custom;
+  }
+
   /** Nobody confirms "this avatar is me" for an automatic run, so Daily Drops only use fictional avatars. */
   private async loadDailyAvatar(userId: string, settings: GenerationSettings): Promise<AvatarForGeneration | null> {
     if (!settings.avatarId) return null;
@@ -463,12 +554,17 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     return this.loadAvatar(userId, settings);
   }
 
-  /** A `custom-<uuid>` template id: the user's own template, for Studio single and bulk images only. */
+  /**
+   * A `custom-<uuid>` template id: the user's own template. Images: Studio single/bulk, test runs
+   * and Daily Drops; carousels only as a carousel job of their own (`customSlides`).
+   */
   private async loadCustomTemplate(userId: string, job: JobSpec): Promise<CustomTemplateForGeneration | null> {
     if (!customTemplateRowId(job.settings.templateId)) return null;
-    if (job.purpose !== 'content' || job.carousel || job.chat || job.post) throw new ValidationError('Choose a template');
-    const custom = await this.customTemplates?.getForGeneration(userId, job.settings.templateId);
-    if (!custom) throw new ValidationError('This template no longer exists. Choose another one.');
+    if ((job.purpose !== 'content' && job.purpose !== 'daily') || job.carousel || job.chat || job.post) throw new ValidationError('Choose a template');
+    const custom = job.custom ?? (await this.customTemplate(userId, job.settings.templateId));
+    if ((custom.rules.format === 'carousel') !== Boolean(job.customSlides)) {
+      throw new ValidationError(custom.rules.format === 'carousel' ? 'Test this carousel template on its own page' : 'This template makes one image');
+    }
     return custom;
   }
 
@@ -516,7 +612,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     const items = lines.flatMap((line, lineNo) => {
       const product = products[lineNo] ?? null;
       return Array.from({ length: line.count }, (_, variation) =>
-        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, custom, carousel: job.carousel, chat: job.chat, post: job.post, jobId }, {
+        this.planItem({ product, avatar: job.avatar, settings: withLineHeadline(settings, line), template, model, presets, custom, customSlides: job.customSlides, carousel: job.carousel, chat: job.chat, post: job.post, jobId }, {
           index: index++,
           // Seed per product: adding another product to a batch doesn't change this product's shots.
           variation: { index: variation, seed: `${jobId}:${product?.id ?? 'none'}` },
@@ -571,6 +667,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
             ...(job.carousel ? { carousel: job.carousel } : {}),
             ...(job.chat ? { chat: job.chat } : {}),
             ...(job.post ? { post: { choice: job.post.planned.choice, language: job.post.planned.language, offer: job.post.planned.offer } } : {}),
+            ...(job.customSlides ? { customSlides: job.customSlides } : {}),
           } as object,
           itemCount: items.length,
           creditTenths: Math.round(creditCost * 10),
@@ -638,6 +735,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
       model: ModelSpec;
       presets: PromptPreset[];
       custom?: CustomTemplateForGeneration | null;
+      customSlides?: { chained: boolean };
       carousel?: { plan: CarouselPlan; chained: boolean; offer?: Offer; textMode: SlideTextMode };
       chat?: { script: ChatScript; offer?: Offer };
       post?: PostJob;
@@ -645,10 +743,16 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
     },
     position: { index: number; variation: { index: number; seed: string } },
   ) {
-    const { product, avatar, settings, carousel, chat, post } = ctx;
+    const { product, avatar, settings, carousel, chat, post, customSlides } = ctx;
     // Post photos follow the season of the day the job is made (Christmas lights in December).
     const season = post ? seasonFor(new Date()) : null;
-    const blocked = carousel ? startsBlocked(position.index, carousel.chained) : post ? postSlideWaits(post, position.index, Boolean(avatar)) : false;
+    const blocked = carousel
+      ? startsBlocked(position.index, carousel.chained)
+      : customSlides
+        ? startsBlocked(position.index, customSlides.chained)
+        : post
+          ? postSlideWaits(post, position.index, Boolean(avatar))
+          : false;
     const avatarSnapshot: AvatarSnapshot | null = avatar
       ? {
           name: avatar.name,
@@ -658,7 +762,7 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
           notes: avatar.notes,
           identityPhotoIds: avatar.photos.map((p) => p.imageId),
         }
-      : blocked && carousel
+      : blocked && (carousel || customSlides)
         ? { name: 'slide 1', attributes: {}, referenceImageId: CAROUSEL_SLIDE_ONE_REF }
         : null;
     const spec = this.prompts.build(
@@ -682,7 +786,18 @@ export class JobCreator implements GenerationRequester, GenerationJobs {
         text: settings.text,
         overrides: settings.overrides,
         brief: settings.prompt || undefined,
-        ...(ctx.custom ? { custom: { ...ctx.custom.prompt, safeArea: ctx.custom.safeArea } } : {}),
+        ...(ctx.custom
+          ? {
+              custom: {
+                positive: ctx.custom.prompt.positive,
+                negative: ctx.custom.prompt.negative,
+                safeArea: ctx.custom.safeArea,
+                ...(customSlides
+                  ? { slide: { index: position.index, count: ctx.custom.prompt.slides.length, prompt: ctx.custom.prompt.slides[position.index] ?? '' } }
+                  : {}),
+              },
+            }
+          : {}),
         ...(carousel ? { slide: { role: roleOfSlide(position.index), plan: carousel.plan, textMode: carousel.textMode, ...(carousel.offer ? { offer: carousel.offer } : {}) } } : {}),
         ...(chat ? { chat } : {}),
         ...(post
@@ -897,13 +1012,10 @@ function postSlideWaits(post: PostJob, index: number, hasAvatar: boolean): boole
   return shape.chain === 'edit' || (shape.chain === 'identity' && !hasAvatar);
 }
 
-/** A user's own template says which texts, scene options and products it may be used with. */
+/** A user's own template says which scene options and products it may be used with; Ellie adds no text to it. */
 function assertFitsCustomTemplate(custom: CustomTemplateForGeneration, settings: GenerationSettings, lines: readonly JobLine[]): void {
   const problem = customTemplateProblem(custom.rules, {
-    textMode: settings.text.mode,
-    headline: Boolean(settings.text.content?.headline) || lines.some((line) => Boolean(line.headline)),
-    cta: Boolean(settings.text.content?.cta),
-    offer: Boolean(settings.text.offer) || Boolean(settings.text.content?.price),
+    text: settings.text.mode !== 'none' || lines.some((line) => Boolean(line.headline)),
     overrides: settings.overrides ?? {},
     productIds: lines.flatMap((line) => (line.productId ? [line.productId] : [])),
   });

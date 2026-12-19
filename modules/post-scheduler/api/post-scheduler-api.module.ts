@@ -10,11 +10,13 @@ import { EXTENSION_PACKAGER } from './tokens';
 
 export interface PostSchedulerApiOptions {
   appUrl: string;
-  /** apps/extension/dist/template: the built extension the download is made from. */
-  extensionTemplateDir: string;
+  /** apps/extension/dist: the built extension per browser (`<browser>/template`) the downloads are made from. */
+  extensionDistDir: string;
+  /** apps/extension/signed/firefox: Mozilla-signed Firefox add-ons (committed per version + environment). */
+  extensionSignedFirefoxDir: string;
 }
 
-/** TikTok Studio scheduling through the Chrome extension (finished Daily Drop posts) + its download. */
+/** TikTok Studio scheduling through the browser extension (Chrome, Firefox) (finished Daily Drop posts) + its download. */
 @Module({})
 export class PostSchedulerApiModule {
   static forRoot(options: PostSchedulerApiOptions): DynamicModule {
@@ -28,7 +30,7 @@ export class PostSchedulerApiModule {
         {
           provide: EXTENSION_PACKAGER,
           inject: [STORAGE],
-          useFactory: (storage: StoragePort) => new ExtensionPackager(storage, { templateDir: options.extensionTemplateDir, appUrl: options.appUrl }),
+          useFactory: (storage: StoragePort) => new ExtensionPackager(storage, { distDir: options.extensionDistDir, signedFirefoxDir: options.extensionSignedFirefoxDir, appUrl: options.appUrl }),
         },
       ],
     };

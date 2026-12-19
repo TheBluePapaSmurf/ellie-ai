@@ -1,39 +1,46 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check as CheckIcon, ChevronDown, GalleryHorizontalEnd, Image as ImageIcon, Plus, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AspectRatio } from '@ellie/mod-models/contracts';
 import { PROMPT_LIBRARY_API, SCENE_CATEGORIES, type PromptLibraryDto, type SceneCategory } from '@ellie/mod-prompt-library/contracts';
-import { ApiError, Button, FormError, MultiPickerField, TextField, apiFetch, cn } from '@ellie/ui';
+import { ApiError, Button, FormError, MultiPickerField, SegmentedControl, TextField, apiFetch, cn } from '@ellie/ui';
 import {
   CUSTOM_PLACEHOLDERS,
   CUSTOM_TEMPLATE_LIMITS,
+  DEFAULT_TEMPLATE_COPY,
   SaveCustomTemplateInput,
-  TemplateTextMode,
+  normaliseHashtag,
   type CustomPlaceholder,
   type CustomTemplateDto,
+  type CustomTemplateFormat,
   type SceneLink,
 } from '../contracts';
 import { useCustomTemplate, useDeleteCustomTemplate, useSaveCustomTemplate } from './use-custom-templates';
 
 type Draft = SaveCustomTemplateInput;
 
+/**
+ * A new template starts as free as possible: nothing linked, no standard negatives, no safe
+ * zones. Whatever the user doesn't turn on, Ellie leaves to their prompt.
+ */
 const EMPTY: Draft = {
   name: '',
   description: '',
+  format: 'image',
   positivePrompt: '',
+  slides: [],
+  copy: DEFAULT_TEMPLATE_COPY,
   negativePrompt: '',
-  person: false,
   scene: {},
-  text: { modes: ['none', 'in-model', 'overlay'], headline: true, cta: true, offer: true },
-  productIds: null,
-  aspectRatio: '9:16',
-  standardNegatives: true,
-  safeArea: true,
+  productIds: [],
+  aspectRatio: '3:4',
+  standardNegatives: false,
+  safeArea: false,
 };
 
 function toDraft(template: CustomTemplateDto): Draft {
@@ -43,15 +50,28 @@ function toDraft(template: CustomTemplateDto): Draft {
 
 const usesPlaceholder = (prompt: string, key: CustomPlaceholder) => new RegExp(`\\{\\s*${key}\\s*\\}`, 'i').test(prompt);
 
+/** What the page plugs in next to the form for a saved template. */
+export interface TemplateTestSlot {
+  templateId: string;
+  format: CustomTemplateFormat;
+  slides: number;
+  aspectRatio: string;
+  /** Saves unsaved changes first; false when the form doesn't validate. */
+  prepare: () => Promise<boolean>;
+  dirty: boolean;
+}
+
 export interface TemplateEditorProps {
   /** Absent = a new template. */
   templateId?: string;
   /** Product multi-select from the products module, composed in by the page. */
   renderProductSelect: (label: string, value: string[], onChange: (productIds: string[]) => void, max: number) => ReactNode;
+  /** "Test this template" (generation module), composed in by the page. */
+  renderTest?: (slot: TemplateTestSlot) => ReactNode;
 }
 
-/** Make or edit one of your own templates: the master prompt and what it may be combined with. */
-export function TemplateEditor({ templateId, renderProductSelect }: TemplateEditorProps) {
+/** Make or edit one of your own templates: the prompt, what it may be combined with, and a test run. */
+export function TemplateEditor({ templateId, renderProductSelect, renderTest }: TemplateEditorProps) {
   const t = useTranslations('templates.editor');
   const existing = useCustomTemplate(templateId);
 
@@ -67,7 +87,7 @@ export function TemplateEditor({ templateId, renderProductSelect }: TemplateEdit
     );
   }
   // Keyed, so a reloaded template starts a fresh form.
-  return <EditorForm key={existing.data?.id ?? 'new'} template={existing.data} renderProductSelect={renderProductSelect} />;
+  return <EditorForm key={existing.data?.id ?? 'new'} template={existing.data} renderProductSelect={renderProductSelect} renderTest={renderTest} />;
 }
 
 function BackLink() {
@@ -80,28 +100,40 @@ function BackLink() {
   );
 }
 
-function EditorForm({ template, renderProductSelect }: { template?: CustomTemplateDto; renderProductSelect: TemplateEditorProps['renderProductSelect'] }) {
+function EditorForm({ template, renderProductSelect, renderTest }: { template?: CustomTemplateDto } & Omit<TemplateEditorProps, 'templateId'>) {
   const t = useTranslations('templates.editor');
   const router = useRouter();
   const save = useSaveCustomTemplate();
   const remove = useDeleteCustomTemplate();
-  const [draft, setDraft] = useState<Draft>(template ? toDraft(template) : EMPTY);
+  const initial = useMemo(() => (template ? toDraft(template) : EMPTY), [template]);
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [savedDraft, setSavedDraft] = useState<Draft>(initial);
   const [error, setError] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const set = (patch: Partial<Draft>) => setDraft((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<Draft>) => {
+    setJustSaved(false);
+    setDraft((prev) => ({ ...prev, ...patch }));
+  };
+  const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
 
-  async function submit() {
+  /** Saves; a new template then opens on its own page (where it can be tested). */
+  async function persist(): Promise<CustomTemplateDto | null> {
     setError(null);
     const parsed = SaveCustomTemplateInput.safeParse(draft);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t('errors.generic'));
-      return;
+      return null;
     }
     try {
-      await save.mutateAsync({ id: template?.id, input: parsed.data });
-      router.push('/templates');
+      const result = await save.mutateAsync({ id: template?.id, input: parsed.data });
+      setSavedDraft(draft);
+      setJustSaved(true);
+      if (!template) router.push(`/templates/${result.id}`);
+      return result;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('errors.generic'));
+      return null;
     }
   }
 
@@ -115,90 +147,124 @@ function EditorForm({ template, renderProductSelect }: { template?: CustomTempla
     }
   }
 
+  const setFormat = (format: CustomTemplateFormat) => {
+    if (format === draft.format) return;
+    set(
+      format === 'carousel'
+        ? { format, slides: draft.slides.length ? draft.slides : [{ prompt: '' }, { prompt: '' }, { prompt: '' }] }
+        : { format, slides: [] },
+    );
+  };
+
+  const linkedCount = Object.keys(draft.scene).length;
   return (
     <form
       className="flex flex-col gap-8"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void persist();
       }}
     >
       <header className="flex flex-col gap-4">
         <BackLink />
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] leading-[1.05] font-semibold tracking-[-0.025em]">{template ? t('editTitle') : t('newTitle')}</h1>
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? t('saving') : t('save')}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="min-w-0 truncate font-display text-[clamp(1.75rem,3.5vw,2.5rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
+            {template ? draft.name || template.name : t('newTitle')}
+          </h1>
+          <div className="flex items-center gap-3">
+            <span role="status" className="text-sm text-ink-muted">
+              {justSaved && !dirty ? (
+                <span className="inline-flex items-center gap-1">
+                  <CheckIcon aria-hidden className="size-4 text-cyc" />
+                  {t('saved')}
+                </span>
+              ) : template && dirty ? (
+                t('unsaved')
+              ) : null}
+            </span>
+            <Button type="submit" disabled={save.isPending || (Boolean(template) && !dirty)}>
+              {save.isPending ? t('saving') : t('save')}
+            </Button>
+          </div>
         </div>
         <FormError message={error} />
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <Section title={t('sections.prompt')} hint={t('sections.promptHint')}>
-          <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+        <div className="flex flex-col gap-6">
+          <Section number={1} title={t('steps.basics')}>
             <TextField label={t('name')} placeholder={t('namePlaceholder')} maxLength={CUSTOM_TEMPLATE_LIMITS.name} value={draft.name} onChange={(e) => set({ name: e.target.value })} required />
+            <SegmentedControl
+              label={t('steps.basics')}
+              variant="cards"
+              value={draft.format}
+              onChange={setFormat}
+              options={[
+                { value: 'image', label: t('formats.image'), hint: t('formats.imageHint'), icon: <ImageIcon aria-hidden className="size-5" /> },
+                { value: 'carousel', label: t('formats.carousel'), hint: t('formats.carouselHint'), icon: <GalleryHorizontalEnd aria-hidden className="size-5" /> },
+              ]}
+            />
+          </Section>
+
+          <Section number={2} title={t('steps.prompt')} hint={t('steps.promptHint')}>
+            {draft.format === 'image' ? (
+              <PromptField
+                label={t('positive')}
+                placeholder={t('positivePlaceholder', { product: '{product}' })}
+                value={draft.positivePrompt}
+                onChange={(positivePrompt) => set({ positivePrompt })}
+                max={CUSTOM_TEMPLATE_LIMITS.positivePrompt}
+                className="min-h-72"
+                productHint
+              />
+            ) : (
+              <>
+                <PromptField
+                  label={t('shared')}
+                  placeholder={t('sharedPlaceholder')}
+                  value={draft.positivePrompt}
+                  onChange={(positivePrompt) => set({ positivePrompt })}
+                  max={CUSTOM_TEMPLATE_LIMITS.positivePrompt}
+                  className="min-h-28"
+                  hint={t('sharedHint')}
+                />
+                <SlidesField slides={draft.slides} onChange={(slides) => set({ slides })} />
+              </>
+            )}
+            <PromptArea
+              label={t('negative')}
+              placeholder={t('negativePlaceholder')}
+              hint={t('negativeHint')}
+              max={CUSTOM_TEMPLATE_LIMITS.negativePrompt}
+              value={draft.negativePrompt}
+              onChange={(negativePrompt) => set({ negativePrompt })}
+              className="min-h-20"
+            />
+          </Section>
+
+          <Section number={3} title={t('steps.products')} hint={t('productsHint')}>
+            {renderProductSelect(t('chooseProducts'), draft.productIds, (productIds) => set({ productIds }), CUSTOM_TEMPLATE_LIMITS.products)}
+          </Section>
+
+          <Section number={4} title={t('steps.copy')} hint={t('steps.copyHint')}>
+            <CopyFields value={draft.copy} onChange={(copy) => set({ copy })} />
+          </Section>
+
+          <Fold title={t('steps.links')} summary={t('steps.linksCount', { count: linkedCount })} hint={t('steps.linksHint')} open={linkedCount > 0}>
+            <SceneLinksFields draft={draft} onChange={(scene) => set({ scene })} />
+          </Fold>
+
+          <Fold title={t('steps.more')}>
             <TextField
-              label={`${t('description')} · ${t('optional')}`}
-              placeholder={t('descriptionPlaceholder')}
+              label={t('description')}
               maxLength={CUSTOM_TEMPLATE_LIMITS.description}
               value={draft.description}
               onChange={(e) => set({ description: e.target.value })}
             />
-          </div>
-          <PromptField value={draft.positivePrompt} onChange={(positivePrompt) => set({ positivePrompt })} person={draft.person} />
-          <PromptArea
-            label={t('negative')}
-            placeholder={t('negativePlaceholder')}
-            hint={t('negativeHint')}
-            max={CUSTOM_TEMPLATE_LIMITS.negativePrompt}
-            value={draft.negativePrompt}
-            onChange={(negativePrompt) => set({ negativePrompt })}
-            className="min-h-32"
-          />
-          <Check label={t('standardNegatives')} hint={t('standardNegativesHint')} checked={draft.standardNegatives} onChange={(standardNegatives) => set({ standardNegatives })} />
-        </Section>
-
-        <div className="flex flex-col gap-6">
-          <Section title={t('sections.links')} hint={t('sections.linksHint')}>
-            <Check
-              label={t('person')}
-              hint={t('personHint', { person: '{person}' })}
-              checked={draft.person}
-              onChange={(person) => {
-                // Poses only make sense with a person.
-                const { poses: _poses, ...scene } = draft.scene;
-                set(person ? { person } : { person, scene });
-              }}
-            />
-            <SceneLinksFields draft={draft} onChange={(scene) => set({ scene })} />
-          </Section>
-
-          <Section title={t('sections.text')} hint={t('sections.textHint')}>
-            <TextUseFields value={draft.text} onChange={(text) => set({ text })} />
-          </Section>
-
-          <Section title={t('sections.products')} hint={t('sections.productsHint')}>
-            <Choice
-              name="products"
-              options={[
-                { value: 'all', label: t('allProducts') },
-                { value: 'some', label: t('someProducts') },
-              ]}
-              value={draft.productIds ? 'some' : 'all'}
-              onChange={(v) => set({ productIds: v === 'all' ? null : (draft.productIds ?? []) })}
-            />
-            {draft.productIds ? renderProductSelect(t('chooseProducts'), draft.productIds, (productIds) => set({ productIds }), CUSTOM_TEMPLATE_LIMITS.products) : null}
-          </Section>
-
-          <Section title={t('sections.format')}>
+            <p className="-mt-3 text-sm text-ink-muted">{t('descriptionHint')}</p>
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               {t('aspectRatio')}
-              <select
-                value={draft.aspectRatio}
-                onChange={(e) => set({ aspectRatio: e.target.value })}
-                className="h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] font-normal ring-1 ring-line ring-inset focus:ring-2 focus:ring-cyc focus:outline-none"
-              >
+              <select value={draft.aspectRatio} onChange={(e) => set({ aspectRatio: e.target.value })} className={SELECT_CLASS}>
                 {AspectRatio.options.map((ratio) => (
                   <option key={ratio} value={ratio}>
                     {ratio}
@@ -206,9 +272,26 @@ function EditorForm({ template, renderProductSelect }: { template?: CustomTempla
                 ))}
               </select>
             </label>
-            <Check label={t('safeArea')} hint={t('safeAreaHint')} checked={draft.safeArea} onChange={(safeArea) => set({ safeArea })} />
-          </Section>
+            <Toggle label={t('safeArea')} hint={t('safeAreaHint')} checked={draft.safeArea} onChange={(safeArea) => set({ safeArea })} />
+            <Toggle label={t('standardNegatives')} hint={t('standardNegativesHint')} checked={draft.standardNegatives} onChange={(standardNegatives) => set({ standardNegatives })} />
+          </Fold>
         </div>
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+          {template && renderTest ? (
+            renderTest({
+              templateId: template.templateId,
+              format: savedDraft.format,
+              slides: savedDraft.format === 'carousel' ? savedDraft.slides.length : 1,
+              aspectRatio: savedDraft.aspectRatio,
+              dirty,
+              prepare: async () => (dirty ? Boolean(await persist()) : true),
+            })
+          ) : (
+            <p className="rounded-[var(--radius-panel)] border border-dashed border-ink-muted/40 p-5 text-sm text-ink-muted">{t('testAfterSave')}</p>
+          )}
+          {template && dirty && renderTest ? <p className="text-sm text-ink-muted">{t('testSavesFirst')}</p> : null}
+        </aside>
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
@@ -232,7 +315,7 @@ function EditorForm({ template, renderProductSelect }: { template?: CustomTempla
         ) : (
           <span />
         )}
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending || (Boolean(template) && !dirty)}>
           {save.isPending ? t('saving') : t('save')}
         </Button>
       </footer>
@@ -240,19 +323,46 @@ function EditorForm({ template, renderProductSelect }: { template?: CustomTempla
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+const SELECT_CLASS =
+  'h-11 rounded-[var(--radius-control)] bg-surface px-3 text-[0.9375rem] font-normal ring-1 ring-line ring-inset focus:ring-2 focus:ring-cyc focus:outline-none';
+
+function Section({ number, title, hint, children }: { number: number; title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-5 rounded-[var(--radius-panel)] bg-surface p-5 ring-1 ring-line sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-lg font-semibold">{title}</h2>
-        {hint ? <p className="text-sm text-ink-muted">{hint}</p> : null}
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-cyc-soft text-sm font-semibold text-cyc">
+          {number}
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 className="font-display text-lg leading-7 font-semibold">{title}</h2>
+          {hint ? <p className="text-sm text-ink-muted">{hint}</p> : null}
+        </div>
       </div>
       {children}
     </section>
   );
 }
 
-function Check({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+/** A section that stays closed until needed (fewer things to read at once). */
+function Fold({ title, summary, hint, open, children }: { title: string; summary?: string; hint?: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group rounded-[var(--radius-panel)] bg-surface ring-1 ring-line">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 sm:px-6 [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-display text-lg font-semibold">{title}</span>
+          {summary ? <span className="text-sm text-ink-muted">{summary}</span> : null}
+        </span>
+        <ChevronDown aria-hidden className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-5 px-5 pb-5 sm:px-6 sm:pb-6">
+        {hint ? <p className="text-sm text-ink-muted">{hint}</p> : null}
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function Toggle({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
     <label className={cn('flex items-start gap-2.5 text-sm', disabled && 'opacity-50')}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-cyc" />
@@ -264,21 +374,8 @@ function Check({ label, hint, checked, onChange, disabled }: { label: string; hi
   );
 }
 
-function Choice({ name, options, value, onChange }: { name: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void }) {
-  return (
-    <div role="radiogroup" className="flex flex-col gap-2">
-      {options.map((option) => (
-        <label key={option.value} className="flex items-center gap-2.5 text-sm font-medium">
-          <input type="radio" name={name} checked={value === option.value} onChange={() => onChange(option.value)} className="size-4 accent-cyc" />
-          {option.label}
-        </label>
-      ))}
-    </div>
-  );
-}
-
 const AREA_CLASS =
-  'rounded-[var(--radius-control)] bg-surface px-3 py-2.5 text-[0.9375rem] leading-relaxed text-ink ring-1 ring-line ring-inset placeholder:text-ink-muted/70 focus:ring-2 focus:ring-cyc focus:outline-none';
+  'w-full rounded-[var(--radius-control)] bg-surface px-3 py-2.5 text-[0.9375rem] leading-relaxed text-ink ring-1 ring-line ring-inset placeholder:text-ink-muted/70 focus:ring-2 focus:ring-cyc focus:outline-none';
 
 /** A large text box with a character count. */
 function PromptArea({
@@ -291,6 +388,7 @@ function PromptArea({
   className,
   areaRef,
   toolbar,
+  actions,
 }: {
   label: string;
   placeholder: string;
@@ -301,16 +399,20 @@ function PromptArea({
   className?: string;
   areaRef?: React.RefObject<HTMLTextAreaElement | null>;
   toolbar?: ReactNode;
+  actions?: ReactNode;
 }) {
   const t = useTranslations('templates.editor');
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
-        <span className={cn('text-xs tabular-nums', value.length > max ? 'text-danger' : 'text-ink-muted')}>{t('characters', { count: value.length, max })}</span>
+        <span className="flex items-center gap-2">
+          {actions}
+          <span className={cn('text-xs tabular-nums', value.length > max * 0.9 ? 'text-danger' : 'text-ink-muted')}>{t('characters', { count: value.length, max })}</span>
+        </span>
       </div>
       {toolbar}
       <textarea
@@ -332,11 +434,9 @@ function PromptArea({
   );
 }
 
-/** The master prompt, with buttons that put a placeholder where the cursor is. */
-function PromptField({ value, onChange, person }: { value: string; onChange: (value: string) => void; person: boolean }) {
-  const t = useTranslations('templates.editor');
+/** Keeps a textarea's cursor right behind an inserted placeholder. */
+function useInsert(value: string, onChange: (value: string) => void, max: number) {
   const area = useRef<HTMLTextAreaElement>(null);
-  // After inserting, the cursor goes right behind the placeholder (once React has rendered the new text).
   const cursor = useRef<number | null>(null);
   useEffect(() => {
     if (cursor.current === null || !area.current) return;
@@ -344,46 +444,224 @@ function PromptField({ value, onChange, person }: { value: string; onChange: (va
     area.current.setSelectionRange(cursor.current, cursor.current);
     cursor.current = null;
   }, [value]);
-
-  const insert = (key: CustomPlaceholder) => {
-    const token = `{${key}}`;
+  const insert = (token: string) => {
     const el = area.current;
     const start = el?.selectionStart ?? value.length;
     const end = el?.selectionEnd ?? value.length;
-    if (value.length - (end - start) + token.length > CUSTOM_TEMPLATE_LIMITS.positivePrompt) return;
+    if (value.length - (end - start) + token.length > max) return;
     cursor.current = start + token.length;
     onChange(value.slice(0, start) + token + value.slice(end));
   };
+  return { area, insert };
+}
 
+function PlaceholderChips({ keys, onInsert }: { keys: readonly CustomPlaceholder[]; onInsert: (token: string) => void }) {
+  const t = useTranslations('templates.editor');
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-ink-muted">{t('insert')}</span>
+      {keys.map((key) => (
+        <button
+          key={key}
+          type="button"
+          title={t(`placeholders.${key}`)}
+          onClick={() => onInsert(`{${key}}`)}
+          className="rounded-full bg-cyc-soft px-2.5 py-1 font-mono font-medium text-ink ring-1 ring-cyc/30 hover:ring-cyc"
+        >
+          {`{${key}}`}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A prompt box with buttons that put a placeholder where the cursor is. */
+function PromptField({
+  label,
+  placeholder,
+  value,
+  onChange,
+  max,
+  className,
+  hint,
+  productHint,
+  actions,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+  max: number;
+  className?: string;
+  hint?: string;
+  /** Say whether Ellie adds the product line (image prompts). */
+  productHint?: boolean;
+  actions?: ReactNode;
+}) {
+  const t = useTranslations('templates.editor');
+  const { area, insert } = useInsert(value, onChange, max);
   const placed = usesPlaceholder(value, 'product') || usesPlaceholder(value, 'name');
-  const keys = CUSTOM_PLACEHOLDERS.filter((key) => key !== 'person' || person);
   return (
     <PromptArea
-      label={t('positive')}
-      placeholder={t('positivePlaceholder', { product: '{product}' })}
-      max={CUSTOM_TEMPLATE_LIMITS.positivePrompt}
+      label={label}
+      placeholder={placeholder}
+      max={max}
       value={value}
       onChange={onChange}
       areaRef={area}
-      className="min-h-[22rem]"
-      hint={placed ? t('productPlaced', { product: '{product}' }) : t('productAdded', { product: '{product}' })}
-      toolbar={
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-ink-muted">{t('insert')}</span>
-          {keys.map((key) => (
-            <button
-              key={key}
-              type="button"
-              title={t(`placeholders.${key}`)}
-              onClick={() => insert(key)}
-              className="rounded-full bg-cyc-soft px-2.5 py-1 font-mono font-medium text-ink ring-1 ring-cyc/30 hover:ring-cyc"
-            >
-              {`{${key}}`}
-            </button>
-          ))}
-        </div>
-      }
+      className={className}
+      actions={actions}
+      hint={productHint ? (placed ? t('productPlaced', { product: '{product}' }) : t('productAdded', { product: '{product}' })) : hint}
+      toolbar={<PlaceholderChips keys={CUSTOM_PLACEHOLDERS} onInsert={insert} />}
     />
+  );
+}
+
+/** A carousel's slides, each with its own prompt; reorder, add and remove. */
+function SlidesField({ slides, onChange }: { slides: Draft['slides']; onChange: (slides: Draft['slides']) => void }) {
+  const t = useTranslations('templates.editor');
+  const move = (from: number, to: number) => {
+    const next = [...slides];
+    const [slide] = next.splice(from, 1);
+    next.splice(to, 0, slide!);
+    onChange(next);
+  };
+  const iconButton = 'grid size-8 place-items-center rounded-full text-ink-muted hover:bg-backdrop hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent';
+  return (
+    <ol className="flex flex-col gap-4">
+      {slides.map((slide, i) => (
+        <li key={i} className="rounded-[var(--radius-control)] bg-backdrop/60 p-4 ring-1 ring-line">
+          <PromptField
+            label={t('slide', { number: i + 1 })}
+            placeholder={t('slidePlaceholder', { product: '{product}' })}
+            value={slide.prompt}
+            onChange={(prompt) => onChange(slides.map((s, j) => (j === i ? { prompt } : s)))}
+            max={CUSTOM_TEMPLATE_LIMITS.slidePrompt}
+            className="min-h-28 bg-surface"
+            actions={
+              <span className="flex items-center">
+                <button type="button" className={iconButton} aria-label={t('moveUp')} title={t('moveUp')} disabled={i === 0} onClick={() => move(i, i - 1)}>
+                  <ArrowUp aria-hidden className="size-4" />
+                </button>
+                <button type="button" className={iconButton} aria-label={t('moveDown')} title={t('moveDown')} disabled={i === slides.length - 1} onClick={() => move(i, i + 1)}>
+                  <ArrowDown aria-hidden className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  className={iconButton}
+                  aria-label={t('removeSlide')}
+                  title={t('removeSlide')}
+                  disabled={slides.length <= CUSTOM_TEMPLATE_LIMITS.minSlides}
+                  onClick={() => onChange(slides.filter((_, j) => j !== i))}
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                </button>
+              </span>
+            }
+          />
+        </li>
+      ))}
+      {slides.length < CUSTOM_TEMPLATE_LIMITS.maxSlides ? (
+        <li>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onChange([...slides, { prompt: '' }])}>
+            <Plus aria-hidden className="size-4" />
+            {t('addSlide')}
+          </Button>
+        </li>
+      ) : null}
+    </ol>
+  );
+}
+
+/** The post's description and hashtags: written by Ellie per product, or the user's own for every product. */
+function CopyFields({ value, onChange }: { value: Draft['copy']; onChange: (copy: Draft['copy']) => void }) {
+  const t = useTranslations('templates.editor');
+  const fixed = value.mode === 'fixed';
+  const max = fixed ? CUSTOM_TEMPLATE_LIMITS.caption : CUSTOM_TEMPLATE_LIMITS.direction;
+  const { area, insert } = useInsert(value.caption, (caption) => onChange({ ...value, caption }), max);
+  return (
+    <div className="flex flex-col gap-5">
+      <SegmentedControl
+        label={t('steps.copy')}
+        value={value.mode}
+        onChange={(mode) => onChange({ ...value, mode })}
+        options={[
+          { value: 'product', label: t('copyModes.product') },
+          { value: 'fixed', label: t('copyModes.fixed') },
+        ]}
+        className="self-start"
+      />
+      <PromptArea
+        label={fixed ? t('caption') : t('direction')}
+        placeholder={fixed ? t('captionPlaceholder', { product: '{product}' }) : t('directionPlaceholder')}
+        hint={fixed ? undefined : t('directionHint')}
+        max={max}
+        value={value.caption}
+        onChange={(caption) => onChange({ ...value, caption })}
+        areaRef={area}
+        className={fixed ? 'min-h-28' : 'min-h-20'}
+        toolbar={fixed ? <PlaceholderChips keys={['product', 'name', 'brand']} onInsert={insert} /> : undefined}
+      />
+      <HashtagField
+        value={value.hashtags}
+        onChange={(hashtags) => onChange({ ...value, hashtags })}
+        hint={fixed ? t('hashtagsHintFixed', { max: CUSTOM_TEMPLATE_LIMITS.hashtags }) : t('hashtagsHintProduct', { max: CUSTOM_TEMPLATE_LIMITS.hashtags })}
+      />
+    </div>
+  );
+}
+
+/** Hashtags as chips: type, then Enter, space or comma. */
+function HashtagField({ value, onChange, hint }: { value: string[]; onChange: (tags: string[]) => void; hint: string }) {
+  const t = useTranslations('templates.editor');
+  const id = useId();
+  const [text, setText] = useState('');
+  const full = value.length >= CUSTOM_TEMPLATE_LIMITS.hashtags;
+  const add = (raw: string) => {
+    const tag = normaliseHashtag(raw).slice(0, CUSTOM_TEMPLATE_LIMITS.hashtag + 1);
+    setText('');
+    if (!tag || value.includes(tag) || full) return;
+    onChange([...value, tag]);
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {t('hashtags')}
+      </label>
+      <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[var(--radius-control)] bg-surface px-2 py-1.5 ring-1 ring-line ring-inset focus-within:ring-2 focus-within:ring-cyc">
+        {value.map((tag) => (
+          <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-cyc-soft py-0.5 pr-1 pl-2.5 text-sm font-medium">
+            {tag}
+            <button type="button" aria-label={t('removeHashtag', { tag })} onClick={() => onChange(value.filter((v) => v !== tag))} className="grid size-5 place-items-center rounded-full hover:bg-cyc/20">
+              <X aria-hidden className="size-3.5" />
+            </button>
+          </span>
+        ))}
+        {!full ? (
+          <input
+            id={id}
+            value={text}
+            placeholder={value.length === 0 ? t('hashtagsPlaceholder') : undefined}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (/[\s,]$/.test(next)) add(next);
+              else setText(next);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                add(text);
+              } else if (e.key === 'Backspace' && !text && value.length) {
+                onChange(value.slice(0, -1));
+              }
+            }}
+            onBlur={() => text && add(text)}
+            className="h-8 min-w-40 flex-1 bg-transparent px-1 text-[0.9375rem] outline-none placeholder:text-ink-muted/70"
+          />
+        ) : null}
+      </div>
+      <p className="text-sm text-ink-muted">{hint}</p>
+    </div>
   );
 }
 
@@ -392,7 +670,7 @@ function SceneLinksFields({ draft, onChange }: { draft: Draft; onChange: (scene:
   const t = useTranslations('templates.editor');
   // Same cache entry as the Studio's scene pickers.
   const library = useQuery({ queryKey: ['prompt-library'], queryFn: () => apiFetch<PromptLibraryDto>(PROMPT_LIBRARY_API), staleTime: 10 * 60_000 });
-  const categories = SCENE_CATEGORIES.filter((category) => category !== 'poses' || draft.person);
+  const categories = SCENE_CATEGORIES;
 
   const setLink = (category: SceneCategory, link: SceneLink | null) => {
     const next = { ...draft.scene };
@@ -402,7 +680,7 @@ function SceneLinksFields({ draft, onChange }: { draft: Draft; onChange: (scene:
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid gap-5 sm:grid-cols-2">
       {categories.map((category) => {
         const presets = library.data?.[category] ?? [];
         const link = draft.scene[category];
@@ -431,7 +709,7 @@ function SceneLinksFields({ draft, onChange }: { draft: Draft; onChange: (scene:
               }
             />
             {link ? (
-              <label className="flex flex-wrap items-center gap-2 pl-1 text-sm text-ink-muted">
+              <label className="flex items-center gap-2 text-sm text-ink-muted">
                 {t('default')}
                 <select
                   value={link.default ?? ''}
@@ -456,29 +734,3 @@ function SceneLinksFields({ draft, onChange }: { draft: Draft; onChange: (scene:
   );
 }
 
-/** How text may get on the image, and which texts. */
-function TextUseFields({ value, onChange }: { value: Draft['text']; onChange: (text: Draft['text']) => void }) {
-  const t = useTranslations('templates.editor');
-  const withText = value.modes.some((mode) => mode !== 'none');
-  const toggleMode = (mode: TemplateTextMode, on: boolean) => {
-    const modes = TemplateTextMode.options.filter((m) => (m === mode ? on : value.modes.includes(m)));
-    // At least one option stays on.
-    if (modes.length > 0) onChange({ ...value, modes });
-  };
-  return (
-    <div className="grid gap-5 sm:grid-cols-2">
-      <fieldset className="flex flex-col gap-2.5">
-        <legend className="mb-2.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">{t('textModesLabel')}</legend>
-        {TemplateTextMode.options.map((mode) => (
-          <Check key={mode} label={t(`textModes.${mode}`)} checked={value.modes.includes(mode)} onChange={(on) => toggleMode(mode, on)} />
-        ))}
-      </fieldset>
-      <fieldset className="flex flex-col gap-2.5">
-        <legend className="mb-2.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">{t('textFieldsLabel')}</legend>
-        {(['headline', 'cta', 'offer'] as const).map((field) => (
-          <Check key={field} label={t(`textFields.${field}`)} checked={withText && value[field]} disabled={!withText} onChange={(on) => onChange({ ...value, [field]: on })} />
-        ))}
-      </fieldset>
-    </div>
-  );
-}

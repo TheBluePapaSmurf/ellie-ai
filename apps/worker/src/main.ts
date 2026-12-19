@@ -33,6 +33,7 @@ import { PrismaProductLooks, PrismaProductNames, PrismaProductRepository, ShopIm
 import { CarouselPlannerV2, ChatWriterV1, FocusFinderV1, PostCopywriterV1, PostPlannerV1, ProductLookWriterV1, ProductNamerV1, PromptEngine, fakeTextModelAnswer } from '@ellie/mod-prompt-engine/server';
 import { PromptLibrary } from '@ellie/mod-prompt-library/server';
 import { createShopConnections } from '@ellie/mod-shop-connections/server';
+import { CustomTemplates } from '@ellie/mod-templates/server';
 import { createLogger, measureWork } from '@ellie/observability';
 import { BigQueryBillSource, CloudBillImporter, CloudUsageCollector, PrismaCloudPrices, PrismaCloudUsageStats, RedisCloudMeter } from '@ellie/mod-cloud-usage/server';
 import type { Job } from 'bullmq';
@@ -140,6 +141,8 @@ async function main() {
   const avatarSource = new PrismaAvatarSource(db, mediaReader);
   // Short spoken names for long shop titles and the audience (images and copy); filled after imports and before a drop.
   const productNames = new PrismaProductNames({ db, models, textModels, namer: new ProductNamerV1(), logger: logger.child({ component: 'product-names' }) });
+  // The user's own templates (Daily Drops with templateSource = custom).
+  const customTemplates = new CustomTemplates(db, presets);
   const jobCreator = new JobCreator({
     db,
     ledger,
@@ -155,6 +158,7 @@ async function main() {
     carouselPlanner: new CarouselPlanning(productPorts.reader, models, new CarouselPlannerV2(), textModels, storage, presets, avatarSource),
     chatPlanner: new ChatPlanning(productPorts.reader, models, new ChatWriterV1(), textModels, storage),
     postPlanner: new PostPlanning(db, productPorts.reader, models, new PostPlannerV1(), textModels, storage, presets, avatarSource, productNames),
+    customTemplates,
   });
   const postBatches = new PostBatchRunner(db, jobCreator, logger.child({ component: 'post-batches' }));
   const dailyLogger = logger.child({ component: 'daily' });
@@ -172,6 +176,7 @@ async function main() {
     copy: new DailyCopy({ models, textModels, writer: new PostCopywriterV1(), logger: dailyLogger }),
     names: productNames,
     looks: productLooks,
+    templates: customTemplates,
     logger: dailyLogger,
   });
   // Drops only for admins and custom-plan customers (same rule as the API).
