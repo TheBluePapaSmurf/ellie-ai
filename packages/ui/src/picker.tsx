@@ -1,8 +1,9 @@
 'use client';
 
-import { Check, ChevronDown, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { cn } from './cn';
+import { Modal } from './modal';
 
 export interface PickerOption {
   value: string;
@@ -141,17 +142,9 @@ function PickerShell({
   doneLabel?: string;
   children: (withImage: boolean) => ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const withImage = options.some((o) => o.imageUrl !== undefined);
   const summary = chosen.map((o) => o.title).join(', ');
-
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -176,52 +169,32 @@ function PickerShell({
       </button>
       {hint ? <span className="text-xs text-ink-muted">{hint}</span> : null}
 
-      <dialog
-        ref={dialog}
-        aria-labelledby={titleId}
+      <Modal
+        open={open}
         onClose={() => setOpen(false)}
-        // A click on the dialog element itself (not its content) is a click on the dimmed backdrop.
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setOpen(false);
-        }}
-        className="m-auto max-h-[85vh] w-[min(760px,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius-panel)] bg-surface p-0 text-ink shadow-[0_24px_60px_-20px_rgba(27,29,42,0.45)] ring-1 ring-line backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]"
+        title={<span id={titleId}>{dialogTitle ?? label}</span>}
+        headerExtra={headerExtra}
+        closeLabel={closeLabel}
+        closeButton={
+          doneLabel ? (
+            <button type="button" onClick={() => setOpen(false)} className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3 text-sm font-medium text-white ring-1 ring-ink">
+              <Check aria-hidden className="size-4" />
+              {doneLabel}
+            </button>
+          ) : undefined
+        }
+        toolbar={toolbar}
+        footer={footer}
       >
-        {open ? (
-          <div className="flex max-h-[85vh] flex-col">
-            <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
-              <h2 id={titleId} className="font-display text-lg font-semibold">
-                {dialogTitle ?? label}
-              </h2>
-              <div className="flex items-center gap-3">
-                {headerExtra}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className={cn(
-                    'flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium ring-1',
-                    doneLabel ? 'bg-ink text-white ring-ink' : 'ring-line hover:ring-ink-muted/50',
-                  )}
-                >
-                  {doneLabel ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}
-                  {doneLabel ?? closeLabel}
-                </button>
-              </div>
-            </header>
-            {toolbar ? <div className="border-b border-line px-5 py-3">{toolbar}</div> : null}
-            <div className="flex flex-col gap-4 overflow-y-auto p-5">
-              {options.length === 0 && emptyText ? (
-                <p className="py-6 text-center text-sm text-ink-muted">{emptyText}</p>
-              ) : (
-                <div role={doneLabel ? 'group' : 'radiogroup'} aria-labelledby={titleId} className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                  {children(withImage)}
-                </div>
-              )}
-              {more}
-            </div>
-            {footer ? <footer className="border-t border-line px-5 py-3">{footer}</footer> : null}
+        {options.length === 0 && emptyText ? (
+          <p className="py-6 text-center text-sm text-ink-muted">{emptyText}</p>
+        ) : (
+          <div role={doneLabel ? 'group' : 'radiogroup'} aria-labelledby={titleId} className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {children(withImage)}
           </div>
-        ) : null}
-      </dialog>
+        )}
+        {more}
+      </Modal>
     </div>
   );
 }

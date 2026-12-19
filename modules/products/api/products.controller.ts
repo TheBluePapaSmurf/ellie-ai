@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { z } from 'zod';
 import { CurrentUser, ExtensionAccess, RateLimit, ZodPipe, type RequestUser } from '@ellie/nest-kit';
 import {
+  BulkFavoriteInput,
+  BulkProductsInput,
   CreateProductInput,
   CreateUploadInput,
   DetectBrandStyleInput,
@@ -10,6 +12,8 @@ import {
   ResolveImportConflictInput,
   ShowcaseBatchInput,
   UpdateProductInput,
+  type BrandCountDto,
+  type BulkResultDto,
   type ShowcaseBatchResultDto,
   type ShopImportDto,
   type ShopImportOverviewDto,
@@ -97,6 +101,28 @@ export class ProductsController {
     @Body(new ZodPipe(ReadProductDetailsInput)) input: ReadProductDetailsInput,
   ): Promise<ProductDetailsDraftDto> {
     return this.details.read(user.id, input);
+  }
+
+  /** Brands in the user's library with their product counts (the brand filter's choices). */
+  @Get('brands')
+  brands(@CurrentUser() user: RequestUser): Promise<BrandCountDto[]> {
+    return this.products.brands(user.id);
+  }
+
+  /** Favourites (or un-favourites) several products at once. */
+  @Post('bulk/favorite')
+  @HttpCode(200)
+  @RateLimit({ name: 'products:bulk', limit: 30, windowSeconds: 60 })
+  bulkFavorite(@CurrentUser() user: RequestUser, @Body(new ZodPipe(BulkFavoriteInput)) input: BulkFavoriteInput): Promise<BulkResultDto> {
+    return this.products.bulkFavorite(user.id, input);
+  }
+
+  /** Soft-deletes several products at once; earlier content keeps them, lists drop them. */
+  @Post('bulk/delete')
+  @HttpCode(200)
+  @RateLimit({ name: 'products:bulk', limit: 30, windowSeconds: 60 })
+  bulkDelete(@CurrentUser() user: RequestUser, @Body(new ZodPipe(BulkProductsInput)) input: BulkProductsInput): Promise<BulkResultDto> {
+    return this.products.bulkDelete(user.id, input);
   }
 
   @Get()

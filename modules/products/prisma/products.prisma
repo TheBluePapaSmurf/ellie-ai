@@ -5,6 +5,9 @@ model Product {
   id          String         @id @db.Uuid
   userId      String         @map("user_id")
   name        String
+  /// lower(name), a generated column (migration 20261219090100_product_name_key): the A–Z sort
+  /// ignores case. Read-only: never written by the app.
+  nameKey     String?        @default(dbgenerated("lower(name)")) @map("name_key")
   brand       String
   description String?
   /// How images and copy call the product ("Ontharingsset"), made from a long shop title by a text
@@ -42,8 +45,11 @@ model Product {
   /// Soft delete: generations keep referencing the product and its reference photos.
   deletedAt   DateTime?      @map("deleted_at")
   images      ProductImage[]
+  listItems   ProductListItem[]
 
   @@index([userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
+  /// Library sorted A–Z, case-insensitively (keyset on name_key + id).
+  @@index([userId, deletedAt, nameKey, id])
   // Also (raw SQL, migration 20261209090000_shop_import): UNIQUE (user_id, tiktok_product_id) WHERE
   // deleted_at IS NULL AND tiktok_product_id IS NOT NULL — one live product per shop product (also the import's lookup).
   @@map("products")
@@ -113,4 +119,32 @@ model ShowcaseProduct {
 
   @@id([userId, tiktokProductId])
   @@map("showcase_products")
+}
+
+/// A user's own named group of products ("Sells well"), for filtering the library and adding a whole
+/// list to a bulk selection. Name unique per user, case-insensitively (raw SQL index in migration
+/// 20261219090000_product_lists: UNIQUE (user_id, lower(name))).
+model ProductList {
+  id        String            @id @db.Uuid
+  userId    String            @map("user_id")
+  name      String
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  items     ProductListItem[]
+
+  @@index([userId, createdAt])
+  @@map("product_lists")
+}
+
+/// A product in a list. Soft-deleting a product removes its memberships (same transaction).
+model ProductListItem {
+  listId    String      @map("list_id") @db.Uuid
+  list      ProductList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  productId String      @map("product_id") @db.Uuid
+  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  addedAt   DateTime    @default(now()) @map("added_at")
+
+  @@id([listId, productId])
+  @@index([productId])
+  @@map("product_list_items")
 }

@@ -1,16 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  NotFoundError,
-  ValidationError,
-  clampPageSize,
-  decodeCursor,
-  newId,
-  toCursorPage,
-} from '@ellie/core';
+import { NotFoundError, ValidationError, clampPageSize, newId } from '@ellie/core';
 import type { Logger } from '@ellie/observability';
 import { LOGGER, STORAGE, URL_SIGNER } from '@ellie/nest-kit';
 import type { CachedUrlSigner, StoragePort } from '@ellie/storage';
 import type {
+  BrandCountDto,
+  BulkFavoriteInput,
+  BulkProductsInput,
+  BulkResultDto,
   CreateProductInput,
   CreateUploadInput,
   ListProductsQuery,
@@ -22,6 +19,7 @@ import type {
 import { brandColors, readBrandStyle } from '../domain/brand-style';
 import { planImages, uploadPrefix } from '../domain/image-plan';
 import { offerProblem, readOffer } from '../domain/offer';
+import { decodeProductCursor, searchTerms, toProductPage } from '../domain/product-query';
 import {
   PRODUCT_REPOSITORY,
   type ProductImageRecord,
@@ -60,12 +58,17 @@ export class ProductsService {
 
   async list(userId: string, query: ListProductsQuery): Promise<ProductPageDto> {
     const limit = clampPageSize(query.limit);
+    const sort = query.sort ?? 'newest';
     const rows = await this.products.listByUser(userId, {
       limit,
-      after: decodeCursor(query.cursor),
-      search: query.q || undefined,
+      sort,
+      after: decodeProductCursor(query.cursor, sort),
+      terms: searchTerms(query.q),
+      favorite: query.favorite || undefined,
+      brand: query.brand,
+      listId: query.listId,
     });
-    const page = toCursorPage(rows, limit);
+    const page = toProductPage(rows, limit, sort);
     const coverKeys = page.items.flatMap((p) => (p.coverThumbKey ? [p.coverThumbKey] : []));
     const coverUrls = new Map(coverKeys.map((key, i) => [key, i]));
     const signed = await this.urls.urlsFor(coverKeys);
@@ -155,7 +158,21 @@ export class ProductsService {
   }
 
   async remove(userId: string, productId: string): Promise<void> {
-    if (!(await this.products.softDelete(userId, productId))) throw new NotFoundError('Product', productId);
+    if ((await this.products.softDeleteMany(userId, [productId])) === 0) throw new NotFoundError('Product', productId);
+  }
+
+  /** Soft-deletes several products at once (they leave every list; earlier content keeps them). */
+  async bulkDelete(userId: string, input: BulkProductsInput): Promise<BulkResultDto> {
+    return { count: await this.products.softDeleteMany(userId, unique(input.productIds)) };
+  }
+
+  async bulkFavorite(userId: string, input: BulkFavoriteInput): Promise<BulkResultDto> {
+    return { count: await this.products.setFavoriteMany(userId, unique(input.productIds), input.favorite) };
+  }
+
+  /** The brand filter's choices. */
+  brands(userId: string): Promise<BrandCountDto[]> {
+    return this.products.listBrands(userId);
   }
 
   private async requireOwned(userId: string, productId: string): Promise<ProductRecord> {
@@ -226,6 +243,8 @@ export class ProductsService {
     });
   }
 }
+
+const unique = (ids: readonly string[]) => [...new Set(ids)];
 
 /** Refuses an offer that doesn't fit the standard price (same rule as Daily pins: `formatOffer`). */
 function assertOfferFits(offer: Parameters<typeof offerProblem>[0], priceCents: number | null): void {

@@ -8,7 +8,7 @@ import { MultiProductPicker } from '@ellie/mod-products/ui';
 export default function BulkPage() {
   return (
     <BulkStudio
-      renderProductPicker={(value, onChange, max) => <MultiProductPicker value={value} onChange={onChange} maxPerProduct={max} />}
+      renderProductPicker={(value, onChange, limits) => <MultiProductPicker value={value} onChange={onChange} limits={limits} />}
       renderAvatarPicker={(value, onChange) => <AvatarPicker value={value} onChange={onChange} />}
     />
   );

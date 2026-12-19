@@ -19,7 +19,7 @@ export function ProductMultiSelect({ label, value, onChange, max }: { label: str
     const timer = setTimeout(() => setSearch(text.trim()), 300);
     return () => clearTimeout(timer);
   }, [text]);
-  const list = useProductList(24, search);
+  const list = useProductList(24, { q: search });
   const products = list.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
