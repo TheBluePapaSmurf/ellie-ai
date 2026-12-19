@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Download, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, Button, FormError, apiFetch } from '@ellie/ui';
@@ -61,16 +61,26 @@ export function ShopImportPanel() {
   if (!shop?.available) return null;
   const connected = shop.connection !== null && !shop.connection.needsReconnect;
   const busy = running(current?.status);
+  // Folded to one line unless something needs the seller: a running or failed import, choices
+  // to make, a lost connection, or the outcome of TikTok's consent screen (?shop=… in the URL).
+  const attention =
+    busy ||
+    confirming ||
+    Boolean(current && (current.conflicts.length > 0 || current.status === 'failed')) ||
+    Boolean(shop.connection?.needsReconnect) ||
+    (typeof window !== 'undefined' && new URL(window.location.href).searchParams.has('shop'));
 
   return (
-    <section aria-labelledby="shop-import-title" className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-line bg-surface p-5">
+    <details open={attention} className="group rounded-[var(--radius-panel)] border border-line bg-surface">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 [&::-webkit-details-marker]:hidden">
+        <span id="shop-import-title" className="text-[0.9375rem] font-semibold">
+          {t('title')}
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <section aria-labelledby="shop-import-title" className="flex flex-col gap-4 px-5 pb-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-xl flex-col gap-1">
-          <h2 id="shop-import-title" className="font-display text-lg font-semibold">
-            {t('title')}
-          </h2>
-          <p className="text-sm text-ink-muted">{connected ? t('intro', { shop: shop.connection!.shopName }) : t('introConnect')}</p>
-        </div>
+        <p className="max-w-xl text-sm text-ink-muted">{connected ? t('intro', { shop: shop.connection!.shopName }) : t('introConnect')}</p>
         {connected && !confirming ? (
           <Button type="button" variant="secondary" disabled={busy || start.isPending} onClick={() => setConfirming(true)}>
             {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Download aria-hidden className="size-4" />}
@@ -100,7 +110,8 @@ export function ShopImportPanel() {
 
       {current ? <ImportStatus dto={current} /> : null}
       {current && current.conflicts.length > 0 ? <ConflictList dto={current} /> : null}
-    </section>
+      </section>
+    </details>
   );
 }
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEDIA_API, type MediaAssetDetailDto } from '@ellie/mod-media/contracts';
 import { MODELS_API, type AiModelDto } from '@ellie/mod-models/contracts';
 import { PRODUCTS_API, type ProductPageDto } from '@ellie/mod-products/contracts';
-import { TEMPLATE_PREVIEWS_API, type TemplatePreviewsDto } from '@ellie/mod-templates/contracts';
+import { CUSTOM_TEMPLATES_API, CUSTOM_TEMPLATES_QUERY_KEY, TEMPLATE_PREVIEWS_API, type CustomTemplateDto, type TemplatePreviewsDto } from '@ellie/mod-templates/contracts';
 import { apiFetch } from '@ellie/ui';
 import {
   DAILY_API,
@@ -129,4 +129,9 @@ export function useProductNames() {
 /** Example image per template, for the template cards. */
 export function useTemplatePreviews() {
   return useQuery({ queryKey: ['templates', 'previews'], queryFn: () => apiFetch<TemplatePreviewsDto>(TEMPLATE_PREVIEWS_API), staleTime: 600_000 });
+}
+
+/** The user's own templates (same cache entry as /templates). */
+export function useOwnTemplates() {
+  return useQuery({ queryKey: CUSTOM_TEMPLATES_QUERY_KEY, queryFn: () => apiFetch<CustomTemplateDto[]>(CUSTOM_TEMPLATES_API), staleTime: 60_000 });
 }

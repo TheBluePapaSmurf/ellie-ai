@@ -1,17 +1,23 @@
 import { NotFoundError, ValidationError, newId } from '@ellie/core';
-import { Prisma, type DbClient } from '@ellie/db';
+import type { DbClient, Prisma } from '@ellie/db';
 import { SCENE_CATEGORIES, type PresetSource, type PromptPreset, type SceneCategory } from '@ellie/mod-prompt-library/contracts';
+import { z } from 'zod';
 import {
   CUSTOM_TEMPLATE_LIMITS,
+  CustomTemplateFormat,
+  DEFAULT_TEMPLATE_COPY,
   SceneLinks,
-  TemplateTextUse,
+  TemplateCopy,
+  TemplateSlide,
   customTemplateConfig,
   customTemplateId,
   customTemplateRowId,
   customTemplateRules,
+  usesPerson,
   type CustomTemplateDto,
   type CustomTemplateForGeneration,
   type CustomTemplateSource,
+  type CustomTemplateSummary,
   type SaveCustomTemplateInput,
   type SceneLinks as SceneLinksValue,
   type TemplateDto,
@@ -21,11 +27,12 @@ interface Row {
   id: string;
   name: string;
   description: string;
+  format: string;
   positivePrompt: string;
+  slides: unknown;
+  copy: unknown;
   negativePrompt: string;
-  person: boolean;
   scene: unknown;
-  text: unknown;
   productIds: unknown;
   aspectRatio: string;
   standardNegatives: boolean;
@@ -39,11 +46,12 @@ const SELECT = {
   id: true,
   name: true,
   description: true,
+  format: true,
   positivePrompt: true,
+  slides: true,
+  copy: true,
   negativePrompt: true,
-  person: true,
   scene: true,
-  text: true,
   productIds: true,
   aspectRatio: true,
   standardNegatives: true,
@@ -53,23 +61,30 @@ const SELECT = {
   updatedAt: true,
 } as const;
 
-const NO_TEXT: CustomTemplateDto['text'] = { modes: ['none'], headline: false, cta: false, offer: false };
+/**
+ * Columns kept for old rows: `person` is derived from the prompt on every save (`usesPerson`),
+ * `text` is always "no text from Ellie" (the prompt carries its own words).
+ */
+const NO_TEXT = { modes: ['none'], headline: false, cta: false, offer: false };
 
 function toDto(row: Row): CustomTemplateDto {
   const scene = SceneLinks.safeParse(row.scene);
-  const text = TemplateTextUse.safeParse(row.text);
-  const productIds = Array.isArray(row.productIds) ? row.productIds.filter((id): id is string => typeof id === 'string') : null;
+  const slides = z.array(TemplateSlide).safeParse(row.slides);
+  const copy = TemplateCopy.safeParse(row.copy);
+  // null = an old "every product" template: [] until its owner picks products (rules treat it as every product).
+  const productIds = Array.isArray(row.productIds) ? row.productIds.filter((id): id is string => typeof id === 'string') : [];
   return {
     id: row.id,
     templateId: customTemplateId(row.id),
     revision: row.revision,
     name: row.name,
     description: row.description,
+    format: CustomTemplateFormat.catch('image').parse(row.format),
     positivePrompt: row.positivePrompt,
+    slides: slides.success ? slides.data : [],
+    copy: copy.success ? copy.data : DEFAULT_TEMPLATE_COPY,
     negativePrompt: row.negativePrompt,
-    person: row.person,
     scene: scene.success ? scene.data : {},
-    text: text.success ? text.data : NO_TEXT,
     productIds,
     aspectRatio: row.aspectRatio,
     standardNegatives: row.standardNegatives,
@@ -118,10 +133,10 @@ export class CustomTemplates implements CustomTemplateSource {
     return toDto(row);
   }
 
-  /** The user's templates as the Studio lists them: config + rules, never the prompt text. */
+  /** The user's image templates as the Studio lists them: config + rules, never the prompt text. Carousels are tested on their own page. */
   async forStudio(userId: string): Promise<TemplateDto[]> {
     const [templates, presets] = await Promise.all([this.list(userId), this.presets.all()]);
-    return templates.map((template) => {
+    return templates.filter((t) => t.format === 'image').map((template) => {
       const live = { ...template, scene: liveScene(template.scene, presets) };
       return { ...customTemplateConfig(live), previewUrl: null, custom: customTemplateRules(live) };
     });
@@ -160,10 +175,21 @@ export class CustomTemplates implements CustomTemplateSource {
     const live = { ...template, scene: liveScene(template.scene, presets) };
     return {
       config: customTemplateConfig(live),
-      prompt: { positive: template.positivePrompt, negative: template.negativePrompt },
+      prompt: { positive: template.positivePrompt, negative: template.negativePrompt, slides: template.slides.map((slide) => slide.prompt) },
       rules: customTemplateRules(live),
       safeArea: template.safeArea,
+      copy: template.copy,
     };
+  }
+
+  async summaries(userId: string): Promise<CustomTemplateSummary[]> {
+    const [templates, presets] = await Promise.all([this.list(userId), this.presets.all()]);
+    return templates.map((template) => ({
+      templateId: template.templateId,
+      name: template.name,
+      rules: customTemplateRules({ ...template, scene: liveScene(template.scene, presets) }),
+      copy: template.copy,
+    }));
   }
 
   private async assertPresetsExist(input: SaveCustomTemplateInput): Promise<void> {
@@ -180,13 +206,15 @@ function toData(input: SaveCustomTemplateInput) {
   return {
     name: input.name,
     description: input.description,
+    format: input.format,
     positivePrompt: input.positivePrompt,
+    slides: (input.format === 'carousel' ? input.slides : []) as object,
+    copy: input.copy as object,
     negativePrompt: input.negativePrompt,
-    person: input.person,
+    person: usesPerson(input),
     scene: input.scene as object,
-    text: input.text as object,
-    // Prisma needs an explicit JSON null to clear the column.
-    productIds: input.productIds ? ([...new Set(input.productIds)] as Prisma.InputJsonValue) : Prisma.DbNull,
+    text: NO_TEXT,
+    productIds: [...new Set(input.productIds)] as Prisma.InputJsonValue,
     aspectRatio: input.aspectRatio,
     standardNegatives: input.standardNegatives,
     safeArea: input.safeArea,

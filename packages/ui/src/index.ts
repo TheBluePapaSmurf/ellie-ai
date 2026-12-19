@@ -20,3 +20,4 @@ export {
   type RejectedFile,
 } from './photo-grid';
 export { StackedBarChart, type ChartBar, type ChartSeries, type StackedBarChartProps } from './bar-chart';
+export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './segmented';

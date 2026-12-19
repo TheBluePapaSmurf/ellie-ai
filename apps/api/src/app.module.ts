@@ -77,7 +77,8 @@ export class AppModule {
         PostSchedulerApiModule.forRoot({
           appUrl: env.APP_URL,
           // The built extension (pnpm extension:build); the api runs from apps/api.
-          extensionTemplateDir: path.resolve(process.cwd(), '../extension/dist/template'),
+          extensionDistDir: path.resolve(process.cwd(), '../extension/dist'),
+          extensionSignedFirefoxDir: path.resolve(process.cwd(), '../extension/signed/firefox'),
         }),
         AdminApiModule,
         BillingApiModule.forRoot({

@@ -16,10 +16,11 @@ import {
   type PostTemplateId,
   type TextSettings,
 } from '@ellie/mod-prompt-engine/contracts';
+import { CUSTOM_TEMPLATE_LIMITS, fillCaption, type CustomTemplateSource, type CustomTemplateSummary } from '@ellie/mod-templates/contracts';
 import type { Logger } from '@ellie/observability';
 import { DAILY_LIFETIME_MS, DAILY_TEMPLATES, MAX_DAILY_PRODUCTS } from '../contracts';
-import { WHATSAPP_CHAT_TEMPLATE, isPostTemplate, planJobs } from '../domain/jobs';
-import { assignTemplates, imagesFor, seededRng, selectProducts } from '../domain/selection';
+import { WHATSAPP_CHAT_TEMPLATE, isOwnTemplate, isPostTemplate, planJobs } from '../domain/jobs';
+import { assignOwnTemplates, assignTemplates, imagesFor, productsForTemplates, seededRng, selectProducts } from '../domain/selection';
 import type { DailyCopy } from './daily-copy';
 
 export interface DailyRunnerDeps {
@@ -38,8 +39,20 @@ export interface DailyRunnerDeps {
   names?: ProductNames;
   /** Product looks (one photo + text instead of up to 4 photos per image), before the jobs start. */
   looks?: ProductLooks;
+  /** The user's own templates (drops with templateSource = custom). */
+  templates?: CustomTemplateSource;
   logger: Logger;
   now?: () => Date;
+}
+
+/** What a drop needs from the schedule (the API's preview passes the DTO, the worker the row). */
+interface DraftSchedule {
+  productCount: number;
+  modelKey: string;
+  templates: string[];
+  templateSource?: string;
+  customTemplates?: string[];
+  delivery?: string;
 }
 
 type EntryRow = { id: string; productId: string; templateId: string; jobId: string | null; status: string; offer: unknown; caption: string | null; headline: string | null };
@@ -97,13 +110,16 @@ export class DailyRunner {
    * Today's pick, without writing anything: products (pins and favourites first), a template
    * each, grouped into generation jobs, and what it costs. Same seed ⇒ same draft.
    */
-  async draft(userId: string, runDate: string, schedule: { productCount: number; modelKey: string; templates: string[]; delivery?: string }) {
+  async draft(userId: string, runDate: string, schedule: DraftSchedule) {
     const { db } = this.deps;
     const rng = seededRng(`${userId}:${runDate}`);
+    // The user's own templates bring their products; Ellie's post templates rotate over the whole catalogue.
+    const own = schedule.templateSource === 'custom' ? await this.ownTemplates(userId, schedule.customTemplates ?? []) : null;
     // Only post templates that are switched on (Admin → Presets); none of the user's left = all active ones.
-    const active = await this.deps.requester.activePostTemplates();
+    const active = own ? [] : await this.deps.requester.activePostTemplates();
     const chosen = schedule.templates.filter((t) => (DAILY_TEMPLATES as readonly string[]).includes(t) && (active as string[]).includes(t));
     const templates = chosen.length ? chosen : active;
+    const ownRules = (own ?? []).map((t) => ({ templateId: t.templateId, productIds: t.rules.productIds }));
 
     const [catalog, pins, history] = await Promise.all([
       this.deps.catalog.listForDaily(userId),
@@ -118,19 +134,18 @@ export class DailyRunner {
     ]);
     const products = new Map<string, CatalogProduct>(catalog.map((p) => [p.id, p]));
     const picked = selectProducts({
-      catalog,
+      catalog: own ? productsForTemplates(catalog, ownRules) : catalog,
       pinnedIds: pins.map((p) => p.productId),
       lastDropAt: new Map(history.map((h) => [h.productId, h.createdAt])),
       count: Math.min(schedule.productCount, MAX_DAILY_PRODUCTS),
       rng,
     });
-    const productIds = templates.length ? picked : [];
-    const assignments = assignTemplates({
-      productIds,
-      templates: templates.length ? templates : ['verhaal'],
-      previous: new Map(history.map((h) => [h.productId, h.templateId])),
-      rng,
-    });
+    const previous = new Map(history.map((h) => [h.productId, h.templateId]));
+    const assignments = own
+      ? assignOwnTemplates({ productIds: picked, templates: ownRules, previous, rng })
+      : assignTemplates({ productIds: templates.length ? picked : [], templates: templates.length ? templates : ['verhaal'], previous, rng });
+    const productIds = own ? picked.filter((id) => assignments.has(id)) : templates.length ? picked : [];
+    const slidesOf = new Map((own ?? []).map((t) => [t.templateId, t.rules.slides]));
     // Back in drop order (pins and favourites first).
     const ordered = new Map(productIds.map((id) => [id, assignments.get(id)!]));
     const offers = new Map<string, Offer>();
@@ -147,7 +162,11 @@ export class DailyRunner {
     // A post's slide count is chosen when it's written: count the worst case (3 slides; a chat slide is free).
     const images = jobs.reduce(
       (sum, job) =>
-        sum + job.productIds.length * (isPostTemplate(job.templateId) ? paidPostSlides(job.templateId as PostTemplateId, MAX_POST_SLIDES) : imagesFor(job.templateId)),
+        sum +
+        job.productIds.length *
+          (isPostTemplate(job.templateId)
+            ? paidPostSlides(job.templateId as PostTemplateId, MAX_POST_SLIDES)
+            : (slidesOf.get(job.templateId) ?? imagesFor(job.templateId))),
       0,
     );
     const model = await this.deps.models.get(schedule.modelKey).catch(() => null);
@@ -163,21 +182,33 @@ export class DailyRunner {
       : [];
     // Only the pins that made it into this drop are used up; the others wait for the next one.
     const inDrop = new Set(productIds);
-    return { productIds, jobs, offers, pinIds: pins.filter((p) => inDrop.has(p.productId)).map((p) => p.id), images, credits, holds };
+    return {
+      productIds,
+      jobs,
+      offers,
+      pinIds: pins.filter((p) => inDrop.has(p.productId)).map((p) => p.id),
+      images,
+      credits,
+      holds,
+      /** Own templates chosen, but none of them exists any more. */
+      noTemplates: own !== null && own.length === 0,
+    };
   }
 
   /** Records the plan, or a skipped run when there's nothing to make or it can't be paid. */
   private async plan(
     userId: string,
     runDate: string,
-    schedule: { productCount: number; modelKey: string; templates: string[]; delivery?: string },
+    schedule: DraftSchedule,
   ): Promise<{ id: string; status: string }> {
     const { db } = this.deps;
     const now = this.deps.now?.() ?? new Date();
-    const { productIds, jobs, offers, pinIds, credits, holds } = await this.draft(userId, runDate, schedule);
+    const { productIds, jobs, offers, pinIds, credits, holds, noTemplates } = await this.draft(userId, runDate, schedule);
     const skipReason =
       productIds.length === 0
-        ? 'no_products'
+        ? noTemplates
+          ? 'no_templates'
+          : 'no_products'
         : credits === null
           ? 'model_unavailable'
           : !(await this.deps.ledger.canCover(userId, holds))
@@ -282,6 +313,19 @@ export class DailyRunner {
             data: { status: 'queued', caption: post.caption, hashtags: post.hashtags, headline: post.hook },
           });
           continue;
+        } else if (isOwnTemplate(first.templateId)) {
+          await this.deps.requester.requestDailyCustom({
+            jobId,
+            userId,
+            productId: first.productId,
+            templateId: first.templateId,
+            modelKey: schedule.modelKey,
+            language,
+            delivery,
+            ...(schedule.avatarId ? { avatarId: schedule.avatarId } : {}),
+            ...(offer.success ? { offer: offer.data } : {}),
+            ...(first.headline ? { headline: first.headline } : {}),
+          });
         } else if (first.templateId === WHATSAPP_CHAT_TEMPLATE) {
           await this.deps.requester.requestDailyChat({
             jobId,
@@ -341,27 +385,61 @@ export class DailyRunner {
     });
     if (entries.length === 0) return;
     const products = new Map((await this.deps.catalog.listForDaily(userId)).map((p) => [p.id, p]));
+    const own = entries.some((e) => isOwnTemplate(e.templateId))
+      ? new Map((await this.deps.templates?.summaries(userId) ?? []).map((t) => [t.templateId, t]))
+      : new Map<string, CustomTemplateSummary>();
+    /** Captions the user wrote themselves (own templates with fixed copy), filled in per product. */
+    const fixed = new Map<string, { caption: string; hashtags: string[] }>();
     const posts: PostCopyInput['posts'] = entries.flatMap((entry) => {
       const product = products.get(entry.productId);
       if (!product) return [];
+      const template = own.get(entry.templateId);
+      if (isOwnTemplate(entry.templateId) && !template) return []; // template deleted since the plan: no copy
+      if (template?.copy.mode === 'fixed') {
+        fixed.set(entry.id, { caption: fillCaption(template.copy.caption, { name: product.spokenName, brand: product.spokenBrand }), hashtags: template.copy.hashtags });
+        // Own templates put their own words on the image: nothing left for the copywriter.
+        return [];
+      }
       const offer = Offer.safeParse(entry.offer);
       const offerText = offer.success ? formatOffer(offer.data, product.priceCents, language) : null;
+      const direction = template?.copy.mode === 'product' ? template.copy.caption : '';
       return [
         {
           ref: entry.id,
           product: { name: product.spokenName, brand: product.spokenBrand, description: product.description },
-          templateId: entry.templateId,
+          templateId: template ? `custom-${template.rules.format}` : entry.templateId,
           offer: offerText?.ok ? offerText.text : null,
+          ...(direction ? { direction } : {}),
         },
       ];
     });
     const copy = await this.deps.copy.write(userId, language, posts);
+    const updates = entries.flatMap((entry) => {
+      const written = copy.get(entry.id);
+      const mine = fixed.get(entry.id);
+      if (mine) return [{ id: entry.id, caption: mine.caption, hashtags: mine.hashtags, headline: written?.headline ?? null }];
+      if (!written) return [];
+      return [{ id: entry.id, caption: written.caption, hashtags: written.hashtags, headline: written.headline ?? null }];
+    });
+    // Product copy of an own template: the seller's own hashtags first, then Ellie's.
+    for (const update of updates) {
+      const entry = entries.find((e) => e.id === update.id)!;
+      const template = own.get(entry.templateId);
+      if (template?.copy.mode === 'product' && template.copy.hashtags.length) {
+        update.hashtags = [...new Set([...template.copy.hashtags, ...update.hashtags])].slice(0, CUSTOM_TEMPLATE_LIMITS.hashtags);
+      }
+    }
     // Few rows (≤ 50); each gets its own text, so one update per entry.
     await db.$transaction(
-      [...copy].map(([id, post]) =>
-        db.dailyEntry.update({ where: { id }, data: { caption: post.caption, headline: post.headline ?? null, hashtags: post.hashtags } }),
-      ),
+      updates.map((u) => db.dailyEntry.update({ where: { id: u.id }, data: { caption: u.caption, headline: u.headline, hashtags: u.hashtags } })),
     );
+  }
+
+  /** The chosen own templates that still exist, in the order the user chose them. */
+  private async ownTemplates(userId: string, ids: readonly string[]): Promise<CustomTemplateSummary[]> {
+    if (!this.deps.templates || ids.length === 0) return [];
+    const all = new Map((await this.deps.templates.summaries(userId)).map((t) => [t.templateId, t]));
+    return ids.flatMap((id) => (all.has(id) ? [all.get(id)!] : []));
   }
 }
 

@@ -8,7 +8,7 @@ import { CUSTOM_PLAN_API, CUSTOM_PLAN_QUERY_KEY, type CustomPlanUsageDto } from 
 import type { AiModelDto, Delivery } from '@ellie/mod-models/contracts';
 import { TEXT_LIMITS } from '@ellie/mod-prompt-engine/contracts';
 import type { SceneCategory } from '@ellie/mod-prompt-library/contracts';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { ApiError, PickerField, TextField, apiFetch } from '@ellie/ui';
 import type { GenerationSettings } from '../contracts';
@@ -47,12 +47,12 @@ export function useGenerationSettings(options: { avatarWithoutTemplate?: boolean
     // Once, when the templates have loaded.
   }, [templates.isSuccess]);
   const template = templates.data?.find((tpl) => tpl.id === templateId);
-  /** The user's own template says which texts, scene options and products it goes with. */
+  /** The user's own template says which scene options and products it goes with; its prompt carries its own text. */
   const rules = template?.custom ?? null;
-  const textModes = rules ? TEXT_MODES.filter((mode) => rules.text.modes.includes(mode)) : TEXT_MODES;
+  const textModes = rules ? TEXT_MODES.filter((mode) => mode === 'none') : TEXT_MODES;
   // A text option the template doesn't allow falls back to its first one.
   const textMode = textModes.includes(chosenTextMode) ? chosenTextMode : (textModes[0] ?? 'none');
-  const textFields = { headline: rules?.text.headline ?? true, cta: rules?.text.cta ?? true, offer: rules?.text.offer ?? true };
+  const textFields = { headline: !rules, cta: !rules, offer: !rules };
   // Carousels have no template: the avatar always applies there.
   const avatarId = options.avatarWithoutTemplate || template?.acceptsAvatar ? (avatar?.id ?? null) : null;
   /** The user's own avatar is chosen: needs "this is me" at Generate and a model that keeps faces. */
@@ -254,8 +254,29 @@ export function StudioSettingsFields({
 
 /** Style, lighting, camera, lens, composition, setting and pose: "Automatic" keeps the template's choice. */
 function SceneFields({ settings: s }: { settings: GenerationSettingsState }) {
-  if (!s.template) return null;
+  const t = useTranslations('generation.studio');
+  if (!s.template || s.template.overridable.length === 0) return null;
   const template = s.template;
+  const changed = template.overridable.filter((category) => s.overrides[category]).length;
+  // Folded until needed: most images are fine on "Automatic", and seven pickers at once is a lot to read.
+  return (
+    <details open={changed > 0} className="group rounded-[var(--radius-control)] ring-1 ring-line">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-col">
+          {t('sceneGroup')}
+          <span className="text-xs font-normal text-ink-muted">{changed > 0 ? t('sceneChanged', { count: changed }) : t('sceneAutomatic')}</span>
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-4 px-3.5 pb-3.5">
+        <SceneFieldList settings={s} />
+      </div>
+    </details>
+  );
+}
+
+function SceneFieldList({ settings: s }: { settings: GenerationSettingsState }) {
+  const template = s.template!;
   return template.overridable.map((category) => (
     <ScenePresetField
       key={category}

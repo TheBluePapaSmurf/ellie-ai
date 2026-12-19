@@ -1,8 +1,9 @@
 import { POST_TEMPLATE_IDS, type Offer } from '@ellie/mod-prompt-engine/contracts';
+import { customTemplateRowId } from '@ellie/mod-templates/contracts';
 
 /** One generation job of a drop: a template, its products, and the deal shown on the image(s). */
 export interface PlannedJob {
-  kind: 'post' | 'batch' | 'carousel' | 'chat';
+  kind: 'post' | 'batch' | 'carousel' | 'chat' | 'custom';
   templateId: string;
   productIds: string[];
   /** Shown on the image (batch: painted-in text; carousel: the conversion slide; chat: the product card). */
@@ -15,6 +16,11 @@ const STANDARD_PRICE: Offer = { price: { kind: 'standard' } };
 
 export function isPostTemplate(templateId: string): boolean {
   return (POST_TEMPLATE_IDS as readonly string[]).includes(templateId);
+}
+
+/** The user's own template (`custom-<uuid>`). */
+export function isOwnTemplate(templateId: string): boolean {
+  return customTemplateRowId(templateId) !== null;
 }
 
 /**
@@ -39,6 +45,11 @@ export function planJobs(input: {
     const own = input.offers.get(productId) ?? null;
     if (isPostTemplate(templateId)) {
       jobs.push({ kind: 'post', templateId, productIds: [productId], offer: own });
+      continue;
+    }
+    if (isOwnTemplate(templateId)) {
+      // One post per product: its own image(s), caption and hashtags.
+      jobs.push({ kind: 'custom', templateId, productIds: [productId], offer: own });
       continue;
     }
     if (templateId === CAROUSEL_TEMPLATE) {

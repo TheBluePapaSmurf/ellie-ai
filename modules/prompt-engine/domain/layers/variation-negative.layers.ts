@@ -19,6 +19,7 @@ export class VariationLayer implements PromptLayer {
   apply({ input, varied, auto }: LayerContext, draft: PromptDraft): void {
     const variation = input.variation;
     if (!variation || variation.index === 0 || (varied.length === 0 && auto.length === 0)) return;
+    if (input.custom) return; // a user's own template: their prompt decides, Ellie adds no shot ideas
     draft.add(
       'variation',
       this.name,

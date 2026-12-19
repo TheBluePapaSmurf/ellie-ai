@@ -9,6 +9,8 @@ import { TEMPLATES_API, type TemplateDto } from '@ellie/mod-templates/contracts'
 import {
   GENERATIONS_API,
   POSTS_API,
+  TEMPLATE_TEST_API,
+  type CreateTemplateTestInput,
   type CreatePostBatchInput,
   type CreatePostInput,
   type PostBatchDto,
@@ -44,6 +46,18 @@ export function useCreateGeneration() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateGenerationInput) => apiFetch<GenerationJobDto>(GENERATIONS_API, { method: 'POST', json: input }),
+    onSuccess: (job) => {
+      queryClient.setQueryData(generationKeys.job(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: ['credits'] });
+    },
+  });
+}
+
+/** "Test this template" from the template's own page. */
+export function useCreateTemplateTest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateTemplateTestInput) => apiFetch<GenerationJobDto>(TEMPLATE_TEST_API, { method: 'POST', json: input }),
     onSuccess: (job) => {
       queryClient.setQueryData(generationKeys.job(job.id), job);
       void queryClient.invalidateQueries({ queryKey: ['credits'] });

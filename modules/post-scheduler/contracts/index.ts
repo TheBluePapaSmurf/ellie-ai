@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXTENSION_BROWSERS } from './extension';
 
 export * from './extension';
 
@@ -45,3 +46,7 @@ export const LinkTikTokAccountInput = z.object({
   displayName: z.string().trim().max(100).nullish(),
 });
 export type LinkTikTokAccountInput = z.infer<typeof LinkTikTokAccountInput>;
+
+/** GET /api/extension/download?browser=chrome|firefox (default chrome). */
+export const ExtensionDownloadQuery = z.object({ browser: z.enum(EXTENSION_BROWSERS).default('chrome') });
+export type ExtensionDownloadQuery = z.infer<typeof ExtensionDownloadQuery>;

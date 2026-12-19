@@ -99,6 +99,44 @@ export function assignTemplates(input: {
   return new Map(products.map((id, i) => [id, assigned[i]!]));
 }
 
+/** One of the user's own templates as a drop sees it: the products it is meant for (null = every product). */
+export interface OwnTemplate {
+  templateId: string;
+  productIds: readonly string[] | null;
+}
+
+/** Products at least one of the templates is meant for, in catalogue order. */
+export function productsForTemplates<T extends { id: string }>(catalog: readonly T[], templates: readonly OwnTemplate[]): T[] {
+  if (templates.some((t) => t.productIds === null)) return [...catalog];
+  const fits = new Set(templates.flatMap((t) => t.productIds ?? []));
+  return catalog.filter((p) => fits.has(p.id));
+}
+
+/**
+ * One of the user's own templates per product, among the templates meant for that product: the
+ * least used so far today (an even spread), not the product's previous template when another
+ * fits, ties seeded. Products no template fits are left out.
+ */
+export function assignOwnTemplates(input: {
+  productIds: readonly string[];
+  templates: readonly OwnTemplate[];
+  previous: ReadonlyMap<string, string>;
+  rng: Rng;
+}): Map<string, string> {
+  const used = new Map<string, number>(input.templates.map((t) => [t.templateId, 0]));
+  const order = shuffle(input.templates, input.rng);
+  const out = new Map<string, string>();
+  for (const productId of input.productIds) {
+    const fitting = order.filter((t) => t.productIds === null || t.productIds.includes(productId));
+    if (fitting.length === 0) continue;
+    const fresh = fitting.length > 1 ? fitting.filter((t) => t.templateId !== input.previous.get(productId)) : fitting;
+    const pick = fresh.reduce((best, t) => (used.get(t.templateId)! < used.get(best.templateId)! ? t : best));
+    used.set(pick.templateId, used.get(pick.templateId)! + 1);
+    out.set(productId, pick.templateId);
+  }
+  return out;
+}
+
 /** Images an older template makes for one product (a carousel has three slides). Posts: their slide count. */
 export function imagesFor(templateId: string): number {
   return templateId === 'product-carousel' ? 3 : 1;

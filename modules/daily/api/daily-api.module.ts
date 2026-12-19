@@ -9,6 +9,7 @@ import { GENERATION_JOBS, GENERATION_REQUESTER, type GenerationJobs, type Genera
 import { MODEL_SOURCE, type ModelSource } from '@ellie/mod-models/contracts';
 import { PRODUCT_CATALOG, type ProductCatalog } from '@ellie/mod-products/contracts';
 import { POST_COPYWRITER, type PostCopywriter } from '@ellie/mod-prompt-engine/contracts';
+import { CUSTOM_TEMPLATE_SOURCE, type CustomTemplateSource } from '@ellie/mod-templates/contracts';
 import { DB, LOGGER, TEXT_MODELS } from '@ellie/nest-kit';
 import type { Logger } from '@ellie/observability';
 import { DAILY_POSTS } from '../contracts';
@@ -42,7 +43,7 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
     { provide: DAILY_POSTS, useClass: DailyPostsReader },
     {
       provide: DAILY_RUNNER,
-      inject: [DB, PRODUCT_CATALOG, GENERATION_REQUESTER, GENERATION_JOBS, CREDIT_LEDGER, MODEL_SOURCE, AI_COST_ESTIMATOR, CREDIT_PRICER, TEXT_MODELS, POST_COPYWRITER, LOGGER],
+      inject: [DB, PRODUCT_CATALOG, GENERATION_REQUESTER, GENERATION_JOBS, CREDIT_LEDGER, MODEL_SOURCE, AI_COST_ESTIMATOR, CREDIT_PRICER, TEXT_MODELS, POST_COPYWRITER, LOGGER, CUSTOM_TEMPLATE_SOURCE],
       useFactory: (
         db: DbClient,
         catalog: ProductCatalog,
@@ -55,9 +56,10 @@ import { DAILY_ACCESS, DAILY_RUNNER } from './tokens';
         textModels: TextModelRegistry,
         writer: PostCopywriter,
         logger: Logger,
+        templates: CustomTemplateSource,
       ) => {
         const log = logger.child({ component: 'daily' });
-        return new DailyRunner({ db, catalog, requester, jobs, ledger, models, costs, pricer, copy: new DailyCopy({ models, textModels, writer, logger: log }), logger: log });
+        return new DailyRunner({ db, catalog, requester, jobs, ledger, models, costs, pricer, templates, copy: new DailyCopy({ models, textModels, writer, logger: log }), logger: log });
       },
     },
   ],

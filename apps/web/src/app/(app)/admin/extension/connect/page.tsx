@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ExtensionConnect } from '@ellie/mod-post-scheduler/ui';
 import { canUseDailyDrops } from '@/lib/daily-access';
 
-export const metadata: Metadata = { title: 'Connect the Chrome extension' };
+export const metadata: Metadata = { title: 'Connect the browser extension' };
 
 /**
  * Legacy connect URL: extensions built before 2026-12-08 open this page (their content script only

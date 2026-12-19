@@ -2,7 +2,7 @@
 
 exports[`custom templates (the user’s own master prompt) > builds the whole prompt around the user’s text 1`] = `
 {
-  "engineVersion": "1.29.0",
+  "engineVersion": "1.30.0",
   "layerTrace": [
     "custom-template",
     "product-consistency",

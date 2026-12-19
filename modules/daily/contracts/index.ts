@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Delivery } from '@ellie/mod-models/contracts';
 import { CarouselLanguage, Offer, POST_TEMPLATE_IDS } from '@ellie/mod-prompt-engine/contracts';
+import { CUSTOM_TEMPLATE_LIMITS, customTemplateRowId } from '@ellie/mod-templates/contracts';
 import type { DailyStartBy } from './extension';
 
 export * from './extension';
@@ -16,6 +17,14 @@ export const DAILY_TEMPLATES = POST_TEMPLATE_IDS;
 export type DailyTemplateId = (typeof DAILY_TEMPLATES)[number];
 
 export const MAX_DAILY_PRODUCTS = 50;
+
+/**
+ * Which templates a drop uses: Ellie's post templates (`templates`), or the user's own
+ * (`customTemplates`, `custom-<uuid>` ids). Own templates bring their products: a drop only
+ * picks products one of the chosen templates is meant for.
+ */
+export const DailyTemplateSource = z.enum(['standard', 'custom']);
+export type DailyTemplateSource = z.infer<typeof DailyTemplateSource>;
 /** Images (and captions) are deleted this long after the drop started. */
 export const DAILY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -36,10 +45,13 @@ export const DailyScheduleInput = z.object({
   modelKey: z.string().min(1, 'Choose a model'),
   language: CarouselLanguage,
   avatarId: z.uuid().nullable(),
-  templates: z
-    .array(z.enum(DAILY_TEMPLATES))
-    .min(1, 'Choose at least one template')
-    .refine((list) => new Set(list).size === list.length, 'Each template once'),
+  templates: z.array(z.enum(DAILY_TEMPLATES)).refine((list) => new Set(list).size === list.length, 'Each template once'),
+  templateSource: DailyTemplateSource.default('standard'),
+  customTemplates: z
+    .array(z.string().refine((id) => customTemplateRowId(id) !== null, 'Choose one of your own templates'))
+    .max(CUSTOM_TEMPLATE_LIMITS.perUser)
+    .refine((list) => new Set(list).size === list.length, 'Each template once')
+    .default([]),
   /** Absent = keep. "hour" switches back from the extension to the scheduled hour. */
   startBy: z.enum(['hour', 'extension']).optional(),
   /**
@@ -47,6 +59,9 @@ export const DailyScheduleInput = z.object({
    * hours later; direct ("Fast") = made at once at the full price. Same model, same images.
    */
   delivery: Delivery.optional(),
+}).superRefine((input, ctx) => {
+  if (input.templateSource === 'standard' && input.templates.length === 0) ctx.addIssue({ code: 'custom', path: ['templates'], message: 'Choose at least one template' });
+  if (input.templateSource === 'custom' && input.customTemplates.length === 0) ctx.addIssue({ code: 'custom', path: ['customTemplates'], message: 'Choose at least one of your templates' });
 });
 export type DailyScheduleInput = z.infer<typeof DailyScheduleInput>;
 
@@ -87,6 +102,8 @@ export interface DailyEntryDto {
   productId: string;
   productName: string;
   templateId: string;
+  /** The user's own template's name (custom-<uuid> ids); null for Ellie's templates. */
+  templateName: string | null;
   status: DailyEntryStatus;
   /** Generation progress: queued | running | completed | partially_failed | failed | cancelled. */
   jobStatus: string | null;

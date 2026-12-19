@@ -1,6 +1,7 @@
 import type { PostTaskDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import { BROWSER_NAME } from './browser';
 import { ApiFailure, ellie } from './api';
-import { keepTabAwake, type AwakeTab } from './awake';
+import { keepTabAwake, openStudioTab, type AwakeTab } from './awake';
 import { MAX_SHOWCASE_BATCH, type ShopImportDto } from '@ellie/mod-products/contracts/extension';
 import { LOST_CONTACT_WAIT_MS, leftForm, onUploadForm, outcomeAfterLostContact } from './delivery';
 import { accountMismatchText, sameTikTokAccount, type SchedulerAccountDto } from '@ellie/mod-post-scheduler/contracts/extension';
@@ -271,17 +272,16 @@ async function checkAccountNow(): Promise<AccountCheck> {
     const { tiktokSeen } = await loadSettings();
     return { ...base, seen: tiktokSeen, error: tiktokSeen ? null : 'Even geduld: er wordt al een post ingepland.' };
   }
-  const tab = await chrome.tabs.create({ url: STUDIO_URL, active: false });
-  const tabId = tab.id!;
+  const tabId = await openStudioTab(STUDIO_URL, false);
   try {
     await waitForTab(tabId);
     await pingTab(tabId);
     const read = await readAccountIn(tabId);
-    if (!read.ok) return { ...base, seen: null, error: 'TikTok Studio laat niet zien welk account is ingelogd. Ben je in deze Chrome ingelogd op TikTok?' };
+    if (!read.ok) return { ...base, seen: null, error: `TikTok Studio laat niet zien welk account is ingelogd. Ben je in deze ${BROWSER_NAME} ingelogd op TikTok?` };
     await saveSettings({ tiktokSeen: { ...read.account, at: new Date().toISOString() } });
     return { ...base, seen: read.account, error: null };
   } catch (error) {
-    return { ...base, seen: null, error: `TikTok Studio ging niet open (${messageOf(error)}). Ben je in deze Chrome ingelogd op TikTok?` };
+    return { ...base, seen: null, error: `TikTok Studio ging niet open (${messageOf(error)}). Ben je in deze ${BROWSER_NAME} ingelogd op TikTok?` };
   } finally {
     await chrome.tabs.remove(tabId).catch(() => undefined);
   }
@@ -497,8 +497,7 @@ async function syncShowcase(): Promise<void> {
 }
 
 async function readShowcaseInStudio(): Promise<ShowcaseRead> {
-  const tab = await chrome.tabs.create({ url: STUDIO_URL, active: false });
-  const tabId = tab.id!;
+  const tabId = await openStudioTab(STUDIO_URL, false);
   const awake = await awakeTab(tabId);
   try {
     await waitForTab(tabId);
@@ -661,8 +660,7 @@ async function scheduleInStudio(task: PostTaskDto, run: PostRun): Promise<StepRe
 
 async function attemptInStudio(task: PostTaskDto, images: TaskImage[], run: PostRun): Promise<StepResult> {
   const { testMode } = run;
-  const tab = await chrome.tabs.create({ url: STUDIO_URL, active: testMode });
-  const tabId = tab.id!;
+  const tabId = await openStudioTab(STUDIO_URL, testMode);
   const awake = await awakeTab(tabId);
   let result: StepResult | undefined;
   try {

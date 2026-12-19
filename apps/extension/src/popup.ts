@@ -1,4 +1,5 @@
 import { EXTENSION_CONNECT_PATH, accountMismatchText, sameTikTokAccount, type DropOverviewDto } from '@ellie/mod-post-scheduler/contracts/extension';
+import { BROWSER_NAME } from './browser';
 import type { AccountCheck, MusicSource, PopupMessage, PopupState, PostMode, ShopState } from './messages';
 import { HELP_SCREENS, WHILE_PLANNING_TEXT, dayText, dropStatusText, progressText, summaryHtml, timeText, whoHtml } from './popup-view';
 import { durationText } from './reasons';
@@ -60,7 +61,7 @@ function render(state: PopupState) {
   if (!state.connected) {
     app.innerHTML = `
       <p>Deze extensie is nog niet gekoppeld aan je Ellie-account.</p>
-      <p class="muted">Log in Chrome in op je eigen Ellie-account en klik dan op Koppelen.</p>
+      <p class="muted">Log in ${BROWSER_NAME} in op je eigen Ellie-account en klik dan op Koppelen.</p>
       <button class="primary big" id="connect">Koppelen</button>`;
     on('connect', () => void chrome.tabs.create({ url: `${state.appUrl}${EXTENSION_CONNECT_PATH}` }));
     shopSection.innerHTML = '';
